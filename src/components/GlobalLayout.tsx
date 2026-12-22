@@ -1,0 +1,1924 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowUp,
+  Bell,
+  Calendar,
+  CalendarClock,
+  CheckCheck,
+  Clock,
+  Facebook,
+  Globe,
+  Info,
+  Instagram,
+  LogIn,
+  LogOut,
+  Mail,
+  MapPin,
+  Megaphone,
+  Menu,
+  Phone,
+  Radio,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Twitter,
+  User as UserIcon,
+  UserPlus,
+  Volume2,
+  VolumeX,
+  Wrench,
+  X,
+} from 'lucide-react';
+import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
+import { useAuth } from '../context/AuthContext';
+import { formatDateIndo, getDashboardRouteForRole } from '../lib/api';
+import {
+  getNotificationActionLabel,
+  getNotificationBadgeHeading,
+  resolveNotificationTarget,
+} from '../lib/notificationNavigation';
+import {
+  buildWaUrl,
+  notifySiteConfigUpdated,
+  sanitizePublicHref,
+  usePublicSiteConfig,
+} from '../lib/siteConfig';
+import { isLinmasRwMember, ReportNotification } from '../types';
+import { HorizontalLogo, LinmasEmblem } from './LinmasLogo';
+import { EASE_OUT } from './ui/motion';
+import { FloatingLiveChat } from './FloatingLiveChat';
+import { ModalPortal } from './ModalPortal';
+import { DevicePermissionsCard } from './DevicePermissionsCard';
+
+const ID_DATE_FULL_FMT = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  weekday: 'long',
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+});
+
+const ID_DATE_SHORT_FMT = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  weekday: 'short',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+});
+
+const WIB_TIME_PARTS_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+function getWibClockSnapshot(now: Date) {
+  const parts = WIB_TIME_PARTS_FMT.formatToParts(now);
+  const getPart = (t: string) => parts.find((p) => p.type === t)?.value || '00';
+  const hours = getPart('hour');
+  const minutes = getPart('minute');
+  const seconds = getPart('second');
+  const hourNum = Number(hours);
+  const shiftLabel =
+    hourNum >= 7 && hourNum < 19 ? 'Piket Pagi (07:00–19:00)' : 'Piket Malam (19:00–07:00)';
+  return {
+    datePart: ID_DATE_FULL_FMT.format(now),
+    dateShort: ID_DATE_SHORT_FMT.format(now),
+    hours,
+    minutes,
+    seconds,
+    shiftLabel,
+  };
+}
+
+const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
+  const [snap, setSnap] = useState(() => getWibClockSnapshot(new Date()));
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      setSnap(getWibClockSnapshot(new Date()));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="no-print relative z-50 overflow-hidden bg-ink-950 text-slate-300">
+      <div className="container-shell flex h-9 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5">
+            <Calendar className="h-3 w-3 text-mint-400" />
+          </span>
+          <span className="truncate font-mono text-[11px] font-medium tracking-tight text-slate-200 tabular-nums sm:hidden">
+            {snap.dateShort}
+          </span>
+          <span className="hidden truncate font-mono text-[11px] font-medium tracking-tight text-slate-200 tabular-nums sm:inline">
+            {snap.datePart}
+          </span>
+        </div>
+
+        <div className="hidden items-center gap-2.5 text-[11px] text-slate-400 lg:flex">
+          <ShieldCheck className="h-3.5 w-3.5 text-mint-400" />
+          <span className="tracking-wide">
+            Pemerintah Kota Bandung
+            <span className="mx-2 text-slate-700">/</span>
+            Satgas Linmas Mandalajati
+          </span>
+          <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-mint-500/25 bg-mint-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-mint-300">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
+            </span>
+            Siaga 24/7
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <span className="hidden text-[11px] font-medium whitespace-nowrap text-slate-400 lg:inline">
+            {snap.shiftLabel}
+          </span>
+          <span aria-hidden="true" className="hidden text-xs text-slate-700 lg:inline">
+            ·
+          </span>
+          <div className="flex items-center gap-0.5 font-mono tabular-nums sm:gap-1">
+            <Clock className="mr-0.5 hidden h-3.5 w-3.5 shrink-0 text-mint-400 sm:block" />
+            <span className="rounded-md border border-white/10 bg-white/[0.06] px-1 py-0.5 text-[10px] leading-none font-bold text-white sm:px-1.5 sm:text-[11px]">
+              {snap.hours}
+            </span>
+            <span className="text-xs leading-none font-bold text-mint-400">:</span>
+            <span className="rounded-md border border-white/10 bg-white/[0.06] px-1 py-0.5 text-[10px] leading-none font-bold text-white sm:px-1.5 sm:text-[11px]">
+              {snap.minutes}
+            </span>
+            <span className="text-xs leading-none font-bold text-mint-400">:</span>
+            <span className="rounded-md border border-mint-400/20 bg-mint-400/10 px-1 py-0.5 text-[10px] leading-none font-bold text-mint-300 sm:px-1.5 sm:text-[11px]">
+              {snap.seconds}
+            </span>
+            <span className="ml-1 text-[10px] font-bold tracking-wider text-mint-400 sm:text-[10px]">
+              WIB
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+export function GlobalLayout({ children }: { children: React.ReactNode }) {
+  const {
+    user,
+    logout,
+    incomingAlert,
+    dismissIncomingAlert,
+    pelaporAlert,
+    dismissPelaporAlert,
+    notifications,
+    unreadNotifCount,
+    notifPermission,
+    inAppNotifActive,
+    pushSubscribed,
+    soundMuted,
+    toggleNotificationSound,
+    enableDeviceNotifications,
+    enableInAppNotifications,
+    sendTestWebPush,
+    markNotificationRead,
+    markNotificationsReadBy,
+    markAllNotificationsRead,
+    sessionNotice,
+    clearSessionNotice,
+    authToast,
+    dismissAuthToast,
+    maintenance,
+    activeEmergencyBanner,
+    dismissEmergencyBanner,
+    specialAnnouncements,
+    loginPopupOpen,
+    openLoginPopup,
+    dismissLoginPopup,
+    subscribeWsEvent,
+  } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [bellTab, setBellTab] = useState<'notifikasi' | 'pengumuman'>('notifikasi');
+  const [pushTestBusy, setPushTestBusy] = useState(false);
+  const [pushTestMsg, setPushTestMsg] = useState('');
+  const [selectedFeedId, setSelectedFeedId] = useState<string | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { scrollYProgress } = useScroll();
+  const progressX = useSpring(scrollYProgress, { stiffness: 180, damping: 30, mass: 0.3 });
+
+  type UnifiedTickerItem = {
+    id: string;
+    kind: 'INFO KHUSUS' | 'PENGUMUMAN RESMI';
+    category: string;
+    title: string;
+    content: string;
+    dateText?: string;
+    timeText?: string;
+    location?: string;
+    author: string;
+    createdAt: string;
+    isImportant: boolean;
+    slug?: string;
+  };
+
+  const infoFeeds: UnifiedTickerItem[] = React.useMemo(() => {
+    return specialAnnouncements.map((a) => ({
+      id: a.id,
+      kind: 'INFO KHUSUS' as const,
+      category: a.category,
+      title: a.title,
+      content: a.content,
+      dateText: a.eventDate,
+      timeText: a.eventTime,
+      location: a.location,
+      author: a.createdByName,
+      createdAt: a.createdAt,
+      isImportant: Boolean(a.isImportant),
+    }));
+  }, [specialAnnouncements]);
+
+  const activePopupFeed =
+    (selectedFeedId ? infoFeeds.find((f) => f.id === selectedFeedId) : null) ||
+    infoFeeds[0] ||
+    null;
+
+  const closeAllHeaderOverlays = () => {
+    setNotifOpen(false);
+    setMobileOpen(false);
+  };
+
+  useEffect(() => {
+    setNotifOpen(false);
+    setMobileOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 12);
+      setShowBackToTop(window.scrollY > 620);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handlePointerDownOutside = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (notifRef.current && !notifRef.current.contains(target)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDownOutside, true);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDownOutside, true);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notifOpen]);
+
+  const handleLogout = async () => {
+    await logout();
+    closeAllHeaderOverlays();
+    navigate('/');
+  };
+
+  const handleOpenNotification = async (notif: ReportNotification) => {
+    await markNotificationRead(notif.id);
+    closeAllHeaderOverlays();
+    const target = resolveNotificationTarget(notif, user?.role);
+    navigate(target.url, { state: target.state });
+  };
+
+  const isStaffUser =
+    user?.role === 'super_admin' ||
+    user?.role === 'admin_kelurahan' ||
+    user?.role === 'anggota';
+
+  const isDedicatedMaintenanceScreen =
+    location.pathname === '/maintenance' ||
+    (maintenance.enabled && user?.role !== 'super_admin' && location.pathname !== '/masuk');
+
+  const isInfoNotifDashboard =
+    !isDedicatedMaintenanceScreen &&
+    Boolean(user) &&
+    ((user?.role === 'anggota' &&
+      (location.pathname.startsWith('/anggota') || location.pathname.startsWith('/absensi'))) ||
+      (user?.role === 'admin_kelurahan' &&
+        (location.pathname.startsWith('/admin-kelurahan') ||
+          location.pathname.startsWith('/admin'))));
+
+  useEffect(() => {
+    if (!isInfoNotifDashboard && bellTab !== 'notifikasi') {
+      setBellTab('notifikasi');
+    }
+  }, [isInfoNotifDashboard, bellTab]);
+
+  useEffect(() => {
+    if (loginPopupOpen && activePopupFeed) {
+      void markNotificationsReadBy((n) => n.reportId === activePopupFeed.id);
+    }
+  }, [loginPopupOpen, activePopupFeed, notifications, markNotificationsReadBy]);
+
+  const { siteConfig, customPages } = usePublicSiteConfig();
+  useEffect(() => {
+    return subscribeWsEvent((evt) => {
+      if (evt.type === 'site_config:updated') {
+        notifySiteConfigUpdated();
+      }
+    });
+  }, [subscribeWsEvent]);
+  const customNavPages = customPages.filter((p) => p.isPublished && p.showInNav);
+  const customFooterPages = customPages.filter((p) => p.isPublished && p.showInFooter);
+
+  const navItems = (() => {
+    const dynamicExtras = customNavPages.slice(0, 3).map((p) => ({
+      to: `/halaman/${p.slug}`,
+      label: p.title,
+    }));
+    if (user?.role === 'super_admin') {
+      return [
+        { to: '/peta-rawan-bencana', label: 'Peta Bencana' },
+        { to: '/informasi-publik', label: 'Informasi Publik' },
+        { to: '/admin/postingan', label: 'Kelola Postingan' },
+        { to: '/statistik', label: 'Statistik' },
+        { to: '/absensi', label: 'Absensi Piket' },
+      ];
+    }
+    if (user?.role === 'admin_kelurahan') {
+      return [
+        { to: '/peta-rawan-bencana', label: 'Peta Bencana' },
+        { to: '/informasi-publik', label: 'Informasi Publik' },
+        { to: '/statistik', label: 'Statistik' },
+        { to: '/absensi', label: 'Absensi Piket' },
+      ];
+    }
+    if (user?.role === 'anggota') {
+      return [
+        { to: '/absensi', label: 'Absensi Piket' },
+        { to: '/peta-rawan-bencana', label: 'Peta Bencana' },
+        { to: '/informasi-publik', label: 'Informasi Publik' },
+        { to: '/statistik', label: 'Statistik' },
+      ];
+    }
+    return [
+      { to: '/buat-laporan', label: 'Buat Laporan' },
+      { to: '/peta-rawan-bencana', label: 'Peta Bencana' },
+      { to: '/informasi-publik', label: 'Informasi Publik' },
+      { to: '/cek-status', label: 'Cek Status' },
+      { to: '/statistik', label: 'Statistik' },
+      { to: '/tentang', label: 'Tentang' },
+      { to: '/pusat-bantuan', label: 'Pusat Bantuan' },
+      ...dynamicExtras,
+    ];
+  })();
+
+  const isPathActive = (to: string) =>
+    location.pathname === to || location.pathname.startsWith(`${to}/`);
+
+  const workspaceLink = user
+    ? {
+        to: getDashboardRouteForRole(user.role),
+        label:
+          user.role === 'super_admin'
+            ? 'Dashboard Super Admin'
+            : user.role === 'admin_kelurahan'
+              ? 'Dashboard Kelurahan'
+              : user.role === 'anggota'
+                ? isLinmasRwMember(user)
+                  ? 'Dashboard Linmas RW'
+                  : 'Dashboard Anggota'
+                : 'Dashboard',
+      }
+    : null;
+
+  return (
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f3f6f3] text-slate-900">
+      <a
+        href="#konten-utama"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Lewati ke konten utama
+      </a>
+
+      {/* Top utility strip (isolated clock component so ticking does not re-render GlobalLayout) */}
+      <TopUtilityClockStrip />
+
+      {/* Main sticky navigation */}
+      {!isDedicatedMaintenanceScreen && (
+        <header
+          className={`no-print sticky top-0 z-40 border-b transition-all duration-500 ${
+            isScrolled
+              ? 'border-mint-400/15 bg-ink-950/95 shadow-[0_24px_60px_-30px_rgba(4,11,9,0.9)] backdrop-blur-2xl'
+              : 'border-white/[0.06] bg-ink-950 backdrop-blur-xl'
+          }`}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+          >
+            <div className="absolute -top-20 left-[-6%] h-40 w-72 rounded-full bg-emerald-500/15 blur-3xl" />
+            <div className="absolute right-[-4%] -bottom-24 h-40 w-80 rounded-full bg-mint-400/10 blur-3xl" />
+            <div className="bg-grid-mint absolute inset-0 opacity-[0.14]" />
+          </div>
+          <div className="container-shell relative flex h-[76px] items-center justify-between gap-2.5 2xl:gap-4">
+            <Link
+              to="/"
+              onClick={closeAllHeaderOverlays}
+              className="shrink-0 rounded-xl transition-transform duration-300 hover:scale-[1.015]"
+              aria-label="LAPOR SiMandja — Beranda"
+            >
+              <HorizontalLogo light />
+            </Link>
+
+            {/* Desktop navigation */}
+            <nav
+              className="hidden items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-1 shadow-inner xl:flex 2xl:gap-1 2xl:p-1.5"
+              aria-label="Navigasi Utama"
+            >
+              {navItems.map((item) => {
+                const active = isPathActive(item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={closeAllHeaderOverlays}
+                    className={`relative shrink-0 rounded-full px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors 2xl:px-3.5 2xl:py-2 2xl:text-[13px] ${
+                      active
+                        ? 'text-ink-950'
+                        : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="nav-pill"
+                        className="absolute inset-0 rounded-full bg-mint-400 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)]"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      />
+                    )}
+                    <span className="relative z-10">{item.label}</span>
+                  </Link>
+                );
+              })}
+
+              {!user && (
+                <>
+                  <span aria-hidden="true" className="mx-2 h-5 w-px bg-white/10" />
+                  <Link
+                    to="/masuk"
+                    onClick={closeAllHeaderOverlays}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    Masuk
+                  </Link>
+                  <Link
+                    to="/daftar"
+                    onClick={closeAllHeaderOverlays}
+                    className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-4 py-2.5 text-[13px] font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Daftar
+                  </Link>
+                </>
+              )}
+            </nav>
+
+            {/* Logged-in controls */}
+            <div className="flex shrink-0 items-center gap-2">
+              {user && (
+                <DevicePermissionsCard
+                  variant="navbar"
+                  onOpenPopover={() => {
+                    setMobileOpen(false);
+                    setNotifOpen(false);
+                  }}
+                />
+              )}
+              {user && (
+                <div className="relative" ref={notifRef}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setNotifOpen((p) => !p);
+                    }}
+                    aria-label="Buka Notifikasi"
+                    aria-expanded={notifOpen}
+                    className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border transition-all ${
+                      notifOpen
+                        ? 'border-mint-400/40 bg-mint-400 text-ink-950'
+                        : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/20 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <Bell className="h-4 w-4" />
+                    {unreadNotifCount > 0 && (
+                      <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 font-mono text-[10px] font-bold text-white tabular-nums ring-2 ring-ink-950">
+                        {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <AnimatePresence>
+                    {notifOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                        transition={{ duration: 0.2, ease: EASE_OUT }}
+                        className="absolute top-full -right-12 z-[80] mt-2 flex max-h-[min(340px,calc(100dvh-132px))] w-[min(296px,calc(100vw-1.25rem))] origin-top-right flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_22px_50px_-20px_rgba(4,11,9,0.42)] sm:right-0 sm:max-h-[380px] sm:w-[316px] sm:rounded-2xl"
+                      >
+                        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-ink-950 px-3 py-2 text-white">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Bell className="h-3 w-3 shrink-0 text-mint-400" />
+                            <span className="font-display truncate text-[11px] font-bold">
+                              Notifikasi
+                            </span>
+                            {unreadNotifCount > 0 && (
+                              <span className="shrink-0 rounded-full border border-mint-500/30 bg-mint-500/15 px-1.5 py-px font-mono text-[10px] font-bold text-mint-300 tabular-nums">
+                                {unreadNotifCount} baru
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setNotifOpen(false)}
+                            className="shrink-0 cursor-pointer rounded-md p-0.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                            aria-label="Tutup notifikasi"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Switcher Notifikasi vs Info & Pengumuman (khusus Dashboard Anggota & Admin Kelurahan) */}
+                        {isInfoNotifDashboard && (
+                          <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50/90 p-1 text-[10px] font-bold">
+                            <button
+                              type="button"
+                              onClick={() => setBellTab('notifikasi')}
+                              className={`cursor-pointer truncate rounded-md px-1.5 py-1 transition-colors ${
+                                bellTab === 'notifikasi'
+                                  ? 'bg-white text-ink-950 shadow-xs'
+                                  : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Notifikasi ({notifications.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBellTab('pengumuman')}
+                              className={`cursor-pointer truncate rounded-md px-1.5 py-1 transition-colors ${
+                                bellTab === 'pengumuman'
+                                  ? 'bg-white text-emerald-900 shadow-xs'
+                                  : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Pengumuman ({infoFeeds.length})
+                            </button>
+                          </div>
+                        )}
+
+                        {!isInfoNotifDashboard || bellTab === 'notifikasi' ? (
+                          <>
+                            <div className="shrink-0 space-y-1 border-b border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                <div className="flex items-center gap-1.5">
+                                  {notifPermission === 'default' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setPushTestMsg('');
+                                        void enableDeviceNotifications();
+                                      }}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-amber-800 hover:bg-amber-200"
+                                    >
+                                      <Bell className="h-2.5 w-2.5" />
+                                      Aktifkan Push
+                                    </button>
+                                  ) : notifPermission === 'granted' ? (
+                                    <button
+                                      type="button"
+                                      disabled={pushTestBusy}
+                                      onClick={async () => {
+                                        setPushTestBusy(true);
+                                        setPushTestMsg('');
+                                        try {
+                                          const res = await sendTestWebPush();
+                                          if (res.ok && res.sent > 0) {
+                                            setPushTestMsg(
+                                              `Push & suara aktif (${res.sent} perangkat terkirim).`
+                                            );
+                                          } else if (res.fallbackShown) {
+                                            setPushTestMsg(
+                                              res.reason
+                                                ? `Suara & notif lokal aktif. ${res.reason}`
+                                                : 'Suara & notifikasi lokal aktif.'
+                                            );
+                                          } else {
+                                            setPushTestMsg(
+                                              res.reason ||
+                                                'Suara aktif; buka di tab HTTPS langsung untuk push latar belakang.'
+                                            );
+                                          }
+                                        } finally {
+                                          setPushTestBusy(false);
+                                        }
+                                      }}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-emerald-900 hover:bg-emerald-200 disabled:opacity-60"
+                                    >
+                                      <Bell className="h-2.5 w-2.5" />
+                                      {pushTestBusy
+                                        ? 'Menguji...'
+                                        : pushSubscribed
+                                          ? 'Uji Push & Suara'
+                                          : 'Aktifkan & Uji Push'}
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setPushTestMsg('Suara notifikasi aplikasi diuji.');
+                                        void enableInAppNotifications({
+                                          playSound: true,
+                                          showToast: true,
+                                        });
+                                      }}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-ink-950 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white hover:bg-emerald-800"
+                                    >
+                                      <Volume2 className="h-2.5 w-2.5 text-mint-300" />
+                                      {inAppNotifActive ? 'Uji Suara' : 'Mode Aplikasi'}
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={toggleNotificationSound}
+                                    title={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+                                    aria-label={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+                                    className={`inline-flex cursor-pointer items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                                      soundMuted
+                                        ? 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                                        : 'border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-50'
+                                    }`}
+                                  >
+                                    {soundMuted ? (
+                                      <VolumeX className="h-3 w-3" />
+                                    ) : (
+                                      <Volume2 className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                </div>
+
+                                {unreadNotifCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={markAllNotificationsRead}
+                                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[10px] font-semibold whitespace-nowrap text-emerald-800 hover:text-emerald-950"
+                                  >
+                                    <CheckCheck className="h-3 w-3" />
+                                    Tandai dibaca
+                                  </button>
+                                )}
+                              </div>
+
+                              {pushTestMsg && (
+                                <p className="text-[10px] leading-snug font-medium text-slate-600">
+                                  {pushTestMsg}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-x-hidden overflow-y-auto">
+                              {notifications.length === 0 ? (
+                                <div className="px-3 py-5 text-center text-[11px] text-slate-500">
+                                  Belum ada notifikasi baru.
+                                </div>
+                              ) : (
+                                notifications.map((notif) => (
+                                  <button
+                                    key={notif.id}
+                                    type="button"
+                                    onClick={() => handleOpenNotification(notif)}
+                                    className={`w-full min-w-0 cursor-pointer space-y-0.5 px-3 py-2 text-left transition-colors hover:bg-emerald-50/60 ${
+                                      !notif.read ? 'bg-emerald-50/45' : 'bg-white'
+                                    }`}
+                                  >
+                                    <div className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
+                                      <span className="inline-flex min-w-0 items-center gap-1 truncate font-mono font-bold text-emerald-800">
+                                        {!notif.read && (
+                                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                                        )}
+                                        <span className="truncate">
+                                          {getNotificationBadgeHeading(notif)}
+                                        </span>
+                                      </span>
+                                      <span className="shrink-0 whitespace-nowrap font-mono text-slate-400 tabular-nums">
+                                        {formatDateIndo(notif.createdAt, true)}
+                                      </span>
+                                    </div>
+                                    <p className="line-clamp-1 break-words text-[11px] font-semibold leading-snug text-slate-900">
+                                      {notif.judul}
+                                    </p>
+                                    <p className="line-clamp-2 break-words text-[10px] leading-snug text-slate-600">
+                                      {notif.message}
+                                    </p>
+                                  </button>
+                                ))
+                              )}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-x-hidden overflow-y-auto">
+                            {infoFeeds.length === 0 ? (
+                              <div className="px-3 py-5 text-center text-[11px] text-slate-500">
+                                Belum ada informasi atau pengumuman terbaru.
+                              </div>
+                            ) : (
+                              infoFeeds.map((feed) => (
+                                <button
+                                  key={`bell-feed-${feed.id}`}
+                                  type="button"
+                                  onClick={() => {
+                                    setNotifOpen(false);
+                                    setSelectedFeedId(feed.id);
+                                    openLoginPopup();
+                                  }}
+                                  className="w-full min-w-0 cursor-pointer space-y-0.5 px-3 py-2 text-left transition-colors hover:bg-emerald-50/70"
+                                >
+                                  <div className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
+                                    <span
+                                      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-px font-mono text-[10px] font-bold ${
+                                        feed.isImportant
+                                          ? 'bg-amber-100 text-amber-900'
+                                          : 'bg-emerald-100 text-emerald-900'
+                                      }`}
+                                    >
+                                      {feed.kind}
+                                    </span>
+                                    <span className="shrink-0 whitespace-nowrap font-mono text-slate-400">
+                                      {formatDateIndo(feed.createdAt)}
+                                    </span>
+                                  </div>
+                                  <p className="line-clamp-1 break-words text-[11px] font-bold leading-snug text-slate-900">
+                                    {feed.title}
+                                  </p>
+                                  <p className="line-clamp-2 break-words text-[10px] leading-snug text-slate-600">
+                                    {feed.content}
+                                  </p>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+
+              {user && (
+                <div className="hidden shrink-0 items-center gap-1.5 xl:flex 2xl:gap-2">
+                  {user.role === 'pelapor' && (
+                    <Link
+                      to="/pengaturan"
+                      onClick={closeAllHeaderOverlays}
+                      title="Pengaturan Profil"
+                      aria-label="Pengaturan Profil"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] p-2 text-xs font-semibold whitespace-nowrap text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white 2xl:px-3"
+                    >
+                      <Settings className="h-3.5 w-3.5" />
+                      <span className="hidden 2xl:inline">Pengaturan</span>
+                    </Link>
+                  )}
+                  {workspaceLink && (
+                    <Link
+                      to={workspaceLink.to}
+                      onClick={closeAllHeaderOverlays}
+                      className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-3.5 py-2 text-xs font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
+                    >
+                      {user.role === 'pelapor' ? (
+                        <UserIcon className="h-3.5 w-3.5" />
+                      ) : (
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                      )}
+                      {workspaceLink.label}
+                    </Link>
+                  )}
+                  <button
+                    onClick={handleLogout}
+                    type="button"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-red-400/20 bg-red-500/10 px-3 py-2 text-xs font-semibold whitespace-nowrap text-red-200 transition-colors hover:border-red-400/30 hover:bg-red-500/20"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Keluar
+                  </button>
+                </div>
+              )}
+
+              <button
+                ref={mobileToggleRef}
+                type="button"
+                onClick={() => {
+                  setNotifOpen(false);
+                  setMobileOpen((prev) => !prev);
+                }}
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 transition-colors hover:bg-white/[0.08] xl:hidden"
+                aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+                aria-expanded={mobileOpen}
+              >
+                {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Scroll progress */}
+          <motion.div
+            aria-hidden="true"
+            style={{ scaleX: progressX }}
+            className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-emerald-500 via-mint-400 to-lime-glow"
+          />
+
+          {/* Mobile drawer */}
+          <AnimatePresence initial={false}>
+            {mobileOpen && (
+              <motion.div
+                key="mobile-drawer"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.34, ease: EASE_OUT }}
+                className="overflow-hidden border-t border-white/10 bg-ink-950/95 backdrop-blur-xl xl:hidden"
+              >
+                <div className="container-shell space-y-4 py-5">
+                  <nav className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {navItems.map((item, index) => {
+                      const active = isPathActive(item.to);
+                      return (
+                        <motion.div
+                          key={item.to}
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.03 * index, duration: 0.3 }}
+                        >
+                          <NavLink
+                            to={item.to}
+                            onClick={closeAllHeaderOverlays}
+                            className={`flex items-center justify-between rounded-xl border px-3.5 py-3 text-sm font-semibold transition-colors ${
+                              active
+                                ? 'border-mint-400/40 bg-mint-400/15 text-white'
+                                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.06] hover:text-white'
+                            }`}
+                          >
+                            {item.label}
+                            {active && <span className="h-1.5 w-1.5 rounded-full bg-mint-400" />}
+                          </NavLink>
+                        </motion.div>
+                      );
+                    })}
+                    {!isStaffUser && (
+                      <NavLink
+                        to="/layanan-pengaduan-langsung"
+                        onClick={closeAllHeaderOverlays}
+                        className={({ isActive }) =>
+                          `flex items-center justify-between rounded-xl border px-3.5 py-3 text-sm font-semibold transition-colors ${
+                            isActive
+                              ? 'border-mint-400/40 bg-mint-400/15 text-white'
+                              : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.06] hover:text-white'
+                          }`
+                        }
+                      >
+                        Layanan Pengaduan Langsung
+                        <Radio className="h-4 w-4 text-mint-400" />
+                      </NavLink>
+                    )}
+                  </nav>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
+                    {user ? (
+                      <>
+                        {workspaceLink && (
+                          <Link
+                            to={workspaceLink.to}
+                            onClick={closeAllHeaderOverlays}
+                            className="rounded-full bg-mint-400 px-4 py-2.5 text-xs font-bold text-ink-950"
+                          >
+                            {workspaceLink.label} · {user.username}
+                          </Link>
+                        )}
+                        {user.role === 'pelapor' && (
+                          <Link
+                            to="/pengaturan"
+                            onClick={closeAllHeaderOverlays}
+                            className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-slate-200"
+                          >
+                            Pengaturan Profil
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="cursor-pointer rounded-full border border-red-400/20 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-200"
+                        >
+                          Keluar
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <Link
+                          to="/masuk"
+                          onClick={closeAllHeaderOverlays}
+                          className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200"
+                        >
+                          Masuk
+                        </Link>
+                        <Link
+                          to="/daftar"
+                          onClick={closeAllHeaderOverlays}
+                          className="rounded-full bg-mint-400 px-4 py-2.5 text-sm font-bold text-ink-950"
+                        >
+                          Daftar Akun
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </header>
+      )}
+
+      {/* Modern Top Live Marquee for Informasi Khusus & Pengumuman Resmi (Hanya Dashboard Anggota & Admin Kelurahan) */}
+      {isInfoNotifDashboard && infoFeeds.length > 0 && (
+        <div className="no-print relative z-30 w-full max-w-full overflow-hidden border-b border-mint-400/20 bg-gradient-to-r from-[#04100d] via-[#071f18] to-[#04100d] text-white shadow-sm">
+          <div className="container-shell flex h-9 min-w-0 items-center gap-2 overflow-hidden sm:gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedFeedId(infoFeeds[0]?.id || null);
+                openLoginPopup();
+              }}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-mint-300 transition-colors hover:bg-mint-400/25 sm:px-2.5"
+            >
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
+              </span>
+              <Megaphone className="h-3 w-3 shrink-0" />
+              <span className="sm:hidden">INFO</span>
+              <span className="hidden sm:inline">INFO &amp; PENGUMUMAN</span>
+            </button>
+
+            <div className="marquee min-w-0 flex-1 overflow-hidden">
+              <div className="marquee-track-info items-center gap-8">
+                {[...infoFeeds, ...infoFeeds].map((item, idx) => (
+                  <button
+                    key={`top-mq-${item.id}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFeedId(item.id);
+                      openLoginPopup();
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-medium whitespace-nowrap text-slate-200 transition-colors hover:text-mint-300 sm:text-xs"
+                  >
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-extrabold uppercase ${
+                        item.kind === 'INFO KHUSUS'
+                          ? 'border border-amber-300/40 bg-amber-400/20 text-amber-200'
+                          : 'border border-mint-400/30 bg-mint-400/15 text-mint-300'
+                      }`}
+                    >
+                      {item.kind}
+                    </span>
+                    <span className="font-bold text-white">{item.title}</span>
+                    {item.dateText && (
+                      <span className="font-mono text-[10px] text-mint-300/90">
+                        · {item.dateText}
+                        {item.timeText ? ` (${item.timeText})` : ''}
+                      </span>
+                    )}
+                    <span className="hidden text-slate-400 md:inline">
+                      — {item.content.slice(0, 75)}
+                      {item.content.length > 75 ? '…' : ''}
+                    </span>
+                    <span aria-hidden="true" className="ml-2 text-mint-500/40">
+                      ✦
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedFeedId(infoFeeds[0]?.id || null);
+                openLoginPopup();
+              }}
+              className="hidden shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-bold text-slate-200 transition-colors hover:border-mint-400/40 hover:text-mint-300 sm:inline-flex"
+            >
+              Pop-up Info
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Post-Login & Click-to-View Information Pop-up Modal (Hanya Dashboard Anggota & Admin Kelurahan) */}
+      <AnimatePresence>
+        {isInfoNotifDashboard && loginPopupOpen && infoFeeds.length > 0 && (
+          <ModalPortal>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="no-print fixed inset-0 z-[115] flex items-center justify-center bg-ink-950/70 p-3 backdrop-blur-sm sm:p-5"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="simandja-info-popup-title"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                transition={{ duration: 0.24, ease: EASE_OUT }}
+                className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-200/80 bg-white shadow-[0_28px_70px_-24px_rgba(4,11,9,0.75)] sm:max-h-[84dvh] sm:max-w-[450px] md:max-w-[490px]"
+              >
+              <div className="flex items-center justify-between gap-2.5 border-b border-white/10 bg-gradient-to-r from-ink-950 via-ink-900 to-emerald-950 px-4 py-3 text-white">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-mint-400/30 bg-mint-400/15 text-mint-300">
+                    <Megaphone className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      id="simandja-info-popup-title"
+                      className="font-display truncate text-xs font-extrabold tracking-tight text-white sm:text-sm"
+                    >
+                      Informasi Khusus &amp; Pengumuman Resmi
+                    </p>
+                    <p className="truncate text-[10px] text-mint-300/90 sm:text-[11px]">
+                      Satgas Linmas Kecamatan Mandalajati
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFeedId(null);
+                    dismissLoginPopup();
+                  }}
+                  aria-label="Tutup informasi"
+                  className="shrink-0 cursor-pointer rounded-lg p-1 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-3 overflow-y-auto p-3.5 sm:p-4">
+                {activePopupFeed && (
+                  <div
+                    className={`space-y-2 rounded-xl border p-3.5 ${
+                      activePopupFeed.isImportant
+                        ? 'border-amber-300 bg-amber-50/70'
+                        : 'border-emerald-200 bg-emerald-50/60'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-extrabold ${
+                          activePopupFeed.kind === 'INFO KHUSUS'
+                            ? 'bg-amber-200/80 text-amber-950'
+                            : 'bg-emerald-800 text-white'
+                        }`}
+                      >
+                        {activePopupFeed.kind} · {activePopupFeed.category}
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-500">
+                        {formatDateIndo(activePopupFeed.createdAt)}
+                      </span>
+                    </div>
+
+                    <h3 className="font-display text-sm font-extrabold leading-snug text-slate-950 sm:text-base">
+                      {activePopupFeed.title}
+                    </h3>
+
+                    <p className="whitespace-pre-line text-xs leading-relaxed text-slate-700 sm:text-[13px]">
+                      {activePopupFeed.content}
+                    </p>
+
+                    {(activePopupFeed.dateText || activePopupFeed.location) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/10 pt-2 text-[11px] font-semibold text-slate-700">
+                        {activePopupFeed.dateText && (
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarClock className="h-3.5 w-3.5 text-emerald-700" />
+                            {activePopupFeed.dateText}
+                            {activePopupFeed.timeText ? ` · ${activePopupFeed.timeText}` : ''}
+                          </span>
+                        )}
+                        {activePopupFeed.location && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-emerald-700" />
+                            {activePopupFeed.location}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="text-[10px] font-medium text-slate-500">
+                      Disampaikan oleh: {activePopupFeed.author}
+                    </p>
+                  </div>
+                )}
+
+                {infoFeeds.length > 1 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Informasi Lainnya ({infoFeeds.length - 1})
+                    </p>
+                    <div className="space-y-1.5">
+                      {infoFeeds
+                        .filter((f) => f.id !== activePopupFeed?.id)
+                        .slice(0, 4)
+                        .map((item) => (
+                          <button
+                            key={`popup-other-${item.id}`}
+                            type="button"
+                            onClick={() => setSelectedFeedId(item.id)}
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
+                          >
+                            <div className="min-w-0">
+                              <span className="block font-mono text-[10px] font-bold text-emerald-800">
+                                {item.kind} · {item.category}
+                              </span>
+                              <span className="block truncate text-xs font-bold text-slate-900">
+                                {item.title}
+                              </span>
+                            </div>
+                            <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                              Lihat
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5">
+                {activePopupFeed?.slug ? (
+                  <Link
+                    to={`/informasi-publik/${activePopupFeed.slug}`}
+                    onClick={() => {
+                      setSelectedFeedId(null);
+                      dismissLoginPopup();
+                    }}
+                    className="text-xs font-bold text-emerald-800 hover:underline"
+                  >
+                    Baca Detail Pengumuman
+                  </Link>
+                ) : user?.role === 'anggota' ? (
+                  <Link
+                    to="/anggota?tab=info_khusus"
+                    onClick={() => {
+                      setSelectedFeedId(null);
+                      dismissLoginPopup();
+                    }}
+                    className="text-xs font-bold text-emerald-800 hover:underline"
+                  >
+                    Buka Menu Info Khusus
+                  </Link>
+                ) : user?.role === 'super_admin' || user?.role === 'admin_kelurahan' ? (
+                  <Link
+                    to="/admin"
+                    onClick={() => {
+                      setSelectedFeedId(null);
+                      dismissLoginPopup();
+                    }}
+                    className="text-xs font-bold text-emerald-800 hover:underline"
+                  >
+                    Buka Dashboard Admin
+                  </Link>
+                ) : (
+                  <Link
+                    to="/informasi-publik"
+                    onClick={() => {
+                      setSelectedFeedId(null);
+                      dismissLoginPopup();
+                    }}
+                    className="text-xs font-bold text-emerald-800 hover:underline"
+                  >
+                    Semua Pengumuman
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFeedId(null);
+                    dismissLoginPopup();
+                  }}
+                  className="cursor-pointer rounded-full bg-ink-950 px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-900"
+                >
+                  Mengerti &amp; Tutup
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+          </ModalPortal>
+        )}
+      </AnimatePresence>
+
+      {/* Maintenance indicator */}
+      {maintenance.enabled && user?.role === 'super_admin' && !isDedicatedMaintenanceScreen && (
+        <div className="no-print border-b border-amber-500/40 bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-300 px-4 py-2.5 text-ink-950">
+          <div className="container-shell flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+            <span className="flex items-center gap-2">
+              <Wrench className="h-4 w-4 shrink-0" />
+              Mode Maintenance AKTIF — pengunjung umum melihat halaman pemeliharaan.
+            </span>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/maintenance"
+                className="rounded-lg bg-ink-950/10 px-3 py-1 font-bold hover:bg-ink-950/20"
+              >
+                Lihat Halaman
+              </Link>
+              <Link
+                to="/admin"
+                className="rounded-lg bg-ink-950 px-3 py-1 font-bold text-white hover:bg-ink-800"
+              >
+                Kelola
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {authToast && (
+          <motion.div
+            key={authToast.id}
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            role="status"
+            aria-live="polite"
+            className="no-print pointer-events-none fixed bottom-3.5 left-3 z-[150] w-[min(280px,calc(100vw-5.25rem))] sm:bottom-4 sm:left-4 sm:w-[308px]"
+          >
+            <div
+              className={`pointer-events-auto relative overflow-hidden rounded-xl border px-3 py-2 text-white shadow-[0_16px_40px_-14px_rgba(4,11,9,0.65)] backdrop-blur-md sm:px-3.5 sm:py-2.5 ${
+                authToast.type === 'success'
+                  ? 'border-mint-400/35 bg-[#061913]/95'
+                  : authToast.type === 'warning'
+                    ? 'border-amber-400/45 bg-[#231906]/95'
+                    : authToast.type === 'info'
+                      ? 'border-sky-400/45 bg-[#071828]/95'
+                      : 'border-red-400/40 bg-[#240a0e]/95'
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                <span
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${
+                    authToast.type === 'success'
+                      ? 'bg-mint-400 text-ink-950'
+                      : authToast.type === 'warning'
+                        ? 'bg-amber-400 text-ink-950'
+                        : authToast.type === 'info'
+                          ? 'bg-sky-400 text-ink-950'
+                          : 'bg-red-500 text-white'
+                  }`}
+                >
+                  {authToast.type === 'success' ? (
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  ) : authToast.type === 'warning' ? (
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  ) : authToast.type === 'info' ? (
+                    <Info className="h-3.5 w-3.5" />
+                  ) : (
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display break-words text-[11px] leading-tight font-extrabold tracking-tight text-white sm:text-xs">
+                    {authToast.title}
+                  </p>
+                  <p
+                    className={`mt-0.5 break-words text-[10.5px] leading-snug font-medium sm:text-[11px] ${
+                      authToast.type === 'success'
+                        ? 'text-mint-200/90'
+                        : authToast.type === 'warning'
+                          ? 'text-amber-100/90'
+                          : authToast.type === 'info'
+                            ? 'text-sky-100/90'
+                            : 'text-red-100/90'
+                    }`}
+                  >
+                    {authToast.message}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissAuthToast}
+                  aria-label="Tutup notifikasi"
+                  className="shrink-0 cursor-pointer rounded-md p-0.5 text-white/65 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+              <motion.div
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: 4.5, ease: 'linear' }}
+                className={`absolute right-0 bottom-0 left-0 h-[2px] origin-left ${
+                  authToast.type === 'success'
+                    ? 'bg-gradient-to-r from-mint-400 to-lime-glow'
+                    : authToast.type === 'warning'
+                      ? 'bg-amber-400'
+                      : authToast.type === 'info'
+                        ? 'bg-sky-400'
+                        : 'bg-red-400'
+                }`}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {sessionNotice && (
+        <div className="no-print border-b border-red-200 bg-red-50 px-4 py-3">
+          <div className="container-shell flex items-center justify-between gap-3 text-xs font-semibold text-red-900">
+            <span className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              {sessionNotice}
+            </span>
+            <button
+              type="button"
+              onClick={clearSessionNotice}
+              className="cursor-pointer rounded-md px-2.5 py-1 text-red-700 hover:bg-red-100"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeEmergencyBanner && (
+        <div className="no-print border-b border-red-400/50 bg-gradient-to-r from-red-700 via-red-600 to-rose-700 px-3 py-2 text-white shadow-md sm:px-4 sm:py-3">
+          <div className="container-shell flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-start gap-2 sm:items-center sm:gap-3">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/15 text-amber-200 ring-1 ring-white/25 sm:h-10 sm:w-10 sm:rounded-xl">
+                <ShieldAlert className="h-4 w-4 animate-pulse sm:h-5 sm:w-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span className="rounded-full bg-amber-300 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-wider text-red-950 uppercase sm:px-2 sm:text-[10px]">
+                    {activeEmergencyBanner.severity}
+                  </span>
+                  <span className="text-[10px] font-semibold text-red-100 sm:text-[11px]">
+                    Seluruh Kec. Mandalajati
+                  </span>
+                  <span className="hidden font-mono text-[10px] text-red-200 sm:inline">
+                    · {activeEmergencyBanner.createdBy}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs font-extrabold leading-snug sm:text-sm">
+                  {activeEmergencyBanner.title}
+                </p>
+                <p className="line-clamp-2 text-[11px] leading-snug text-red-50 sm:line-clamp-none sm:text-xs sm:leading-relaxed">
+                  {activeEmergencyBanner.message}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  dismissEmergencyBanner();
+                  const base = getDashboardRouteForRole(user?.role);
+                  const navNonce = Date.now();
+                  if (user?.role === 'super_admin') {
+                    navigate('/admin?tab=darurat', { state: { focusTab: 'darurat', navNonce } });
+                  } else if (user?.role === 'anggota') {
+                    navigate('/anggota?tab=pengaduan', { state: { focusTab: 'pengaduan', navNonce } });
+                  } else {
+                    navigate(base, { state: { focusTab: 'laporan', navNonce } });
+                  }
+                }}
+                className="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-red-800 transition-colors hover:bg-red-50 sm:px-3.5 sm:py-1.5 sm:text-xs"
+              >
+                Buka Dashboard
+              </button>
+              <button
+                type="button"
+                onClick={dismissEmergencyBanner}
+                className="cursor-pointer rounded-full border border-white/30 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/10 sm:px-3 sm:py-1.5 sm:text-xs"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {incomingAlert && (
+        <div className="no-print border-b border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50 px-3 py-2 sm:px-4 sm:py-3">
+          <div className="container-shell flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-md shadow-amber-500/20 sm:h-10 sm:w-10 sm:rounded-xl sm:shadow-lg">
+                <Bell className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold leading-snug text-slate-900 sm:text-sm">
+                  Laporan Baru ·{' '}
+                  <span className="font-mono text-emerald-800">{incomingAlert.ticketNumber}</span> ·{' '}
+                  {incomingAlert.urgensi}
+                </p>
+                <p className="line-clamp-1 text-[11px] text-slate-700 sm:text-xs">
+                  Kel. {incomingAlert.kelurahan} — {incomingAlert.judul}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const reportId = incomingAlert.id;
+                  dismissIncomingAlert();
+                  const base = getDashboardRouteForRole(user?.role);
+                  navigate(`${base}?reportId=${encodeURIComponent(reportId)}`, {
+                    state: { focusReportId: reportId, navNonce: Date.now() },
+                  });
+                }}
+                className="cursor-pointer rounded-full bg-ink-950 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-ink-800 sm:px-3.5 sm:py-1.5 sm:text-xs"
+              >
+                Tindak Lanjuti
+              </button>
+              <button
+                type="button"
+                onClick={dismissIncomingAlert}
+                className="cursor-pointer px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 sm:px-2.5 sm:py-1.5 sm:text-xs"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pelaporAlert && (
+        <div className="no-print border-b border-emerald-300 bg-gradient-to-r from-emerald-50 to-mint-200/40 px-3 py-2 sm:px-4 sm:py-3">
+          <div className="container-shell flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-ink-950 text-white shadow-md shadow-emerald-950/15 sm:h-10 sm:w-10 sm:rounded-xl sm:shadow-lg">
+                <Bell className="h-3.5 w-3.5 text-mint-300 sm:h-5 sm:w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold leading-snug text-slate-900 sm:text-sm">
+                  <span className="font-mono text-emerald-800">
+                    {getNotificationBadgeHeading(pelaporAlert)}
+                  </span>
+                </p>
+                <p className="line-clamp-1 text-[11px] text-slate-700 sm:text-xs">
+                  {pelaporAlert.message}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const current = pelaporAlert;
+                  dismissPelaporAlert();
+                  void handleOpenNotification(current);
+                }}
+                className="cursor-pointer rounded-full bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-900 sm:px-3.5 sm:py-1.5 sm:text-xs"
+              >
+                {getNotificationActionLabel(pelaporAlert, user?.role)}
+              </button>
+              <button
+                type="button"
+                onClick={dismissPelaporAlert}
+                className="cursor-pointer px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 sm:px-2.5 sm:py-1.5 sm:text-xs"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <main id="konten-utama" className="flex-1">
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {children}
+        </motion.div>
+      </main>
+
+      {/* Footer */}
+      {!isDedicatedMaintenanceScreen && (
+        <footer className="no-print relative mt-20 overflow-hidden bg-ink-950 text-slate-400">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-emerald-500/15 blur-[120px]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 bottom-0 h-[300px] w-[300px] rounded-full bg-lime-glow/10 blur-[100px]"
+          />
+          <div
+            aria-hidden="true"
+            className="bg-grid-mint mask-fade-b pointer-events-none absolute inset-0 opacity-30"
+          />
+
+          {/* Footer CTA */}
+          <div className="relative border-b border-white/[0.07]">
+            <div className="container-shell flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-2xl space-y-3">
+                <p className="eyebrow text-mint-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Kanal pengaduan resmi
+                </p>
+                <h2 className="font-display text-2xl leading-tight font-extrabold text-white text-balance sm:text-3xl">
+                  Ada kejadian di lingkungan Anda?{' '}
+                  <span className="text-gradient-mint">Jangan diamkan.</span>
+                </h2>
+                <p className="max-w-xl text-sm leading-relaxed text-slate-400">
+                  Satu laporan warga bisa mencegah gangguan yang lebih besar. Tim piket Satgas
+                  Linmas siap menerima dan menindaklanjuti aduan Anda.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {user && user.role !== 'pelapor' ? (
+                  <Link
+                    to={getDashboardRouteForRole(user.role)}
+                    className="btn-shine inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-mint-500/20 transition-transform hover:-translate-y-0.5"
+                  >
+                    Buka Dashboard
+                    <ArrowUp className="h-4 w-4 rotate-45" />
+                  </Link>
+                ) : (
+                  <Link
+                    to="/buat-laporan"
+                    className="btn-shine inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-mint-500/20 transition-transform hover:-translate-y-0.5"
+                  >
+                    Buat Laporan Sekarang
+                    <ArrowUp className="h-4 w-4 rotate-45" />
+                  </Link>
+                )}
+                <a
+                  href={buildWaUrl(siteConfig.whatsappNumber)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.08]"
+                >
+                  <Phone className="h-4 w-4 text-mint-400" />
+                  {siteConfig.whatsappLabel || 'WhatsApp Piket'}
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative container-shell py-14">
+            <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
+              <div className="space-y-5 sm:col-span-2 lg:col-span-5">
+                <div className="flex items-center gap-4">
+                  <div className="relative">
+                    <div className="absolute inset-0 rounded-full bg-mint-400/20 blur-xl" />
+                    <LinmasEmblem className="relative h-16 w-16 shrink-0" />
+                  </div>
+                  <div>
+                    <p className="font-display text-sm leading-snug font-bold tracking-wide text-white">
+                      SATGAS LINMAS
+                      <br />
+                      KECAMATAN MANDALAJATI
+                    </p>
+                    <p className="mt-1 font-mono text-[10px] tracking-[0.16em] text-mint-300 uppercase">
+                      Kota Bandung · Jawa Barat
+                    </p>
+                  </div>
+                </div>
+                <p className="max-w-sm text-sm leading-relaxed text-slate-400">
+                  Sistem Informasi Pengaduan Masyarakat untuk ketenteraman, ketertiban umum, deteksi
+                  dini bencana, dan keamanan lingkungan.
+                </p>
+                <div className="flex items-start gap-2.5 text-sm text-slate-400">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-mint-400" />
+                  <span>{siteConfig.officialAddress}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {['Jatihandap', 'Pasir Impun', 'Sindangjaya', 'Karangpamulang'].map((kel) => (
+                    <span
+                      key={kel}
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300"
+                    >
+                      {kel}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="sm:col-span-1 lg:col-span-4">
+                <h3 className="mb-4 font-mono text-[11px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
+                  {isStaffUser ? 'Navigasi Petugas' : 'Layanan & Informasi'}
+                </h3>
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+                  {isStaffUser && workspaceLink ? (
+                    <>
+                      <li>
+                        <Link
+                          to={workspaceLink.to}
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          {workspaceLink.label}
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/absensi"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Absensi Piket
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/informasi-publik"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Informasi Publik
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/statistik"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Statistik
+                        </Link>
+                      </li>
+                      {user?.role === 'super_admin' && (
+                        <li>
+                          <Link
+                            to="/admin/postingan"
+                            className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                          >
+                            <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                            Kelola Postingan
+                          </Link>
+                        </li>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <li>
+                        <Link
+                          to="/buat-laporan"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Buat Laporan Kejadian
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/cek-status"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Cek Status
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/informasi-publik"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Informasi Publik
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/statistik"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Statistik
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/tentang"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Tentang
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/pusat-bantuan"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Pusat Bantuan
+                        </Link>
+                      </li>
+                    </>
+                  )}
+                  {customFooterPages.map((pg) => (
+                    <li key={pg.id}>
+                      <Link
+                        to={`/halaman/${pg.slug}`}
+                        className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                      >
+                        <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                        <span className="truncate">{pg.title}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-7 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Radio className="h-3.5 w-3.5 text-mint-400" />
+                    Status Operasional
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                      <span className="relative flex h-1.5 w-1.5">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
+                      </span>
+                      {siteConfig.operationalHours?.[0]?.label || 'Siaga Piket 24 Jam'}
+                    </span>
+                    <span className="font-mono text-[10px] text-mint-300">AKTIF</span>
+                  </div>
+                  {siteConfig.operationalHours?.[0]?.hours && (
+                    <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">
+                      {siteConfig.operationalHours[0].hours}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4 sm:col-span-1 lg:col-span-3">
+                <h3 className="font-mono text-[11px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
+                  Kanal Resmi
+                </h3>
+                <a
+                  href={buildWaUrl(siteConfig.whatsappNumber)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition-colors hover:border-mint-400/30 hover:bg-white/[0.06]"
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-mint-300">
+                    <Phone className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block text-[10px] text-slate-500">
+                      {siteConfig.whatsappLabel || 'WhatsApp Piket'}
+                    </span>
+                    <span className="block font-mono text-xs font-semibold text-white">
+                      {siteConfig.whatsappDisplay}
+                    </span>
+                  </span>
+                </a>
+                <a
+                  href={`mailto:${siteConfig.officialEmail.replace(/^mailto:/i, '').trim()}`}
+                  className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition-colors hover:border-mint-400/30 hover:bg-white/[0.06]"
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-mint-300">
+                    <Mail className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[10px] text-slate-500">Email Resmi</span>
+                    <span className="block truncate text-xs font-semibold text-white">
+                      {siteConfig.officialEmail}
+                    </span>
+                  </span>
+                </a>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {siteConfig.socialLinks
+                    .filter((s) => s.active && s.url)
+                    .map((soc) => {
+                      const plat = soc.platform.toLowerCase();
+                      const Icon =
+                        plat === 'instagram'
+                          ? Instagram
+                          : plat === 'facebook'
+                            ? Facebook
+                            : plat === 'twitter' || plat === 'x'
+                              ? Twitter
+                              : Globe;
+                      const isKnownIcon =
+                        plat === 'instagram' ||
+                        plat === 'facebook' ||
+                        plat === 'twitter' ||
+                        plat === 'x';
+                      return (
+                        <a
+                          key={soc.id}
+                          href={sanitizePublicHref(soc.url)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={soc.label}
+                          aria-label={`${soc.label} Satgas Linmas Kecamatan Mandalajati`}
+                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-300 transition-all hover:-translate-y-0.5 hover:border-mint-400/40 hover:bg-mint-400/10 hover:text-mint-300 ${
+                            isKnownIcon ? 'w-9' : 'px-3 text-[11px] font-semibold'
+                          }`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          {!isKnownIcon && <span>{soc.label}</span>}
+                        </a>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/[0.07] pt-6 text-center text-[11px] text-slate-500 sm:flex-row sm:text-left">
+              <div className="space-y-1">
+                <p>
+                  &copy; {new Date().getFullYear()} Satgas Linmas Kecamatan Mandalajati. Seluruh hak
+                  dilindungi.
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Dikelola oleh{' '}
+                  <span className="font-semibold text-mint-300">Bahagia Digital Group</span>
+                </p>
+              </div>
+              <div className="flex items-center gap-4">
+                <span>Kota Bandung · Jawa Barat</span>
+                <span className="hidden h-3 w-px bg-white/10 sm:block" />
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-mint-400" />
+                  Sistem aktif
+                </span>
+              </div>
+            </div>
+          </div>
+        </footer>
+      )}
+
+      {!isDedicatedMaintenanceScreen &&
+        !isStaffUser &&
+        location.pathname !== '/layanan-pengaduan-langsung' &&
+        location.pathname !== '/live-agent' && <FloatingLiveChat />}
+
+      <AnimatePresence>
+        {showBackToTop && !isDedicatedMaintenanceScreen && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.8, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.8, y: 10 }}
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="Kembali ke atas"
+            className={`no-print fixed right-4 sm:right-5 z-40 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-ink-950 text-white shadow-[0_16px_40px_-16px_rgba(4,11,9,0.9)] ring-1 ring-white/10 transition-colors hover:bg-ink-800 ${
+              !isStaffUser &&
+              location.pathname !== '/layanan-pengaduan-langsung' &&
+              location.pathname !== '/live-agent'
+                ? 'bottom-18 sm:bottom-20'
+                : 'bottom-4 sm:bottom-5'
+            }`}
+          >
+            <ArrowUp className="h-4 w-4" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

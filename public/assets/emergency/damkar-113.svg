@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="dmRed" x1="15" y1="10" x2="105" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ef4444" />
+      <stop offset="55%" stop-color="#b91c1c" />
+      <stop offset="100%" stop-color="#7f1d1d" />
+    </linearGradient>
+    <linearGradient id="dmGold" x1="20" y1="12" x2="100" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="100%" stop-color="#eab308" />
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="51" fill="url(#dmRed)" stroke="url(#dmGold)" stroke-width="5" />
+  <circle cx="60" cy="60" r="44" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.6" />
+  <path d="M60 22C66 32 76 37 74 51C73 59 67 65 60 66C53 65 47 59 46 51C44 37 54 32 60 22Z" fill="#fde047" />
+  <path d="M60 35C63 41 68 45 67 52C66 57 63 60 60 61C57 60 54 57 53 52C52 45 57 41 60 35Z" fill="#ea580c" />
+  <path d="M35 39L85 68M85 39L35 68" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.88" />
+  <rect x="33" y="69" width="54" height="20" rx="10" fill="#450a0a" stroke="#fde047" stroke-width="1.8" />
+  <text x="60" y="83" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="15.5" fill="#ffffff" letter-spacing="1">113</text>
+  <text x="60" y="99" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="7.2" fill="#fef08a" letter-spacing="0.9">DAMKAR BANDUNG</text>
+</svg>

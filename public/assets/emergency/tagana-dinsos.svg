@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="tgMaroon" x1="15" y1="12" x2="105" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9f1239" />
+      <stop offset="100%" stop-color="#4c0519" />
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="51" fill="url(#tgMaroon)" stroke="#f59e0b" stroke-width="5" />
+  <circle cx="60" cy="60" r="43" stroke="#fde68a" stroke-opacity="0.45" stroke-width="1.6" />
+  <polygon points="60,22 92,76 28,76" fill="#ea580c" stroke="#fde047" stroke-width="3.5" stroke-linejoin="round" />
+  <path d="M60 39L70 59H50L60 39Z" fill="#ffffff" />
+  <circle cx="60" cy="66" r="4" fill="#fde047" />
+  <rect x="26" y="79" width="68" height="18" rx="9" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.8" />
+  <text x="60" y="91.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="9.5" fill="#fde047" letter-spacing="0.9">TAGANA DINSOS</text>
+</svg>

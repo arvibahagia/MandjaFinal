@@ -1,0 +1,2224 @@
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import QRCode from 'qrcode';
+import { OFFICIAL_LOGO_CREST } from '../components/LinmasLogo';
+import { formatDateIndo } from './api';
+import {
+  daysInMonth,
+  formatMonthYearIndo,
+  getTanggalMerahDesember2026,
+  isWeekendDay,
+  resolveShiftLegend,
+} from './kecamatanSchedule';
+import {
+  ActivityReport,
+  AttendanceRecord,
+  getKodeWilayah,
+  KtaCard,
+  PublicUser,
+  Report,
+  ShiftCode,
+  UnitShiftSchedule,
+  UserRole,
+} from '../types';
+
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(',');
+  const header = parts[0] || 'data:image/png;base64';
+  const base64 = parts[1] || '';
+  const mimeMatch = /data:([^;]+);base64/i.exec(header);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+  const binary = window.atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  window.setTimeout(() => {
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+    URL.revokeObjectURL(url);
+  }, 30000);
+}
+
+async function toRasterDataUrl(
+  src?: string,
+  maxDim = 480,
+  timeoutMs = 3000
+): Promise<{ dataUrl: string; width: number; height: number } | null> {
+  if (!src) return null;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = window.setTimeout(() => resolve(null), timeoutMs);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      try {
+        const w = Math.max(1, img.naturalWidth || img.width || 120);
+        const h = Math.max(1, img.naturalHeight || img.height || 120);
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const cw = Math.max(1, Math.round(w * scale));
+        const ch = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, cw, ch);
+        resolve({ dataUrl: canvas.toDataURL('image/png'), width: cw, height: ch });
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+function drawVectorShield(doc: jsPDF, x: number, y: number, size: number) {
+  doc.setFillColor(7, 19, 16);
+  doc.setDrawColor(94, 234, 180);
+  doc.setLineWidth(0.7);
+  doc.roundedRect(x, y, size, size, 2.5, 2.5, 'FD');
+  doc.setFillColor(211, 245, 107);
+  doc.circle(x + size / 2, y + size / 2, size * 0.22, 'F');
+}
+
+function addPageFooters(doc: jsPDF, leftLabel: string) {
+  const totalPages = doc.getNumberOfPages();
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(leftLabel, 14, pageH - 8);
+    doc.text(`Halaman ${i} / ${totalPages}`, pageW - 14, pageH - 8, { align: 'right' });
+  }
+}
+
+export async function downloadReceiptPdf(
+  report: Report,
+  mode: 'receipt' | 'full',
+  statusUrl: string
+): Promise<string> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth(); // 210
+  const pageH = doc.internal.pageSize.getHeight(); // 297
+  const margin = 14;
+  const contentW = pageW - margin * 2;
+
+  const [logo, qrDataUrl, evidencePhoto] = await Promise.all([
+    toRasterDataUrl(OFFICIAL_LOGO_CREST, 240, 2500),
+    QRCode.toDataURL(statusUrl, {
+      width: 280,
+      margin: 1,
+      color: { dark: '#040b09', light: '#FFFFFF' },
+    }).catch(() => ''),
+    mode === 'full' && report.fotoUrl
+      ? toRasterDataUrl(report.fotoUrl, 720, 3500)
+      : Promise.resolve(null),
+  ]);
+
+  // Soft sage frame backdrop around card
+  doc.setFillColor(243, 246, 243);
+  doc.rect(0, 0, pageW, pageH, 'F');
+
+  const cardX = margin;
+  const cardY = 12;
+  const cardW = contentW;
+
+  // White card base
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(213, 223, 217);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(cardX, cardY, cardW, pageH - 24, 5, 5, 'FD');
+
+  // Obsidian-mint header banner
+  const bannerH = 58;
+  doc.setFillColor(4, 11, 9);
+  doc.roundedRect(cardX, cardY, cardW, bannerH, 5, 5, 'F');
+  doc.rect(cardX, cardY + bannerH - 8, cardW, 8, 'F');
+  // Subtle right emerald accent band
+  doc.setFillColor(12, 42, 34);
+  doc.rect(cardX + cardW - 62, cardY + 2, 62, bannerH - 4, 'F');
+  // Mint-lime bottom accent strip
+  doc.setFillColor(46, 217, 154);
+  doc.rect(cardX, cardY + bannerH - 1.6, cardW * 0.65, 1.6, 'F');
+  doc.setFillColor(211, 245, 107);
+  doc.rect(cardX + cardW * 0.65, cardY + bannerH - 1.6, cardW * 0.35, 1.6, 'F');
+
+  const innerX = cardX + 8;
+  const innerRight = cardX + cardW - 8;
+
+  // Kop Emblem + Title
+  if (logo) {
+    const lh = 12;
+    const lw = (logo.width / Math.max(1, logo.height)) * lh;
+    doc.addImage(logo.dataUrl, 'PNG', innerX, cardY + 6, lw, lh);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('SATGAS LINMAS KECAMATAN MANDALAJATI', innerX + lw + 3.5, cardY + 10.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(157, 243, 205);
+    doc.text('Kota Bandung · Portal Resmi LAPOR SiMandja', innerX + lw + 3.5, cardY + 15);
+  } else {
+    drawVectorShield(doc, innerX, cardY + 6, 11);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('SATGAS LINMAS KECAMATAN MANDALAJATI', innerX + 14.5, cardY + 10.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(157, 243, 205);
+    doc.text('Kota Bandung · Portal Resmi LAPOR SiMandja', innerX + 14.5, cardY + 15);
+  }
+
+  // QR Box on top-right of dark banner
+  const qrBoxW = 36;
+  const qrBoxH = 44;
+  const qrBoxX = innerRight - qrBoxW;
+  const qrBoxY = cardY + 6.5;
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(qrBoxX, qrBoxY, qrBoxW, qrBoxH, 3.5, 3.5, 'F');
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, 'PNG', qrBoxX + 3, qrBoxY + 2.5, 30, 30);
+  }
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(7, 19, 16);
+  doc.text('PINDAI CEK STATUS', qrBoxX + qrBoxW / 2, qrBoxY + 38.5, { align: 'center' });
+
+  // Ticket Number & Status inside dark banner
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(94, 234, 180);
+  doc.text(
+    mode === 'full' ? 'ARSIP RESMI LAPORAN LENGKAP' : 'BUKTI TANDA TERIMA DIGITAL',
+    innerX,
+    cardY + 26.5
+  );
+
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(19);
+  doc.setTextColor(255, 255, 255);
+  doc.text(report.ticketNumber, innerX, cardY + 35.5);
+
+  // Status + Urgensi pills
+  const statusStr = `Status: ${report.tahap}`;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  const statusPillW = Math.min(82, doc.getTextWidth(statusStr) + 8);
+  doc.setFillColor(16, 61, 47);
+  doc.setDrawColor(94, 234, 180);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(innerX, cardY + 40.5, statusPillW, 7.5, 3.5, 3.5, 'FD');
+  doc.setTextColor(211, 245, 107);
+  doc.text(statusStr, innerX + 4, cardY + 45.5);
+
+  const urgStr = `Urgensi: ${report.urgensi}`;
+  const urgPillX = innerX + statusPillW + 3;
+  const urgPillW = Math.min(44, doc.getTextWidth(urgStr) + 7);
+  if (report.urgensi === 'Darurat') {
+    doc.setFillColor(153, 27, 27);
+    doc.setDrawColor(248, 113, 113);
+  } else {
+    doc.setFillColor(24, 41, 36);
+    doc.setDrawColor(148, 163, 184);
+  }
+  doc.roundedRect(urgPillX, cardY + 40.5, urgPillW, 7.5, 3.5, 3.5, 'FD');
+  doc.setTextColor(255, 255, 255);
+  doc.text(urgStr, urgPillX + 3.5, cardY + 45.5);
+
+  // Body Metadata Tiles
+  const displayName =
+    mode === 'full'
+      ? report.isAnonim
+        ? `${report.namaPelapor} (Anonim di Publik)`
+        : report.namaPelapor
+      : report.isAnonim
+        ? 'Anonim (Identitas Dilindungi)'
+        : report.namaPelapor;
+
+  const tiles: [string, string][] = [
+    ['PELAPOR', displayName],
+    ['TANGGAL MASUK', formatDateIndo(report.createdAt, true)],
+    ['WILAYAH KELURAHAN', report.kelurahan],
+    ['UNIT PENANGANAN', 'Satgas Linmas Kec. Mandalajati'],
+  ];
+
+  if (mode === 'full') {
+    tiles.push(
+      ['JUDUL LAPORAN', report.judul],
+      [
+        'KATEGORI & URGENSI',
+        `${report.jenisLaporan}${report.jenisLainnya ? ` (${report.jenisLainnya})` : ''} · ${report.urgensi}`,
+      ],
+      ['LOKASI KEJADIAN', report.lokasi],
+      [
+        'WAKTU KEJADIAN',
+        `${report.tanggalKejadian}${report.jamKejadian ? ` · ${report.jamKejadian} WIB` : ''}`,
+      ]
+    );
+  }
+
+  let y = cardY + bannerH + 8;
+  const tileGap = 4;
+  const tileW = (innerRight - innerX - tileGap) / 2;
+
+  const ensureSpace = (neededMm: number) => {
+    if (y + neededMm <= pageH - 22) return;
+    doc.addPage();
+    doc.setFillColor(243, 246, 243);
+    doc.rect(0, 0, pageW, pageH, 'F');
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(213, 223, 217);
+    doc.roundedRect(cardX, cardY, cardW, pageH - 24, 5, 5, 'FD');
+    y = cardY + 10;
+  };
+
+  for (let i = 0; i < tiles.length; i += 2) {
+    ensureSpace(18);
+    const left = tiles[i];
+    const right = tiles[i + 1];
+    const leftValLines = doc.splitTextToSize(left[1] || '-', tileW - 8) as string[];
+    const rightValLines = right ? (doc.splitTextToSize(right[1] || '-', tileW - 8) as string[]) : [];
+    const maxLines = Math.max(1, leftValLines.length, rightValLines.length);
+    const tileH = 9 + maxLines * 4.4;
+
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(innerX, y, tileW, tileH, 2.5, 2.5, 'FD');
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(left[0], innerX + 4, y + 4.8);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.2);
+    doc.setTextColor(4, 11, 9);
+    doc.text(leftValLines, innerX + 4, y + 9.5);
+
+    if (right) {
+      const col2X = innerX + tileW + tileGap;
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(col2X, y, tileW, tileH, 2.5, 2.5, 'FD');
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(100, 116, 139);
+      doc.text(right[0], col2X + 4, y + 4.8);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.2);
+      doc.setTextColor(4, 11, 9);
+      doc.text(rightValLines, col2X + 4, y + 9.5);
+    }
+
+    y += tileH + 3.5;
+  }
+
+  if (mode === 'full') {
+    y += 2;
+    ensureSpace(22);
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(18, 181, 125);
+    doc.text('URAIAN KEJADIAN', innerX, y);
+    y += 3;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.2);
+    const uraianLines = doc.splitTextToSize(report.isiLaporan || '-', innerRight - innerX - 8) as string[];
+    const uraianBoxH = Math.max(12, uraianLines.length * 4.5 + 6);
+    ensureSpace(uraianBoxH + 4);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(innerX, y, innerRight - innerX, uraianBoxH, 2.5, 2.5, 'FD');
+    doc.setTextColor(30, 41, 59);
+    doc.text(uraianLines, innerX + 4, y + 5.5);
+    y += uraianBoxH + 6;
+
+    if (evidencePhoto) {
+      const maxPhotoW = 90;
+      const ratio = evidencePhoto.height / Math.max(1, evidencePhoto.width);
+      const drawW = Math.min(maxPhotoW, 48 / Math.max(0.25, ratio));
+      const drawH = drawW * ratio;
+      ensureSpace(drawH + 14);
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(18, 181, 125);
+      doc.text('DOKUMENTASI FOTO KEJADIAN', innerX, y);
+      y += 3;
+      doc.addImage(evidencePhoto.dataUrl, 'PNG', innerX, y, drawW, drawH);
+      y += drawH + 7;
+    }
+
+    ensureSpace(24);
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(18, 181, 125);
+    doc.text('RIWAYAT PENANGANAN', innerX, y);
+    y += 3;
+
+    autoTable(doc, {
+      startY: y,
+      margin: { left: innerX, right: pageW - innerRight, bottom: 24 },
+      head: [['Tahap', 'Waktu', 'Catatan Penanganan', 'Petugas']],
+      body: report.progressHistory.map((item) => [
+        item.tahap,
+        formatDateIndo(item.timestamp, true),
+        item.catatan,
+        item.updatedBy,
+      ]),
+      styles: { fontSize: 8.2, cellPadding: 2.5, textColor: [30, 41, 59] },
+      headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: {
+        0: { cellWidth: 30, fontStyle: 'bold' },
+        1: { cellWidth: 34 },
+        3: { cellWidth: 34 },
+      },
+    });
+  } else {
+    // Receipt mode helpful summary note
+    y += 4;
+    doc.setFillColor(236, 253, 245);
+    doc.setDrawColor(167, 243, 208);
+    doc.roundedRect(innerX, y, innerRight - innerX, 20, 3, 3, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(6, 78, 59);
+    doc.text('Simpan resi digital ini sebagai tanda bukti pelaporan resmi.', innerX + 5, y + 7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(4, 120, 87);
+    doc.text(
+      `Pindai QR Code di atas atau kunjungi halaman Cek Status dengan nomor tiket ${report.ticketNumber}.`,
+      innerX + 5,
+      y + 13.5
+    );
+  }
+
+  // Footer across pages
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineDashPattern([1.5, 1.5], 0);
+    doc.line(innerX, pageH - 20, innerRight, pageH - 20);
+    doc.setLineDashPattern([], 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(7, 19, 16);
+    doc.text('Dokumen digital terverifikasi · LAPOR SiMandja', innerX, pageH - 14.5);
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(7.2);
+    doc.setTextColor(100, 116, 139);
+    doc.text(statusUrl, innerRight, pageH - 14.5, { align: 'right' });
+  }
+
+  const filename = `${mode === 'full' ? 'Laporan-Lengkap' : 'Resi'}-${report.ticketNumber}.pdf`;
+  const pdfBlob = doc.output('blob');
+  triggerBlobDownload(pdfBlob, filename);
+  return filename;
+}
+
+export async function downloadRecapPdf(params: {
+  type: 'kegiatan' | 'absensi';
+  user: PublicUser;
+  scopeLabel: string;
+  periodLabel: string;
+  docNumber: string;
+  printedAtLabel: string;
+  includePhotos: boolean;
+  activities: ActivityReport[];
+  attendanceRecords: AttendanceRecord[];
+  filename: string;
+  signer?: { title?: string; name?: string; nip?: string };
+}): Promise<string> {
+  const {
+    type,
+    user,
+    scopeLabel,
+    periodLabel,
+    docNumber,
+    printedAtLabel,
+    includePhotos,
+    activities,
+    attendanceRecords,
+    filename,
+    signer,
+  } = params;
+
+  const isSuperAdmin = user.role === 'super_admin';
+  const lockedKelurahan = !isSuperAdmin ? user.kelurahan || '-' : '';
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth(); // 297
+  const pageH = doc.internal.pageSize.getHeight(); // 210
+  const margin = 12;
+
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 220, 2500);
+
+  // Kop Surat Header
+  if (logo) {
+    const lh = 15;
+    const lw = (logo.width / Math.max(1, logo.height)) * lh;
+    doc.addImage(logo.dataUrl, 'PNG', margin, 10, lw, lh);
+  } else {
+    drawVectorShield(doc, margin, 10, 14);
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text('PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI', pageW / 2, 13, { align: 'center' });
+
+  doc.setFontSize(12);
+  doc.setTextColor(4, 11, 9);
+  doc.text(
+    isSuperAdmin
+      ? 'SATGAS LINMAS KECAMATAN & SATLINMAS KELURAHAN SE-KECAMATAN MANDALAJATI'
+      : `SATLINMAS KELURAHAN ${lockedKelurahan.toUpperCase()} · KECAMATAN MANDALAJATI`,
+    pageW / 2,
+    18.5,
+    { align: 'center' }
+  );
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'Jl. Pasir Impun No.33, Karang Pamulang, Kec. Mandalajati, Kota Bandung 40194 · Portal Resmi: LAPOR SiMandja',
+    pageW / 2,
+    23.5,
+    { align: 'center' }
+  );
+
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.7);
+  doc.line(margin, 27, pageW - margin, 27);
+  doc.setLineWidth(0.25);
+  doc.line(margin, 28, pageW - margin, 28);
+
+  // Document Title
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(4, 11, 9);
+  doc.text(
+    type === 'kegiatan'
+      ? 'REKAPITULASI LAPORAN KEGIATAN ANGGOTA'
+      : 'REKAPITULASI ABSENSI PIKET & NON SHIFT ANGGOTA',
+    pageW / 2,
+    34,
+    { align: 'center' }
+  );
+  doc.setFontSize(9);
+  doc.setTextColor(6, 95, 70);
+  doc.text(scopeLabel, pageW / 2, 39, { align: 'center' });
+
+  // Metadata Box
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(margin, 42, pageW - margin * 2, 13, 2, 2, 'FD');
+
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Nomor Rekap: ${docNumber}`, margin + 4, 47);
+  doc.text(`Periode Data: ${periodLabel}`, pageW / 2 + 4, 47);
+  doc.setFont('helvetica', 'normal');
+  doc.text(
+    `Dicetak Oleh: ${user.namaLengkap} (${isSuperAdmin ? 'Super Admin Kecamatan' : `Admin Kel. ${lockedKelurahan}`})`,
+    margin + 4,
+    52
+  );
+  doc.text(`Waktu Cetak: ${printedAtLabel}`, pageW / 2 + 4, 52);
+
+  // 4 Summary KPI Boxes
+  const summaryItems: [string, string][] =
+    type === 'kegiatan'
+      ? [
+          ['TOTAL KEGIATAN', String(activities.length)],
+          [
+            'SATGAS KECAMATAN',
+            String(activities.filter((a) => a.unitTugas === 'Satgas Linmas Kecamatan').length),
+          ],
+          [
+            'SATLINMAS KELURAHAN',
+            String(activities.filter((a) => a.unitTugas !== 'Satgas Linmas Kecamatan').length),
+          ],
+          [
+            'TERPANTAU / MENUNGGU',
+            `${activities.filter((a) => a.statusPantauan === 'Terpantau').length} / ${activities.filter((a) => a.statusPantauan !== 'Terpantau').length}`,
+          ],
+        ]
+      : [
+          ['TOTAL ABSENSI', String(attendanceRecords.length)],
+          [
+            'TEPAT WAKTU',
+            String(
+              attendanceRecords.filter((a) => (a.ketepatan || 'Tepat Waktu') === 'Tepat Waktu')
+                .length
+            ),
+          ],
+          ['TELAT MASUK', String(attendanceRecords.filter((a) => a.ketepatan === 'Telat').length)],
+          [
+            'DINAS LUAR / BERTUGAS',
+            `${attendanceRecords.filter((a) => a.isDinasLuar).length} DL / ${attendanceRecords.filter((a) => a.status === 'Bertugas').length} Aktif`,
+          ],
+        ];
+
+  const boxW = (pageW - margin * 2 - 9) / 4;
+  summaryItems.forEach(([lbl, val], idx) => {
+    const bx = margin + idx * (boxW + 3);
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(bx, 58, boxW, 13, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(lbl, bx + 3, 62.5);
+    doc.setFontSize(10.5);
+    doc.setTextColor(4, 11, 9);
+    doc.text(val, bx + 3, 68.5);
+  });
+
+  if (type === 'kegiatan') {
+    const photoCache = new Map<string, string>();
+    if (includePhotos) {
+      await Promise.all(
+        activities.slice(0, 60).map(async (act) => {
+          if (!act.fotoUrl) return;
+          const img = await toRasterDataUrl(act.fotoUrl, 180, 2000);
+          if (img) photoCache.set(act.id, img.dataUrl);
+        })
+      );
+    }
+
+    const head = includePhotos
+      ? [['No', 'Waktu (WIB)', 'Anggota & Satuan', 'Jenis Kegiatan', 'Judul, Lokasi & Uraian', 'Pantauan Admin', 'Foto']]
+      : [['No', 'Waktu (WIB)', 'Anggota & Satuan', 'Jenis Kegiatan', 'Judul, Lokasi & Uraian', 'Pantauan Admin']];
+
+    const body =
+      activities.length === 0
+        ? [[{ content: 'Tidak ada laporan kegiatan yang sesuai dengan filter.', colSpan: includePhotos ? 7 : 6 }]]
+        : activities.map((act, idx) => {
+            const unitLabel =
+              act.unitTugas === 'Satgas Linmas Kecamatan'
+                ? 'Satgas Linmas Kecamatan'
+                : `Satlinmas Kel. ${act.unitTugas}`;
+            const jenis =
+              act.jenisKegiatan === 'Lainnya' && act.jenisLainnya
+                ? `${act.jenisKegiatan} (${act.jenisLainnya})`
+                : act.jenisKegiatan;
+            const photoCount = Array.isArray(act.fotoUrls) && act.fotoUrls.length > 0 ? act.fotoUrls.length : act.fotoUrl ? 1 : 0;
+            const detail = [
+              act.judul,
+              `Lokasi: ${act.lokasi}`,
+              photoCount > 1 ? `Dokumentasi: ${photoCount} foto` : '',
+              act.deskripsi ? act.deskripsi : '',
+            ]
+              .filter(Boolean)
+              .join('\n');
+            const pantauan = [
+              act.statusPantauan,
+              act.dipantauOleh ? `Oleh: ${act.dipantauOleh}` : '',
+              act.catatanAdmin ? act.catatanAdmin : '',
+            ]
+              .filter(Boolean)
+              .join('\n');
+
+            const row = [
+              String(idx + 1),
+              formatDateIndo(act.createdAt, true),
+              `${act.namaAnggota}\n${unitLabel}`,
+              jenis,
+              detail,
+              pantauan,
+            ];
+            if (includePhotos) row.push(photoCache.has(act.id) ? '' : '—');
+            return row;
+          });
+
+    autoTable(doc, {
+      startY: 74,
+      margin: { left: margin, right: margin, bottom: 18 },
+      head,
+      body,
+      styles: { fontSize: 7.8, cellPadding: 2.3, valign: 'top', textColor: [15, 23, 42] },
+      headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: includePhotos
+        ? {
+            0: { cellWidth: 9, halign: 'center' },
+            1: { cellWidth: 28 },
+            2: { cellWidth: 42 },
+            3: { cellWidth: 28 },
+            5: { cellWidth: 38 },
+            6: { cellWidth: 24, minCellHeight: 16, halign: 'center' },
+          }
+        : {
+            0: { cellWidth: 9, halign: 'center' },
+            1: { cellWidth: 30 },
+            2: { cellWidth: 46 },
+            3: { cellWidth: 32 },
+            5: { cellWidth: 42 },
+          },
+      didDrawCell: (data) => {
+        if (!includePhotos || data.section !== 'body' || data.column.index !== 6) return;
+        const act = activities[data.row.index];
+        if (!act) return;
+        const dataUrl = photoCache.get(act.id);
+        if (!dataUrl) return;
+        const imgW = 19;
+        const imgH = 13;
+        const ix = data.cell.x + (data.cell.width - imgW) / 2;
+        const iy = data.cell.y + 1.5;
+        try {
+          doc.addImage(dataUrl, 'PNG', ix, iy, imgW, imgH);
+        } catch {
+          // skip corrupt thumbnail
+        }
+      },
+    });
+  } else {
+    const head = [
+      ['No', 'Waktu Masuk & Selesai (WIB)', 'Anggota & Satuan', 'Shift Tugas', 'Ketepatan', 'Status', 'Lokasi / Dinas Luar & Catatan'],
+    ];
+
+    const body =
+      attendanceRecords.length === 0
+        ? [[{ content: 'Tidak ada catatan absensi anggota yang sesuai dengan filter.', colSpan: 7 }]]
+        : attendanceRecords.map((rec, idx) => {
+            const unit = rec.unitTugas || rec.kelurahan || 'Satgas Linmas Kecamatan';
+            const unitLabel =
+              unit === 'Satgas Linmas Kecamatan'
+                ? 'Satgas Linmas Kecamatan'
+                : `Satlinmas Kel. ${unit}`;
+            const ket = rec.ketepatan || 'Tepat Waktu';
+            const ketText =
+              ket === 'Telat' && rec.telatMenit ? `Telat (${rec.telatMenit} mnt)` : ket;
+            const waktu = [
+              `Masuk: ${formatDateIndo(rec.waktuMasuk, true)}`,
+              rec.waktuKeluar ? `Selesai: ${formatDateIndo(rec.waktuKeluar, true)}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n');
+            const locNote = [
+              rec.isDinasLuar
+                ? `DINAS LUAR: ${rec.dinasLuarLokasi || '-'}${rec.dinasLuarKeterangan ? ` (${rec.dinasLuarKeterangan})` : ''}`
+                : rec.detectedKelurahan
+                  ? `Wilayah: ${rec.detectedKelurahan}`
+                  : '',
+              rec.catatan ? rec.catatan : '',
+            ]
+              .filter(Boolean)
+              .join('\n') || '—';
+
+            return [
+              String(idx + 1),
+              waktu,
+              `${rec.namaAnggota}\n${unitLabel}`,
+              `${rec.shift} (${rec.jamShift})`,
+              ketText,
+              rec.status,
+              locNote,
+            ];
+          });
+
+    autoTable(doc, {
+      startY: 74,
+      margin: { left: margin, right: margin, bottom: 18 },
+      head,
+      body,
+      styles: { fontSize: 7.8, cellPadding: 2.3, valign: 'top', textColor: [15, 23, 42] },
+      headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: {
+        0: { cellWidth: 9, halign: 'center' },
+        1: { cellWidth: 42 },
+        2: { cellWidth: 46 },
+        3: { cellWidth: 38 },
+        4: { cellWidth: 28 },
+        5: { cellWidth: 22 },
+      },
+    });
+  }
+
+  // Signature block on final page
+  const lastTableY =
+    (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 120;
+  let sigY = lastTableY + 10;
+  if (sigY + 34 > pageH - 12) {
+    doc.addPage();
+    sigY = 20;
+  }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text('Arsip Pelaporan Elektronik', margin, sigY);
+  doc.text('Sistem LAPOR SiMandja Kec. Mandalajati', margin, sigY + 4);
+  const rightTitle =
+    signer?.title ||
+    (isSuperAdmin
+      ? 'Kasi. Trantib Kec. Mandalajati'
+      : `Kasi. Pemerintahan Kel. ${lockedKelurahan}`);
+  const rightName = signer?.name || (isSuperAdmin ? 'OLEH SOLIHIN, SHI' : user.namaLengkap);
+  const rightNip =
+    signer?.nip ?? (isSuperAdmin ? 'NIP. 19690519 199803 1 004' : `@${user.username}`);
+
+  doc.text(`Mengetahui,\n${rightTitle}`, pageW - margin, sigY, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(4, 11, 9);
+  doc.text(user.namaLengkap, margin, sigY + 22);
+  doc.text(rightName, pageW - margin, sigY + 22, {
+    align: 'right',
+  });
+
+  doc.setFont('courier', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    isSuperAdmin ? 'Super Admin Kecamatan Mandalajati' : `Admin Kel. ${lockedKelurahan}`,
+    margin,
+    sigY + 26.5
+  );
+  doc.text(rightNip, pageW - margin, sigY + 26.5, { align: 'right' });
+
+  addPageFooters(doc, `LAPOR SiMandja · ${docNumber}`);
+  triggerBlobDownload(doc.output('blob'), filename);
+  return filename;
+}
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  pelapor: 'Warga / Pelapor',
+  anggota: 'Anggota Linmas',
+  admin_kelurahan: 'Admin Kelurahan',
+  super_admin: 'Super Admin',
+};
+
+export async function downloadUsersPdf(params: {
+  users: PublicUser[];
+  filterLabel: string;
+  printedBy: string;
+}): Promise<string> {
+  const { users, filterLabel, printedBy } = params;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const margin = 12;
+
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 200, 2000);
+  if (logo) {
+    const lh = 13;
+    const lw = (logo.width / Math.max(1, logo.height)) * lh;
+    doc.addImage(logo.dataUrl, 'PNG', margin, 10, lw, lh);
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(4, 11, 9);
+  doc.text('DAFTAR AKUN PENGGUNA & PERSONEL · LAPOR SiMandja', pageW / 2, 15, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(6, 95, 70);
+  doc.text(
+    `Kategori: ${filterLabel} · Total: ${users.length} Akun · Dicetak: ${formatDateIndo(new Date().toISOString(), true)} oleh ${printedBy}`,
+    pageW / 2,
+    20.5,
+    { align: 'center' }
+  );
+
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.5);
+  doc.line(margin, 25, pageW - margin, 25);
+
+  autoTable(doc, {
+    startY: 29,
+    margin: { left: margin, right: margin, bottom: 16 },
+    head: [['No', 'Nama Lengkap', 'Username', 'Email', 'Peran', 'Unit / Kelurahan', 'Status', 'Verifikasi Wajah']],
+    body: users.map((u, idx) => [
+      String(idx + 1),
+      u.namaLengkap,
+      `@${u.username}`,
+      u.email,
+      ROLE_LABELS[u.role] || u.role,
+      u.unitTugas || (u.kelurahan ? `Kel. ${u.kelurahan}` : 'Kec. Mandalajati'),
+      u.status || 'Aktif',
+      u.role === 'anggota' ? (u.faceRegistered ? 'Terdaftar' : 'Belum Daftar') : '—',
+    ]),
+    styles: { fontSize: 8, cellPadding: 2.3, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      2: { cellWidth: 32 },
+      5: { cellWidth: 38 },
+      6: { cellWidth: 20 },
+      7: { cellWidth: 28 },
+    },
+  });
+
+  addPageFooters(doc, 'Ekspor Data Akun Resmi · LAPOR SiMandja Kec. Mandalajati');
+  const safeSlug = filterLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const dateWib = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const filename = `Data-Akun-SiMandja-${safeSlug}-${dateWib}.pdf`;
+  triggerBlobDownload(doc.output('blob'), filename);
+  return filename;
+}
+
+function fillRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+function loadImageElement(src?: string, timeoutMs = 2800): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = window.setTimeout(() => resolve(null), timeoutMs);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+function drawImageCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
+) {
+  const sw = Math.max(1, img.naturalWidth || img.width);
+  const sh = Math.max(1, img.naturalHeight || img.height);
+  const targetRatio = dw / dh;
+  const sourceRatio = sw / sh;
+  let sx = 0;
+  let sy = 0;
+  let cropW = sw;
+  let cropH = sh;
+  if (sourceRatio > targetRatio) {
+    cropW = sh * targetRatio;
+    sx = (sw - cropW) / 2;
+  } else {
+    cropH = sw / targetRatio;
+    sy = (sh - cropH) / 2;
+  }
+  ctx.drawImage(img, sx, sy, cropW, cropH, dx, dy, dw, dh);
+}
+
+function wrapCanvasLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 4
+): string[] {
+  const words = text.trim().split(/\s+/);
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+  return lines;
+}
+
+export async function renderKtaSideImages(
+  kta: KtaCard
+): Promise<{ frontDataUrl: string; backDataUrl: string }> {
+  // Compact crisp CR80 proportion (85.6mm x 54mm -> 856x540px, lightweight & sharp)
+  const W = 856;
+  const H = 540;
+
+  const isLinmasRw = kta.memberCategory === 'linmas_rw';
+  const kodeWilayah = getKodeWilayah(kta.kelurahan, kta.unitTugas);
+  const tahunAngkat = kta.tahunPengangkatan || (kta.tanggalTerbit || '').slice(0, 4) || String(new Date().getFullYear());
+
+  const isKecKta = kta.unitTugas === 'Satgas Linmas Kecamatan' && !kta.kelurahan;
+  const ktaKel = kta.kelurahan || (kta.unitTugas !== 'Satgas Linmas Kecamatan' ? kta.unitTugas : '');
+  const ktaTteCode = kta.tte?.signatureCode || `TTE-KTA-${kta.nomorKta}`;
+  const ktaSignerName = kta.tte?.signerName || (isKecKta ? 'OLEH SOLIHIN, SHI' : '');
+  const ktaSignerTitle =
+    kta.tte?.signerTitle ||
+    (isKecKta
+      ? 'Kasi. Trantib Kec. Mandalajati'
+      : `Kasi. Pemerintahan Kel. ${ktaKel}`);
+  const ktaSignerNip =
+    kta.tte?.signerNip ?? (isKecKta ? 'NIP. 19690519 199803 1 004' : '');
+
+  const verifyUrl = `${window.location.origin}/cek-status#kta=${encodeURIComponent(
+    kta.nomorKta
+  )}&tte=${encodeURIComponent(ktaTteCode)}`;
+  const [qrDataUrl, tteQrDataUrl] = await Promise.all([
+    QRCode.toDataURL(verifyUrl, {
+      width: 200,
+      margin: 1,
+      color: { dark: '#040b09', light: '#FFFFFF' },
+    }).catch(() => ''),
+    QRCode.toDataURL(
+      `TTE-ELEKTRONIK-KTA|NO:${kta.nomorKta}|KODE:${ktaTteCode}|NAMA:${kta.namaLengkap}|PEJABAT:${ktaSignerName}|NIP:${ktaSignerNip}`,
+      {
+        width: 160,
+        margin: 1,
+        color: { dark: '#064e3b', light: '#FFFFFF' },
+      }
+    ).catch(() => ''),
+  ]);
+
+  const [logoImg, photoImg, qrImg, tteQrImg] = await Promise.all([
+    loadImageElement(OFFICIAL_LOGO_CREST, 2500),
+    loadImageElement(kta.fotoUrl, 2500),
+    loadImageElement(qrDataUrl, 2000),
+    loadImageElement(tteQrDataUrl, 2000),
+  ]);
+
+  const unitDesc = isLinmasRw
+    ? `Linmas RW ${kta.rw || '—'} · Kel. ${kta.kelurahan || kta.unitTugas}`
+    : kta.unitTugas === 'Satgas Linmas Kecamatan'
+      ? 'Satgas Linmas Kec. Mandalajati'
+      : `Satlinmas Kel. ${kta.unitTugas}`;
+
+  const wilayahDesc = isLinmasRw
+    ? `RW ${kta.rw || '—'} Kel. ${kta.kelurahan || kta.unitTugas} (${kodeWilayah})`
+    : kta.kelurahan
+      ? `Kel. ${kta.kelurahan} (${kodeWilayah})`
+      : `Kec. Mandalajati (${kodeWilayah})`;
+
+  // ---------- FRONT CARD ----------
+  const frontCanvas = document.createElement('canvas');
+  frontCanvas.width = W;
+  frontCanvas.height = H;
+  const fctx = frontCanvas.getContext('2d')!;
+
+  fctx.fillStyle = '#ffffff';
+  fctx.fillRect(0, 0, W, H);
+  const bgWash = fctx.createLinearGradient(0, 145, W, H);
+  bgWash.addColorStop(0, '#f8fbf9');
+  bgWash.addColorStop(1, '#eef7f2');
+  fctx.fillStyle = bgWash;
+  fctx.fillRect(0, 145, W, H - 145);
+
+  // Header Banner
+  const hdrGrad = fctx.createLinearGradient(0, 0, W, 146);
+  hdrGrad.addColorStop(0, '#040b09');
+  hdrGrad.addColorStop(0.55, '#07291f');
+  hdrGrad.addColorStop(1, '#0b3e2e');
+  fctx.fillStyle = hdrGrad;
+  fctx.fillRect(0, 0, W, 140);
+
+  // Accent Strip
+  const stripGrad = fctx.createLinearGradient(0, 140, W, 140);
+  stripGrad.addColorStop(0, '#5eeab4');
+  stripGrad.addColorStop(0.55, '#10b981');
+  stripGrad.addColorStop(1, '#d3f56b');
+  fctx.fillStyle = stripGrad;
+  fctx.fillRect(0, 140, W, 7);
+
+  // Crest
+  fctx.save();
+  fillRoundRect(fctx, 26, 22, 92, 92, 18);
+  fctx.fillStyle = 'rgba(255,255,255,0.1)';
+  fctx.fill();
+  fctx.strokeStyle = 'rgba(94,234,180,0.45)';
+  fctx.lineWidth = 1.8;
+  fctx.stroke();
+  if (logoImg) {
+    fctx.drawImage(logoImg, 36, 32, 72, 72);
+  }
+  fctx.restore();
+
+  // Header Typography
+  fctx.fillStyle = '#9df3cd';
+  fctx.font = 'bold 16px "Plus Jakarta Sans", Arial, sans-serif';
+  fctx.fillText('PEMERINTAH KOTA BANDUNG · KEC. MANDALAJATI', 136, 46);
+
+  fctx.fillStyle = '#ffffff';
+  fctx.font = '800 26px "Plus Jakarta Sans", Arial, sans-serif';
+  fctx.fillText(
+    isLinmasRw ? 'KARTU TANDA ANGGOTA LINMAS RW' : 'KARTU TANDA ANGGOTA LINMAS',
+    136,
+    82
+  );
+
+  fctx.fillStyle = '#d3f56b';
+  fctx.font = 'bold 19px "JetBrains Mono", "Courier New", monospace';
+  fctx.fillText(kta.nomorKta, 136, 114);
+
+  // Status Pill in Header Right
+  const isActive = kta.status === 'Aktif';
+  fctx.save();
+  fillRoundRect(fctx, W - 134, 28, 108, 34, 17);
+  fctx.fillStyle = isActive ? 'rgba(16,185,129,0.28)' : 'rgba(239,68,68,0.28)';
+  fctx.fill();
+  fctx.strokeStyle = isActive ? '#5eeab4' : '#fca5a5';
+  fctx.lineWidth = 1.8;
+  fctx.stroke();
+  fctx.fillStyle = isActive ? '#d3fbe8' : '#fee2e2';
+  fctx.font = '800 15px "Plus Jakarta Sans", Arial, sans-serif';
+  fctx.textAlign = 'center';
+  fctx.fillText(kta.status.toUpperCase(), W - 80, 50);
+  fctx.restore();
+
+  // Badge Kategori (Linmas RW badge right below status pill)
+  if (isLinmasRw) {
+    fctx.save();
+    fillRoundRect(fctx, W - 134, 70, 108, 28, 14);
+    fctx.fillStyle = 'rgba(211,245,107,0.22)';
+    fctx.fill();
+    fctx.strokeStyle = '#d3f56b';
+    fctx.lineWidth = 1.4;
+    fctx.stroke();
+    fctx.fillStyle = '#ecfccb';
+    fctx.font = '800 13px "Plus Jakarta Sans", Arial, sans-serif';
+    fctx.textAlign = 'center';
+    fctx.fillText('LINMAS RW', W - 80, 89);
+    fctx.restore();
+  }
+
+  // Photo Box (Left) - Foto Profil
+  const px = 30;
+  const py = 170;
+  const pw = 180;
+  const ph = 238;
+  fctx.save();
+  fillRoundRect(fctx, px, py, pw, ph, 16);
+  fctx.fillStyle = '#e2e8f0';
+  fctx.fill();
+  fctx.clip();
+  if (photoImg) {
+    drawImageCover(fctx, photoImg, px, py, pw, ph);
+  } else {
+    fctx.fillStyle = '#0a3a2b';
+    fctx.fillRect(px, py, pw, ph);
+    fctx.fillStyle = '#9df3cd';
+    fctx.font = '800 54px "Plus Jakarta Sans", Arial, sans-serif';
+    fctx.textAlign = 'center';
+    fctx.fillText((kta.namaLengkap || 'A').slice(0, 2).toUpperCase(), px + pw / 2, py + ph / 2 + 18);
+  }
+  fctx.restore();
+
+  fctx.save();
+  fillRoundRect(fctx, px, py, pw, ph, 16);
+  fctx.strokeStyle = '#94a3b8';
+  fctx.lineWidth = 2;
+  fctx.stroke();
+  fctx.restore();
+
+  fctx.fillStyle = '#475569';
+  fctx.font = '600 14px "Plus Jakarta Sans", Arial, sans-serif';
+  fctx.fillText(`Terbit: ${kta.tanggalTerbit}`, px + 10, py + ph + 28);
+  fctx.fillStyle = '#047857';
+  fctx.font = '700 13px "JetBrains Mono", monospace';
+  fctx.fillText(`Thn. Angkat: ${tahunAngkat}`, px + 10, py + ph + 50);
+
+  // Member Identity (Right)
+  const ix = 236;
+  const maxTextW = W - ix - 28;
+  fctx.fillStyle = '#040b09';
+  fctx.font = '800 28px "Plus Jakarta Sans", Arial, sans-serif';
+  const nameLines = wrapCanvasLines(fctx, kta.namaLengkap, maxTextW, 1);
+  fctx.fillText(nameLines[0] || kta.namaLengkap, ix, 200);
+
+  fctx.fillStyle = '#047857';
+  fctx.font = '700 18px "Plus Jakarta Sans", Arial, sans-serif';
+  const jabDisplay = isLinmasRw ? `Linmas RW ${kta.rw || '—'} · Kel. ${kta.kelurahan || kta.unitTugas}` : kta.jabatan;
+  const jabLines = wrapCanvasLines(fctx, jabDisplay, maxTextW, 1);
+  fctx.fillText(jabLines[0] || jabDisplay, ix, 228);
+
+  // Divider line
+  fctx.strokeStyle = '#cbd5e1';
+  fctx.lineWidth = 1.6;
+  fctx.beginPath();
+  fctx.moveTo(ix, 244);
+  fctx.lineTo(W - 30, 244);
+  fctx.stroke();
+
+  const detailRows: [string, string][] = [
+    ['No. KTA', kta.nomorKta],
+    ['Status', isLinmasRw ? 'Linmas RW' : unitDesc],
+    ['Wilayah', wilayahDesc],
+    ['Thn. Angkat', tahunAngkat],
+    ['NIK / NRP', kta.nik || '—'],
+    ['Gol. Darah', kta.golonganDarah || '—'],
+    ['Berlaku s/d', kta.berlakuHingga],
+  ];
+
+  let dy = 274;
+  for (const [label, val] of detailRows) {
+    fctx.fillStyle = '#64748b';
+    fctx.font = '600 15px "Plus Jakarta Sans", Arial, sans-serif';
+    fctx.fillText(label, ix, dy);
+    fctx.fillStyle = '#0f172a';
+    fctx.font = '700 15.5px "Plus Jakarta Sans", Arial, sans-serif';
+    const maxValW = dy > 365 ? W - (ix + 108) - 148 : W - (ix + 108) - 30;
+    const clipped = wrapCanvasLines(fctx, `: ${val}`, maxValW, 1)[0] || `: ${val}`;
+    fctx.fillText(clipped, ix + 106, dy);
+    dy += 31;
+  }
+
+  // QR Box bottom-right
+  const qrSize = 104;
+  const qx = W - qrSize - 32;
+  const qy = H - qrSize - 42;
+  fctx.save();
+  fillRoundRect(fctx, qx - 8, qy - 8, qrSize + 16, qrSize + 28, 12);
+  fctx.fillStyle = '#ffffff';
+  fctx.fill();
+  fctx.strokeStyle = '#cbd5e1';
+  fctx.lineWidth = 1.6;
+  fctx.stroke();
+  if (qrImg) {
+    fctx.drawImage(qrImg, qx, qy, qrSize, qrSize);
+  }
+  fctx.fillStyle = '#334155';
+  fctx.font = 'bold 11px "JetBrains Mono", monospace';
+  fctx.textAlign = 'center';
+  fctx.fillText('VERIFIKASI', qx + qrSize / 2, qy + qrSize + 14);
+  fctx.restore();
+
+  // Bottom border strip front
+  fctx.fillStyle = '#064e3b';
+  fctx.fillRect(0, H - 8, W, 8);
+
+  // ---------- BACK CARD ----------
+  const backCanvas = document.createElement('canvas');
+  backCanvas.width = W;
+  backCanvas.height = H;
+  const bctx = backCanvas.getContext('2d')!;
+
+  bctx.fillStyle = '#ffffff';
+  bctx.fillRect(0, 0, W, H);
+
+  // Top Header Strip
+  const backHdr = bctx.createLinearGradient(0, 0, W, 72);
+  backHdr.addColorStop(0, '#040b09');
+  backHdr.addColorStop(1, '#064e3b');
+  bctx.fillStyle = backHdr;
+  bctx.fillRect(0, 0, W, 72);
+  bctx.fillStyle = '#5eeab4';
+  bctx.fillRect(0, 72, W, 4);
+
+  bctx.fillStyle = '#ffffff';
+  bctx.font = '800 20px "Plus Jakarta Sans", Arial, sans-serif';
+  bctx.textAlign = 'center';
+  bctx.fillText('TATA TERTIB & PENGESAHAN KTA · PERMENDAGRI NO. 26 / 2020', W / 2, 44);
+  bctx.textAlign = 'left';
+
+  const rules = [
+    isLinmasRw
+      ? `1. Kartu ini adalah identitas resmi anggota Linmas RW ${kta.rw || '—'} Kelurahan ${kta.kelurahan || kta.unitTugas}, Kecamatan Mandalajati, Kota Bandung sesuai Permendagri No. 26 Tahun 2020.`
+      : '1. Kartu ini adalah identitas resmi personel Satgas Linmas / Satlinmas Kecamatan Mandalajati, Kota Bandung sesuai tata kelola Permendagri No. 26 Tahun 2020.',
+    '2. Wajib dibawa saat melaksanakan tugas piket posko, pengamanan lingkungan, serta penanganan gangguan ketenteraman dan ketertiban masyarakat.',
+    '3. Kartu ini berlaku sesuai masa berlaku yang tertera selama status keanggotaan masih aktif.',
+    '4. Apabila menemukan kartu ini, mohon dikembalikan ke Kantor Kecamatan Mandalajati, Jl. Pasir Impun No. 33, Kota Bandung.',
+  ];
+
+  bctx.fillStyle = '#1e293b';
+  bctx.font = '500 17px "Plus Jakarta Sans", Arial, sans-serif';
+  let ry = 114;
+  for (const r of rules) {
+    const lines = wrapCanvasLines(bctx, r, W - 76, 3);
+    for (const line of lines) {
+      bctx.fillText(line, 38, ry);
+      ry += 24;
+    }
+    ry += 10;
+  }
+
+  // Footer divider
+  bctx.strokeStyle = '#cbd5e1';
+  bctx.lineWidth = 1.6;
+  bctx.beginPath();
+  bctx.moveTo(38, 378);
+  bctx.lineTo(W - 38, 378);
+  bctx.stroke();
+
+  // Bottom Left: Compact QR + Kemendagri Info
+  if (qrImg) {
+    bctx.drawImage(qrImg, 38, 398, 86, 86);
+  }
+  bctx.fillStyle = '#047857';
+  bctx.font = '800 14.5px "JetBrains Mono", monospace';
+  bctx.fillText(`NO. KTA: ${kta.nomorKta}`, 138, 418);
+  bctx.fillStyle = '#334155';
+  bctx.font = '600 13.5px "Plus Jakarta Sans", Arial, sans-serif';
+  bctx.fillText(`Kode Wilayah: ${kodeWilayah}`, 138, 442);
+  bctx.fillStyle = '#64748b';
+  bctx.font = '500 13px "Plus Jakarta Sans", Arial, sans-serif';
+  bctx.fillText(`Thn. Angkat: ${tahunAngkat} · Berlaku: ${kta.berlakuHingga}`, 138, 464);
+  bctx.fillStyle = '#065f46';
+  bctx.font = 'bold 12px "JetBrains Mono", monospace';
+  bctx.fillText(`TTE: ${ktaTteCode}`, 138, 486);
+
+  // Bottom Right: Proportional & Compact TTE Elektronik Box (Point #1)
+  const tteX = 472;
+  const tteY = 392;
+  const tteW = W - tteX - 38; // 346px
+  const tteH = 116;
+  bctx.save();
+  fillRoundRect(bctx, tteX, tteY, tteW, tteH, 12);
+  bctx.fillStyle = '#f0fdf4';
+  bctx.fill();
+  bctx.strokeStyle = '#86efac';
+  bctx.lineWidth = 1.5;
+  bctx.stroke();
+  bctx.restore();
+
+  if (tteQrImg) {
+    bctx.drawImage(tteQrImg, tteX + 12, tteY + 21, 74, 74);
+  }
+
+  bctx.textAlign = 'right';
+  const tteRightX = tteX + tteW - 12;
+  bctx.fillStyle = '#065f46';
+  bctx.font = '800 10.5px "JetBrains Mono", monospace';
+  bctx.fillText('DITANDATANGANI SECARA ELEKTRONIK', tteRightX, tteY + 22);
+  bctx.fillStyle = '#475569';
+  bctx.font = '600 12px "Plus Jakarta Sans", Arial, sans-serif';
+  bctx.fillText(ktaSignerTitle, tteRightX, tteY + 42);
+  bctx.fillStyle = '#040b09';
+  bctx.font = '800 16.5px "Plus Jakarta Sans", Arial, sans-serif';
+  bctx.fillText(ktaSignerName, tteRightX, tteY + 70);
+  bctx.fillStyle = '#334155';
+  bctx.font = '600 11.5px "JetBrains Mono", monospace';
+  bctx.fillText(ktaSignerNip, tteRightX, tteY + 89);
+  bctx.fillStyle = '#047857';
+  bctx.font = 'bold 10.5px "JetBrains Mono", monospace';
+  bctx.fillText(ktaTteCode, tteRightX, tteY + 106);
+  bctx.textAlign = 'left';
+
+  bctx.fillStyle = '#040b09';
+  bctx.fillRect(0, H - 8, W, 8);
+
+  return {
+    frontDataUrl: frontCanvas.toDataURL('image/png'),
+    backDataUrl: backCanvas.toDataURL('image/png'),
+  };
+}
+
+export async function downloadKtaSideImage(
+  kta: KtaCard,
+  side: 'front' | 'back'
+): Promise<string> {
+  const { frontDataUrl, backDataUrl } = await renderKtaSideImages(kta);
+  const targetUrl = side === 'front' ? frontDataUrl : backDataUrl;
+  const blob = dataUrlToBlob(targetUrl);
+  const safeNo = kta.nomorKta.replace(/[^a-zA-Z0-9._-]/g, '-');
+  const sideLabel = side === 'front' ? 'Depan' : 'Belakang';
+  const filename = `KTA-${sideLabel}-${safeNo}.png`;
+  triggerBlobDownload(blob, filename);
+  return filename;
+}
+
+export async function downloadKtaPdf(
+  kta: KtaCard,
+  side: 'front' | 'back' | 'both' = 'both'
+): Promise<string> {
+  const { frontDataUrl, backDataUrl } = await renderKtaSideImages(kta);
+  // Standard ISO/IEC 7810 ID-1 (CR80) card size: 85.6mm x 54mm
+  const cardW = 85.6;
+  const cardH = 54;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [cardW, cardH], compress: true });
+
+  if (side === 'front') {
+    doc.addImage(frontDataUrl, 'PNG', 0, 0, cardW, cardH, undefined, 'FAST');
+  } else if (side === 'back') {
+    doc.addImage(backDataUrl, 'PNG', 0, 0, cardW, cardH, undefined, 'FAST');
+  } else {
+    doc.addImage(frontDataUrl, 'PNG', 0, 0, cardW, cardH, undefined, 'FAST');
+    doc.addPage([cardW, cardH], 'landscape');
+    doc.addImage(backDataUrl, 'PNG', 0, 0, cardW, cardH, undefined, 'FAST');
+  }
+
+  const safeNo = kta.nomorKta.replace(/[^a-zA-Z0-9._-]/g, '-');
+  const suffix = side === 'front' ? 'Depan' : side === 'back' ? 'Belakang' : 'Kartu';
+  const filename = `KTA-${suffix}-${safeNo}.pdf`;
+  triggerBlobDownload(doc.output('blob'), filename);
+  return filename;
+}
+
+const SHIFT_COLOR_MAP: Record<ShiftCode, { bg: string; fg: string; rgb: [number, number, number]; textRgb: [number, number, number] }> = {
+  P: { bg: '#84cc16', fg: '#0f172a', rgb: [132, 204, 22], textRgb: [15, 23, 42] },
+  M: { bg: '#ef4444', fg: '#ffffff', rgb: [239, 68, 68], textRgb: [255, 255, 255] },
+  L: { bg: '#fde047', fg: '#0f172a', rgb: [253, 224, 71], textRgb: [15, 23, 42] },
+  N: { bg: '#38bdf8', fg: '#0f172a', rgb: [56, 189, 248], textRgb: [15, 23, 42] },
+};
+
+function buildScheduleTteInfo(schedule: UnitShiftSchedule) {
+  const isKec = schedule.unitTugas === 'Satgas Linmas Kecamatan';
+  const signerTitle =
+    schedule.tte?.signerTitle ||
+    schedule.signatoryTitle ||
+    (isKec
+      ? 'Kasi. Trantib Kec. Mandalajati'
+      : `Kasi. Pemerintahan Kel. ${schedule.unitTugas}`);
+  const signerName =
+    schedule.tte?.signerName ||
+    schedule.signatoryName ||
+    (isKec ? 'OLEH SOLIHIN, SHI' : `Kasi. Pemerintahan Kel. ${schedule.unitTugas}`);
+  const signerNip =
+    schedule.tte?.signerNip ??
+    schedule.signatoryNip ??
+    (isKec ? 'NIP. 19690519 199803 1 004' : '');
+  const signatureCode =
+    schedule.tte?.signatureCode ||
+    `TTE-SMJ-${schedule.year}${String(schedule.month).padStart(2, '0')}`;
+  const signedAt = schedule.tte?.signedAt || schedule.updatedAt || new Date().toISOString();
+  const payload = [
+    'TTE-ELEKTRONIK-SIMANDJA',
+    `KODE:${signatureCode}`,
+    `UNIT:${schedule.unitTugas}`,
+    `PERIODE:${formatMonthYearIndo(schedule.year, schedule.month)}`,
+    `PEJABAT:${signerName}`,
+    `JABATAN:${signerTitle}`,
+    `NIP:${signerNip || '-'}`,
+    `WAKTU:${signedAt}`,
+  ].join('|');
+
+  return { signerTitle, signerName, signerNip, signatureCode, signedAt, payload };
+}
+
+function inferRowAssignmentType(member: UnitShiftSchedule['members'][number]): 'SHIFT' | 'NON SHIFT' {
+  if (member.assignmentType === 'non_shift') return 'NON SHIFT';
+  if (member.assignmentType === 'shift') return 'SHIFT';
+  const hasN = member.days.some((d) => d === 'N');
+  const hasPM = member.days.some((d) => d === 'P' || d === 'M');
+  if (hasN && !hasPM) return 'NON SHIFT';
+  return 'SHIFT';
+}
+
+export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): Promise<string> {
+  const totalDays = daysInMonth(schedule.year, schedule.month);
+  const resolvedLegend = resolveShiftLegend(schedule.shiftLegend);
+  const tteInfo = buildScheduleTteInfo(schedule);
+  const [logoImg, tteQrDataUrl] = await Promise.all([
+    loadImageElement(OFFICIAL_LOGO_CREST, 2500),
+    QRCode.toDataURL(tteInfo.payload, {
+      width: 180,
+      margin: 1,
+      color: { dark: '#064e3b', light: '#FFFFFF' },
+    }).catch(() => ''),
+  ]);
+  const qrImg = await loadImageElement(tteQrDataUrl, 2000);
+
+  // Crisp compact width (1650px -> readable on mobile & desktop, compact file size)
+  const W = 1650;
+  const padX = 36;
+  const headerH = 120;
+  const tableHeaderH = 58;
+  const rowH = 34;
+  const membersCount = Math.max(1, schedule.members.length);
+  const tableH = tableHeaderH + membersCount * rowH;
+  const footerH = 186;
+  const H = headerH + 24 + tableH + 22 + footerH + 24;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // Header Banner
+  const hdrGrad = ctx.createLinearGradient(0, 0, W, headerH);
+  hdrGrad.addColorStop(0, '#040b09');
+  hdrGrad.addColorStop(0.6, '#07291f');
+  hdrGrad.addColorStop(1, '#0b3e2e');
+  ctx.fillStyle = hdrGrad;
+  ctx.fillRect(0, 0, W, headerH - 6);
+  ctx.fillStyle = '#2ed99a';
+  ctx.fillRect(0, headerH - 6, W, 6);
+
+  if (logoImg) {
+    ctx.save();
+    fillRoundRect(ctx, padX, 18, 76, 76, 14);
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fill();
+    ctx.drawImage(logoImg, padX + 8, 26, 60, 60);
+    ctx.restore();
+  }
+
+  const unitBadgeText =
+    schedule.unitTugas === 'Satgas Linmas Kecamatan'
+      ? 'SATGAS LINMAS KECAMATAN MANDALAJATI'
+      : `SATLINMAS KELURAHAN ${schedule.unitTugas.toUpperCase()}`;
+
+  ctx.fillStyle = '#9df3cd';
+  ctx.font = 'bold 15px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(`PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI · ${unitBadgeText}`, 130, 42);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 24px "Plus Jakarta Sans", Arial, sans-serif';
+  const titleLine = wrapCanvasLines(ctx, schedule.title || `JADWAL PIKET ${unitBadgeText}`, W - 360, 1)[0];
+  ctx.fillText(titleLine || schedule.title, 130, 74);
+
+  ctx.fillStyle = '#d3f56b';
+  ctx.font = 'bold 15px "JetBrains Mono", monospace';
+  ctx.fillText(
+    `PERIODE: ${formatMonthYearIndo(schedule.year, schedule.month)} · PERSONEL: ${schedule.members.length} ANGGOTA`,
+    130,
+    100
+  );
+
+  // Table Geometry
+  const tx = padX;
+  const ty = headerH + 24;
+  const noW = 48;
+  const nameW = 264;
+  const typeW = 96;
+  const daysAreaW = W - padX * 2 - noW - nameW - typeW;
+  const dayColW = daysAreaW / totalDays;
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(tx, ty, W - padX * 2, tableHeaderH);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(tx, ty, W - padX * 2, tableH);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 14px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('NO', tx + noW / 2, ty + 35);
+  ctx.textAlign = 'left';
+  ctx.fillText('NAMA ANGGOTA', tx + noW + 10, ty + 35);
+  ctx.textAlign = 'center';
+  ctx.fillText('TIPE', tx + noW + nameW + typeW / 2, ty + 35);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 13px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(
+    `TANGGAL (${formatMonthYearIndo(schedule.year, schedule.month)})`,
+    tx + noW + nameW + typeW + daysAreaW / 2,
+    ty + 19
+  );
+
+  ctx.beginPath();
+  ctx.moveTo(tx + noW + nameW + typeW, ty + 28);
+  ctx.lineTo(W - padX, ty + 28);
+  ctx.stroke();
+
+  for (let d = 1; d <= totalDays; d++) {
+    const cx = tx + noW + nameW + typeW + (d - 1) * dayColW;
+    const tglMerah =
+      schedule.year === 2026 && schedule.month === 12 ? getTanggalMerahDesember2026(d) : null;
+    const wknd = isWeekendDay(schedule.year, schedule.month, d);
+    ctx.fillStyle = tglMerah ? '#fee2e2' : wknd ? '#fef3c7' : '#f8fafc';
+    ctx.fillRect(cx, ty + 28, dayColW, 30);
+
+    ctx.fillStyle = tglMerah ? '#991b1b' : wknd ? '#92400e' : '#0f172a';
+    ctx.font = '800 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(d), cx + dayColW / 2, ty + 48);
+
+    ctx.beginPath();
+    ctx.moveTo(cx, ty + 28);
+    ctx.lineTo(cx, ty + tableH);
+    ctx.stroke();
+  }
+
+  schedule.members.forEach((member, idx) => {
+    const ry = ty + tableHeaderH + idx * rowH;
+    const isGrayRow = Boolean(member.pppkPw);
+    const typeLabel = inferRowAssignmentType(member);
+
+    ctx.fillStyle = isGrayRow ? '#cbd5e1' : '#ffffff';
+    ctx.fillRect(tx, ry, noW + nameW, rowH);
+    ctx.fillStyle = typeLabel === 'NON SHIFT' ? '#e0f2fe' : '#f8fafc';
+    ctx.fillRect(tx + noW + nameW, ry, typeW, rowH);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(idx + 1), tx + noW / 2, ry + 22);
+
+    ctx.textAlign = 'left';
+    ctx.font = '800 13.5px "Plus Jakarta Sans", Arial, sans-serif';
+    const clippedName = wrapCanvasLines(ctx, member.nama, nameW - 18, 1)[0] || member.nama;
+    ctx.fillText(clippedName, tx + noW + 10, ry + 22);
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = typeLabel === 'NON SHIFT' ? '#0369a1' : '#047857';
+    ctx.fillText(typeLabel, tx + noW + nameW + typeW / 2, ry + 22);
+
+    for (let dIdx = 0; dIdx < totalDays; dIdx++) {
+      const code = (member.days[dIdx] || 'L') as ShiftCode;
+      const palette = resolvedLegend[code] || resolvedLegend.L;
+      const cx = tx + noW + nameW + typeW + dIdx * dayColW;
+      ctx.fillStyle = palette.color;
+      ctx.fillRect(cx + 0.6, ry + 0.6, dayColW - 1.2, rowH - 1.2);
+
+      ctx.fillStyle = palette.textColor;
+      ctx.font = '800 13px "JetBrains Mono", monospace';
+      ctx.fillText(code, cx + dayColW / 2, ry + 22);
+    }
+
+    ctx.strokeStyle = '#64748b';
+    ctx.beginPath();
+    ctx.moveTo(tx, ry);
+    ctx.lineTo(W - padX, ry);
+    ctx.stroke();
+  });
+
+  ctx.strokeStyle = '#64748b';
+  [tx + noW, tx + noW + nameW, tx + noW + nameW + typeW].forEach((vx) => {
+    ctx.beginPath();
+    ctx.moveTo(vx, ty);
+    ctx.lineTo(vx, ty + tableH);
+    ctx.stroke();
+  });
+
+  // Footer: Legend + Note (Left) & Compact Proportional TTE Signatory (Right)
+  const fy = ty + tableH + 22;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 15px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('KETERANGAN & ATURAN JAM PIKET', padX, fy + 18);
+
+  const legendItems: Array<{ code: ShiftCode | 'PPPK'; text: string; bg: string; fg: string }> = [
+    {
+      code: 'P',
+      text: `${resolvedLegend.P.label.toUpperCase()} (P)`,
+      bg: resolvedLegend.P.color,
+      fg: resolvedLegend.P.textColor,
+    },
+    {
+      code: 'M',
+      text: `${resolvedLegend.M.label.toUpperCase()} (M)`,
+      bg: resolvedLegend.M.color,
+      fg: resolvedLegend.M.textColor,
+    },
+    {
+      code: 'L',
+      text: `${resolvedLegend.L.label.toUpperCase()} (L)`,
+      bg: resolvedLegend.L.color,
+      fg: resolvedLegend.L.textColor,
+    },
+    {
+      code: 'N',
+      text: `${resolvedLegend.N.label.toUpperCase()} (N)`,
+      bg: resolvedLegend.N.color,
+      fg: resolvedLegend.N.textColor,
+    },
+    { code: 'PPPK', text: 'BARIS DIARSIR ABU = PPPK PW', bg: '#cbd5e1', fg: '#0f172a' },
+  ];
+
+  legendItems.forEach((item, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const lx = padX + col * 470;
+    const ly = fy + 34 + row * 31;
+    ctx.fillStyle = item.bg;
+    fillRoundRect(ctx, lx, ly, 44, 22, 5);
+    ctx.fill();
+    ctx.fillStyle = item.fg;
+    ctx.font = '800 11px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(item.code, lx + 22, ly + 15);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '700 13px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText(item.text, lx + 54, ly + 15.5, 400);
+  });
+
+  if (schedule.note) {
+    ctx.fillStyle = '#475569';
+    ctx.font = 'italic 13px "Plus Jakarta Sans", Arial, sans-serif';
+    const noteLine = wrapCanvasLines(ctx, schedule.note, 960, 2);
+    noteLine.forEach((ln, idx) => ctx.fillText(ln, padX, fy + 142 + idx * 18));
+  }
+
+  // Right TTE Elektronik Card — sleek & proportional (Point #1)
+  const cardW = 500;
+  const cardH = 144;
+  const cardX = W - padX - cardW;
+  const cardY = fy + 8;
+  ctx.save();
+  fillRoundRect(ctx, cardX, cardY, cardW, cardH, 14);
+  ctx.fillStyle = '#f0fdf4';
+  ctx.fill();
+  ctx.strokeStyle = '#86efac';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+
+  if (qrImg) {
+    ctx.drawImage(qrImg, cardX + 18, cardY + 25, 94, 94);
+  }
+
+  ctx.textAlign = 'right';
+  const cardRightX = W - padX - 20;
+  ctx.fillStyle = '#065f46';
+  ctx.font = '800 11.5px "JetBrains Mono", monospace';
+  ctx.fillText('DITANDATANGANI SECARA ELEKTRONIK (TTE)', cardRightX, cardY + 28);
+
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 13.5px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(tteInfo.signerTitle, cardRightX, cardY + 50);
+
+  ctx.fillStyle = '#040b09';
+  ctx.font = '800 19px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(tteInfo.signerName, cardRightX, cardY + 86);
+
+  if (tteInfo.signerNip) {
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 12.5px "JetBrains Mono", monospace';
+    ctx.fillText(tteInfo.signerNip, cardRightX, cardY + 108);
+  }
+
+  ctx.fillStyle = '#047857';
+  ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+  ctx.fillText(
+    `KODE: ${tteInfo.signatureCode} · ${formatDateIndo(tteInfo.signedAt)}`,
+    cardRightX,
+    cardY + 130
+  );
+
+  return canvas.toDataURL('image/png');
+}
+
+export async function downloadScheduleImage(schedule: UnitShiftSchedule): Promise<string> {
+  const dataUrl = await renderScheduleImageDataUrl(schedule);
+  const blob = dataUrlToBlob(dataUrl);
+  const safeUnit = schedule.unitTugas.replace(/[^a-zA-Z0-9]+/g, '-');
+  const filename = `Jadwal-Piket-${safeUnit}-${schedule.year}-${String(schedule.month).padStart(
+    2,
+    '0'
+  )}.png`;
+  triggerBlobDownload(blob, filename);
+  return filename;
+}
+
+export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<string> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+  const pageW = doc.internal.pageSize.getWidth(); // 297mm
+  const totalDays = daysInMonth(schedule.year, schedule.month);
+  const resolvedLegend = resolveShiftLegend(schedule.shiftLegend);
+  const tteInfo = buildScheduleTteInfo(schedule);
+
+  const [logo, qrDataUrl] = await Promise.all([
+    toRasterDataUrl(OFFICIAL_LOGO_CREST, 180, 2500),
+    QRCode.toDataURL(tteInfo.payload, {
+      width: 180,
+      margin: 1,
+      color: { dark: '#064e3b', light: '#FFFFFF' },
+    }).catch(() => ''),
+  ]);
+
+  // Top Header Banner
+  doc.setFillColor(4, 11, 9);
+  doc.rect(0, 0, pageW, 24, 'F');
+  doc.setFillColor(46, 217, 154);
+  doc.rect(0, 24, pageW, 1.4, 'F');
+
+  if (logo) {
+    doc.addImage(logo.dataUrl, 'PNG', 10, 4, 15, 15, undefined, 'FAST');
+  } else {
+    drawVectorShield(doc, 10, 4, 15);
+  }
+
+  const unitBadgeText =
+    schedule.unitTugas === 'Satgas Linmas Kecamatan'
+      ? 'SATGAS LINMAS KECAMATAN MANDALAJATI'
+      : `SATLINMAS KELURAHAN ${schedule.unitTugas.toUpperCase()}`;
+
+  doc.setTextColor(157, 243, 205);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.text(`PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI · ${unitBadgeText}`, 29, 9);
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(11);
+  doc.text(schedule.title || `JADWAL PIKET ${unitBadgeText}`, 29, 15.5, { maxWidth: 258 });
+
+  doc.setTextColor(211, 245, 107);
+  doc.setFontSize(8);
+  doc.text(
+    `PERIODE: ${formatMonthYearIndo(schedule.year, schedule.month)} · PERSONEL: ${schedule.members.length} ANGGOTA`,
+    29,
+    21
+  );
+
+  // Build AutoTable Head & Body
+  const headRow = [
+    'NO',
+    'NAMA ANGGOTA',
+    'TIPE',
+    ...Array.from({ length: totalDays }, (_, i) => String(i + 1)),
+  ];
+
+  const bodyRows = schedule.members.map((m, idx) => [
+    String(idx + 1),
+    m.nama,
+    inferRowAssignmentType(m) === 'NON SHIFT' ? 'NON' : 'SHF',
+    ...Array.from({ length: totalDays }, (_, dIdx) => m.days[dIdx] || 'L'),
+  ]);
+
+  const marginX = 8;
+  const usableW = pageW - marginX * 2; // 281mm
+  const noW = 7;
+  const nameW = 42;
+  const typeW = 10;
+  const dayW = (usableW - noW - nameW - typeW) / totalDays;
+
+  const colStyles: Record<number, { cellWidth: number; halign?: 'center' | 'left' }> = {
+    0: { cellWidth: noW, halign: 'center' },
+    1: { cellWidth: nameW, halign: 'left' },
+    2: { cellWidth: typeW, halign: 'center' },
+  };
+  for (let i = 0; i < totalDays; i++) {
+    colStyles[3 + i] = { cellWidth: dayW, halign: 'center' };
+  }
+
+  autoTable(doc, {
+    startY: 28,
+    margin: { left: marginX, right: marginX },
+    head: [headRow],
+    body: bodyRows,
+    theme: 'grid',
+    styles: {
+      fontSize: 6.5,
+      cellPadding: 1.1,
+      lineColor: [148, 163, 184],
+      lineWidth: 0.15,
+      valign: 'middle',
+      textColor: [15, 23, 42],
+    },
+    headStyles: {
+      fillColor: [241, 245, 249],
+      textColor: [15, 23, 42],
+      fontStyle: 'bold',
+      halign: 'center',
+    },
+    columnStyles: colStyles,
+    didParseCell: (data) => {
+      if (data.section === 'head' && data.column.index >= 3) {
+        const dayNum = data.column.index - 2;
+        const tglMerah =
+          schedule.year === 2026 && schedule.month === 12
+            ? getTanggalMerahDesember2026(dayNum)
+            : null;
+        if (tglMerah) {
+          data.cell.styles.fillColor = [254, 226, 226];
+          data.cell.styles.textColor = [153, 27, 27];
+        } else if (isWeekendDay(schedule.year, schedule.month, dayNum)) {
+          data.cell.styles.fillColor = [254, 243, 199];
+          data.cell.styles.textColor = [146, 64, 14];
+        }
+      }
+      if (data.section === 'body') {
+        const member = schedule.members[data.row.index];
+        if (data.column.index <= 1 && member?.pppkPw) {
+          data.cell.styles.fillColor = [203, 213, 225];
+          data.cell.styles.fontStyle = 'bold';
+        } else if (data.column.index === 1) {
+          data.cell.styles.fontStyle = 'bold';
+        } else if (data.column.index === 2) {
+          const isNon = inferRowAssignmentType(member) === 'NON SHIFT';
+          data.cell.styles.fillColor = isNon ? [224, 242, 254] : [236, 253, 245];
+          data.cell.styles.textColor = isNon ? [3, 105, 161] : [4, 120, 87];
+          data.cell.styles.fontStyle = 'bold';
+        } else if (data.column.index >= 3) {
+          const code = (String(data.cell.raw || 'L') as ShiftCode) || 'L';
+          const palette = resolvedLegend[code] || resolvedLegend.L;
+          data.cell.styles.fillColor = palette.rgb;
+          data.cell.styles.textColor = palette.textRgb;
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+    },
+  });
+
+  const finalY =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 150;
+  let footerY = finalY + 5;
+  if (footerY > 174) {
+    doc.addPage();
+    footerY = 14;
+  }
+
+  // Left Legend & Note
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.8);
+  doc.setTextColor(15, 23, 42);
+  doc.text('KETERANGAN KODE SHIFT & CATATAN:', marginX, footerY + 3);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.2);
+  doc.setTextColor(51, 65, 85);
+  const legendLine = `P = ${resolvedLegend.P.label}   |   M = ${resolvedLegend.M.label}   |   L = ${resolvedLegend.L.label}   |   N = ${resolvedLegend.N.label}`;
+  const wrappedLegendLines = doc.splitTextToSize(legendLine, 185) as string[];
+  doc.text(wrappedLegendLines, marginX, footerY + 8);
+  const afterLegendY = footerY + 8 + (wrappedLegendLines.length - 1) * 3.2;
+  doc.text(
+    'Abu-abu = PPPK PW   |   SHF = Anggota Shift   |   NON = Anggota Non Shift',
+    marginX,
+    afterLegendY + 4.5
+  );
+  if (schedule.note) {
+    doc.setFont('helvetica', 'italic');
+    doc.text(schedule.note, marginX, afterLegendY + 9.5, { maxWidth: 180 });
+  }
+
+  // Right TTE Elektronik Signatory Card — sleek & proportional (Point #1)
+  const tteBoxW = 84;
+  const tteBoxH = 22.5;
+  const tteBoxX = pageW - marginX - tteBoxW;
+  const tteBoxY = footerY;
+  doc.setFillColor(240, 253, 244);
+  doc.setDrawColor(134, 239, 172);
+  doc.roundedRect(tteBoxX, tteBoxY, tteBoxW, tteBoxH, 2, 2, 'FD');
+
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, 'PNG', tteBoxX + 2.5, tteBoxY + 3, 16.5, 16.5, undefined, 'FAST');
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.8);
+  doc.setTextColor(6, 95, 70);
+  doc.text('DITANDATANGANI SECARA ELEKTRONIK', pageW - marginX - 2.5, tteBoxY + 4.8, {
+    align: 'right',
+  });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.2);
+  doc.setTextColor(51, 65, 85);
+  doc.text(tteInfo.signerTitle, pageW - marginX - 2.5, tteBoxY + 8.6, { align: 'right' });
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.6);
+  doc.setTextColor(4, 11, 9);
+  doc.text(tteInfo.signerName, pageW - marginX - 2.5, tteBoxY + 13.8, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(5.8);
+  doc.setTextColor(71, 85, 105);
+  if (tteInfo.signerNip) {
+    doc.text(tteInfo.signerNip, pageW - marginX - 2.5, tteBoxY + 17.2, { align: 'right' });
+  }
+  doc.setTextColor(4, 120, 87);
+  doc.text(tteInfo.signatureCode, pageW - marginX - 2.5, tteBoxY + 20.4, { align: 'right' });
+
+  addPageFooters(doc, `LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`);
+  const safeUnit = schedule.unitTugas.replace(/[^a-zA-Z0-9]+/g, '-');
+  const filename = `Jadwal-Piket-${safeUnit}-${schedule.year}-${String(schedule.month).padStart(
+    2,
+    '0'
+  )}.pdf`;
+  triggerBlobDownload(doc.output('blob'), filename);
+  return filename;
+}
+
+// ---------- PANDUAN PENGGUNAAN WEBSITE LAPOR SiMandja (Point #17) ----------
+export async function downloadUserGuidePdf(): Promise<string> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const pageW = doc.internal.pageSize.getWidth(); // 210mm
+  const pageH = doc.internal.pageSize.getHeight(); // 297mm
+  const margin = 14;
+  const contentW = pageW - margin * 2;
+
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 180, 2500);
+
+  // Header Banner
+  doc.setFillColor(4, 11, 9);
+  doc.rect(0, 0, pageW, 34, 'F');
+  doc.setFillColor(46, 217, 154);
+  doc.rect(0, 34, pageW, 1.8, 'F');
+
+  if (logo) {
+    doc.addImage(logo.dataUrl, 'PNG', margin, 6, 21, 21, undefined, 'FAST');
+  } else {
+    drawVectorShield(doc, margin, 6, 21);
+  }
+
+  doc.setTextColor(157, 243, 205);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.text('PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI', margin + 26, 12);
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14.5);
+  doc.text('PANDUAN PENGGUNAAN WEBSITE LAPOR SiMandja', margin + 26, 20.5);
+
+  doc.setTextColor(211, 245, 107);
+  doc.setFontSize(8);
+  doc.text(
+    'Alur Pelaporan Warga · Panduan Anggota (Satgas, Satlinmas & Linmas RW) · Admin Kelurahan · Super Admin',
+    margin + 26,
+    27.5
+  );
+
+  let y = 43;
+
+  const ensureSpace = (neededMm: number) => {
+    if (y + neededMm > pageH - 18) {
+      doc.addPage();
+      y = 18;
+    }
+  };
+
+  const drawSectionHeader = (num: string, title: string, subtitle: string) => {
+    ensureSpace(22);
+    doc.setFillColor(236, 253, 245);
+    doc.setDrawColor(167, 243, 208);
+    doc.roundedRect(margin, y, contentW, 13, 2.2, 2.2, 'FD');
+
+    doc.setFillColor(4, 120, 87);
+    doc.roundedRect(margin + 2.5, y + 2.5, 8, 8, 1.5, 1.5, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text(num, margin + 6.5, y + 7.9, { align: 'center' });
+
+    doc.setTextColor(4, 11, 9);
+    doc.setFontSize(10.5);
+    doc.text(title, margin + 13.5, y + 6.2);
+
+    doc.setTextColor(71, 85, 105);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.text(subtitle, margin + 13.5, y + 10.6);
+
+    y += 16.5;
+  };
+
+  const drawSteps = (steps: Array<{ heading: string; body: string }>) => {
+    for (const step of steps) {
+      const wrapped = doc.splitTextToSize(step.body, contentW - 8);
+      const blockH = 5 + wrapped.length * 4 + 2.5;
+      ensureSpace(blockH);
+
+      doc.setFillColor(16, 185, 129);
+      doc.circle(margin + 2.5, y + 2.2, 1.2, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.8);
+      doc.setTextColor(15, 23, 42);
+      doc.text(step.heading, margin + 6, y + 3.2);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setTextColor(51, 65, 85);
+      doc.text(wrapped, margin + 6, y + 7.6);
+
+      y += blockH;
+    }
+    y += 3;
+  };
+
+  // Intro Box
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(margin, y, contentW, 18, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Tentang Portal LAPOR SiMandja (Sistem Informasi Mandalajati Siaga)', margin + 4, y + 5.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  const introText = doc.splitTextToSize(
+    'Portal resmi pengaduan masyarakat, koordinasi tanggap darurat, dan operasional personel perlindungan masyarakat Kecamatan Mandalajati, Kota Bandung (Jatihandap, Karangpamulang, Pasir Impun, dan Sindangjaya).',
+    contentW - 8
+  );
+  doc.text(introText, margin + 4, y + 10.5);
+  y += 23;
+
+  // BAB 1: ALUR PELAPORAN WARGA
+  drawSectionHeader(
+    '1',
+    'ALUR PELAPORAN WARGA (MASYARAKAT)',
+    'Panduan lengkap warga dalam menyampaikan laporan hingga pemantauan tindak lanjut'
+  );
+  drawSteps([
+    {
+      heading: 'Langkah 1 — Daftar Akun atau Masuk (Login)',
+      body: 'Klik tombol "Masuk / Daftar" pada bilah navigasi. Buat akun warga menggunakan nama lengkap, username, email aktif, dan kata sandi, lalu masuk ke portal.',
+    },
+    {
+      heading: 'Langkah 2 — Buka Menu "Buat Laporan"',
+      body: 'Pilih kategori kejadian (Banjir, Longsor, Keributan, Pohon Tumbang, Kebakaran, Gangguan Trantibum, dll.), tentukan tingkat urgensi (Darurat, Tinggi, Sedang, Rendah), dan pilih kelurahan kejadian.',
+    },
+    {
+      heading: 'Langkah 3 — Tentukan Lokasi & Lampirkan Bukti Foto',
+      body: 'Gunakan tombol GPS otomatis atau isi alamat lengkap lokasi kejadian. Lampirkan foto dari galeri atau gunakan Kamera Langsung (izin kamera hanya diminta saat tombol kamera langsung ditekan). Aktifkan opsi "Anonim" bila ingin merahasiakan identitas di halaman publik.',
+    },
+    {
+      heading: 'Langkah 4 — Simpan Nomor Tiket & Lacak Progres',
+      body: 'Setelah terkirim, sistem menerbitkan Nomor Tiket (contoh: SMJ-2026-001) dan Bukti PDF/QR Code. Gunakan halaman "Cek Status" atau Dashboard Pelapor untuk memantau 5 tahap: Tulis Laporan -> Proses Verifikasi -> Tindak Lanjut -> Beri Tanggapan -> Selesai.',
+    },
+    {
+      heading: 'Langkah 5 — Live Chat & Ulasan Penanganan',
+      body: 'Gunakan tombol "Live Chat" untuk komunikasi cepat dengan piket Mako. Setelah laporan selesai ditangani, berikan rating & ulasan untuk evaluasi pelayanan.',
+    },
+  ]);
+
+  // BAB 2: PANDUAN ANGGOTA (SATGAS, SATLINMAS & LINMAS RW)
+  drawSectionHeader(
+    '2',
+    'PANDUAN ANGGOTA (SATGAS LINMAS, SATLINMAS KELURAHAN & LINMAS RW)',
+    'Operasional lapangan, absensi lokasi, laporan kegiatan multi-foto, dan KTA digital'
+  );
+  drawSteps([
+    {
+      heading: 'Perbedaan Ruang Lingkup Satgas, Satlinmas Kelurahan, dan Linmas RW',
+      body: 'Satgas Linmas Kecamatan bertugas pada lingkup Kecamatan Mandalajati; Satlinmas Kelurahan bertugas pada wilayah kelurahannya; sedangkan Linmas RW (disebut "Linmas") bertugas khusus pada wilayah RW sesuai profilnya dan TIDAK menerima laporan warga secara langsung kecuali ada disposisi resmi dari Admin Kelurahan.',
+    },
+    {
+      heading: 'Absensi Piket GPS & Foto Bukti di Lokasi',
+      body: 'Buka tab "Absensi & Jadwal Piket". Absensi hanya aktif pada hari jadwal piket atau dengan mengaktifkan "Mode Dinas Luar". Shift Pagi (masuk 07.00 WIB) dapat dibuka mulai pukul 06.00 WIB dan absen pulang tersedia sesuai jam selesai shift. Pastikan GPS berada di wilayah Kecamatan Mandalajati / 4 Kelurahan lalu lampirkan Foto Bukti di Lokasi.',
+    },
+    {
+      heading: 'Laporan Kegiatan Lapangan (Multi-Foto & Pengiriman Sekaligus)',
+      body: 'Pada tab "Laporan Kegiatan", anggota dapat mengunggah hingga 8 foto sekaligus dalam satu laporan. Gunakan tombol "Tambah ke Antrean" untuk menyusun beberapa laporan kegiatan berbeda lalu kirim semuanya sekaligus dalam satu klik.',
+    },
+    {
+      heading: 'Profil, Kode Wilayah Kemendagri & Kartu Tanda Anggota (KTA)',
+      body: 'Atur Foto Profil dan wilayah Kelurahan (serta nomor RW khusus Linmas RW) di halaman Pengaturan Profil. Foto KTA otomatis mengikuti Foto Profil, Kode Wilayah otomatis menyesuaikan Kelurahan, dan masa berlaku KTA 1 tahun diperbarui otomatis setiap tahun. Anggota dapat mengedit Nomor KTA dan Tahun Pengangkatan serta mengunduh KTA dalam format Gambar PNG (Depan/Belakang) atau PDF.',
+    },
+  ]);
+
+  // BAB 3: PANDUAN ADMIN KELURAHAN
+  drawSectionHeader(
+    '3',
+    'PANDUAN ADMIN KELURAHAN',
+    'Pengelolaan pengaduan wilayah, disposisi Satlinmas & Linmas RW, jadwal piket, dan informasi kelurahan'
+  );
+  drawSteps([
+    {
+      heading: 'Pusat Pengaduan & Arsip Wilayah Kelurahan',
+      body: 'Dashboard Admin Kelurahan menampilkan hanya pengaduan wilayah kelurahannya yang belum selesai dengan prioritas Darurat/Tinggi dan terbaru di paling atas. Laporan berstatus "Selesai" otomatis dipisahkan ke tab Arsip Laporan.',
+    },
+    {
+      heading: 'Disposisi Laporan ke Satlinmas & Linmas RW',
+      body: 'Pilih satu atau beberapa personel Satlinmas Kelurahan maupun Linmas RW pada panel disposisi untuk menugaskan penanganan lapangan. Hanya setelah didisposisikan, laporan tersebut muncul pada dashboard Linmas RW yang dituju.',
+    },
+    {
+      heading: 'Kelola Akun Satlinmas Kelurahan & Linmas RW',
+      body: 'Pada tab "Manajemen Akun", Admin Kelurahan dapat menambah, mengedit, atau menonaktifkan akun anggota Satlinmas Kelurahan dan akun Linmas RW (dengan mengisi nomor wilayah RW masing-masing).',
+    },
+    {
+      heading: 'Jadwal Piket Manual + TTE Elektronik & Informasi Khusus',
+      body: 'Susun jadwal piket manual per bulan (menentukan anggota Shift, Non Shift, serta pola siklus harian), lengkapi penandatangan TTE Elektronik otomatis, lalu unduh dalam format Gambar PNG atau PDF. Gunakan menu "Informasi Khusus" untuk mengirim pengumuman kegiatan/rapat khusus anggota kelurahan.',
+    },
+  ]);
+
+  // BAB 4: PANDUAN SUPER ADMIN KECAMATAN
+  drawSectionHeader(
+    '4',
+    'PANDUAN SUPER ADMIN KECAMATAN',
+    'Kendali penuh 4 kelurahan, manajemen akun & KTA, jadwal piket, pengumuman resmi, dan database'
+  );
+  drawSteps([
+    {
+      heading: 'Monitoring Pengaduan 4 Kelurahan & Prioritas Darurat',
+      body: 'Memantau seluruh laporan aktif dari 4 kelurahan (Jatihandap, Karangpamulang, Pasir Impun, Sindangjaya), memisahkan laporan selesai ke Arsip, melakukan verifikasi, eskalasi, penunjukan personel, dan penutupan kasus.',
+    },
+    {
+      heading: 'Manajemen Akun Lengkap & Pengelolaan KTA Digital',
+      body: 'Mengelola seluruh akun (Warga, Satgas Linmas, Satlinmas Kelurahan, Linmas RW, Admin Kelurahan, dan Super Admin). Pada panel KTA, Super Admin dapat membuat, mengedit Nomor KTA & Tahun Pengangkatan, menghapus KTA secara permanen, serta mengunduh langsung Gambar KTA Depan/Belakang dan PDF.',
+    },
+    {
+      heading: 'Jadwal Piket Kecamatan, Informasi Khusus & Pengumuman Resmi',
+      body: 'Menyusun jadwal piket manual Shift/Non Shift dengan TTE Elektronik, mengirim Informasi Khusus dengan target Satgas Linmas, Satlinmas Kelurahan, atau Semua Anggota, mempublikasikan Pengumuman Resmi, serta mengirim Siaran Darurat.',
+    },
+    {
+      heading: 'Pemantauan Operasional & Cadangan Database',
+      body: 'Memantau rekap absensi, laporan kegiatan multi-foto, laporan patroli, pengajuan izin, Live Chat warga, Mode Maintenance, dan ekspor cadangan database SQL.',
+    },
+  ]);
+
+  // Reference Table: Role Access Matrix
+  ensureSpace(44);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(4, 11, 9);
+  doc.text('RINGKASAN HAK AKSES PERAN PENGGUNA', margin, y + 3);
+  y += 6;
+
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['Peran / Status', 'Wilayah Akses', 'Fitur Utama']],
+    body: [
+      ['Warga (Pelapor)', 'Publik & Laporan Sendiri', 'Buat Laporan, Lacak Tiket, Live Chat, Ulasan'],
+      ['Linmas RW', 'Khusus RW & Kelurahan Sendiri', 'Tindak Lanjut Laporan Disposisi Kelurahan, Absensi, Kegiatan Multi-Foto, KTA Linmas RW'],
+      ['Satlinmas Kelurahan', 'Kelurahan Sendiri', 'Tindak Lanjut Disposisi, Absensi Piket, Kegiatan Multi-Foto, Patroli, Izin, KTA'],
+      ['Satgas Linmas Kec.', 'Kecamatan Mandalajati', 'Tindak Lanjut Disposisi, Absensi Piket, Kegiatan Multi-Foto, Patroli, Izin, KTA'],
+      ['Admin Kelurahan', 'Kelurahan Sendiri', 'Pengaduan & Disposisi, Kelola Akun Satlinmas & Linmas RW, Jadwal Piket + TTE, Info Khusus'],
+      ['Super Admin Kec.', 'Seluruh 4 Kelurahan', 'Kendali Penuh Pengaduan, Semua Akun & KTA, Jadwal Piket + TTE, Info Khusus, Pengumuman & DB'],
+    ],
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 2, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+  });
+
+  addPageFooters(doc, 'Panduan Resmi Website LAPOR SiMandja · Kecamatan Mandalajati, Kota Bandung');
+  const filename = 'Panduan-Penggunaan-LAPOR-SiMandja.pdf';
+  triggerBlobDownload(doc.output('blob'), filename);
+  return filename;
+}
+
