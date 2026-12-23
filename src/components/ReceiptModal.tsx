@@ -685,7 +685,30 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
       .photo-grid { grid-template-columns: 1fr !important; }
       .ticket { font-size: 22px; }
     }
-    @media print { .no-print { display: none; } body { margin: 0; background: #fff; } .card { box-shadow: none; } }
+    @media print {
+      @page { size: A4 portrait; margin: 6mm; }
+      .no-print { display: none !important; }
+      body { margin: 0 !important; background: #fff !important; font-size: 10px !important; }
+      .card { max-width: 100% !important; border-radius: 12px !important; box-shadow: none !important; break-inside: avoid; page-break-inside: avoid; }
+      .hero-dark { padding: 12px 16px !important; gap: 12px !important; border-bottom-width: 3px !important; }
+      .kop { margin-bottom: 8px !important; gap: 8px !important; }
+      .kop img { height: 32px !important; }
+      .eyebrow { font-size: 9px !important; }
+      .ticket { font-size: 20px !important; margin: 2px 0 4px !important; }
+      .pill { padding: 3px 9px !important; font-size: 10px !important; }
+      .qr-box { padding: 6px !important; border-radius: 10px !important; }
+      .qr-box img { width: 78px !important; height: 78px !important; }
+      .inner { padding: 12px 16px !important; }
+      .divider { margin: 10px 0 !important; }
+      .meta-grid { gap: 6px !important; }
+      .meta-tile { padding: 6px 9px !important; border-radius: 8px !important; }
+      .lbl { font-size: 8px !important; margin-bottom: 1.5px !important; }
+      .val { font-size: 10.5px !important; }
+      .note-box { padding: 7px 9px !important; font-size: 10px !important; border-radius: 8px !important; }
+      .photo-grid img { height: 110px !important; border-radius: 8px !important; }
+      .hist-card { padding: 5px 8px !important; margin-bottom: 4px !important; font-size: 9.5px !important; border-radius: 7px !important; }
+      .footer { margin-top: 10px !important; padding-top: 8px !important; font-size: 9px !important; }
+    }
   </style>
 </head>
 <body>

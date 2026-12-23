@@ -435,40 +435,40 @@ export function RecapPrintModal({
   <meta charset="UTF-8" />
   <title>${escapeHtml(titleText)} - LAPOR SiMandja</title>
   <style>
-    @page { size: A4 landscape; margin: 12mm; }
+    @page { size: A4 landscape; margin: 6mm; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; font-size: 11px; }
-    .header { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; font-size: 9.5px; }
+    .header { display: flex; align-items: center; gap: 10px; border-bottom: 2px double #0f172a; padding-bottom: 6px; margin-bottom: 7px; }
     .kop { flex: 1; text-align: center; }
-    .kop-top { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #334155; }
-    .kop-main { font-size: 15px; font-weight: 800; color: #0f172a; margin: 2px 0; }
-    .kop-addr { font-size: 10px; color: #475569; }
-    .doc-title { text-align: center; margin: 10px 0 12px; }
-    .doc-title h1 { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: 0.04em; }
-    .doc-title p { margin: 3px 0 0; font-size: 11px; color: #065f46; font-weight: 700; }
-    .meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; font-size: 10px; }
+    .kop-top { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; color: #334155; }
+    .kop-main { font-size: 13px; font-weight: 800; color: #0f172a; margin: 1px 0; }
+    .kop-addr { font-size: 8.5px; color: #475569; }
+    .doc-title { text-align: center; margin: 6px 0 7px; }
+    .doc-title h1 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
+    .doc-title p { margin: 2px 0 0; font-size: 9.5px; color: #065f46; font-weight: 700; }
+    .meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 5px 8px; margin-bottom: 6px; font-size: 8.5px; }
     .meta strong { color: #0f172a; }
-    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-    .stat { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #fff; }
-    .stat-label { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: 700; }
-    .stat-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-    th, td { border: 1px solid #cbd5e1; padding: 6px 7px; vertical-align: top; text-align: left; }
-    th { background: #0f172a; color: #fff; font-size: 10px; font-weight: 700; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
+    .stat { border: 1px solid #cbd5e1; border-radius: 5px; padding: 4px 7px; background: #fff; }
+    .stat-label { font-size: 7.5px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .stat-val { font-size: 12px; font-weight: 800; margin-top: 1px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 8.5px; }
+    th, td { border: 1px solid #cbd5e1; padding: 3px 5px; vertical-align: top; text-align: left; }
+    th { background: #0f172a; color: #fff; font-size: 8.5px; font-weight: 700; }
     tr { page-break-inside: avoid; }
     .center { text-align: center; }
-    .mono { font-family: "Courier New", monospace; font-size: 10px; }
+    .mono { font-family: "Courier New", monospace; font-size: 8px; }
     .bold { font-weight: 700; }
-    .sub { color: #475569; font-size: 10px; margin-top: 2px; }
-    .desc { color: #334155; font-size: 10px; margin-top: 3px; line-height: 1.35; }
-    .sigs { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 18px; page-break-inside: avoid; }
-    .sig-box { width: 260px; font-size: 11px; }
+    .sub { color: #475569; font-size: 8px; margin-top: 1px; }
+    .desc { color: #334155; font-size: 8px; margin-top: 1.5px; line-height: 1.25; }
+    .sigs { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 10px; page-break-inside: avoid; }
+    .sig-box { width: 230px; font-size: 9px; }
     .sig-box.right { text-align: right; }
-    .sig-title { font-weight: 600; line-height: 1.4; }
-    .sig-space { height: 48px; }
+    .sig-title { font-weight: 600; line-height: 1.3; }
+    .sig-space { height: 28px; }
     .sig-name { font-weight: 800; text-decoration: underline; }
-    .sig-nip { font-family: "Courier New", monospace; font-size: 10px; color: #475569; }
-    @media print { .no-print-btn { display: none; } }
+    .sig-nip { font-family: "Courier New", monospace; font-size: 8px; color: #475569; }
+    @media print { .no-print-btn { display: none !important; } body { margin: 0 !important; } }
   </style>
 </head>
 <body>

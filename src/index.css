@@ -581,6 +581,10 @@ body.chat-fullpage-mode footer {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 6mm;
+  }
   html,
   body {
     background: #ffffff !important;
@@ -597,9 +601,9 @@ body.chat-fullpage-mode footer {
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    justify-content: flex-start !important;
-    gap: 10mm !important;
-    padding: 8mm !important;
+    justify-content: center !important;
+    gap: 8mm !important;
+    padding: 6mm !important;
     width: 100% !important;
     background: #ffffff !important;
   }
@@ -612,10 +616,10 @@ body.chat-fullpage-mode footer {
   }
   body.printing-kta .kta-print-label {
     font-family: var(--font-sans);
-    font-size: 8pt !important;
+    font-size: 7.5pt !important;
     font-weight: 700 !important;
     color: #334155 !important;
-    margin-bottom: 2mm !important;
+    margin-bottom: 1.5mm !important;
     text-transform: uppercase !important;
     letter-spacing: 0.08em !important;
   }
@@ -634,8 +638,8 @@ body.chat-fullpage-mode footer {
     display: block !important;
   }
   body.printing-kta .kta-print-break {
-    break-after: page !important;
-    page-break-after: always !important;
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
   .no-print {
     display: none !important;
@@ -664,11 +668,27 @@ body.chat-fullpage-mode footer {
   .print-container {
     box-shadow: none !important;
     border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
     margin: 0 !important;
-    padding: 16px !important;
+    padding: 8px 10px !important;
     width: 100% !important;
     max-width: 100% !important;
     max-height: none !important;
     overflow: visible !important;
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .print-container img {
+    max-height: 110px !important;
+  }
+  .print-container table {
+    font-size: 8.5px !important;
+    line-height: 1.2 !important;
+  }
+  .print-container th,
+  .print-container td {
+    padding: 2.5px 4px !important;
   }
 }
