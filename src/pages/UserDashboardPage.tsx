@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive,
@@ -109,6 +109,7 @@ export function UserDashboardPage() {
 
   const [reports, setReports] = useState<Report[]>([]);
   const [loadingReports, setLoadingReports] = useState(true);
+  const [reportsError, setReportsError] = useState('');
   const [selectedReceipt, setSelectedReceipt] = useState<Report | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<{ src: string; caption: string } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -128,33 +129,46 @@ export function UserDashboardPage() {
   const [deleteError, setDeleteError] = useState('');
 
   const greeting = useMemo(() => getWibGreeting(), []);
+  const focusedKeyRef = useRef<string>('');
 
   useEffect(() => {
-    if (focusReportId) {
-      const target = reports.find((r) => r.id === focusReportId);
-      if (target && (target.tahap === 'Selesai' || Boolean(target.kasusDitutup))) {
-        setStatusFilter('Selesai');
-      } else {
-        setStatusFilter('Aktif');
-      }
-      setSearchTerm('');
-      setOpenReviewId(focusReportId);
-      window.setTimeout(() => {
-        document
-          .getElementById(`report-card-${focusReportId}`)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 120);
+    if (!focusReportId) return;
+    const target = reports.find((r) => r.id === focusReportId);
+    const focusKey = `${focusReportId}:${navNonce ?? ''}`;
+    if (!target || focusedKeyRef.current === focusKey) return;
+    focusedKeyRef.current = focusKey;
+    if (target.tahap === 'Selesai' || Boolean(target.kasusDitutup)) {
+      setStatusFilter('Selesai');
+    } else {
+      setStatusFilter('Aktif');
     }
+    setSearchTerm('');
+    setOpenReviewId(focusReportId);
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(`report-card-${focusReportId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [focusReportId, navNonce, reports]);
 
-  useEffect(() => {
-    if (user) {
-      apiFetch<{ reports: Report[] }>('/api/reports')
-        .then((res) => setReports(res.reports))
-        .catch(() => null)
-        .finally(() => setLoadingReports(false));
-    }
+  const loadMyReports = useCallback(() => {
+    if (!user) return;
+    setLoadingReports(true);
+    setReportsError('');
+    apiFetch<{ reports: Report[] }>('/api/reports')
+      .then((res) => setReports(res.reports))
+      .catch((err) =>
+        setReportsError(
+          (err as Error)?.message || 'Gagal memuat daftar laporan Anda. Silakan coba lagi.'
+        )
+      )
+      .finally(() => setLoadingReports(false));
   }, [user]);
+
+  useEffect(() => {
+    loadMyReports();
+  }, [loadMyReports]);
 
   useEffect(() => {
     return subscribeWsEvent((evt) => {
@@ -728,6 +742,7 @@ export function UserDashboardPage() {
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
+                    aria-label="Cari laporan pengaduan"
                     placeholder="Cari nomor tiket, judul laporan, atau lokasi kejadian..."
                     className="field rounded-2xl border-slate-200 bg-slate-50/70 py-3 pl-11 pr-10 text-xs transition-colors focus:bg-white"
                   />
@@ -748,6 +763,20 @@ export function UserDashboardPage() {
                 <div className="space-y-3">
                   <div className="h-44 animate-pulse rounded-3xl border border-slate-200/60 bg-slate-100/80" />
                   <div className="h-44 animate-pulse rounded-3xl border border-slate-200/60 bg-slate-100/60" />
+                </div>
+              ) : reportsError && reports.length === 0 ? (
+                <div className="flex flex-col items-center justify-center space-y-3 rounded-3xl border border-red-200 bg-red-50/70 px-6 py-10 text-center">
+                  <h3 className="font-display text-base font-extrabold text-red-900">
+                    Gagal Memuat Daftar Laporan
+                  </h3>
+                  <p className="max-w-md text-xs text-red-700">{reportsError}</p>
+                  <button
+                    type="button"
+                    onClick={loadMyReports}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
+                  >
+                    Coba Lagi
+                  </button>
                 </div>
               ) : filteredReports.length === 0 ? (
                 <div className="flex flex-col items-center justify-center space-y-3.5 rounded-3xl border border-dashed border-slate-300/90 bg-gradient-to-b from-slate-50/70 to-white px-6 py-12 text-center">

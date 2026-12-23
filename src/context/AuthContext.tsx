@@ -598,12 +598,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const markNotificationRead = useCallback(async (id: string) => {
-    setNotifications((prev) => {
-      const next = prev.filter((n) => n.id !== id);
-      notificationsRef.current = next;
-      setUnreadNotifCount(next.length);
-      return next;
-    });
+    const next = notificationsRef.current.filter((n) => n.id !== id);
+    notificationsRef.current = next;
+    setNotifications(next);
+    setUnreadNotifCount(next.length);
     setPelaporAlert((prev) => (prev?.id === id ? null : prev));
     try {
       await apiFetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
@@ -619,12 +617,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const matchedIds = notificationsRef.current.filter(predicate).map((n) => n.id);
       if (matchedIds.length === 0) return;
       const idSet = new Set(matchedIds);
-      setNotifications((prev) => {
-        const next = prev.filter((n) => !idSet.has(n.id));
-        notificationsRef.current = next;
-        setUnreadNotifCount(next.length);
-        return next;
-      });
+      const next = notificationsRef.current.filter((n) => !idSet.has(n.id));
+      notificationsRef.current = next;
+      setNotifications(next);
+      setUnreadNotifCount(next.length);
       setPelaporAlert((prev) => (prev && idSet.has(prev.id) ? null : prev));
       try {
         await apiFetch('/api/notifications/read-batch', {

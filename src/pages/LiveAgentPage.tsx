@@ -81,6 +81,14 @@ export function LiveAgentPage() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const typingTimeoutRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current !== undefined) {
+        window.clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = undefined;
+      }
+    };
+  }, []);
   const sessionIdRef = useRef(sessionId);
   const chatKeyRef = useRef(chatKey);
   const sessionPromiseRef = useRef<Promise<{ sessionId: string; sessionKey: string }> | null>(null);
@@ -779,6 +787,7 @@ export function LiveAgentPage() {
                   type="text"
                   value={inputText}
                   onChange={(e) => handleInputChange(e.target.value)}
+                  aria-label="Tulis pesan untuk Admin Satgas Linmas"
                   placeholder={
                     pendingImageUrl
                       ? 'Tambah keterangan foto (opsional)...'

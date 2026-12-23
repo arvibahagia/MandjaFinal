@@ -414,6 +414,15 @@ export function AdminDashboardPage() {
     }
   }, [activeTab, liveChatFullscreen]);
 
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) {
+        window.clearTimeout(typingTimerRef.current);
+        typingTimerRef.current = undefined;
+      }
+    };
+  }, []);
+
   // User Management State (Super Admin & Scoped Admin Kelurahan)
   const [usersList, setUsersList] = useState<PublicUser[]>([]);
   const [userSearch, setUserSearch] = useState('');

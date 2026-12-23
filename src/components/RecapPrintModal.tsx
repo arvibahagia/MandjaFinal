@@ -259,16 +259,26 @@ export function RecapPrintModal({
   }, [scopedAttendance]);
 
   const handlePrint = () => {
-    document.body.classList.add('printing-modal');
-    const cleanup = () => {
-      document.body.classList.remove('printing-modal');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
+    setDownloadStatus('');
     try {
+      const inIframe = window.self !== window.top;
+      if (inIframe) {
+        setDownloadStatus(
+          'Mode pratinjau membatasi cetak langsung. Silakan klik tombol "Unduh PDF" atau "Unduh HTML" untuk menyimpan/mencetak.'
+        );
+        return;
+      }
+      document.body.classList.add('printing-modal');
+      const cleanup = () => {
+        document.body.classList.remove('printing-modal');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
       window.print();
-    } finally {
       window.setTimeout(cleanup, 3500);
+    } catch {
+      document.body.classList.remove('printing-modal');
+      setDownloadStatus('Browser membatasi cetak langsung. Silakan klik "Unduh PDF".');
     }
   };
 

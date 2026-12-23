@@ -117,6 +117,9 @@ const TrackStatusPage = lazyWithRetry(() =>
 const UserDashboardPage = lazyWithRetry(() =>
   import('./pages/UserDashboardPage').then((m) => ({ default: m.UserDashboardPage }))
 );
+const NotFoundPage = lazyWithRetry(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -250,7 +253,7 @@ function AppRoutes() {
         <Route path="/absensi" element={<AttendancePage />} />
         <Route path="/halaman/:slug" element={<CustomPageView />} />
         <Route path="/maintenance" element={<MaintenancePage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );

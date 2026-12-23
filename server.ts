@@ -1091,7 +1091,24 @@ function sendCachedPublicJson(
   res.end(entry.jsonBuf);
 }
 
+const MAX_NOTIFICATIONS_CAP = 2000;
+const MAX_CHAT_MESSAGES_CAP = 5000;
+
+function pruneUnboundedCollections() {
+  if (Array.isArray(db.notifications) && db.notifications.length > MAX_NOTIFICATIONS_CAP) {
+    // Keep unread notifications first, then most recent read notifications
+    const unread = db.notifications.filter((n) => !n.read);
+    const read = db.notifications.filter((n) => n.read);
+    const keepReadCount = Math.max(0, MAX_NOTIFICATIONS_CAP - unread.length);
+    db.notifications = [...unread.slice(0, MAX_NOTIFICATIONS_CAP), ...read.slice(0, keepReadCount)];
+  }
+  if (Array.isArray(db.chatMessages) && db.chatMessages.length > MAX_CHAT_MESSAGES_CAP) {
+    db.chatMessages = db.chatMessages.slice(-MAX_CHAT_MESSAGES_CAP);
+  }
+}
+
 function saveDatabase() {
+  pruneUnboundedCollections();
   invalidatePublicResponseCache();
   dbManager.save(db);
 }
@@ -4368,9 +4385,10 @@ async function startServer() {
         res.json({ area, ...sharedWeatherCache.data, cached: true, staleFallback: true });
         return;
       }
+      console.error('[SiMandja] Weather fetch error:', err instanceof Error ? err.message : err);
       res.status(503).json({
         error: 'Data perkiraan cuaca real-time sementara tidak dapat diambil. Silakan coba lagi.',
-        detail: err instanceof Error ? err.message : 'weather_unavailable',
+        detail: 'weather_unavailable',
       });
     }
   });
@@ -8780,8 +8798,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
       res.json({ schedule });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengekstrak jadwal piket dari foto.';
-      res.status(502).json({ error: `Gagal memproses foto jadwal piket: ${msg}` });
+      console.error('[SiMandja] Schedule OCR error:', err instanceof Error ? err.message : err);
+      res.status(502).json({
+        error:
+          'Gagal memproses foto jadwal piket. Pastikan foto jelas, format didukung, dan konfigurasi GEMINI_API_KEY aktif.',
+      });
     }
   });
 
@@ -9480,8 +9501,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       distanceKm = geo.distanceKm;
 
       // Simpan histori titik GPS valid untuk deteksi lompatan lokasi (teleportasi) berikutnya
-      if (attendanceGeoHistoryStore.size > 500) {
-        attendanceGeoHistoryStore.clear();
+      while (attendanceGeoHistoryStore.size >= 500) {
+        const oldestKey = attendanceGeoHistoryStore.keys().next().value;
+        if (oldestKey === undefined) break;
+        attendanceGeoHistoryStore.delete(oldestKey);
       }
       attendanceGeoHistoryStore.set(user.id, { lat: parsedLat, lng: parsedLng, at: Date.now() });
 
@@ -10085,8 +10108,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         }
       }
 
-      if (attendanceGeoHistoryStore.size > 500) {
-        attendanceGeoHistoryStore.clear();
+      while (attendanceGeoHistoryStore.size >= 500) {
+        const oldestKey = attendanceGeoHistoryStore.keys().next().value;
+        if (oldestKey === undefined) break;
+        attendanceGeoHistoryStore.delete(oldestKey);
       }
       attendanceGeoHistoryStore.set(user.id, { lat: parsedLat, lng: parsedLng, at: Date.now() });
     }
@@ -14045,11 +14070,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // WEB PUSH (VAPID) SUBSCRIPTION & BACKGROUND PUSH ENDPOINTS
   // =========================================================================
   ensureVapidConfigured();
-  setTimeout(() => {
+  const initialSweepTimer = setTimeout(() => {
     runSlaEscalationSweep();
     runShiftReminderSweep();
   }, 15_000);
-  setInterval(() => {
+  const sweepIntervalTimer = setInterval(() => {
     runSlaEscalationSweep();
     runShiftReminderSweep();
   }, 5 * 60 * 1000);
@@ -15737,7 +15762,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   let lastPresenceKey = '';
   const initialPresence = getPresencePayload();
   lastPresenceKey = `${initialPresence.adminOnline}:${initialPresence.statusLabel}:${initialPresence.mode}`;
-  setInterval(() => {
+  const presenceIntervalTimer = setInterval(() => {
     const next = getPresencePayload();
     const key = `${next.adminOnline}:${next.statusLabel}:${next.mode}`;
     if (key !== lastPresenceKey) {
@@ -15747,9 +15772,41 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   }, 30_000);
 
   // Periodic non-blocking WAL checkpoint so SQLite log file stays compact under public load
-  setInterval(() => {
+  const walCheckpointTimer = setInterval(() => {
     dbManager.checkpointWalPassive();
   }, 15 * 60 * 1000);
+
+  let shuttingDown = false;
+  const gracefulShutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[SiMandja] Menerima ${signal}, menutup server secara aman...`);
+    clearTimeout(initialSweepTimer);
+    clearInterval(sweepIntervalTimer);
+    clearInterval(presenceIntervalTimer);
+    clearInterval(walCheckpointTimer);
+    try {
+      wss.close();
+    } catch {
+      // ignore close error
+    }
+    try {
+      await dbManager.flushPending();
+    } catch (err) {
+      console.error('[SiMandja] Gagal flush database saat shutdown:', err);
+    }
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+
+  process.once('SIGTERM', () => {
+    void gracefulShutdown('SIGTERM');
+  });
+  process.once('SIGINT', () => {
+    void gracefulShutdown('SIGINT');
+  });
 
   if (process.env.NODE_ENV === 'production') {
     const missingProdEnv: string[] = [];
@@ -15784,6 +15841,12 @@ process.on('unhandledRejection', (reason) => {
 
 process.on('uncaughtException', (err) => {
   console.error('[SiMandja] Uncaught exception:', err);
+  void dbManager
+    .flushPending()
+    .catch(() => null)
+    .finally(() => {
+      process.exit(1);
+    });
 });
 
 startServer();

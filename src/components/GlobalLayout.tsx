@@ -797,7 +797,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 className="overflow-hidden border-t border-white/10 bg-ink-950/95 backdrop-blur-xl xl:hidden"
               >
                 <div className="container-shell space-y-4 py-5">
-                  <nav className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <nav aria-label="Navigasi Mobile" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {navItems.map((item, index) => {
                       const active = isPathActive(item.to);
                       return (
