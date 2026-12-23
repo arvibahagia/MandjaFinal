@@ -1867,6 +1867,11 @@ function sortReportsByPriority(list: Report[]): Report[] {
     const aDone = a.tahap === 'Selesai' || Boolean(a.kasusDitutup) || Boolean(a.isSpam) ? 1 : 0;
     const bDone = b.tahap === 'Selesai' || Boolean(b.kasusDitutup) || Boolean(b.isSpam) ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
+    if (aDone === 0 && bDone === 0) {
+      const aFollow = a.lastFollowUpAt ? new Date(a.lastFollowUpAt).getTime() : 0;
+      const bFollow = b.lastFollowUpAt ? new Date(b.lastFollowUpAt).getTime() : 0;
+      if (aFollow !== bFollow) return bFollow - aFollow;
+    }
     const rankDiff =
       (URGENCY_PRIORITY_RANK[a.urgensi] ?? 9) - (URGENCY_PRIORITY_RANK[b.urgensi] ?? 9);
     if (rankDiff !== 0) return rankDiff;
@@ -14341,6 +14346,143 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
 
     res.status(201).json({ report: newReport, chatMessage: confirmMsg, session });
+  });
+
+  // Follow Up an existing report from Live Chat to the corresponding Admin Kelurahan & push to top
+  app.post('/api/chat/sessions/:sessionId/follow-up', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Admin Kecamatan (Super Admin) yang dapat mengirim Follow Up dari Layanan Pengaduan Langsung.',
+      });
+      return;
+    }
+
+    const sessionId = String(req.params.sessionId || '').trim();
+    const session = db.chatSessions.find((s) => s.sessionId === sessionId);
+    if (!session) {
+      res.status(404).json({ error: 'Sesi percakapan tidak ditemukan.' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      reportId?: string;
+      ticketNumber?: string;
+      note?: string;
+    };
+    const rawReportId = String(body.reportId || '').trim();
+    const rawTicket = String(body.ticketNumber || '').trim().toUpperCase();
+
+    const report = db.reports.find(
+      (r) =>
+        (rawReportId && r.id === rawReportId) ||
+        (rawTicket && r.ticketNumber.toUpperCase() === rawTicket)
+    );
+    if (!report) {
+      res.status(404).json({
+        error: 'Laporan dengan tiket tersebut tidak ditemukan. Pilih laporan yang valid terlebih dahulu.',
+      });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const cleanNote = String(body.note || '').trim().slice(0, 600);
+    const followUpNote =
+      cleanNote ||
+      `Mohon segera dipercepat penanganannya — warga (${session.wargaName}) melakukan follow up melalui Layanan Pengaduan Langsung.`;
+
+    report.followUpCount = (report.followUpCount || 0) + 1;
+    report.lastFollowUpAt = nowIso;
+    report.lastFollowUpBy = user.namaLengkap;
+    report.lastFollowUpNote = followUpNote;
+    report.updatedAt = nowIso;
+
+    if (!Array.isArray(report.progressHistory)) {
+      report.progressHistory = [];
+    }
+    report.progressHistory.push({
+      id: `prg-${crypto.randomUUID().slice(0, 8)}`,
+      tahap: report.tahap,
+      catatan: `[FOLLOW UP #${report.followUpCount}] ${followUpNote} (Dikirim ke Admin Kel. ${report.kelurahan} oleh ${user.namaLengkap}).`,
+      updatedBy: user.namaLengkap,
+      updatedByRole: user.role,
+      timestamp: nowIso,
+    });
+
+    // Notify all active Admin Kelurahan of the report's kelurahan
+    const kelurahanAdmins = db.users.filter(
+      (u) =>
+        (u.status || 'Aktif') === 'Aktif' &&
+        u.role === 'admin_kelurahan' &&
+        u.kelurahan === report.kelurahan
+    );
+    const createdNotifs: ReportNotification[] = [];
+    for (const adm of kelurahanAdmins) {
+      createdNotifs.push(
+        createReportNotification({
+          report,
+          targetUserId: adm.id,
+          message: `[FOLLOW UP #${report.followUpCount}] ${report.ticketNumber} (${report.judul}) diminta dipercepat melalui Layanan Pengaduan Langsung. Catatan: ${followUpNote}`,
+          actorName: user.namaLengkap,
+          type: 'emergency',
+        })
+      );
+    }
+
+    // Notify linked citizen account if exists and isn't the admin
+    if (report.userId && report.userId !== user.id) {
+      const owner = db.users.find((u) => u.id === report.userId);
+      if (owner && owner.role === 'pelapor') {
+        createdNotifs.push(
+          createReportNotification({
+            report,
+            targetUserId: owner.id,
+            message: `Laporan ${report.ticketNumber} Anda telah di-follow up ke Admin Kel. ${report.kelurahan} untuk percepatan penanganan.`,
+            actorName: user.namaLengkap,
+            type: 'progress',
+          })
+        );
+      }
+    }
+
+    // Send confirmation bubble back into the Live Chat session
+    const confirmMsg: ChatMessage = {
+      id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+      sessionId,
+      senderRole: 'admin',
+      senderName: user.namaLengkap,
+      senderEmail: user.email,
+      text: `⚡ Follow Up telah dikirim untuk laporan ${report.ticketNumber} (${report.judul}) ke Admin Kelurahan ${report.kelurahan}${kelurahanAdmins.length > 0 ? ` (${kelurahanAdmins.length} petugas)` : ''} agar segera dipercepat penanganannya.`,
+      timestamp: nowIso,
+    };
+    db.chatMessages.push(confirmMsg);
+    session.lastMessageAt = nowIso;
+    session.lastMessageText = confirmMsg.text.slice(0, 140);
+    session.status = session.status === 'menunggu' ? 'aktif' : session.status;
+
+    recordAuditLog(user, {
+      action: 'Follow Up Laporan',
+      category: 'chat',
+      targetId: report.id,
+      targetLabel: report.ticketNumber,
+      details: `Mengirim follow up #${report.followUpCount} untuk tiket ${report.ticketNumber} ke Admin Kel. ${report.kelurahan} dari sesi chat ${session.wargaName}.`,
+    });
+
+    saveDatabase();
+
+    broadcastReportScoped(report);
+    broadcastToSessionAndAdmins(sessionId, { type: 'chat:message', payload: confirmMsg });
+    broadcastToSessionAndAdmins(sessionId, { type: 'chat:session_updated', payload: session });
+    for (const nf of createdNotifs) {
+      broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+    }
+
+    res.status(200).json({
+      report,
+      chatMessage: confirmMsg,
+      session,
+      notifiedAdmins: kelurahanAdmins.map((u) => u.namaLengkap),
+    });
   });
 
   // =========================================================================

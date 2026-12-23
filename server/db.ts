@@ -400,6 +400,10 @@ export interface Report {
   kasusDitutup?: boolean;
   kasusDitutupAt?: string;
   kasusDitutupOleh?: string;
+  followUpCount?: number;
+  lastFollowUpAt?: string;
+  lastFollowUpBy?: string;
+  lastFollowUpNote?: string;
   progressHistory: ReportProgress[];
   createdAt: string;
   updatedAt: string;

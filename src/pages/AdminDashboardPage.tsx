@@ -323,6 +323,13 @@ export function AdminDashboardPage() {
   });
   const [convertingChat, setConvertingChat] = useState(false);
 
+  // Follow Up Report Modal State (Live Chat -> Admin Kelurahan)
+  const [followUpOpen, setFollowUpOpen] = useState(false);
+  const [followUpReportId, setFollowUpReportId] = useState('');
+  const [followUpSearch, setFollowUpSearch] = useState('');
+  const [followUpNote, setFollowUpNote] = useState('');
+  const [sendingFollowUp, setSendingFollowUp] = useState(false);
+
   // JSON Backup & Audit Logs State
   const [exportingJsonBackup, setExportingJsonBackup] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
@@ -847,6 +854,109 @@ export function AdminDashboardPage() {
     }
   };
 
+  const openFollowUpModal = () => {
+    if (!selectedChatSession) return;
+    setChatError('');
+    const allText = chatMessages.map((m) => m.text || '').join(' ');
+    const ticketMatches = allText.toUpperCase().match(/SMJ-[A-Z0-9-]+/g) || [];
+    const matchedByTicket = reports.find((r) =>
+      ticketMatches.some((t) => r.ticketNumber.toUpperCase() === t)
+    );
+    const citizenNameLower = (selectedChatSession.wargaName || '').trim().toLowerCase();
+    const matchedByName =
+      !matchedByTicket && citizenNameLower
+        ? reports.find(
+            (r) =>
+              !r.isSpam &&
+              r.tahap !== 'Selesai' &&
+              !r.kasusDitutup &&
+              r.namaPelapor.trim().toLowerCase().includes(citizenNameLower)
+          )
+        : undefined;
+    const preselected = matchedByTicket || matchedByName;
+    setFollowUpReportId(preselected?.id || '');
+    setFollowUpSearch(ticketMatches[0] || '');
+    setFollowUpNote(
+      `Mohon segera dipercepat penanganannya — warga (${selectedChatSession.wargaName}) menghubungi Layanan Pengaduan Langsung untuk follow up laporan ini.`
+    );
+    setFollowUpOpen(true);
+  };
+
+  const followUpCandidates = useMemo(() => {
+    const q = followUpSearch.trim().toLowerCase();
+    const allText = chatMessages.map((m) => m.text || '').join(' ').toUpperCase();
+    const list = reports.filter((r) => !r.isSpam);
+    const filtered = q
+      ? list.filter(
+          (r) =>
+            r.ticketNumber.toLowerCase().includes(q) ||
+            r.judul.toLowerCase().includes(q) ||
+            r.namaPelapor.toLowerCase().includes(q) ||
+            r.kelurahan.toLowerCase().includes(q)
+        )
+      : list;
+    return filtered
+      .slice()
+      .sort((a, b) => {
+        const aMention = allText.includes(a.ticketNumber.toUpperCase()) ? 1 : 0;
+        const bMention = allText.includes(b.ticketNumber.toUpperCase()) ? 1 : 0;
+        if (aMention !== bMention) return bMention - aMention;
+        const aDone = a.tahap === 'Selesai' || Boolean(a.kasusDitutup) ? 1 : 0;
+        const bDone = b.tahap === 'Selesai' || Boolean(b.kasusDitutup) ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      })
+      .slice(0, 25);
+  }, [reports, followUpSearch, chatMessages]);
+
+  const handleSubmitFollowUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedChatSession) return;
+    if (!followUpReportId) {
+      setChatError('Pilih salah satu laporan yang ingin di-follow up terlebih dahulu.');
+      return;
+    }
+    setSendingFollowUp(true);
+    setChatError('');
+    try {
+      const res = await apiFetch<{
+        report: Report;
+        chatMessage: ChatMessage;
+        session: (typeof chatSessions)[number];
+        notifiedAdmins: string[];
+      }>(`/api/chat/sessions/${encodeURIComponent(selectedChatSession.sessionId)}/follow-up`, {
+        method: 'POST',
+        body: JSON.stringify({
+          reportId: followUpReportId,
+          note: followUpNote.trim(),
+        }),
+      });
+      setFollowUpOpen(false);
+      setReports((prev) => [res.report, ...prev.filter((r) => r.id !== res.report.id)]);
+      setSelectedReport(res.report);
+      if (res.chatMessage) {
+        setChatMessages((prev) =>
+          prev.some((m) => m.id === res.chatMessage.id) ? prev : [...prev, res.chatMessage]
+        );
+      }
+      if (res.session) {
+        setChatSessions((prev) =>
+          prev.map((s) => (s.sessionId === res.session.sessionId ? res.session : s))
+        );
+      }
+      showAuthToast({
+        type: 'success',
+        title: `Follow Up ${res.report.ticketNumber} Terkirim`,
+        message: `Resi & laporan dikirim ke Admin Kel. ${res.report.kelurahan} dan diposisikan paling atas.`,
+      });
+      void fetchAuditLogs();
+    } catch (err) {
+      setChatError((err as Error)?.message || 'Gagal mengirim follow up laporan.');
+    } finally {
+      setSendingFollowUp(false);
+    }
+  };
+
   const fetchKtaList = () => {
     if (!isSuperAdmin) return;
     apiFetch<{ ktaCards: KtaCard[] }>('/api/kta')
@@ -1318,6 +1428,13 @@ export function AdminDashboardPage() {
       Rendah: 3,
     };
     const sortByUrgencyAndNewest = (a: Report, b: Report) => {
+      const aDone = a.isSpam || a.tahap === 'Selesai' || Boolean(a.kasusDitutup) ? 1 : 0;
+      const bDone = b.isSpam || b.tahap === 'Selesai' || Boolean(b.kasusDitutup) ? 1 : 0;
+      if (aDone === 0 && bDone === 0) {
+        const aFollow = a.lastFollowUpAt ? new Date(a.lastFollowUpAt).getTime() : 0;
+        const bFollow = b.lastFollowUpAt ? new Date(b.lastFollowUpAt).getTime() : 0;
+        if (aFollow !== bFollow) return bFollow - aFollow;
+      }
       const ua = urgWeight[a.urgensi] ?? 9;
       const ub = urgWeight[b.urgensi] ?? 9;
       if (ua !== ub) return ua - ub;
@@ -4012,6 +4129,19 @@ export function AdminDashboardPage() {
                                   SPAM
                                 </span>
                               )}
+                              {!rep.isSpam && !isCompleted && rep.lastFollowUpAt && (
+                                <span
+                                  title={
+                                    rep.lastFollowUpNote
+                                      ? `Follow Up #${rep.followUpCount || 1}: ${rep.lastFollowUpNote}`
+                                      : `Laporan di-follow up (${rep.followUpCount || 1}x)`
+                                  }
+                                  className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2 py-0.5 font-mono text-[10px] font-extrabold text-white shadow-sm"
+                                >
+                                  <ArrowUp className="h-2.5 w-2.5" />
+                                  FOLLOW UP{(rep.followUpCount || 1) > 1 ? ` ×${rep.followUpCount}` : ''}
+                                </span>
+                              )}
                               {!rep.isSpam && sla.state !== 'completed' && (
                                 <span
                                   title={sla.label}
@@ -4256,6 +4386,22 @@ export function AdminDashboardPage() {
                             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-800">
                               {selectedReport.ticketNumber}
                             </span>
+                            {!selectedReport.isSpam &&
+                              selectedReport.tahap !== 'Selesai' &&
+                              !selectedReport.kasusDitutup &&
+                              selectedReport.lastFollowUpAt && (
+                                <span
+                                  title={
+                                    selectedReport.lastFollowUpNote
+                                      ? `Follow Up #${selectedReport.followUpCount || 1}: ${selectedReport.lastFollowUpNote}`
+                                      : `Laporan di-follow up (${selectedReport.followUpCount || 1}x)`
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-0.5 font-sans text-[10px] font-extrabold tracking-wide text-white uppercase shadow-sm"
+                                >
+                                  <ArrowUp className="h-3 w-3" />
+                                  Follow Up{(selectedReport.followUpCount || 1) > 1 ? ` ×${selectedReport.followUpCount}` : ''}
+                                </span>
+                              )}
                             {!selectedReport.isSpam &&
                               selectedReport.urgensi === 'Darurat' &&
                               selectedReport.tahap !== 'Selesai' &&
@@ -6106,6 +6252,15 @@ export function AdminDashboardPage() {
                             {acceptingChatId === selectedChatSession.sessionId ? '...' : 'Terima'}
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={openFollowUpModal}
+                          title="Kirim Follow Up laporan ini ke Admin Kelurahan terkait & naikkan ke urutan paling atas"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm hover:from-amber-600 hover:to-orange-600 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                          <span>Follow Up</span>
+                        </button>
                         <button
                           type="button"
                           onClick={openConvertChatModal}
@@ -9369,6 +9524,153 @@ export function AdminDashboardPage() {
                   >
                     <FilePlus2 className="h-3.5 w-3.5 text-mint-300" />
                     {convertingChat ? 'Membuat Tiket...' : 'Buat Tiket Resmi'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+      {followUpOpen && selectedChatSession && (
+        <ModalPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="follow-up-modal-title"
+            className="fixed inset-0 z-[115] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+            onClick={() => !sendingFollowUp && setFollowUpOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-4 text-white">
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                    <ArrowUp className="h-3 w-3" />
+                    Percepatan Penanganan
+                  </span>
+                  <h3 id="follow-up-modal-title" className="mt-1.5 text-base font-extrabold">
+                    Follow Up Laporan ke Admin Kelurahan
+                  </h3>
+                  <p className="text-[11px] text-amber-50">
+                    Mengirim resi &amp; notifikasi prioritas dari sesi chat{' '}
+                    <span className="font-bold">{selectedChatSession.wargaName}</span> — laporan
+                    otomatis naik paling atas di Super Admin &amp; Admin Kelurahan terkait.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !sendingFollowUp && setFollowUpOpen(false)}
+                  className="rounded-lg bg-white/15 p-1.5 text-white hover:bg-white/25 cursor-pointer"
+                  aria-label="Tutup modal follow up"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitFollowUp} className="space-y-4 p-5">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+                    Cari &amp; Pilih Laporan / Tiket
+                  </label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={followUpSearch}
+                      onChange={(e) => setFollowUpSearch(e.target.value)}
+                      placeholder="Ketik nomor tiket (SMJ-...), judul, nama pelapor, atau kelurahan..."
+                      className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-ink-950 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-2">
+                  {followUpCandidates.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-500">
+                      Tidak ada laporan yang cocok. Coba kata kunci lain atau gunakan tombol{' '}
+                      <span className="font-bold">Jadikan Tiket</span> jika belum ada tiket.
+                    </div>
+                  ) : (
+                    followUpCandidates.map((r) => {
+                      const active = followUpReportId === r.id;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setFollowUpReportId(r.id)}
+                          className={`w-full rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                            active
+                              ? 'border-amber-500 bg-amber-50 shadow-sm ring-1 ring-amber-400'
+                              : 'border-slate-200 bg-white hover:border-amber-300 hover:bg-amber-50/40'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-mono font-bold text-emerald-800">
+                              {r.ticketNumber}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {r.lastFollowUpAt && (
+                                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">
+                                  FU ×{r.followUpCount || 1}
+                                </span>
+                              )}
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                Kel. {r.kelurahan}
+                              </span>
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                                {r.tahap}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="mt-1 line-clamp-1 text-xs font-bold text-ink-950">
+                            {r.judul}
+                          </p>
+                          <p className="mt-0.5 text-[10.5px] text-slate-500">
+                            Pelapor: {r.namaPelapor} · Urgensi: {r.urgensi}
+                          </p>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+                    Catatan / Instruksi Percepatan
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={followUpNote}
+                    onChange={(e) => setFollowUpNote(e.target.value)}
+                    placeholder="Tuliskan instruksi percepatan untuk Admin Kelurahan..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-ink-950 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  />
+                </div>
+
+                {chatError && (
+                  <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                    {chatError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    disabled={sendingFollowUp}
+                    onClick={() => setFollowUpOpen(false)}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sendingFollowUp || !followUpReportId}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:from-amber-600 hover:to-orange-600 disabled:opacity-60 cursor-pointer"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                    {sendingFollowUp ? 'Mengirim Follow Up...' : 'Kirim Follow Up'}
                   </button>
                 </div>
               </form>
