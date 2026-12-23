@@ -1,9 +1,55 @@
+const FACE_AI_CACHE = 'simandja-face-ai-models-v1';
+
+function isFaceAiModelRequest(url) {
+  return (
+    url.hostname === 'cdn.jsdelivr.net' &&
+    (url.pathname.includes('/@vladmandic/human/models/') ||
+      url.pathname.includes('/@tensorflow/tfjs-backend-wasm/dist/'))
+  );
+}
+
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('simandja-face-ai-models-') && k !== FACE_AI_CACHE)
+            .map((k) => caches.delete(k))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  let url;
+  try {
+    url = new URL(event.request.url);
+  } catch {
+    return;
+  }
+  if (!isFaceAiModelRequest(url)) return;
+
+  event.respondWith(
+    caches.open(FACE_AI_CACHE).then((cache) =>
+      cache.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            cache.put(event.request, networkRes.clone()).catch(() => undefined);
+          }
+          return networkRes;
+        });
+      })
+    )
+  );
 });
 
 self.addEventListener('push', (event) => {

@@ -3,6 +3,7 @@ import { apiFetch } from './api';
 
 export interface OfflineDraftItem {
   id: string;
+  userId?: string;
   type: 'patrol' | 'activity' | 'officer_stage' | 'report_progress';
   endpoint: string;
   method: 'POST' | 'PATCH';
@@ -53,23 +54,28 @@ function writeLsFallback(items: OfflineDraftItem[]) {
   }
 }
 
-export async function listOfflineDrafts(): Promise<OfflineDraftItem[]> {
+export async function listOfflineDrafts(userId?: string): Promise<OfflineDraftItem[]> {
+  let items: OfflineDraftItem[] = [];
   try {
     const db = await openIdb();
-    return await new Promise((resolve, reject) => {
+    items = await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
       req.onsuccess = () => {
-        const items = Array.isArray(req.result) ? (req.result as OfflineDraftItem[]) : [];
-        items.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-        resolve(items);
+        const list = Array.isArray(req.result) ? (req.result as OfflineDraftItem[]) : [];
+        list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+        resolve(list);
       };
       req.onerror = () => reject(req.error);
     });
   } catch {
-    return readLsFallback();
+    items = readLsFallback();
   }
+  if (userId) {
+    return items.filter((item) => !item.userId || item.userId === userId);
+  }
+  return items;
 }
 
 export async function enqueueOfflineDraft(
@@ -115,18 +121,23 @@ export async function removeOfflineDraft(id: string): Promise<void> {
 }
 
 export async function syncOfflineDrafts(
-  token: string | null
+  token: string | null,
+  userId?: string
 ): Promise<{ syncedCount: number; failedCount: number; remaining: OfflineDraftItem[] }> {
   if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-    const remaining = await listOfflineDrafts();
+    const remaining = await listOfflineDrafts(userId);
     return { syncedCount: 0, failedCount: 0, remaining };
   }
 
-  const drafts = await listOfflineDrafts();
+  const drafts = await listOfflineDrafts(userId);
   let syncedCount = 0;
   let failedCount = 0;
 
   for (const draft of drafts) {
+    if (!draft.endpoint || !draft.endpoint.startsWith('/api/') || draft.endpoint.startsWith('//')) {
+      await removeOfflineDraft(draft.id);
+      continue;
+    }
     try {
       await apiFetch(draft.endpoint, {
         method: draft.method,
@@ -154,7 +165,7 @@ export async function syncOfflineDrafts(
     }
   }
 
-  const remaining = await listOfflineDrafts();
+  const remaining = await listOfflineDrafts(userId);
   return { syncedCount, failedCount, remaining };
 }
 

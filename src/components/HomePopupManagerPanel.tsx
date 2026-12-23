@@ -194,9 +194,21 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setNotice('');
     setError('');
+    const trimmedBtnUrl = buttonUrl.trim();
+    if (
+      trimmedBtnUrl &&
+      !((trimmedBtnUrl.startsWith('/') && !trimmedBtnUrl.startsWith('//')) || /^https?:\/\//i.test(trimmedBtnUrl))
+    ) {
+      setError('Tautan tombol harus berupa rute internal (/...) atau URL https:// yang valid.');
+      return;
+    }
+    if (startDate && endDate && startDate > endDate) {
+      setError('Tanggal mulai tayang tidak boleh lebih lambat dari tanggal selesai tayang.');
+      return;
+    }
+    setSaving(true);
     try {
       const payload = {
         badge: badge.trim() || 'Pengumuman',
@@ -204,7 +216,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
         content: content.trim(),
         imageUrl: imageUrl.trim(),
         buttonLabel: buttonLabel.trim(),
-        buttonUrl: buttonUrl.trim(),
+        buttonUrl: trimmedBtnUrl,
         theme,
         frequency,
         startDate: startDate || undefined,

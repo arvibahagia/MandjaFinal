@@ -361,11 +361,15 @@ export function AdminEditPostPage() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl cursor-pointer"
+                disabled={saving || processingImage}
+                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 rounded-xl cursor-pointer"
               >
                 <Save className="w-4 h-4" />
-                {saving ? 'Menyimpan...' : 'Simpan Perubahan Postingan'}
+                {saving
+                  ? 'Menyimpan...'
+                  : processingImage
+                    ? 'Memproses Gambar...'
+                    : 'Simpan Perubahan Postingan'}
               </button>
               <Link
                 to="/admin/postingan"

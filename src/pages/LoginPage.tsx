@@ -17,6 +17,35 @@ import { AuthShell } from '../components/ui/AuthShell';
 const REMEMBER_ME_KEY = 'simandja_remember_me';
 const REMEMBERED_LOGIN_KEY = 'simandja_remembered_login';
 
+function getSafeRedirectPath(rawPath: unknown, role: PublicUser['role']): string | null {
+  if (typeof rawPath !== 'string') return null;
+  const trimmed = rawPath.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return null;
+  }
+  if (/[\r\n\0]/.test(trimmed)) return null;
+  const pathnameOnly = trimmed.split(/[?#]/)[0].toLowerCase();
+  if (
+    pathnameOnly === '/masuk' ||
+    pathnameOnly === '/daftar' ||
+    pathnameOnly === '/maintenance'
+  ) {
+    return null;
+  }
+  if (pathnameOnly.startsWith('/admin-kelurahan')) {
+    return role === 'admin_kelurahan' || role === 'super_admin' ? trimmed : null;
+  }
+  if (pathnameOnly === '/admin' || pathnameOnly.startsWith('/admin/')) {
+    return role === 'super_admin' ? trimmed : null;
+  }
+  if (pathnameOnly === '/anggota' || pathnameOnly.startsWith('/anggota/') || pathnameOnly === '/absensi') {
+    return role === 'anggota' || role === 'admin_kelurahan' || role === 'super_admin'
+      ? trimmed
+      : null;
+  }
+  return trimmed;
+}
+
 export function LoginPage() {
   const { user, maintenance, setSession, showAuthToast } = useAuth();
   const navigate = useNavigate();
@@ -56,11 +85,8 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const routeAfterLogin = (loggedUser: PublicUser) => {
-    if (redirectFrom) {
-      navigate(redirectFrom);
-      return;
-    }
-    navigate(getDashboardRouteForRole(loggedUser.role));
+    const safeTarget = getSafeRedirectPath(redirectFrom, loggedUser.role);
+    navigate(safeTarget || getDashboardRouteForRole(loggedUser.role), { replace: true });
   };
 
   useEffect(() => {
@@ -88,24 +114,30 @@ export function LoginPage() {
     setError('');
     setNotRegisteredError(false);
     setInfoNotice('');
+
+    const cleanIdentifier = identifier.trim();
+    if (!cleanIdentifier || !password) {
+      setError('Username/Email dan Kata Sandi wajib diisi.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await apiFetch<{ token: string; user: PublicUser }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({
-          identifier: identifier.trim(),
+          identifier: cleanIdentifier,
           password,
           rememberMe,
         }),
       });
-      applyRememberPreference(identifier);
+      applyRememberPreference(cleanIdentifier);
       showAuthToast({
         type: 'success',
         title: 'Login Berhasil',
         message: `Login berhasil! Selamat datang, ${res.user.namaLengkap}.`,
       });
       setSession(res.token, res.user, rememberMe);
-      routeAfterLogin(res.user);
     } catch (err) {
       const eObj = err as Error & {
         status?: number;
@@ -134,12 +166,22 @@ export function LoginPage() {
           title: 'Akun Belum Terdaftar',
           message: unregMsg,
         });
-      } else if (eObj.status === 401 || eObj.status === 429) {
+      } else if (eObj.status === 403) {
+        const blockedMsg =
+          eObj.message ||
+          'Akun Anda tidak aktif atau ditangguhkan. Hubungi Super Admin Kecamatan Mandalajati.';
+        setError(blockedMsg);
+        showAuthToast({
+          type: 'error',
+          title: 'Akses Akun Dibatasi',
+          message: blockedMsg,
+        });
+      } else if (eObj.status === 400 || eObj.status === 401 || eObj.status === 429) {
         const wrongCredMsg = eObj.message || 'Coba lagi, sandi atau username salah';
         setError(wrongCredMsg);
         showAuthToast({
           type: 'error',
-          title: 'Login Gagal',
+          title: eObj.status === 429 ? 'Akses Dikunci Sementara' : 'Login Gagal',
           message: wrongCredMsg,
         });
       } else {
@@ -216,6 +258,7 @@ export function LoginPage() {
                 id="login-id"
                 type="text"
                 required
+                maxLength={254}
                 autoComplete="username"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -235,6 +278,7 @@ export function LoginPage() {
                 id="login-pass"
                 type={showPassword ? 'text' : 'password'}
                 required
+                maxLength={128}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

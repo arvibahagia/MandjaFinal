@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -56,8 +56,10 @@ export function RegisterPage() {
   const [usernameWarning, setUsernameWarning] = useState('');
   const [emailWarning, setEmailWarning] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const mathReqSeqRef = useRef(0);
 
   const loadMathChallenge = useCallback(async (clearInput = true) => {
+    const reqId = ++mathReqSeqRef.current;
     setMathLoading(true);
     setMathError('');
     if (clearInput) setMathAnswer('');
@@ -65,20 +67,24 @@ export function RegisterPage() {
       const res = await apiFetch<MathChallenge>(`/api/auth/math-challenge?_t=${Date.now()}`, {
         cache: 'no-store',
       });
+      if (reqId !== mathReqSeqRef.current) return;
       setMathChallenge(res);
     } catch (err) {
+      if (reqId !== mathReqSeqRef.current) return;
       setMathChallenge(null);
       setMathError(
         (err as Error).message || 'Gagal memuat soal verifikasi matematika. Silakan muat ulang.'
       );
     } finally {
-      setMathLoading(false);
+      if (reqId === mathReqSeqRef.current) {
+        setMathLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (user) {
-      navigate(getDashboardRouteForRole(user.role));
+      navigate(getDashboardRouteForRole(user.role), { replace: true });
     }
   }, [user, navigate]);
 
@@ -88,6 +94,12 @@ export function RegisterPage() {
 
   const usernameValid = /^[a-z0-9_]{4,24}$/.test(username.trim().toLowerCase());
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim().toLowerCase());
+  const cleanNamePreview = namaLengkap.trim().replace(/\s+/g, ' ');
+  const nameValid =
+    cleanNamePreview.length >= 3 &&
+    cleanNamePreview.length <= 100 &&
+    !/[<>{}]/.test(cleanNamePreview);
+  const passwordWithinLimit = new TextEncoder().encode(password).length <= 72;
 
   useEffect(() => {
     const cleanU = username.trim().toLowerCase();
@@ -98,9 +110,13 @@ export function RegisterPage() {
         const res = await apiFetch<{ usernameTaken: boolean }>(
           `/api/auth/check-availability?username=${encodeURIComponent(cleanU)}`
         );
-        if (!cancelled && res.usernameTaken) {
-          setAlreadyRegistered(true);
-          setUsernameWarning('Username sudah terdaftar. Gunakan username lain atau silakan login.');
+        if (!cancelled) {
+          if (res.usernameTaken) {
+            setAlreadyRegistered(true);
+            setUsernameWarning('Username sudah terdaftar. Gunakan username lain atau silakan login.');
+          } else {
+            setUsernameWarning('');
+          }
         }
       } catch {
         // ignore background availability check failure
@@ -121,9 +137,13 @@ export function RegisterPage() {
         const res = await apiFetch<{ emailTaken: boolean }>(
           `/api/auth/check-availability?email=${encodeURIComponent(cleanE)}`
         );
-        if (!cancelled && res.emailTaken) {
-          setAlreadyRegistered(true);
-          setEmailWarning('Email sudah terdaftar. Akun sudah ada, silakan login.');
+        if (!cancelled) {
+          if (res.emailTaken) {
+            setAlreadyRegistered(true);
+            setEmailWarning('Email sudah terdaftar. Akun sudah ada, silakan login.');
+          } else {
+            setEmailWarning('');
+          }
         }
       } catch {
         // ignore background availability check failure
@@ -135,6 +155,8 @@ export function RegisterPage() {
     };
   }, [email, emailValid]);
 
+  const hasDuplicateWarning = Boolean(alreadyRegistered || usernameWarning || emailWarning);
+
   const passChecks = {
     minLen: password.length >= 8,
     upper: /[A-Z]/.test(password),
@@ -142,7 +164,11 @@ export function RegisterPage() {
     digit: /\d/.test(password),
   };
   const passwordStrong =
-    passChecks.minLen && passChecks.upper && passChecks.lower && passChecks.digit;
+    passChecks.minLen &&
+    passChecks.upper &&
+    passChecks.lower &&
+    passChecks.digit &&
+    passwordWithinLimit;
   const passwordsMatch = password.length > 0 && password === confirmPassword;
   const strengthScore = Object.values(passChecks).filter(Boolean).length;
   const mathAnswerFilled = /^\d{1,4}$/.test(mathAnswer.trim());
@@ -157,6 +183,20 @@ export function RegisterPage() {
 
     if (!usernameValid) {
       setError('Username harus 4–24 karakter (hanya huruf kecil a-z, angka 0-9, atau _).');
+      return;
+    }
+    if (!nameValid) {
+      setError(
+        'Nama Lengkap sesuai KTP wajib diisi 3–100 karakter dan tidak boleh mengandung karakter khusus HTML (< > { }).'
+      );
+      return;
+    }
+    if (!emailValid || email.trim().length > 254) {
+      setError('Format email aktif tidak valid. Contoh: nama@email.com');
+      return;
+    }
+    if (!passwordWithinLimit) {
+      setError('Kata sandi maksimal 72 karakter agar seluruh sandi terenkripsi penuh.');
       return;
     }
     if (!passwordStrong) {
@@ -191,7 +231,7 @@ export function RegisterPage() {
         method: 'POST',
         body: JSON.stringify({
           username: cleanUsername,
-          namaLengkap: namaLengkap.trim(),
+          namaLengkap: cleanNamePreview,
           email: cleanEmail,
           password,
           confirmPassword,
@@ -251,7 +291,13 @@ export function RegisterPage() {
           void loadMathChallenge(true);
         }
       } else {
-        setError(errObj.message);
+        const fallbackErr = errObj.message || 'Gagal memproses pendaftaran. Silakan coba lagi.';
+        setError(fallbackErr);
+        showAuthToast({
+          type: 'error',
+          title: errObj.status === 429 ? 'Batas Pendaftaran Tercapai' : 'Pendaftaran Gagal',
+          message: fallbackErr,
+        });
       }
     } finally {
       setSubmitting(false);
@@ -388,7 +434,7 @@ export function RegisterPage() {
                     <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                     <span className="min-w-0 break-words font-semibold">{error}</span>
                   </div>
-                  {alreadyRegistered && (
+                  {hasDuplicateWarning && (
                     <Link
                       to="/masuk"
                       className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ink-950 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-ink-800"
@@ -410,13 +456,16 @@ export function RegisterPage() {
                       id="reg-username"
                       type="text"
                       required
+                      maxLength={24}
                       autoComplete="username"
                       aria-invalid={Boolean(usernameWarning)}
                       value={username}
                       onChange={(e) => {
                         setUsernameWarning('');
-                        setAlreadyRegistered(false);
-                        setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''));
+                        if (!emailWarning) setAlreadyRegistered(false);
+                        setUsername(
+                          e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)
+                        );
                       }}
                       placeholder="Contoh: ahmad_jatihandap"
                       className={`auth-input min-h-[40px] py-2 font-mono text-sm ${
@@ -438,7 +487,7 @@ export function RegisterPage() {
                               : 'font-medium text-amber-700'
                         }`}
                       >
-                        Huruf kecil (a-z), angka (0-9), atau (_). Min. 4 karakter.
+                        Huruf kecil (a-z), angka (0-9), atau (_). Min. 4, maks. 24 karakter.
                       </p>
                     )}
                   </div>
@@ -451,6 +500,8 @@ export function RegisterPage() {
                       id="reg-name"
                       type="text"
                       required
+                      minLength={3}
+                      maxLength={100}
                       autoComplete="name"
                       value={namaLengkap}
                       onChange={(e) => setNamaLengkap(e.target.value)}
@@ -468,12 +519,13 @@ export function RegisterPage() {
                     id="reg-email"
                     type="email"
                     required
+                    maxLength={254}
                     autoComplete="email"
                     aria-invalid={Boolean(emailWarning)}
                     value={email}
                     onChange={(e) => {
                       setEmailWarning('');
-                      setAlreadyRegistered(false);
+                      if (!usernameWarning) setAlreadyRegistered(false);
                       setEmail(e.target.value);
                     }}
                     placeholder="nama@email.com"
@@ -500,6 +552,7 @@ export function RegisterPage() {
                         type={showPassword ? 'text' : 'password'}
                         required
                         minLength={8}
+                        maxLength={72}
                         autoComplete="new-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -529,6 +582,7 @@ export function RegisterPage() {
                       type={showPassword ? 'text' : 'password'}
                       required
                       minLength={8}
+                      maxLength={72}
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
@@ -636,6 +690,12 @@ export function RegisterPage() {
                       </span>
                     ))}
                   </div>
+                  {password.length > 0 && !passwordWithinLimit && (
+                    <p className="flex items-center gap-1.5 pt-1 text-[11px] font-semibold text-red-700">
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                      <span>Kata sandi maksimal 72 byte (kurangi karakter panjang atau emoji).</span>
+                    </p>
+                  )}
                 </div>
 
                 {/* Verifikasi Matematika Pertambahan — Responsif Mobile & Desktop */}

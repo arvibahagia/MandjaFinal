@@ -324,9 +324,22 @@ export interface PublicUser {
   dutyStatus?: AnggotaDutyStatus;
   activeSessionCount?: number;
   faceRegistered?: boolean;
+  faceSampleCount?: number;
   faceSampleUrl?: string;
   faceRegisteredAt?: string;
+  allowFaceReenroll?: boolean;
+  isP3k?: boolean;
   createdAt: string;
+}
+
+export interface FaceVerificationSettings {
+  minSimilarity: number;
+  minLiveness: number;
+  minAntispoof: number;
+  allowFaceAttendance: boolean;
+  allowManualFallback: boolean;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export interface KtaCard {
@@ -514,7 +527,19 @@ export interface AttendanceRecord {
   isDinasLuar?: boolean;
   dinasLuarLokasi?: string;
   dinasLuarKeterangan?: string;
+  isWfh?: boolean;
+  wfhKeterangan?: string;
   faceVerified?: boolean;
+  metode_absen?: 'wajah' | 'manual';
+  foto_bukti?: string;
+  skor_kemiripan?: number;
+  skor_liveness?: number;
+  skor_antispoof?: number;
+  metode_absen_pulang?: 'wajah' | 'manual';
+  foto_bukti_pulang?: string;
+  skor_kemiripan_pulang?: number;
+  skor_liveness_pulang?: number;
+  skor_antispoof_pulang?: number;
   status: 'Bertugas' | 'Selesai';
 }
 

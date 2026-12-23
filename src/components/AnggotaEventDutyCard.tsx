@@ -85,11 +85,15 @@ export function AnggotaEventDutyCard({
   const [cameraError, setCameraError] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef(true);
+  const modalOpenRef = useRef(false);
+  const cameraReqIdRef = useRef(0);
 
   // Lightbox for member's own submitted proof photo
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const stopCamera = useCallback(() => {
+    cameraReqIdRef.current += 1;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -98,7 +102,10 @@ export function AnggotaEventDutyCard({
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      modalOpenRef.current = false;
       stopCamera();
     };
   }, [stopCamera]);
@@ -109,13 +116,14 @@ export function AnggotaEventDutyCard({
         events: SpecialEventWithStats[];
         todayWib?: string;
         dutyStatus?: AnggotaDutyStatus;
-      }>('/api/events');
+      }>('/api/events', { cache: 'no-store' });
+      if (!mountedRef.current) return;
       setEvents(res.events || []);
       if (res.todayWib) setTodayWib(res.todayWib);
     } catch {
       // ignore silent refresh failures
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, []);
 
@@ -135,6 +143,7 @@ export function AnggotaEventDutyCard({
   const startCamera = useCallback(
     async (mode: 'user' | 'environment') => {
       stopCamera();
+      const reqId = ++cameraReqIdRef.current;
       setCameraError('');
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraError('Perangkat/browser tidak mendukung kamera langsung. Gunakan tombol Unggah Foto.');
@@ -145,15 +154,20 @@ export function AnggotaEventDutyCard({
           video: { facingMode: mode, width: { ideal: 960 }, height: { ideal: 720 } },
           audio: false,
         });
+        if (!mountedRef.current || !modalOpenRef.current || reqId !== cameraReqIdRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         streamRef.current = stream;
         setCameraOpen(true);
         requestAnimationFrame(() => {
-          if (videoRef.current) {
+          if (videoRef.current && streamRef.current === stream) {
             videoRef.current.srcObject = stream;
             void videoRef.current.play().catch(() => {});
           }
         });
       } catch {
+        if (!mountedRef.current || reqId !== cameraReqIdRef.current) return;
         setCameraError(
           'Izin kamera ditolak atau tidak tersedia. Silakan izinkan kamera atau pilih foto dari galeri.'
         );
@@ -213,6 +227,7 @@ export function AnggotaEventDutyCard({
   };
 
   const openAttendanceModal = (ev: SpecialEventWithStats, mode: 'check_in' | 'check_out') => {
+    modalOpenRef.current = true;
     setActiveEvent(ev);
     setModalMode(mode);
     setPhotoDataUrl('');
@@ -227,6 +242,7 @@ export function AnggotaEventDutyCard({
   };
 
   const closeModal = () => {
+    modalOpenRef.current = false;
     stopCamera();
     setModalMode(null);
     setActiveEvent(null);
@@ -234,7 +250,7 @@ export function AnggotaEventDutyCard({
 
   const handleSubmitAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeEvent || !modalMode) return;
+    if (!activeEvent || !modalMode || submitting) return;
     setModalError('');
 
     if (modalMode === 'check_in' && !photoDataUrl) {
@@ -244,10 +260,11 @@ export function AnggotaEventDutyCard({
 
     setSubmitting(true);
     try {
+      const encodedEventId = encodeURIComponent(activeEvent.id);
       const endpoint =
         modalMode === 'check_in'
-          ? `/api/events/${activeEvent.id}/check-in`
-          : `/api/events/${activeEvent.id}/check-out`;
+          ? `/api/events/${encodedEventId}/check-in`
+          : `/api/events/${encodedEventId}/check-out`;
 
       const payload =
         modalMode === 'check_in'

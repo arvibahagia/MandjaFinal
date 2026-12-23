@@ -324,17 +324,14 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
   const isInfoNotifDashboard =
     !isDedicatedMaintenanceScreen &&
     Boolean(user) &&
-    ((user?.role === 'anggota' &&
-      (location.pathname.startsWith('/anggota') || location.pathname.startsWith('/absensi'))) ||
-      (user?.role === 'admin_kelurahan' &&
-        (location.pathname.startsWith('/admin-kelurahan') ||
-          location.pathname.startsWith('/admin'))));
+    user?.role === 'anggota' &&
+    (location.pathname.startsWith('/anggota') || location.pathname.startsWith('/absensi'));
 
   useEffect(() => {
-    if (!isInfoNotifDashboard && bellTab !== 'notifikasi') {
+    if (bellTab !== 'notifikasi') {
       setBellTab('notifikasi');
     }
-  }, [isInfoNotifDashboard, bellTab]);
+  }, [bellTab]);
 
   useEffect(() => {
     if (loginPopupOpen && activePopupFeed) {
@@ -572,226 +569,153 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           </button>
                         </div>
 
-                        {/* Switcher Notifikasi vs Info & Pengumuman (khusus Dashboard Anggota & Admin Kelurahan) */}
-                        {isInfoNotifDashboard && (
-                          <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50/90 p-1 text-[10px] font-bold">
-                            <button
-                              type="button"
-                              onClick={() => setBellTab('notifikasi')}
-                              className={`cursor-pointer truncate rounded-md px-1.5 py-1 transition-colors ${
-                                bellTab === 'notifikasi'
-                                  ? 'bg-white text-ink-950 shadow-xs'
-                                  : 'text-slate-500 hover:text-slate-800'
-                              }`}
-                            >
-                              Notifikasi ({notifications.length})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setBellTab('pengumuman')}
-                              className={`cursor-pointer truncate rounded-md px-1.5 py-1 transition-colors ${
-                                bellTab === 'pengumuman'
-                                  ? 'bg-white text-emerald-900 shadow-xs'
-                                  : 'text-slate-500 hover:text-slate-800'
-                              }`}
-                            >
-                              Pengumuman ({infoFeeds.length})
-                            </button>
-                          </div>
-                        )}
-
-                        {!isInfoNotifDashboard || bellTab === 'notifikasi' ? (
-                          <>
-                            <div className="shrink-0 space-y-1 border-b border-slate-200 bg-slate-50 px-2.5 py-1.5">
-                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                <div className="flex items-center gap-1.5">
-                                  {notifPermission === 'default' ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setPushTestMsg('');
-                                        void enableDeviceNotifications();
-                                      }}
-                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-amber-800 hover:bg-amber-200"
-                                    >
-                                      <Bell className="h-2.5 w-2.5" />
-                                      Aktifkan Push
-                                    </button>
-                                  ) : notifPermission === 'granted' ? (
-                                    <button
-                                      type="button"
-                                      disabled={pushTestBusy}
-                                      onClick={async () => {
-                                        setPushTestBusy(true);
-                                        setPushTestMsg('');
-                                        try {
-                                          const res = await sendTestWebPush();
-                                          if (res.ok && res.sent > 0) {
-                                            setPushTestMsg(
-                                              `Push & suara aktif (${res.sent} perangkat terkirim).`
-                                            );
-                                          } else if (res.fallbackShown) {
-                                            setPushTestMsg(
-                                              res.reason
-                                                ? `Suara & notif lokal aktif. ${res.reason}`
-                                                : 'Suara & notifikasi lokal aktif.'
-                                            );
-                                          } else {
-                                            setPushTestMsg(
-                                              res.reason ||
-                                                'Suara aktif; buka di tab HTTPS langsung untuk push latar belakang.'
-                                            );
-                                          }
-                                        } finally {
-                                          setPushTestBusy(false);
-                                        }
-                                      }}
-                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-emerald-900 hover:bg-emerald-200 disabled:opacity-60"
-                                    >
-                                      <Bell className="h-2.5 w-2.5" />
-                                      {pushTestBusy
-                                        ? 'Menguji...'
-                                        : pushSubscribed
-                                          ? 'Uji Push & Suara'
-                                          : 'Aktifkan & Uji Push'}
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setPushTestMsg('Suara notifikasi aplikasi diuji.');
-                                        void enableInAppNotifications({
-                                          playSound: true,
-                                          showToast: true,
-                                        });
-                                      }}
-                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-ink-950 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white hover:bg-emerald-800"
-                                    >
-                                      <Volume2 className="h-2.5 w-2.5 text-mint-300" />
-                                      {inAppNotifActive ? 'Uji Suara' : 'Mode Aplikasi'}
-                                    </button>
-                                  )}
-
-                                  <button
-                                    type="button"
-                                    onClick={toggleNotificationSound}
-                                    title={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
-                                    aria-label={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
-                                    className={`inline-flex cursor-pointer items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
-                                      soundMuted
-                                        ? 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
-                                        : 'border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-50'
-                                    }`}
-                                  >
-                                    {soundMuted ? (
-                                      <VolumeX className="h-3 w-3" />
-                                    ) : (
-                                      <Volume2 className="h-3 w-3" />
-                                    )}
-                                  </button>
-                                </div>
-
-                                {unreadNotifCount > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={markAllNotificationsRead}
-                                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[10px] font-semibold whitespace-nowrap text-emerald-800 hover:text-emerald-950"
-                                  >
-                                    <CheckCheck className="h-3 w-3" />
-                                    Tandai dibaca
-                                  </button>
-                                )}
-                              </div>
-
-                              {pushTestMsg && (
-                                <p className="text-[10px] leading-snug font-medium text-slate-600">
-                                  {pushTestMsg}
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-x-hidden overflow-y-auto">
-                              {notifications.length === 0 ? (
-                                <div className="px-3 py-5 text-center text-[11px] text-slate-500">
-                                  Belum ada notifikasi baru.
-                                </div>
-                              ) : (
-                                notifications.map((notif) => (
-                                  <button
-                                    key={notif.id}
-                                    type="button"
-                                    onClick={() => handleOpenNotification(notif)}
-                                    className={`w-full min-w-0 cursor-pointer space-y-0.5 px-3 py-2 text-left transition-colors hover:bg-emerald-50/60 ${
-                                      !notif.read ? 'bg-emerald-50/45' : 'bg-white'
-                                    }`}
-                                  >
-                                    <div className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
-                                      <span className="inline-flex min-w-0 items-center gap-1 truncate font-mono font-bold text-emerald-800">
-                                        {!notif.read && (
-                                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
-                                        )}
-                                        <span className="truncate">
-                                          {getNotificationBadgeHeading(notif)}
-                                        </span>
-                                      </span>
-                                      <span className="shrink-0 whitespace-nowrap font-mono text-slate-400 tabular-nums">
-                                        {formatDateIndo(notif.createdAt, true)}
-                                      </span>
-                                    </div>
-                                    <p className="line-clamp-1 break-words text-[11px] font-semibold leading-snug text-slate-900">
-                                      {notif.judul}
-                                    </p>
-                                    <p className="line-clamp-2 break-words text-[10px] leading-snug text-slate-600">
-                                      {notif.message}
-                                    </p>
-                                  </button>
-                                ))
-                              )}
-                            </div>
-                          </>
-                        ) : (
-                          <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-x-hidden overflow-y-auto">
-                            {infoFeeds.length === 0 ? (
-                              <div className="px-3 py-5 text-center text-[11px] text-slate-500">
-                                Belum ada informasi atau pengumuman terbaru.
-                              </div>
-                            ) : (
-                              infoFeeds.map((feed) => (
+                        {/* Daftar Notifikasi */}
+                        <div className="shrink-0 space-y-1 border-b border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                            <div className="flex items-center gap-1.5">
+                              {notifPermission === 'default' ? (
                                 <button
-                                  key={`bell-feed-${feed.id}`}
                                   type="button"
                                   onClick={() => {
-                                    setNotifOpen(false);
-                                    setSelectedFeedId(feed.id);
-                                    openLoginPopup();
+                                    setPushTestMsg('');
+                                    void enableDeviceNotifications();
                                   }}
-                                  className="w-full min-w-0 cursor-pointer space-y-0.5 px-3 py-2 text-left transition-colors hover:bg-emerald-50/70"
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-amber-800 hover:bg-amber-200"
                                 >
-                                  <div className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
-                                    <span
-                                      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-px font-mono text-[10px] font-bold ${
-                                        feed.isImportant
-                                          ? 'bg-amber-100 text-amber-900'
-                                          : 'bg-emerald-100 text-emerald-900'
-                                      }`}
-                                    >
-                                      {feed.kind}
-                                    </span>
-                                    <span className="shrink-0 whitespace-nowrap font-mono text-slate-400">
-                                      {formatDateIndo(feed.createdAt)}
-                                    </span>
-                                  </div>
-                                  <p className="line-clamp-1 break-words text-[11px] font-bold leading-snug text-slate-900">
-                                    {feed.title}
-                                  </p>
-                                  <p className="line-clamp-2 break-words text-[10px] leading-snug text-slate-600">
-                                    {feed.content}
-                                  </p>
+                                  <Bell className="h-2.5 w-2.5" />
+                                  Aktifkan Push
                                 </button>
-                              ))
+                              ) : notifPermission === 'granted' ? (
+                                <button
+                                  type="button"
+                                  disabled={pushTestBusy}
+                                  onClick={async () => {
+                                    setPushTestBusy(true);
+                                    setPushTestMsg('');
+                                    try {
+                                      const res = await sendTestWebPush();
+                                      if (res.ok && res.sent > 0) {
+                                        setPushTestMsg(
+                                          `Push & suara aktif (${res.sent} perangkat terkirim).`
+                                        );
+                                      } else if (res.fallbackShown) {
+                                        setPushTestMsg(
+                                          res.reason
+                                            ? `Suara & notif lokal aktif. ${res.reason}`
+                                            : 'Suara & notifikasi lokal aktif.'
+                                        );
+                                      } else {
+                                        setPushTestMsg(
+                                          res.reason ||
+                                            'Suara aktif; buka di tab HTTPS langsung untuk push latar belakang.'
+                                        );
+                                      }
+                                    } finally {
+                                      setPushTestBusy(false);
+                                    }
+                                  }}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-emerald-900 hover:bg-emerald-200 disabled:opacity-60"
+                                >
+                                  <Bell className="h-2.5 w-2.5" />
+                                  {pushTestBusy
+                                    ? 'Menguji...'
+                                    : pushSubscribed
+                                      ? 'Uji Push & Suara'
+                                      : 'Aktifkan & Uji Push'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPushTestMsg('Suara notifikasi aplikasi diuji.');
+                                    void enableInAppNotifications({
+                                      playSound: true,
+                                      showToast: true,
+                                    });
+                                  }}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-ink-950 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white hover:bg-emerald-800"
+                                >
+                                  <Volume2 className="h-2.5 w-2.5 text-mint-300" />
+                                  {inAppNotifActive ? 'Uji Suara' : 'Mode Aplikasi'}
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={toggleNotificationSound}
+                                title={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+                                aria-label={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+                                className={`inline-flex cursor-pointer items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                                  soundMuted
+                                    ? 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                                    : 'border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-50'
+                                }`}
+                              >
+                                {soundMuted ? (
+                                  <VolumeX className="h-3 w-3" />
+                                ) : (
+                                  <Volume2 className="h-3 w-3" />
+                                )}
+                              </button>
+                            </div>
+
+                            {unreadNotifCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={markAllNotificationsRead}
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[10px] font-semibold whitespace-nowrap text-emerald-800 hover:text-emerald-950"
+                              >
+                                <CheckCheck className="h-3 w-3" />
+                                Tandai dibaca
+                              </button>
                             )}
                           </div>
-                        )}
+
+                          {pushTestMsg && (
+                            <p className="text-[10px] leading-snug font-medium text-slate-600">
+                              {pushTestMsg}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-x-hidden overflow-y-auto">
+                          {notifications.length === 0 ? (
+                            <div className="px-3 py-5 text-center text-[11px] text-slate-500">
+                              Belum ada notifikasi baru.
+                            </div>
+                          ) : (
+                            notifications.map((notif) => (
+                              <button
+                                key={notif.id}
+                                type="button"
+                                onClick={() => handleOpenNotification(notif)}
+                                className={`w-full min-w-0 cursor-pointer space-y-0.5 px-3 py-2 text-left transition-colors hover:bg-emerald-50/60 ${
+                                  !notif.read ? 'bg-emerald-50/45' : 'bg-white'
+                                }`}
+                              >
+                                <div className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
+                                  <span className="inline-flex min-w-0 items-center gap-1 truncate font-mono font-bold text-emerald-800">
+                                    {!notif.read && (
+                                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                                    )}
+                                    <span className="truncate">
+                                      {getNotificationBadgeHeading(notif)}
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 whitespace-nowrap font-mono text-slate-400 tabular-nums">
+                                    {formatDateIndo(notif.createdAt, true)}
+                                  </span>
+                                </div>
+                                <p className="line-clamp-1 break-words text-[11px] font-semibold leading-snug text-slate-900">
+                                  {notif.judul}
+                                </p>
+                                <p className="line-clamp-2 break-words text-[10px] leading-snug text-slate-600">
+                                  {notif.message}
+                                </p>
+                              </button>
+                            ))
+                          )}
+                        </div>
                       </motion.div>
                     )}
                   </AnimatePresence>

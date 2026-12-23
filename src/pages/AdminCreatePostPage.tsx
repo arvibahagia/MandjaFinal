@@ -368,11 +368,15 @@ export function AdminCreatePostPage() {
 
           <button
             type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl cursor-pointer"
+            disabled={submitting || processingImage}
+            className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 rounded-xl cursor-pointer"
           >
             <FilePlus2 className="w-4 h-4" />
-            {submitting ? 'Menerbitkan...' : 'Terbitkan Postingan Informasi Publik'}
+            {submitting
+              ? 'Menerbitkan...'
+              : processingImage
+                ? 'Memproses Gambar...'
+                : 'Terbitkan Postingan Informasi Publik'}
           </button>
         </form>
       </div>

@@ -133,7 +133,10 @@ function buildAutomaticTte(
   };
 }
 
-function normalizeScheduleDraft(sched: UnitShiftSchedule): UnitShiftSchedule {
+function normalizeScheduleDraft(
+  sched: UnitShiftSchedule,
+  tteSettings?: TteSettings
+): UnitShiftSchedule {
   const clonedLegend = sched.shiftLegend
     ? {
         ...(sched.shiftLegend.P ? { P: { ...sched.shiftLegend.P } } : {}),
@@ -155,7 +158,8 @@ function normalizeScheduleDraft(sched: UnitShiftSchedule): UnitShiftSchedule {
       sched.signatoryTitle,
       sched.signatoryName,
       sched.signatoryNip,
-      sched.tte
+      sched.tte,
+      tteSettings
     ),
   };
 }
@@ -217,7 +221,8 @@ function getWibYearMonth(): { year: number; month: number } {
 export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   const { tteSettings, showAuthToast } = useAuth();
   const isSuperAdmin = user.role === 'super_admin';
-  const lockedKelurahan = user.kelurahan || 'Jatihandap';
+  const missingKelurahan = !isSuperAdmin && !user.kelurahan;
+  const lockedKelurahan: UnitAbsensi = user.kelurahan || 'Jatihandap';
   const initialPeriod = useMemo(getWibYearMonth, []);
 
   const [schedules, setSchedules] = useState<UnitShiftSchedule[]>([]);
@@ -281,6 +286,10 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   const [tteQrPreviewUrl, setTteQrPreviewUrl] = useState<string>('');
 
   const loadSchedules = async () => {
+    if (missingKelurahan) {
+      setSchedules([]);
+      return;
+    }
     try {
       const res = await apiFetch<{ schedules: UnitShiftSchedule[] }>('/api/schedules', {
         cache: 'no-store',
@@ -301,8 +310,10 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   }, [errorMsg, showAuthToast]);
 
   useEffect(() => {
-    loadSchedules();
-  }, []);
+    if (!missingKelurahan) {
+      loadSchedules();
+    }
+  }, [missingKelurahan]);
 
   useEffect(() => {
     if (!isSuperAdmin && user.kelurahan) {
@@ -322,14 +333,14 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   useEffect(() => {
     const exact = unitSchedules.find((s) => s.year === targetYear && s.month === targetMonth);
     if (exact) {
-      setDraft(normalizeScheduleDraft(exact));
+      setDraft(normalizeScheduleDraft(exact, tteSettings));
     } else if (unitSchedules.length > 0 && !schedules.some((s) => s.id === draft.id)) {
       const nowWib = getWibYearMonth();
       const preferred = pickDefaultScheduleForMonth(unitSchedules, nowWib.year, nowWib.month);
       if (preferred) {
         setTargetYear(preferred.year);
         setTargetMonth(preferred.month);
-        setDraft(normalizeScheduleDraft(preferred));
+        setDraft(normalizeScheduleDraft(preferred, tteSettings));
       } else {
         setDraft(buildEmptySchedule(selectedUnit, targetYear, targetMonth, tteSettings));
       }
@@ -395,7 +406,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   const handleSelectSavedSchedule = (sched: UnitShiftSchedule) => {
     setTargetYear(sched.year);
     setTargetMonth(sched.month);
-    setDraft(normalizeScheduleDraft(sched));
+    setDraft(normalizeScheduleDraft(sched, tteSettings));
     setStatusMsg('');
     setErrorMsg('');
   };
@@ -481,7 +492,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      const created = normalizeScheduleDraft(res.schedule);
+      const created = normalizeScheduleDraft(res.schedule, tteSettings);
       setSchedules((prev) => {
         const next = [created, ...prev.filter((s) => s.id !== created.id)];
         return next.sort((a, b) => (b.year !== a.year ? b.year - a.year : b.month - a.month));
@@ -771,7 +782,23 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
 
     const monthDays = daysInMonth(draft.year, draft.month);
     const startDayIdx = Math.max(0, Math.min(monthDays - 1, nonShiftStartDay - 1));
-    let appliedCount = 0;
+    const matchedCount = draft.members.reduce((acc, member, mIdx) => {
+      const currentType = getMemberAssignmentType(member);
+      const shouldApply =
+        nonShiftTargetMode === 'single'
+          ? mIdx === nonShiftMemberIdx
+          : nonShiftTargetMode === 'selected'
+            ? selectedMemberIndices.includes(mIdx)
+            : currentType === 'non_shift';
+      return acc + (shouldApply ? 1 : 0);
+    }, 0);
+
+    if (matchedCount === 0 && nonShiftTargetMode === 'all_non_shift') {
+      setErrorMsg(
+        'Belum ada anggota yang ditandai sebagai Non Shift. Centang anggota pada bagian "Tentukan Anggota Non Shift" di atas terlebih dahulu.'
+      );
+      return;
+    }
 
     setDraft((prev) => ({
       ...prev,
@@ -786,7 +813,6 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
               : currentType === 'non_shift';
 
         if (!shouldApply) return member;
-        appliedCount += 1;
 
         const nextDays = Array.from({ length: monthDays }, (_, dIdx) => member.days[dIdx] || 'L');
         for (let dIdx = startDayIdx; dIdx < monthDays; dIdx++) {
@@ -805,17 +831,10 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
       }),
     }));
 
-    if (appliedCount === 0 && nonShiftTargetMode === 'all_non_shift') {
-      setErrorMsg(
-        'Belum ada anggota yang ditandai sebagai Non Shift. Centang anggota pada bagian "Tentukan Anggota Non Shift" di atas terlebih dahulu.'
-      );
-      return;
-    }
-
     setStatusMsg(
       nonShiftMode === 'weekly'
-        ? `Jadwal Non Shift (pola mingguan) berhasil diterapkan ke anggota Non Shift terpilih.`
-        : `Siklus kustom Non Shift (${nonShiftCycle.join('-')}) berhasil diterapkan.`
+        ? `Jadwal Non Shift (pola mingguan) berhasil diterapkan ke ${matchedCount} anggota Non Shift terpilih.`
+        : `Siklus kustom Non Shift (${nonShiftCycle.join('-')}) berhasil diterapkan ke ${matchedCount} anggota terpilih.`
     );
   };
 
@@ -823,7 +842,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
     setErrorMsg('');
     setDownloadingFormat(format);
     try {
-      const normalized = normalizeScheduleDraft(draft);
+      const normalized = normalizeScheduleDraft(draft, tteSettings);
       const filename =
         format === 'png'
           ? await downloadScheduleImage(normalized)
@@ -873,7 +892,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
         }),
       });
       await loadSchedules();
-      setDraft(normalizeScheduleDraft(res.schedule));
+      setDraft(normalizeScheduleDraft(res.schedule, tteSettings));
       setConfirmDeleteId(null);
       setStatusMsg(
         `Jadwal ${res.schedule.unitTugas} bulan ${formatMonthYearIndo(
@@ -946,6 +965,15 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   };
 
   const totalDays = daysInMonth(draft.year, draft.month);
+
+  if (missingKelurahan) {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-xs font-semibold text-amber-900">
+        Akun Admin Kelurahan ini belum memiliki wilayah kelurahan yang terdaftar. Hubungi Super
+        Admin Kecamatan untuk melengkapi data wilayah sebelum mengelola Jadwal Piket.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

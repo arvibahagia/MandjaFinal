@@ -108,7 +108,7 @@ export function RecapPrintModal({
       };
 
   const normalizeInitialUnit = () => {
-    if (!isSuperAdmin) return lockedKelurahan || 'Semua';
+    if (!isSuperAdmin) return lockedKelurahan || '';
     if (initialUnitFilter === 'Satlinmas Kelurahan') return 'Kelurahan';
     return initialUnitFilter || 'Semua';
   };
@@ -612,7 +612,7 @@ export function RecapPrintModal({
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
                 <Lock className="w-3.5 h-3.5 text-emerald-700" />
-                Terkunci: Satlinmas Kel. {lockedKelurahan}
+                Terkunci: Satlinmas Kel. {lockedKelurahan || 'Belum Ditetapkan'}
               </span>
             )}
 
@@ -775,7 +775,7 @@ export function RecapPrintModal({
             <p>
               <span className="text-slate-500">Dicetak Oleh:</span>{' '}
               <strong className="text-slate-900">{user.namaLengkap}</strong> (
-              {isSuperAdmin ? 'Super Admin Kecamatan' : `Admin Kel. ${lockedKelurahan}`})
+              {isSuperAdmin ? 'Super Admin Kecamatan' : `Admin Kel. ${lockedKelurahan || 'Belum Ditetapkan'}`})
             </p>
             <p>
               <span className="text-slate-500">Waktu Cetak:</span>{' '}

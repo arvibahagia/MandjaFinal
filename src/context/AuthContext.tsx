@@ -782,7 +782,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-    if (user.role !== 'anggota' && user.role !== 'admin_kelurahan') {
+    if (user.role !== 'anggota') {
       setLoginPopupOpen(false);
       pendingLoginPopupRef.current = false;
       return;
@@ -826,8 +826,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     try {
       const currToken = getAuthToken();
-      if (currToken) {
-        await unsubscribeFromWebPush({ Authorization: `Bearer ${currToken}` });
+      if (currToken || userRef.current) {
+        await unsubscribeFromWebPush(
+          currToken ? { Authorization: `Bearer ${currToken}` } : {}
+        );
       }
     } catch {
       // ignore
@@ -1035,7 +1037,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (
               parsed.type === 'special_announcement:created' &&
               curr &&
-              (curr.role === 'anggota' || curr.role === 'admin_kelurahan')
+              curr.role === 'anggota'
             ) {
               setLoginPopupOpen(true);
             }

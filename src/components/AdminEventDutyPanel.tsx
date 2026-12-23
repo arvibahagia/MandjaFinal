@@ -129,6 +129,7 @@ export function AdminEventDutyPanel({
     subcaption?: string;
   } | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [confirmDeleteEventId, setConfirmDeleteEventId] = useState<string | null>(null);
 
   const activeAnggota = useMemo(
     () =>
@@ -284,7 +285,7 @@ export function AdminEventDutyPanel({
       };
 
       if (editingId) {
-        await apiFetch(`/api/events/${editingId}`, {
+        await apiFetch(`/api/events/${encodeURIComponent(editingId)}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
@@ -318,7 +319,7 @@ export function AdminEventDutyPanel({
   const handleChangeStatus = async (ev: SpecialEventWithStats, nextStatus: EventStatus) => {
     setBusyActionId(ev.id);
     try {
-      await apiFetch(`/api/events/${ev.id}`, {
+      await apiFetch(`/api/events/${encodeURIComponent(ev.id)}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       });
@@ -343,8 +344,9 @@ export function AdminEventDutyPanel({
   const handleDeleteEvent = async (ev: SpecialEventWithStats) => {
     setBusyActionId(ev.id);
     try {
-      await apiFetch(`/api/events/${ev.id}`, { method: 'DELETE' });
+      await apiFetch(`/api/events/${encodeURIComponent(ev.id)}`, { method: 'DELETE' });
       if (selectedEventId === ev.id) setSelectedEventId(null);
+      setConfirmDeleteEventId(null);
       showAuthToast({
         type: 'success',
         title: 'Acara Dihapus',
@@ -719,15 +721,36 @@ export function AdminEventDutyPanel({
                           Aktifkan
                         </button>
                       )}
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleDeleteEvent(ev)}
-                        className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
-                        title="Hapus penugasan acara"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {confirmDeleteEventId === ev.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleDeleteEvent(ev)}
+                            className="cursor-pointer rounded-xl bg-red-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                          >
+                            {isBusy ? 'Menghapus...' : 'Yakin Hapus'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setConfirmDeleteEventId(null)}
+                            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeleteEventId(ev.id)}
+                          className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+                          title="Hapus penugasan acara"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

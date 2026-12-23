@@ -16,9 +16,11 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   DatabaseManager,
+  DEFAULT_FACE_VERIFICATION_SETTINGS,
   DEFAULT_MAINTENANCE_CONFIG,
   DEFAULT_TTE_SETTINGS,
   generateMysqlDumpSql,
+  normalizeFaceVerificationSettings,
   normalizeTteSettings,
   type AccountStatus,
   type ActivityReport,
@@ -37,6 +39,7 @@ import {
   type EventDutyType,
   type EventStatus,
   type EventTargetScope,
+  type FaceVerificationSettings,
   type HomePopupAnnouncement,
   type HomePopupFrequency,
   type HomePopupTheme,
@@ -1098,9 +1101,30 @@ const CHAT_SID_COOKIE_NAME = 'simandja_chat_sid';
 const CHAT_KEY_COOKIE_NAME = 'simandja_chat_key';
 
 // Security rate-limit, brute-force & server-side math challenge stores
+const LOGIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_ACTIVE_SESSIONS_PER_USER = 10;
+const RESERVED_REGISTER_USERNAMES = new Set([
+  'admin',
+  'superadmin',
+  'super_admin',
+  'administrator',
+  'root',
+  'system',
+  'sysadmin',
+  'moderator',
+  'operator',
+  'operator_mako',
+  'simandja',
+  'linmas',
+  'satgas',
+  'satgas_admin',
+  'admin_kecamatan',
+]);
+
 interface LoginAttemptState {
   count: number;
   lockUntil: number;
+  windowResetAt: number;
 }
 interface MathChallengeRecord {
   a: number;
@@ -1270,18 +1294,50 @@ function getClientIp(req: Request): string {
 
 function isStrongPassword(pw: string): boolean {
   if (pw.length < 8) return false;
+  if (Buffer.byteLength(pw, 'utf8') > 72) return false;
   if (!/[A-Z]/.test(pw)) return false;
   if (!/[a-z]/.test(pw)) return false;
   if (!/[0-9]/.test(pw)) return false;
   return true;
 }
 
+function getMathChallengeSecret(): string {
+  return (
+    process.env.CHAT_SECRET?.trim() ||
+    process.env.CONFIG_ENCRYPTION_KEY?.trim() ||
+    db.vapidKeys?.privateKey ||
+    getChatSecret()
+  );
+}
+
+function hashPhotoDataUrl(photo: string): string {
+  return crypto.createHash('sha256').update(photo.trim()).digest('hex');
+}
+
+function isReusedAttendancePhoto(userId: string, candidatePhoto: string): boolean {
+  const targetHash = hashPhotoDataUrl(candidatePhoto);
+  for (const rec of db.attendance) {
+    if (rec.userId !== userId) continue;
+    const existingPhotos = [rec.foto_bukti, rec.fotoUrl, rec.foto_bukti_pulang];
+    for (const p of existingPhotos) {
+      if (typeof p === 'string' && p.length > 0 && hashPhotoDataUrl(p) === targetHash) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function getServerClockOutLock(
   shift: 'Pagi' | 'Malam' | 'Non Shift',
   waktuMasukIso: string,
-  now = new Date()
-): { allowed: boolean; reason?: string } {
-  if (shift === 'Non Shift') return { allowed: true };
+  now = new Date(),
+  options?: {
+    kegiatanFleksibel?: boolean;
+    isWfh?: boolean;
+    alasanPulangFleksibel?: string;
+  }
+): { allowed: boolean; reason?: string; usedFlexibleExit?: boolean } {
   const inMs = new Date(waktuMasukIso).getTime();
   if (Number.isNaN(inMs)) return { allowed: true };
 
@@ -1293,13 +1349,32 @@ function getServerClockOutLock(
   const d = inWib.getUTCDate();
   const h = inWib.getUTCHours();
 
+  if (shift === 'Non Shift') {
+    if (options?.kegiatanFleksibel || options?.isWfh) {
+      return { allowed: true };
+    }
+    const unlockWibMs = Date.UTC(y, m, d, 16, 0, 0);
+    if (nowWibMs < unlockWibMs) {
+      const cleanFlexReason = String(options?.alasanPulangFleksibel ?? '').trim();
+      if (cleanFlexReason.length >= 5) {
+        return { allowed: true, usedFlexibleExit: true };
+      }
+      return {
+        allowed: false,
+        reason:
+          'Non Shift standar 8 jam (08:00–16:00 WIB) pulang pukul 16:00 WIB. Jika tugas selesai lebih awal/fleksibel, wajib isi alasan pulang fleksibel (minimal 5 karakter).',
+      };
+    }
+    return { allowed: true };
+  }
+
   if (shift === 'Pagi') {
     const unlockWibMs = Date.UTC(y, m, d, 19, 0, 0);
     if (nowWibMs < unlockWibMs) {
       return {
         allowed: false,
         reason:
-          'Absensi Shift Pagi (07:00–19:00 WIB) pulang pukul 19:00 WIB. Sebelum pukul 19:00 WIB belum bisa absen pulang.',
+          'Absensi Shift Pagi (07:00–19:00 WIB · 12 jam) pulang pukul 19:00 WIB. Sebelum pukul 19:00 WIB belum bisa absen pulang.',
       };
     }
     return { allowed: true };
@@ -1310,7 +1385,7 @@ function getServerClockOutLock(
     return {
       allowed: false,
       reason:
-        'Absensi Shift Malam (19:00–07:00 WIB) pulang pukul 07:00 WIB. Sebelum pukul 07:00 WIB belum bisa absen pulang.',
+        'Absensi Shift Malam (19:00–07:00 WIB · 12 jam) pulang pukul 07:00 WIB. Sebelum pukul 07:00 WIB belum bisa absen pulang.',
     };
   }
   return { allowed: true };
@@ -1363,6 +1438,7 @@ function isSameServerScheduleName(a: string, b: string): boolean {
 function getScheduledShiftForUserToday(user: StoredUser): {
   todayCode: ShiftCode | null;
   prevCode: ShiftCode | null;
+  nextCode: ShiftCode | null;
   isNightShiftCarryover: boolean;
 } {
   const wib = getServerWibDateParts();
@@ -1394,18 +1470,69 @@ function getScheduledShiftForUserToday(user: StoredUser): {
     prevDate.getUTCMonth() + 1,
     prevDate.getUTCDate()
   );
-  // Lanjutan Piket Malam (termasuk lepas piket malam kedua) tetap aktif menerima laporan hingga pukul 07:00 WIB
+  const nextDate = new Date(Date.UTC(wib.year, wib.month - 1, wib.day + 1));
+  const nextCode = findCodeOnDate(
+    nextDate.getUTCFullYear(),
+    nextDate.getUTCMonth() + 1,
+    nextDate.getUTCDate()
+  );
+  // Lanjutan Piket Malam (19:00–07:00 WIB) tetap aktif hingga pukul 06:59 WIB
   const isNightShiftCarryover =
-    (!todayCode || todayCode === 'L') &&
-    prevCode === 'M' &&
-    (wib.hour < 7 || (wib.hour === 7 && wib.minute === 0));
+    (!todayCode || todayCode === 'L') && prevCode === 'M' && wib.hour < 7;
 
-  return { todayCode, prevCode, isNightShiftCarryover };
+  return { todayCode, prevCode, nextCode, isNightShiftCarryover };
+}
+
+function getWibIsoDateFromDate(d: Date): string {
+  const wib = getServerWibDateParts(d);
+  return `${wib.year}-${String(wib.month).padStart(2, '0')}-${String(wib.day).padStart(2, '0')}`;
 }
 
 function getTodayWibIsoDate(): string {
+  return getWibIsoDateFromDate(new Date());
+}
+
+/**
+ * Mengembalikan catatan absensi yang SUDAH diklik "Akhiri Piket" (status === 'Selesai')
+ * untuk siklus shift berjalan (absen hari ini atau shift malam kemarin yang baru diakhiri hari ini).
+ */
+function getCompletedAttendanceForCurrentCycle(
+  userId: string,
+  schedInfo: { todayCode: ShiftCode | null; prevCode: ShiftCode | null; nextCode: ShiftCode | null } | null
+): AttendanceRecord | undefined {
   const wib = getServerWibDateParts();
-  return `${wib.year}-${String(wib.month).padStart(2, '0')}-${String(wib.day).padStart(2, '0')}`;
+  const todayWib = `${wib.year}-${String(wib.month).padStart(2, '0')}-${String(wib.day).padStart(2, '0')}`;
+
+  const completed = db.attendance
+    .filter((a) => {
+      if (a.userId !== userId || a.status !== 'Selesai') return false;
+      if (a.tanggal === todayWib) return true;
+      if (a.waktuKeluar) {
+        const outDate = new Date(a.waktuKeluar);
+        if (!Number.isNaN(outDate.getTime()) && getWibIsoDateFromDate(outDate) === todayWib) {
+          return true;
+        }
+      }
+      return false;
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.waktuKeluar || a.waktuMasuk).getTime();
+      const tb = new Date(b.waktuKeluar || b.waktuMasuk).getTime();
+      return tb - ta;
+    })[0];
+
+  if (!completed) return undefined;
+
+  // Jika yang baru diakhiri pagi ini adalah Piket Malam kemarin (termasuk telat masuk lewat tengah malam < 07:00 WIB),
+  // sedangkan malam ini (mulai 18:00 WIB) anggota terjadwal Piket Malam lagi (Malam 2), buka kembali status Piket Malam.
+  const wasCarryoverMalam1 =
+    completed.tanggal !== todayWib ||
+    (completed.shift === 'Malam' && Boolean(completed.jamMasukWib) && completed.jamMasukWib! < '07:00');
+  if (wasCarryoverMalam1 && schedInfo?.todayCode === 'M' && wib.hour >= 18) {
+    return undefined;
+  }
+
+  return completed;
 }
 
 function getApprovedLeaveForUserToday(userId: string): LeaveRequest | undefined {
@@ -1515,6 +1642,8 @@ function isAnggotaScheduledOrClockedIn(userId: string): boolean {
   if (active) return true;
   if (!user) return false;
   const schedInfo = getScheduledShiftForUserToday(user);
+  // Jika sudah klik "Akhiri Piket" untuk siklus shift berjalan, anggota tidak lagi aktif piket
+  if (getCompletedAttendanceForCurrentCycle(userId, schedInfo)) return false;
   if (!schedInfo) return false;
   return (
     schedInfo.todayCode === 'P' ||
@@ -1528,13 +1657,13 @@ function canUserViewReport(user: StoredUser, report: Report): boolean {
   if (user.role === 'super_admin') return true;
   if (user.role === 'pelapor') return report.userId === user.id;
   if (user.role === 'admin_kelurahan') {
-    return !user.kelurahan || report.kelurahan === user.kelurahan;
+    return Boolean(user.kelurahan) && report.kelurahan === user.kelurahan;
   }
   if (user.role === 'anggota') {
     const isAssigned =
       Array.isArray(report.assignedUserIds) && report.assignedUserIds.includes(user.id);
     if (isLinmasRwUser(user)) {
-      return (!user.kelurahan || report.kelurahan === user.kelurahan) && isAssigned;
+      return Boolean(user.kelurahan) && report.kelurahan === user.kelurahan && isAssigned;
     }
     if (isAssigned) return true;
     // Anggota Satgas Linmas Kecamatan / Satlinmas Kelurahan yang sedang piket/bertugas dapat memantau
@@ -1543,9 +1672,9 @@ function canUserViewReport(user: StoredUser, report: Report): boolean {
       const isSatgasKecamatan =
         user.memberCategory === 'satgas' ||
         user.unitTugas === 'Satgas Linmas Kecamatan' ||
-        !user.kelurahan;
+        (!user.kelurahan && user.memberCategory !== 'satlinmas');
       if (isSatgasKecamatan) return true;
-      return report.kelurahan === (user.kelurahan || user.unitTugas);
+      return Boolean(user.kelurahan || user.unitTugas) && report.kelurahan === (user.kelurahan || user.unitTugas);
     }
     return false;
   }
@@ -1587,7 +1716,8 @@ function getAnggotaDutyStatus(userId: string): AnggotaDutyStatus {
     };
   }
 
-  // 2. Cek absensi aktif (sedang clock-in / bertugas)
+  // 3. Cek absensi aktif (sudah clock-in / sedang bertugas & BELUM klik Akhiri Piket)
+  // Status WAJIB tetap Piket hingga jadwal pulang dan baru berubah setelah klik "Akhiri Piket".
   const active = db.attendance
     .filter((a) => a.userId === userId && a.status === 'Bertugas')
     .sort((a, b) => new Date(b.waktuMasuk).getTime() - new Date(a.waktuMasuk).getTime())[0];
@@ -1597,7 +1727,9 @@ function getAnggotaDutyStatus(userId: string): AnggotaDutyStatus {
       return {
         isOnDuty: true,
         dutyType: 'Non Shift',
-        label: 'Sedang Non Shift (08:00–16:00 WIB / Fleksibel)',
+        label: active.isWfh
+          ? 'Sedang Non Shift · WFH P3K (08:00–16:00 WIB)'
+          : 'Sedang Non Shift (08:00–16:00 WIB / Fleksibel)',
       };
     }
     if (active.shift === 'Malam') {
@@ -1617,6 +1749,45 @@ function getAnggotaDutyStatus(userId: string): AnggotaDutyStatus {
   // 4. Cek jadwal piket resmi bulan berjalan (WIB)
   const user = db.users.find((u) => u.id === userId);
   const schedInfo = user ? getScheduledShiftForUserToday(user) : null;
+
+  // 4b. Jika anggota SUDAH klik "Akhiri Piket" pada siklus shift berjalan,
+  // langsung ubah status menjadi Lepas Piket atau Libur sesuai jadwalnya.
+  const completedCurrentCycle = getCompletedAttendanceForCurrentCycle(userId, schedInfo);
+  if (completedCurrentCycle) {
+    if (schedInfo?.todayCode === 'L' && schedInfo?.prevCode === 'M') {
+      return {
+        isOnDuty: false,
+        dutyType: 'Tidak Bertugas',
+        label: 'Lepas Piket (Selesai Piket Malam)',
+      };
+    }
+    if (schedInfo?.todayCode === 'L') {
+      return {
+        isOnDuty: false,
+        dutyType: 'Tidak Bertugas',
+        label: 'Libur (Sesuai Jadwal Piket)',
+      };
+    }
+    if (completedCurrentCycle.shift === 'Malam') {
+      return {
+        isOnDuty: false,
+        dutyType: 'Tidak Bertugas',
+        label: 'Lepas Piket (Selesai Piket Malam)',
+      };
+    }
+    if (schedInfo?.nextCode === 'L') {
+      return {
+        isOnDuty: false,
+        dutyType: 'Tidak Bertugas',
+        label: 'Libur (Selesai Piket)',
+      };
+    }
+    return {
+      isOnDuty: false,
+      dutyType: 'Tidak Bertugas',
+      label: 'Lepas Piket (Selesai Piket)',
+    };
+  }
 
   if (schedInfo) {
     if (schedInfo.todayCode === 'P') {
@@ -1936,7 +2107,7 @@ function detectFakeGpsServer(params: {
       );
       break;
     }
-    if (Math.abs(now - s.timestamp) > 90_000) {
+    if (Math.abs(now - s.timestamp) > 120_000) {
       reasons.push('Timestamp GPS tidak sinkron dengan waktu server (indikasi lokasi palsu/basi).');
       break;
     }
@@ -2407,6 +2578,204 @@ function ensureAllAnggotaKta(
   }
 }
 
+function isUserP3kEligible(u: StoredUser): boolean {
+  if (u.role !== 'anggota') return false;
+  if (u.isP3k === true) return true;
+  const normName = u.namaLengkap.trim().toUpperCase();
+  if (!normName) return false;
+  const userUnit = u.unitTugas || u.kelurahan || 'Satgas Linmas Kecamatan';
+  const unitSchedules = (db.schedules || []).filter((sch) => sch.unitTugas === userUnit);
+  const candidates = unitSchedules.length > 0 ? unitSchedules : db.schedules || [];
+  for (const sch of candidates) {
+    const matched = (sch.members || []).some((m) => {
+      if (!m.pppkPw) return false;
+      const mName = String(m.nama || '').trim().toUpperCase();
+      return Boolean(
+        mName && (mName === normName || normName.includes(mName) || mName.includes(normName))
+      );
+    });
+    if (matched) return true;
+  }
+  return false;
+}
+
+function computeHumanSimilarityServer(d1: number[], d2: number[]): {
+  similarity: number;
+  exactCopy: boolean;
+} {
+  if (!Array.isArray(d1) || !Array.isArray(d2) || d1.length < 64 || d1.length !== d2.length) {
+    return { similarity: 0, exactCopy: false };
+  }
+  let sum = 0;
+  for (let i = 0; i < d1.length; i++) {
+    const a = Number(d1[i]);
+    const b = Number(d2[i]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      return { similarity: 0, exactCopy: false };
+    }
+    const diff = a - b;
+    sum += diff * diff;
+  }
+  const exactCopy = sum < 1e-10;
+  const dist = Math.round(100 * 25 * sum) / 100;
+  if (dist === 0) return { similarity: 1, exactCopy };
+  const root = Math.sqrt(dist);
+  const norm = (1 - root / 100 - 0.2) / (0.8 - 0.2);
+  const similarity = Math.round(100 * Math.max(Math.min(norm, 1), 0)) / 100;
+  return { similarity, exactCopy };
+}
+
+function verifyLiveFaceEmbeddingOnServer(
+  rawLiveEmbedding: unknown,
+  storedEmbeddings: number[][] | undefined
+): {
+  valid: boolean;
+  similarityPct: number;
+  exactReplay: boolean;
+  error?: string;
+} {
+  if (!Array.isArray(storedEmbeddings) || storedEmbeddings.length < 3) {
+    return {
+      valid: false,
+      similarityPct: 0,
+      exactReplay: false,
+      error: 'Data wajah Anda belum lengkap (minimal 3 sampel). Silakan daftarkan wajah terlebih dahulu.',
+    };
+  }
+  if (
+    !Array.isArray(rawLiveEmbedding) ||
+    rawLiveEmbedding.length < 64 ||
+    rawLiveEmbedding.length > 2048
+  ) {
+    return {
+      valid: false,
+      similarityPct: 0,
+      exactReplay: false,
+      error: 'Data verifikasi vektor wajah tidak valid. Silakan ulangi pemindaian wajah langsung.',
+    };
+  }
+  const liveVec = rawLiveEmbedding.map((v) => Number(v));
+  if (!liveVec.every((v) => Number.isFinite(v))) {
+    return {
+      valid: false,
+      similarityPct: 0,
+      exactReplay: false,
+      error: 'Vektor wajah mengandung nilai tidak valid. Silakan ulangi pemindaian wajah.',
+    };
+  }
+  let bestSim = 0;
+  let exactReplay = false;
+  for (const sample of storedEmbeddings) {
+    if (!Array.isArray(sample) || sample.length !== liveVec.length) continue;
+    const { similarity, exactCopy } = computeHumanSimilarityServer(liveVec, sample);
+    if (exactCopy) exactReplay = true;
+    if (similarity > bestSim) bestSim = similarity;
+  }
+  if (exactReplay) {
+    return {
+      valid: false,
+      similarityPct: 0,
+      exactReplay: true,
+      error: 'Terdeteksi duplikasi data vektor wajah (indikasi manipulasi). Lakukan pemindaian wajah langsung.',
+    };
+  }
+  return {
+    valid: true,
+    similarityPct: Math.round(bestSim * 1000) / 10,
+    exactReplay: false,
+  };
+}
+
+interface FaceScanChallengeEntry {
+  userId: string;
+  purpose: 'clock_in' | 'clock_out';
+  expiresAt: number;
+  used: boolean;
+}
+
+const FACE_CHALLENGE_TTL_MS = 90_000;
+const faceScanChallenges = new Map<string, FaceScanChallengeEntry>();
+const recordClockInEmbeddings = new Map<string, number[]>();
+
+function pruneExpiredFaceChallenges(): void {
+  const now = Date.now();
+  for (const [token, entry] of faceScanChallenges.entries()) {
+    if (entry.used || entry.expiresAt <= now) {
+      faceScanChallenges.delete(token);
+    }
+  }
+  if (recordClockInEmbeddings.size > 500) {
+    const keys = Array.from(recordClockInEmbeddings.keys());
+    for (let i = 0; i < keys.length - 300; i++) {
+      recordClockInEmbeddings.delete(keys[i]);
+    }
+  }
+}
+
+function issueFaceScanChallenge(
+  userId: string,
+  purpose: 'clock_in' | 'clock_out'
+): { challengeToken: string; expiresAt: number; ttlSeconds: number } {
+  pruneExpiredFaceChallenges();
+  // Limit active challenges per user to avoid memory bloat
+  for (const [tok, entry] of faceScanChallenges.entries()) {
+    if (entry.userId === userId && entry.purpose === purpose) {
+      faceScanChallenges.delete(tok);
+    }
+  }
+  const challengeToken = crypto.randomBytes(24).toString('hex');
+  const expiresAt = Date.now() + FACE_CHALLENGE_TTL_MS;
+  faceScanChallenges.set(challengeToken, {
+    userId,
+    purpose,
+    expiresAt,
+    used: false,
+  });
+  return {
+    challengeToken,
+    expiresAt,
+    ttlSeconds: Math.round(FACE_CHALLENGE_TTL_MS / 1000),
+  };
+}
+
+function consumeFaceScanChallenge(
+  rawToken: unknown,
+  userId: string,
+  purpose: 'clock_in' | 'clock_out'
+): { ok: boolean; error?: string } {
+  pruneExpiredFaceChallenges();
+  const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+  if (!token) {
+    return {
+      ok: false,
+      error: 'Sesi verifikasi wajah tidak ditemukan. Tutup kamera lalu buka kembali Verifikasi Wajah.',
+    };
+  }
+  const entry = faceScanChallenges.get(token);
+  if (!entry) {
+    return {
+      ok: false,
+      error: 'Sesi verifikasi wajah sudah kedaluwarsa atau sudah digunakan. Ulangi pemindaian wajah.',
+    };
+  }
+  if (entry.used || entry.expiresAt < Date.now()) {
+    faceScanChallenges.delete(token);
+    return {
+      ok: false,
+      error: 'Waktu sesi pemindaian wajah habis (maks. 90 detik). Ulangi pemindaian wajah.',
+    };
+  }
+  if (entry.userId !== userId || entry.purpose !== purpose) {
+    return {
+      ok: false,
+      error: 'Token sesi verifikasi wajah tidak sesuai dengan aksi absensi Anda.',
+    };
+  }
+  entry.used = true;
+  faceScanChallenges.delete(token);
+  return { ok: true };
+}
+
 function sanitizeUser(u: StoredUser) {
   const resolvedUnit = u.unitTugas || u.kelurahan;
   const resolvedCategory: MemberCategory | undefined =
@@ -2414,6 +2783,11 @@ function sanitizeUser(u: StoredUser) {
       ? u.memberCategory ||
         (resolvedUnit === 'Satgas Linmas Kecamatan' || !u.kelurahan ? 'satgas' : 'satlinmas')
       : undefined;
+  const faceSampleCount = Array.isArray(u.faceEmbeddings)
+    ? u.faceEmbeddings.length
+    : u.faceRegistered
+      ? 1
+      : 0;
   return {
     id: u.id,
     username: u.username,
@@ -2429,9 +2803,12 @@ function sanitizeUser(u: StoredUser) {
     avatarUrl: u.avatarUrl,
     emailVerified: u.emailVerified,
     googleLinked: u.googleLinked,
-    faceRegistered: Boolean(u.faceRegistered),
+    faceRegistered: Boolean(u.faceRegistered || faceSampleCount > 0),
+    faceSampleCount,
     faceSampleUrl: u.faceSampleUrl,
     faceRegisteredAt: u.faceRegisteredAt,
+    allowFaceReenroll: Boolean(u.allowFaceReenroll),
+    isP3k: isUserP3kEligible(u),
     dutyStatus: u.role === 'anggota' ? getAnggotaDutyStatus(u.id) : undefined,
     activeSessionCount: db.sessions.filter(
       (s) => s.userId === u.id && !isSessionExpired(s.createdAt)
@@ -3024,7 +3401,7 @@ function broadcastActivityScoped(
     if (!usr) continue;
     const allowed =
       usr.role === 'super_admin' ||
-      (usr.role === 'admin_kelurahan' && (!usr.kelurahan || usr.kelurahan === activity.unitTugas)) ||
+      (usr.role === 'admin_kelurahan' && Boolean(usr.kelurahan) && usr.kelurahan === activity.unitTugas) ||
       usr.id === activity.userId;
     if (allowed) {
       client.ws.send(data);
@@ -3043,7 +3420,7 @@ function broadcastLeaveScoped(
     if (!usr) continue;
     const allowed =
       usr.role === 'super_admin' ||
-      (usr.role === 'admin_kelurahan' && (!usr.kelurahan || usr.kelurahan === leave.unitTugas)) ||
+      (usr.role === 'admin_kelurahan' && Boolean(usr.kelurahan) && usr.kelurahan === leave.unitTugas) ||
       usr.id === leave.userId;
     if (allowed) {
       client.ws.send(data);
@@ -3063,10 +3440,47 @@ function broadcastPatrolScoped(
     const allowed =
       usr.role === 'super_admin' ||
       (usr.role === 'admin_kelurahan' &&
-        (!usr.kelurahan ||
-          usr.kelurahan === finding.kelurahan ||
-          usr.kelurahan === finding.unitTugas)) ||
+        Boolean(usr.kelurahan) &&
+        (usr.kelurahan === finding.kelurahan || usr.kelurahan === finding.unitTugas)) ||
       usr.id === finding.userId;
+    if (allowed) {
+      client.ws.send(data);
+    }
+  }
+}
+
+function broadcastScheduleScoped(
+  unitTugas: UnitAbsensi,
+  payload: unknown
+) {
+  const data = JSON.stringify({ type: 'schedule:updated', payload });
+  for (const client of wsClients) {
+    if (client.ws.readyState !== WebSocket.OPEN || !client.userId) continue;
+    const usr = db.users.find((u) => u.id === client.userId);
+    if (!usr) continue;
+    const allowed =
+      usr.role === 'super_admin' ||
+      (usr.role === 'admin_kelurahan' && Boolean(usr.kelurahan) && usr.kelurahan === unitTugas) ||
+      (usr.role === 'anggota' && (usr.unitTugas || usr.kelurahan) === unitTugas);
+    if (allowed) {
+      client.ws.send(data);
+    }
+  }
+}
+
+function broadcastAttendanceScoped(
+  unitTugas: UnitAbsensi | undefined,
+  memberUserId: string
+) {
+  const data = JSON.stringify({ type: 'attendance:updated', payload: { userId: memberUserId } });
+  for (const client of wsClients) {
+    if (client.ws.readyState !== WebSocket.OPEN || !client.userId) continue;
+    const usr = db.users.find((u) => u.id === client.userId);
+    if (!usr) continue;
+    const allowed =
+      usr.role === 'super_admin' ||
+      (usr.role === 'admin_kelurahan' && Boolean(usr.kelurahan) && usr.kelurahan === unitTugas) ||
+      usr.id === memberUserId;
     if (allowed) {
       client.ws.send(data);
     }
@@ -3222,7 +3636,7 @@ async function startServer() {
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     if (
       req.path.startsWith('/api/admin') ||
-      req.path === '/api/auth/me' ||
+      req.path.startsWith('/api/auth') ||
       req.path.startsWith('/api/reports') ||
       req.path.startsWith('/api/attendance') ||
       req.path.startsWith('/api/internal-chat') ||
@@ -3236,11 +3650,13 @@ async function startServer() {
       'Content-Security-Policy',
       [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline'",
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob: https: https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.openstreetmap.org",
-        "connect-src 'self' ws: wss:",
+        "media-src 'self' blob: mediastream:",
+        "worker-src 'self' blob:",
+        "connect-src 'self' ws: wss: https://cdn.jsdelivr.net data: blob:",
         "frame-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
@@ -4298,18 +4714,25 @@ async function startServer() {
       rate.count += 1;
     }
 
-    const cleanUsername = String(req.query.username ?? '')
+    const rawUsername = typeof req.query.username === 'string' ? req.query.username : '';
+    const rawEmail = typeof req.query.email === 'string' ? req.query.email : '';
+    const cleanUsername = rawUsername
+      .slice(0, 64)
       .trim()
       .toLowerCase()
       .replace(/^@+/, '');
-    const cleanEmail = String(req.query.email ?? '').trim().toLowerCase();
+    const cleanEmail = rawEmail.slice(0, 254).trim().toLowerCase();
+
+    const validUsernameFormat = /^[a-z0-9_]{4,24}$/.test(cleanUsername);
+    const validEmailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail);
 
     const usernameTaken = Boolean(
-      cleanUsername &&
-        db.users.some((u) => u.username.trim().toLowerCase() === cleanUsername)
+      validUsernameFormat &&
+        (RESERVED_REGISTER_USERNAMES.has(cleanUsername) ||
+          db.users.some((u) => u.username.trim().toLowerCase() === cleanUsername))
     );
     const emailTaken = Boolean(
-      cleanEmail && db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail)
+      validEmailFormat && db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail)
     );
 
     res.setHeader('Cache-Control', 'no-store');
@@ -4341,12 +4764,21 @@ async function startServer() {
 
     const a = crypto.randomInt(3, 25); // 3..24
     const b = crypto.randomInt(2, 20); // 2..19
-    const challengeId = `mc-${crypto.randomBytes(12).toString('hex')}`;
+    const expiresAt = now + MATH_CHALLENGE_TTL_MS;
+    const nonce = crypto.randomBytes(12).toString('hex');
+    const payloadB64 = Buffer.from(JSON.stringify({ a, b, exp: expiresAt, n: nonce })).toString(
+      'base64url'
+    );
+    const sigB64 = crypto
+      .createHmac('sha256', getMathChallengeSecret())
+      .update(payloadB64)
+      .digest('base64url');
+    const challengeId = `mcs.${payloadB64}.${sigB64}`;
     mathChallengeStore.set(challengeId, {
       a,
       b,
       answer: a + b,
-      expiresAt: now + MATH_CHALLENGE_TTL_MS,
+      expiresAt,
       attempts: 0,
       ip,
     });
@@ -4361,158 +4793,307 @@ async function startServer() {
     });
   });
 
-  // Auth: Register (Strict Validation, Strong Password, IP Rate Limit, Server-Verified Addition Math Verification)
+  // Map nonce -> expiresAt so expired nonces are pruned cleanly without clearing active replay guards
+  const usedMathChallengeNonces = new Map<string, number>();
+
+  function pruneExpiredMathNonces(nowMs: number) {
+    for (const [nonceKey, exp] of usedMathChallengeNonces.entries()) {
+      if (exp <= nowMs) {
+        usedMathChallengeNonces.delete(nonceKey);
+      }
+    }
+    pruneStore(usedMathChallengeNonces, 4000);
+  }
+
+  // Auth: Register (Strict Validation, Strong Password, IP Rate Limit, Stateless HMAC + In-Memory Addition Math Verification)
   app.post('/api/auth/register', async (req, res) => {
-    const ip = getClientIp(req);
-    const now = Date.now();
-    const windowMs = 15 * 60 * 1000;
-    const regState = registerAttemptStore.get(ip) || { timestamps: [] };
-    regState.timestamps = regState.timestamps.filter((t) => now - t < windowMs);
-    if (regState.timestamps.length >= 5) {
-      res.status(429).json({
-        error:
-          'Batas pendaftaran dari perangkat ini tercapai sementara. Silakan coba lagi dalam beberapa menit.',
-      });
-      return;
-    }
+    try {
+      const ip = getClientIp(req);
+      const now = Date.now();
+      const windowMs = 15 * 60 * 1000;
+      const regState = registerAttemptStore.get(ip) || { timestamps: [] };
+      regState.timestamps = regState.timestamps.filter((t) => now - t < windowMs);
+      if (regState.timestamps.length >= 5) {
+        res.status(429).json({
+          error:
+            'Batas pendaftaran dari perangkat ini tercapai sementara. Silakan coba lagi dalam beberapa menit.',
+        });
+        return;
+      }
 
-    const {
-      username,
-      namaLengkap,
-      email,
-      password,
-      confirmPassword,
-      mathChallengeId,
-      mathAnswer,
-    } = req.body ?? {};
-    const cleanUsername = String(username ?? '')
-      .trim()
-      .toLowerCase()
-      .replace(/^@+/, '');
-    const cleanName = String(namaLengkap ?? '').trim().replace(/\s+/g, ' ');
-    const cleanEmail = String(email ?? '').trim().toLowerCase();
-    const rawPassword = String(password ?? '');
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const {
+        username,
+        namaLengkap,
+        email,
+        password,
+        confirmPassword,
+        mathChallengeId,
+        mathAnswer,
+      } = body;
 
-    if (!/^[a-z0-9_]{4,24}$/.test(cleanUsername)) {
-      res.status(400).json({
-        error:
-          'Username harus 4–24 karakter dan hanya boleh huruf kecil, angka, atau garis bawah (_).',
-      });
-      return;
-    }
-    if (!cleanName || cleanName.length < 3 || /[<>{}]/.test(cleanName)) {
-      res.status(400).json({ error: 'Nama Lengkap sesuai KTP wajib diisi minimal 3 karakter.' });
-      return;
-    }
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-      res.status(400).json({ error: 'Format email aktif tidak valid.' });
-      return;
-    }
-    if (!isStrongPassword(rawPassword)) {
-      res.status(400).json({
-        error:
-          'Kata sandi harus minimal 8 karakter serta mengandung huruf besar, huruf kecil, dan angka.',
-      });
-      return;
-    }
-    if (rawPassword !== String(confirmPassword ?? '')) {
-      res.status(400).json({ error: 'Kata sandi dan Ulangi Kata Sandi tidak cocok.' });
-      return;
-    }
+      if (
+        typeof username !== 'string' ||
+        typeof namaLengkap !== 'string' ||
+        typeof email !== 'string' ||
+        typeof password !== 'string' ||
+        typeof confirmPassword !== 'string'
+      ) {
+        res.status(400).json({ error: 'Format data pendaftaran tidak valid.' });
+        return;
+      }
 
-    // Server-side addition math verification (single-use, expiring, max 3 wrong guesses)
-    const cleanChallengeId = String(mathChallengeId ?? '').trim();
-    const rawAnswerStr = String(mathAnswer ?? '').trim();
-    if (!cleanChallengeId || !/^-?\d{1,4}$/.test(rawAnswerStr)) {
-      res.status(400).json({
-        error: 'Harap isi jawaban verifikasi matematika pertambahan dengan angka yang benar.',
-        mathError: true,
-      });
-      return;
-    }
-    const challenge = mathChallengeStore.get(cleanChallengeId);
-    if (!challenge || challenge.expiresAt <= now) {
-      if (challenge) mathChallengeStore.delete(cleanChallengeId);
-      res.status(400).json({
-        error: 'Soal verifikasi matematika sudah kedaluwarsa. Silakan muat soal baru.',
-        mathError: true,
-        challengeExpired: true,
-      });
-      return;
-    }
-    const parsedAnswer = Number.parseInt(rawAnswerStr, 10);
-    if (!Number.isInteger(parsedAnswer) || parsedAnswer !== challenge.answer) {
-      challenge.attempts += 1;
-      if (challenge.attempts >= 3) {
-        mathChallengeStore.delete(cleanChallengeId);
+      const cleanUsername = username
+        .trim()
+        .toLowerCase()
+        .replace(/^@+/, '');
+      const cleanName = namaLengkap.trim().replace(/\s+/g, ' ');
+      const cleanEmail = email.trim().toLowerCase();
+      const rawPassword = password;
+
+      if (!/^[a-z0-9_]{4,24}$/.test(cleanUsername)) {
         res.status(400).json({
           error:
-            'Jawaban verifikasi matematika salah 3 kali. Soal baru telah disiapkan, silakan hitung ulang.',
+            'Username harus 4–24 karakter dan hanya boleh huruf kecil, angka, atau garis bawah (_).',
+        });
+        return;
+      }
+      if (RESERVED_REGISTER_USERNAMES.has(cleanUsername)) {
+        res.status(409).json({
+          error: 'Username tersebut dicadangkan oleh sistem. Silakan pilih username lain.',
+          alreadyRegistered: true,
+          usernameTaken: true,
+          emailTaken: false,
+        });
+        return;
+      }
+      if (!cleanName || cleanName.length < 3 || cleanName.length > 100 || /[<>{}]/.test(cleanName)) {
+        res.status(400).json({
+          error:
+            'Nama Lengkap sesuai KTP wajib diisi 3–100 karakter dan tidak boleh mengandung karakter khusus HTML.',
+        });
+        return;
+      }
+      if (
+        !cleanEmail ||
+        cleanEmail.length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)
+      ) {
+        res.status(400).json({ error: 'Format email aktif tidak valid.' });
+        return;
+      }
+      if (Buffer.byteLength(rawPassword, 'utf8') > 72) {
+        res.status(400).json({
+          error: 'Kata sandi maksimal 72 karakter agar seluruh sandi terenkripsi penuh.',
+        });
+        return;
+      }
+      if (!isStrongPassword(rawPassword)) {
+        res.status(400).json({
+          error:
+            'Kata sandi harus minimal 8 karakter serta mengandung huruf besar, huruf kecil, dan angka.',
+        });
+        return;
+      }
+      if (rawPassword !== confirmPassword) {
+        res.status(400).json({ error: 'Kata sandi dan Ulangi Kata Sandi tidak cocok.' });
+        return;
+      }
+
+      // Server-side addition math verification (HMAC-signed token + single-use TTL replay guard)
+      const cleanChallengeId = typeof mathChallengeId === 'string' ? mathChallengeId.trim() : '';
+      const rawAnswerStr =
+        typeof mathAnswer === 'string' || typeof mathAnswer === 'number'
+          ? String(mathAnswer).trim()
+          : '';
+      if (!cleanChallengeId || cleanChallengeId.length > 512 || !/^\d{1,4}$/.test(rawAnswerStr)) {
+        res.status(400).json({
+          error: 'Harap isi jawaban verifikasi matematika pertambahan dengan angka yang benar.',
+          mathError: true,
+        });
+        return;
+      }
+
+      pruneExpiredMathNonces(now);
+
+      let challenge = mathChallengeStore.get(cleanChallengeId);
+      let verifiedNonce: string | undefined;
+      if (!challenge && cleanChallengeId.startsWith('mcs.')) {
+        const parts = cleanChallengeId.split('.');
+        if (parts.length === 3 && parts[1] && parts[2]) {
+          const expectedSig = crypto
+            .createHmac('sha256', getMathChallengeSecret())
+            .update(parts[1])
+            .digest('base64url');
+          const sigBuf = Buffer.from(parts[2]);
+          const expectedBuf = Buffer.from(expectedSig);
+          if (sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+            try {
+              const parsed = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+                a?: number;
+                b?: number;
+                exp?: number;
+                n?: string;
+              };
+              if (
+                typeof parsed.a === 'number' &&
+                Number.isInteger(parsed.a) &&
+                parsed.a >= 1 &&
+                parsed.a <= 100 &&
+                typeof parsed.b === 'number' &&
+                Number.isInteger(parsed.b) &&
+                parsed.b >= 1 &&
+                parsed.b <= 100 &&
+                typeof parsed.exp === 'number' &&
+                parsed.exp <= now + MATH_CHALLENGE_TTL_MS + 60_000 &&
+                typeof parsed.n === 'string' &&
+                parsed.n.length >= 16 &&
+                !usedMathChallengeNonces.has(parsed.n)
+              ) {
+                verifiedNonce = parsed.n;
+                challenge = {
+                  a: parsed.a,
+                  b: parsed.b,
+                  answer: parsed.a + parsed.b,
+                  expiresAt: parsed.exp,
+                  attempts: 0,
+                  ip,
+                };
+                mathChallengeStore.set(cleanChallengeId, challenge);
+              }
+            } catch {
+              challenge = undefined;
+            }
+          }
+        }
+      } else if (challenge && cleanChallengeId.startsWith('mcs.')) {
+        const parts = cleanChallengeId.split('.');
+        if (parts.length === 3 && parts[1]) {
+          try {
+            const parsed = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+              n?: string;
+            };
+            if (typeof parsed.n === 'string') {
+              if (usedMathChallengeNonces.has(parsed.n)) {
+                challenge = undefined;
+              } else {
+                verifiedNonce = parsed.n;
+              }
+            }
+          } catch {
+            challenge = undefined;
+          }
+        }
+      }
+
+      if (!challenge || challenge.expiresAt <= now) {
+        if (challenge) mathChallengeStore.delete(cleanChallengeId);
+        res.status(400).json({
+          error: 'Soal verifikasi matematika sudah kedaluwarsa. Silakan muat soal baru.',
           mathError: true,
           challengeExpired: true,
         });
         return;
       }
-      res.status(400).json({
-        error: `Jawaban pertambahan belum tepat. Silakan periksa kembali hasil ${challenge.a} + ${challenge.b}.`,
-        mathError: true,
-      });
-      return;
-    }
-
-    const usernameTaken = db.users.some((u) => u.username.trim().toLowerCase() === cleanUsername);
-    const emailTaken = db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail);
-    if (usernameTaken || emailTaken) {
-      let duplicateMessage = 'Username / email sudah terdaftar. Akun Anda tetap aman tersimpan, silakan login.';
-      if (usernameTaken && emailTaken) {
-        duplicateMessage =
-          'Username / email sudah terdaftar. Akun yang sudah ada tidak dapat dibuat kembali, silakan login.';
-      } else if (usernameTaken) {
-        duplicateMessage =
-          'Username sudah terdaftar. Silakan gunakan username lain atau masuk ke akun Anda.';
-      } else if (emailTaken) {
-        duplicateMessage =
-          'Email sudah terdaftar. Akun yang sudah ada tidak dapat dibuat kembali, silakan login.';
+      const parsedAnswer = Number.parseInt(rawAnswerStr, 10);
+      if (!Number.isInteger(parsedAnswer) || parsedAnswer !== challenge.answer) {
+        challenge.attempts += 1;
+        if (challenge.attempts >= 3) {
+          mathChallengeStore.delete(cleanChallengeId);
+          if (verifiedNonce) usedMathChallengeNonces.set(verifiedNonce, challenge.expiresAt);
+          res.status(400).json({
+            error:
+              'Jawaban verifikasi matematika salah 3 kali. Soal baru telah disiapkan, silakan hitung ulang.',
+            mathError: true,
+            challengeExpired: true,
+          });
+          return;
+        }
+        res.status(400).json({
+          error: `Jawaban pertambahan belum tepat. Silakan periksa kembali hasil ${challenge.a} + ${challenge.b}.`,
+          mathError: true,
+        });
+        return;
       }
-      res.status(409).json({
-        error: duplicateMessage,
-        alreadyRegistered: true,
-        usernameTaken,
-        emailTaken,
+
+      const usernameTaken = db.users.some((u) => u.username.trim().toLowerCase() === cleanUsername);
+      const emailTaken = db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail);
+      if (usernameTaken || emailTaken) {
+        let duplicateMessage =
+          'Username / email sudah terdaftar. Akun Anda tetap aman tersimpan, silakan login.';
+        if (usernameTaken && emailTaken) {
+          duplicateMessage =
+            'Username / email sudah terdaftar. Akun yang sudah ada tidak dapat dibuat kembali, silakan login.';
+        } else if (usernameTaken) {
+          duplicateMessage =
+            'Username sudah terdaftar. Silakan gunakan username lain atau masuk ke akun Anda.';
+        } else if (emailTaken) {
+          duplicateMessage =
+            'Email sudah terdaftar. Akun yang sudah ada tidak dapat dibuat kembali, silakan login.';
+        }
+        res.status(409).json({
+          error: duplicateMessage,
+          alreadyRegistered: true,
+          usernameTaken,
+          emailTaken,
+        });
+        return;
+      }
+
+      // Consume single-use math challenge so it cannot be replayed
+      mathChallengeStore.delete(cleanChallengeId);
+      if (verifiedNonce) {
+        usedMathChallengeNonces.set(verifiedNonce, challenge.expiresAt);
+      }
+
+      regState.timestamps.push(now);
+      pruneStore(registerAttemptStore);
+      registerAttemptStore.set(ip, regState);
+
+      const passwordHash = await bcrypt.hash(rawPassword, 10);
+
+      // Re-check uniqueness after async bcrypt in case of concurrent duplicate submissions
+      const raceUsernameTaken = db.users.some(
+        (u) => u.username.trim().toLowerCase() === cleanUsername
+      );
+      const raceEmailTaken = db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail);
+      if (raceUsernameTaken || raceEmailTaken) {
+        res.status(409).json({
+          error: 'Username atau email baru saja didaftarkan. Silakan gunakan data lain atau login.',
+          alreadyRegistered: true,
+          usernameTaken: raceUsernameTaken,
+          emailTaken: raceEmailTaken,
+        });
+        return;
+      }
+
+      const newUser: StoredUser = {
+        id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+        username: cleanUsername,
+        namaLengkap: cleanName,
+        email: cleanEmail,
+        passwordHash,
+        role: 'pelapor',
+        status: 'Aktif',
+        emailVerified: true,
+        verificationToken: undefined,
+        createdAt: new Date().toISOString(),
+      };
+
+      db.users.push(newUser);
+      saveDatabase();
+
+      res.status(201).json({
+        message:
+          'Selamat akun Anda berhasil didaftarkan! Silakan masuk menggunakan username atau email Anda.',
+        email: cleanEmail,
+        username: cleanUsername,
+        verified: true,
       });
-      return;
+    } catch (err) {
+      console.error('[auth/register] error:', err);
+      res.status(500).json({ error: 'Terjadi kesalahan saat memproses pendaftaran. Silakan coba lagi.' });
     }
-
-    // Consume single-use math challenge so it cannot be replayed
-    mathChallengeStore.delete(cleanChallengeId);
-
-    regState.timestamps.push(now);
-    pruneStore(registerAttemptStore);
-    registerAttemptStore.set(ip, regState);
-
-    const newUser: StoredUser = {
-      id: `usr-${crypto.randomUUID().slice(0, 8)}`,
-      username: cleanUsername,
-      namaLengkap: cleanName,
-      email: cleanEmail,
-      passwordHash: bcrypt.hashSync(rawPassword, 10),
-      role: 'pelapor',
-      status: 'Aktif',
-      emailVerified: true,
-      verificationToken: undefined,
-      createdAt: new Date().toISOString(),
-    };
-
-    db.users.push(newUser);
-    saveDatabase();
-
-    res.status(201).json({
-      message:
-        'Selamat akun Anda berhasil didaftarkan! Silakan masuk menggunakan username atau email Anda.',
-      email: cleanEmail,
-      username: cleanUsername,
-      verified: true,
-    });
   });
 
   // Retired Legacy WhatsApp / Email Verification Endpoints (replaced by Addition Math Verification at registration)
@@ -4537,134 +5118,202 @@ async function startServer() {
     });
   });
 
-  // Auth: Login (No Verification Step — Brute-Force Lockout + Account Status + HttpOnly Session Cookie)
+  // Auth: Login (No Verification Step — Windowed Brute-Force Lockout + Account Status + HttpOnly Session Cookie)
   app.post('/api/auth/login', async (req, res) => {
-    const { identifier, password, rememberMe } = req.body ?? {};
-    const cleanId = String(identifier ?? '')
-      .trim()
-      .toLowerCase()
-      .replace(/^@(?=[^@]+$)/, '');
-    const rawPassword = String(password ?? '');
-    const ip = getClientIp(req);
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const { identifier, password, rememberMe } = body;
 
-    if (!cleanId || !rawPassword) {
-      res.status(400).json({ error: 'Username/Email dan Kata Sandi wajib diisi.' });
-      return;
-    }
+      if (typeof identifier !== 'string' || typeof password !== 'string') {
+        res.status(400).json({ error: 'Format Username/Email atau Kata Sandi tidak valid.' });
+        return;
+      }
 
-    const accountAttemptKey = `acct:${ip}:${cleanId}`;
-    const ipAttemptKey = `ip:${ip}`;
-    const now = Date.now();
-    const currentAccountAttempt = loginAttemptStore.get(accountAttemptKey);
-    const currentIpAttempt = loginAttemptStore.get(ipAttemptKey);
+      const cleanId = identifier
+        .trim()
+        .toLowerCase()
+        .replace(/^@(?=[^@]+$)/, '');
+      const rawPassword = password;
+      const ip = getClientIp(req);
 
-    if (currentIpAttempt && currentIpAttempt.lockUntil > now) {
-      const waitMins = Math.max(1, Math.ceil((currentIpAttempt.lockUntil - now) / 60000));
-      res.status(429).json({
-        error: `Terlalu banyak percobaan masuk yang gagal dari jaringan ini. Akses masuk dikunci sementara selama ${waitMins} menit demi keamanan.`,
-      });
-      return;
-    }
+      if (!cleanId || !rawPassword) {
+        res.status(400).json({ error: 'Username/Email dan Kata Sandi wajib diisi.' });
+        return;
+      }
+      if (cleanId.length > 254 || rawPassword.length > 128) {
+        res.status(400).json({ error: 'Panjang Username/Email atau Kata Sandi melebihi batas.' });
+        return;
+      }
 
-    if (currentAccountAttempt && currentAccountAttempt.lockUntil > now) {
-      const waitMins = Math.max(1, Math.ceil((currentAccountAttempt.lockUntil - now) / 60000));
-      res.status(429).json({
-        error: `Terlalu banyak percobaan masuk yang gagal. Akses masuk dikunci sementara selama ${waitMins} menit demi keamanan.`,
-      });
-      return;
-    }
+      const user = db.users.find(
+        (u) => u.username.trim().toLowerCase() === cleanId || u.email.trim().toLowerCase() === cleanId
+      );
 
-    const user = db.users.find(
-      (u) => u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId
-    );
+      // Share per-IP attempt counter across both username and email aliases for the same user
+      const targetAccountKey = user ? user.id : cleanId;
+      const accountAttemptKey = `acct:${ip}:${targetAccountKey}`;
+      const globalAccountKey = user ? `global:${user.id}` : null;
+      const ipAttemptKey = `ip:${ip}`;
+      const now = Date.now();
 
-    const passwordMatched = user
-      ? bcrypt.compareSync(rawPassword, user.passwordHash)
-      : (() => {
-          bcrypt.compareSync(rawPassword, DEFAULT_SATGAS_STAFF_HASH);
-          return false;
-        })();
+      const getActiveAttempt = (key: string): LoginAttemptState | undefined => {
+        const entry = loginAttemptStore.get(key);
+        if (!entry) return undefined;
+        if (entry.lockUntil > 0 && entry.lockUntil <= now) {
+          loginAttemptStore.delete(key);
+          return undefined;
+        }
+        if (entry.lockUntil === 0 && entry.windowResetAt <= now) {
+          loginAttemptStore.delete(key);
+          return undefined;
+        }
+        return entry;
+      };
 
-    if (!user || !passwordMatched) {
-      const prevAccountCount =
-        currentAccountAttempt && currentAccountAttempt.lockUntil === 0
-          ? currentAccountAttempt.count
-          : 0;
-      const nextAccountCount = prevAccountCount + 1;
+      const currentIpAttempt = getActiveAttempt(ipAttemptKey);
+      const currentAccountAttempt = getActiveAttempt(accountAttemptKey);
+      const currentGlobalAttempt = globalAccountKey ? getActiveAttempt(globalAccountKey) : undefined;
 
-      const prevIpCount =
-        currentIpAttempt && currentIpAttempt.lockUntil === 0 ? currentIpAttempt.count : 0;
-      const nextIpCount = prevIpCount + 1;
+      if (currentIpAttempt && currentIpAttempt.lockUntil > now) {
+        const waitMins = Math.max(1, Math.ceil((currentIpAttempt.lockUntil - now) / 60000));
+        res.status(429).json({
+          error: `Terlalu banyak percobaan masuk yang gagal dari jaringan ini. Akses masuk dikunci sementara selama ${waitMins} menit demi keamanan.`,
+        });
+        return;
+      }
 
-      pruneStore(loginAttemptStore);
+      if (currentAccountAttempt && currentAccountAttempt.lockUntil > now) {
+        const waitMins = Math.max(1, Math.ceil((currentAccountAttempt.lockUntil - now) / 60000));
+        res.status(429).json({
+          error: `Terlalu banyak percobaan masuk yang gagal. Akses masuk dikunci sementara selama ${waitMins} menit demi keamanan.`,
+        });
+        return;
+      }
 
-      if (nextIpCount >= 20) {
+      if (currentGlobalAttempt && currentGlobalAttempt.lockUntil > now) {
+        const waitMins = Math.max(1, Math.ceil((currentGlobalAttempt.lockUntil - now) / 60000));
+        res.status(429).json({
+          error: `Akun ini sedang dilindungi sementara karena banyak percobaan masuk gagal. Coba lagi dalam ${waitMins} menit.`,
+        });
+        return;
+      }
+
+      const passwordMatched = user
+        ? await bcrypt.compare(rawPassword, user.passwordHash)
+        : await bcrypt.compare(rawPassword, DEFAULT_SATGAS_STAFF_HASH).then(() => false);
+
+      if (!user || !passwordMatched) {
+        const nextAccountCount = (currentAccountAttempt?.count ?? 0) + 1;
+        const nextIpCount = (currentIpAttempt?.count ?? 0) + 1;
+        const nextGlobalCount = (currentGlobalAttempt?.count ?? 0) + 1;
+
+        pruneStore(loginAttemptStore);
+
         loginAttemptStore.set(ipAttemptKey, {
           count: nextIpCount,
-          lockUntil: now + 15 * 60 * 1000,
+          lockUntil: nextIpCount >= 20 ? now + 15 * 60 * 1000 : 0,
+          windowResetAt: currentIpAttempt?.windowResetAt ?? now + LOGIN_ATTEMPT_WINDOW_MS,
         });
-      } else {
-        loginAttemptStore.set(ipAttemptKey, { count: nextIpCount, lockUntil: 0 });
-      }
 
-      if (nextAccountCount >= 5) {
+        if (globalAccountKey) {
+          loginAttemptStore.set(globalAccountKey, {
+            count: nextGlobalCount,
+            lockUntil: nextGlobalCount >= 15 ? now + 10 * 60 * 1000 : 0,
+            windowResetAt: currentGlobalAttempt?.windowResetAt ?? now + LOGIN_ATTEMPT_WINDOW_MS,
+          });
+        }
+
+        if (nextAccountCount >= 5) {
+          loginAttemptStore.set(accountAttemptKey, {
+            count: nextAccountCount,
+            lockUntil: now + 10 * 60 * 1000,
+            windowResetAt: now + 10 * 60 * 1000,
+          });
+          res.status(429).json({
+            error:
+              'Terlalu banyak percobaan masuk yang gagal (5 kali). Akses masuk dikunci sementara selama 10 menit.',
+          });
+          return;
+        }
         loginAttemptStore.set(accountAttemptKey, {
           count: nextAccountCount,
-          lockUntil: now + 10 * 60 * 1000,
+          lockUntil: 0,
+          windowResetAt: currentAccountAttempt?.windowResetAt ?? now + LOGIN_ATTEMPT_WINDOW_MS,
         });
-        res.status(429).json({
-          error:
-            'Terlalu banyak percobaan masuk yang gagal (5 kali). Akses masuk dikunci sementara selama 10 menit.',
+
+        if (nextIpCount >= 20) {
+          res.status(429).json({
+            error:
+              'Terlalu banyak percobaan masuk yang gagal dari jaringan ini. Akses masuk dikunci sementara selama 15 menit.',
+          });
+          return;
+        }
+
+        if (globalAccountKey && nextGlobalCount >= 15) {
+          res.status(429).json({
+            error:
+              'Akun ini dikunci sementara selama 10 menit karena terlalu banyak percobaan masuk gagal.',
+          });
+          return;
+        }
+
+        const remaining = 5 - nextAccountCount;
+        res.status(401).json({
+          error: `Username/email atau kata sandi salah. Sisa percobaan: ${remaining} kali.`,
         });
         return;
       }
-      loginAttemptStore.set(accountAttemptKey, { count: nextAccountCount, lockUntil: 0 });
 
-      if (nextIpCount >= 20) {
-        res.status(429).json({
-          error:
-            'Terlalu banyak percobaan masuk yang gagal dari jaringan ini. Akses masuk dikunci sementara selama 15 menit.',
+      if (user.status && user.status !== 'Aktif') {
+        res.status(403).json({
+          error: `Akun Anda saat ini berstatus "${user.status}". Hubungi Super Admin Kecamatan Mandalajati.`,
         });
         return;
       }
 
-      const remaining = 5 - nextAccountCount;
-      res.status(401).json({
-        error: `Username/email atau kata sandi salah. Sisa percobaan: ${remaining} kali.`,
-      });
-      return;
+      if (db.maintenance?.enabled && user.role !== 'super_admin') {
+        res.status(503).json({
+          error:
+            'Portal sedang dalam pemeliharaan (Mode Maintenance). Saat ini akun Anggota, Admin Kelurahan, dan Pelapor tidak dapat masuk — hanya Super Admin yang diizinkan.',
+          maintenance: true,
+        });
+        return;
+      }
+
+      if (!user.emailVerified) {
+        user.emailVerified = true;
+        user.verificationToken = undefined;
+      }
+
+      loginAttemptStore.delete(accountAttemptKey);
+      if (globalAccountKey) {
+        loginAttemptStore.delete(globalAccountKey);
+      }
+
+      // Invalidate any prior session token sent with this login request to prevent session fixation/orphans
+      const previousToken = extractAuthToken(req);
+      db.sessions = db.sessions.filter(
+        (s) => !isSessionExpired(s.createdAt) && (!previousToken || s.token !== previousToken)
+      );
+
+      // Cap concurrent active sessions per user (keep most recent)
+      const userSessions = db.sessions.filter((s) => s.userId === user.id);
+      if (userSessions.length >= MAX_ACTIVE_SESSIONS_PER_USER) {
+        const overflow = userSessions.length - MAX_ACTIVE_SESSIONS_PER_USER + 1;
+        const oldestTokens = new Set(userSessions.slice(0, overflow).map((s) => s.token));
+        db.sessions = db.sessions.filter((s) => !oldestTokens.has(s.token));
+      }
+
+      const token = crypto.randomBytes(32).toString('hex');
+      db.sessions.push({ token, userId: user.id, createdAt: new Date().toISOString() });
+      saveDatabase();
+
+      setAuthCookie(res, req, token, rememberMe !== false);
+      res.json({ token, user: sanitizeUser(user) });
+    } catch (err) {
+      console.error('[auth/login] error:', err);
+      res.status(500).json({ error: 'Terjadi kesalahan saat memproses masuk. Silakan coba lagi.' });
     }
-
-    if (user.status && user.status !== 'Aktif') {
-      res.status(403).json({
-        error: `Akun Anda saat ini berstatus "${user.status}". Hubungi Super Admin Kecamatan Mandalajati.`,
-      });
-      return;
-    }
-
-    if (db.maintenance?.enabled && user.role !== 'super_admin') {
-      res.status(503).json({
-        error:
-          'Portal sedang dalam pemeliharaan (Mode Maintenance). Saat ini akun Anggota, Admin Kelurahan, dan Pelapor tidak dapat masuk — hanya Super Admin yang diizinkan.',
-        maintenance: true,
-      });
-      return;
-    }
-
-    if (!user.emailVerified) {
-      user.emailVerified = true;
-      user.verificationToken = undefined;
-    }
-
-    loginAttemptStore.delete(accountAttemptKey);
-
-    db.sessions = db.sessions.filter((s) => !isSessionExpired(s.createdAt));
-    const token = crypto.randomBytes(32).toString('hex');
-    db.sessions.push({ token, userId: user.id, createdAt: new Date().toISOString() });
-    saveDatabase();
-
-    setAuthCookie(res, req, token, rememberMe !== false);
-    res.json({ token, user: sanitizeUser(user) });
   });
 
   // Auth: Logout
@@ -4682,6 +5331,10 @@ async function startServer() {
   app.get('/api/auth/me', (req, res) => {
     const { user } = getUserFromRequest(req);
     if (!user) {
+      const cookies = parseCookies(req.headers.cookie);
+      if (cookies[AUTH_COOKIE_NAME]) {
+        clearAuthCookie(res, req);
+      }
       res.json({ user: null, authenticated: false });
       return;
     }
@@ -4988,6 +5641,7 @@ async function startServer() {
       }
       return sanitizeReportForPublic(r);
     });
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ reports: result, dutyStatus });
   });
 
@@ -5308,9 +5962,11 @@ async function startServer() {
       });
       return;
     }
-    if (user.role === 'admin_kelurahan' && user.kelurahan && report.kelurahan !== user.kelurahan) {
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || report.kelurahan !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat mendisposisikan laporan wilayah ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat mendisposisikan laporan wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -5321,9 +5977,9 @@ async function startServer() {
       : [];
 
     const validAnggota = db.users.filter((u) => {
-      if (u.role !== 'anggota' || !idList.includes(u.id)) return false;
-      if (user.role === 'admin_kelurahan' && user.kelurahan) {
-        return (u.unitTugas || u.kelurahan) === user.kelurahan;
+      if (u.role !== 'anggota' || (u.status || 'Aktif') !== 'Aktif' || !idList.includes(u.id)) return false;
+      if (user.role === 'admin_kelurahan') {
+        return Boolean(user.kelurahan) && (u.unitTugas || u.kelurahan) === user.kelurahan;
       }
       return true;
     });
@@ -5363,6 +6019,17 @@ async function startServer() {
       }
     }
 
+    recordAuditLog(user, {
+      action: 'Disposisi Laporan Pengaduan',
+      category: 'laporan',
+      targetId: report.id,
+      targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
+      details:
+        validAnggota.length > 0
+          ? `Mendisposisikan tiket ${report.ticketNumber} kepada ${report.assignedNames?.join(', ') || '-'}.`
+          : `Mengosongkan disposisi petugas pada tiket ${report.ticketNumber}.`,
+    });
+
     saveDatabase();
 
     broadcastReportScoped(report);
@@ -5397,9 +6064,11 @@ async function startServer() {
       return;
     }
 
-    if (user.role === 'admin_kelurahan' && user.kelurahan && report.kelurahan !== user.kelurahan) {
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || report.kelurahan !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat memproses laporan di wilayah ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses laporan di wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -5410,6 +6079,18 @@ async function startServer() {
       if (!isExplicitlyAssigned) {
         res.status(403).json({
           error: 'Laporan ini belum didisposisikan oleh Admin untuk ditangani oleh akun Anda.',
+        });
+        return;
+      }
+      if (report.isSpam) {
+        res.status(400).json({
+          error: 'Laporan yang ditandai spam tidak dapat diperbarui oleh anggota.',
+        });
+        return;
+      }
+      if (report.tahap === 'Selesai') {
+        res.status(400).json({
+          error: 'Laporan yang sudah berstatus Selesai tidak dapat dibuka kembali oleh anggota.',
         });
         return;
       }
@@ -5475,12 +6156,14 @@ async function startServer() {
       // If not explicitly assigned yet, auto-notify on-duty anggota in matching unit/kelurahan (and include kecamatan on-duty if super_admin)
       const candidateUsers =
         targetAnggotaIds.length > 0
-          ? db.users.filter((u) => u.role === 'anggota' && targetAnggotaIds.includes(u.id))
+          ? db.users.filter(
+              (u) => u.role === 'anggota' && (u.status || 'Aktif') === 'Aktif' && targetAnggotaIds.includes(u.id)
+            )
           : db.users.filter((u) => {
-              if (u.role !== 'anggota') return false;
+              if (u.role !== 'anggota' || (u.status || 'Aktif') !== 'Aktif') return false;
               const unit = u.unitTugas || u.kelurahan || 'Satgas Linmas Kecamatan';
               if (user.role === 'admin_kelurahan') {
-                return unit === report.kelurahan;
+                return Boolean(user.kelurahan) && unit === user.kelurahan;
               }
               return unit === report.kelurahan || unit === 'Satgas Linmas Kecamatan';
             });
@@ -5809,9 +6492,11 @@ async function startServer() {
       res.status(404).json({ error: 'Laporan tidak ditemukan.' });
       return;
     }
-    if (user.role === 'admin_kelurahan' && user.kelurahan && report.kelurahan !== user.kelurahan) {
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || report.kelurahan !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat memfilter laporan wilayah ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memfilter laporan wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -5819,9 +6504,18 @@ async function startServer() {
     const nextSpam = Boolean(isSpam);
     report.isSpam = nextSpam;
     report.spamReason = nextSpam
-      ? String(spamReason || reason || 'Ditandai sebagai spam oleh admin').trim()
+      ? String(spamReason || reason || 'Ditandai sebagai spam oleh admin').trim().slice(0, 300)
       : undefined;
     report.updatedAt = new Date().toISOString();
+    recordAuditLog(user, {
+      action: nextSpam ? 'Tandai Laporan sebagai Spam' : 'Pulihkan Laporan dari Spam',
+      category: 'laporan',
+      targetId: report.id,
+      targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
+      details: nextSpam
+        ? `Menandai tiket ${report.ticketNumber} sebagai spam (${report.spamReason}).`
+        : `Memulihkan tiket ${report.ticketNumber} sebagai laporan valid.`,
+    });
     saveDatabase();
 
     broadcastReportScoped(report);
@@ -5842,20 +6536,40 @@ async function startServer() {
       res.status(404).json({ error: 'Laporan tidak ditemukan.' });
       return;
     }
-    if (report.kasusDitutup) {
-      res.status(400).json({
-        error: 'Kasus laporan ini telah ditutup resmi oleh Super Admin sehingga eskalasi tidak dapat diajukan.',
+    if (!user.kelurahan || report.kelurahan !== user.kelurahan) {
+      res.status(403).json({
+        error: user.kelurahan
+          ? `Anda hanya dapat mengajukan bantuan untuk laporan wilayah Kelurahan ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
-    if (user.kelurahan && report.kelurahan !== user.kelurahan) {
-      res.status(403).json({
-        error: `Anda hanya dapat mengajukan bantuan untuk laporan wilayah Kelurahan ${user.kelurahan}.`,
+    if (report.kasusDitutup || report.tahap === 'Selesai') {
+      res.status(400).json({
+        error: 'Laporan yang sudah selesai atau ditutup tidak dapat dieskalasikan lagi.',
+      });
+      return;
+    }
+    if (report.isSpam) {
+      res.status(400).json({
+        error: 'Laporan yang ditandai sebagai spam tidak dapat diajukan eskalasi bantuan.',
+      });
+      return;
+    }
+    if (report.escalationStatus === 'Menunggu') {
+      res.status(409).json({
+        error: 'Permintaan bantuan untuk laporan ini masih menunggu keputusan Admin Kecamatan.',
+      });
+      return;
+    }
+    if (report.escalationStatus === 'Disetujui') {
+      res.status(409).json({
+        error: 'Permintaan bantuan Kecamatan untuk laporan ini sudah disetujui.',
       });
       return;
     }
     const { reason } = req.body ?? {};
-    const cleanReason = String(reason ?? '').trim();
+    const cleanReason = String(reason ?? '').trim().slice(0, 500);
     if (cleanReason.length < 5) {
       res.status(400).json({ error: 'Harap tuliskan alasan/kebutuhan bantuan minimal 5 karakter.' });
       return;
@@ -5893,6 +6607,14 @@ async function startServer() {
       );
     }
 
+    recordAuditLog(user, {
+      action: 'Ajukan Eskalasi Bantuan Kecamatan',
+      category: 'laporan',
+      targetId: report.id,
+      targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
+      details: `Mengajukan bantuan penanganan ke Kecamatan untuk tiket ${report.ticketNumber}: ${cleanReason}`,
+    });
+
     saveDatabase();
     broadcastReportScoped(report);
     for (const nf of escNotifs) {
@@ -5920,7 +6642,7 @@ async function startServer() {
     }
 
     const nowIso = new Date().toISOString();
-    const cleanNote = String(note ?? '').trim() || (decision === 'Disetujui'
+    const cleanNote = String(note ?? '').trim().slice(0, 500) || (decision === 'Disetujui'
       ? 'Bantuan personel Satgas Linmas Kecamatan disetujui dan segera dikerahkan.'
       : 'Permintaan bantuan ditolak; penanganan tetap dilaksanakan di tingkat Kelurahan.');
 
@@ -5939,7 +6661,7 @@ async function startServer() {
     });
 
     const kelAdmins = db.users.filter(
-      (u) => u.role === 'admin_kelurahan' && u.kelurahan === report.kelurahan
+      (u) => u.role === 'admin_kelurahan' && (u.status || 'Aktif') === 'Aktif' && u.kelurahan === report.kelurahan
     );
     const kelNotifs: ReportNotification[] = [];
     for (const ka of kelAdmins) {
@@ -5953,6 +6675,14 @@ async function startServer() {
         })
       );
     }
+
+    recordAuditLog(user, {
+      action: `Keputusan Eskalasi (${decision})`,
+      category: 'laporan',
+      targetId: report.id,
+      targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
+      details: `Menetapkan keputusan ${decision} untuk pengajuan bantuan Kel. ${report.kelurahan}: ${cleanNote}`,
+    });
 
     saveDatabase();
     broadcastReportScoped(report);
@@ -5986,11 +6716,29 @@ async function startServer() {
       });
       return;
     }
+    if (report.isSpam) {
+      res.status(400).json({
+        error: 'Laporan yang ditandai spam tidak dapat diubah tahap penanganannya.',
+      });
+      return;
+    }
+    if (report.tahap === 'Selesai') {
+      res.status(400).json({
+        error: 'Laporan ini sudah berstatus Selesai sehingga tahap penanganan tidak dapat diubah lagi.',
+      });
+      return;
+    }
 
     const { stage, catatan, fotoUrl } = req.body ?? {};
     const validStages: OfficerStage[] = ['Menuju Lokasi', 'Sedang Ditangani', 'Selesai'];
     if (!validStages.includes(stage)) {
       res.status(400).json({ error: 'Tahap petugas harus Menuju Lokasi, Sedang Ditangani, atau Selesai.' });
+      return;
+    }
+
+    const rawNote = String(catatan ?? '').trim();
+    if (rawNote.length > 1500) {
+      res.status(400).json({ error: 'Catatan tahap penanganan maksimal 1.500 karakter.' });
       return;
     }
 
@@ -6007,7 +6755,7 @@ async function startServer() {
       'Sedang Ditangani': `${user.namaLengkap} telah tiba di lokasi dan sedang menangani kejadian.`,
       Selesai: `Penanganan kejadian di lokasi (${report.lokasi}) telah selesai oleh ${user.namaLengkap}.`,
     };
-    const finalNote = String(catatan ?? '').trim() || defaultNotes[stage as OfficerStage];
+    const finalNote = rawNote || defaultNotes[stage as OfficerStage];
 
     report.officerStage = stage;
     report.tahap = nextTahap;
@@ -6041,6 +6789,7 @@ async function startServer() {
   // Super Admin & Scoped Admin Kelurahan: Anggota Directory / User Management
   app.get('/api/admin/users', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
+    res.setHeader('Cache-Control', 'no-store');
     if (user.role === 'super_admin') {
       res.json({ users: db.users.map(sanitizeUser) });
       return;
@@ -6084,6 +6833,13 @@ async function startServer() {
       db.sessions = db.sessions.filter((s) => s.userId !== target.id);
     }
     const revokedCount = before - db.sessions.length;
+    recordAuditLog(actor, {
+      action: 'Cabut Sesi Aktif Pengguna',
+      category: 'akun',
+      targetId: target.id,
+      targetLabel: `${target.namaLengkap} (@${target.username})`,
+      details: `Mencabut ${revokedCount} sesi aktif milik @${target.username} (${target.role}).`,
+    });
     saveDatabase();
 
     if (target.id !== actor.id) {
@@ -6109,13 +6865,16 @@ async function startServer() {
     });
   });
 
-  app.patch('/api/admin/users/:id', requireAuth, (req: AuthedRequest, res) => {
+  app.patch('/api/admin/users/:id', requireAuth, async (req: AuthedRequest, res) => {
     const actor = req.currentUser!;
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) {
       res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
       return;
     }
+    const prevRole = target.role;
+    const prevStatus = target.status || 'Aktif';
+    const prevKelurahan = target.kelurahan;
     const isKelAdmin = actor.role === 'admin_kelurahan' && Boolean(actor.kelurahan);
     const targetBelongsToKel =
       target.role === 'anggota' && (target.unitTugas || target.kelurahan) === actor.kelurahan;
@@ -6140,6 +6899,7 @@ async function startServer() {
       avatarUrl,
       emailVerified,
       status,
+      isP3k,
     } = req.body ?? {};
     const nextRole: UserRole =
       actor.role === 'super_admin'
@@ -6321,20 +7081,34 @@ async function startServer() {
     target.namaLengkap = nextName;
     target.username = nextUsername;
     target.email = nextEmail;
+    if (nextRole === 'anggota' && typeof isP3k === 'boolean') {
+      target.isP3k = isP3k;
+    } else if (nextRole !== 'anggota') {
+      target.isP3k = false;
+    }
 
-    let revokeTargetSessions = nextStatus !== 'Aktif';
+    const roleChanged = nextRole !== prevRole;
+    const kelurahanScopeChanged = nextRole === 'admin_kelurahan' && target.kelurahan !== prevKelurahan;
+    let passwordChanged = false;
+    let revokeTargetSessions = nextStatus !== 'Aktif' || roleChanged || kelurahanScopeChanged;
     if (actor.role === 'super_admin' && typeof emailVerified === 'boolean') {
       target.emailVerified = emailVerified;
       if (!emailVerified) revokeTargetSessions = true;
     }
     if (password !== undefined && String(password).trim() !== '') {
-      if (!isStrongPassword(String(password))) {
+      const rawPassword = String(password);
+      if (Buffer.byteLength(rawPassword, 'utf8') > 72) {
+        res.status(400).json({ error: 'Kata sandi terlalu panjang (maksimal 72 byte).' });
+        return;
+      }
+      if (!isStrongPassword(rawPassword)) {
         res.status(400).json({
           error: 'Kata sandi baru minimal 8 karakter serta mengandung huruf besar, huruf kecil, dan angka.',
         });
         return;
       }
-      target.passwordHash = bcrypt.hashSync(String(password), 10);
+      target.passwordHash = await bcrypt.hash(rawPassword, 10);
+      passwordChanged = true;
       revokeTargetSessions = true;
     }
 
@@ -6343,14 +7117,17 @@ async function startServer() {
         (s) => s.userId !== target.id || (target.id === actor.id && s.token === req.sessionToken)
       );
       if (target.id !== actor.id) {
+        const revokeReason =
+          nextStatus !== 'Aktif'
+            ? `Status akun Anda diubah menjadi "${nextStatus}" oleh Admin.`
+            : roleChanged || kelurahanScopeChanged
+              ? 'Peran atau wilayah akses akun Anda diperbarui oleh Admin. Silakan masuk kembali.'
+              : 'Kredensial akun Anda diperbarui oleh Admin.';
         broadcastToUser(target.id, {
           type: 'session:revoked',
           payload: {
             userId: target.id,
-            reason:
-              nextStatus !== 'Aktif'
-                ? `Status akun Anda diubah menjadi "${nextStatus}" oleh Admin.`
-                : 'Kredensial akun Anda diperbarui oleh Admin.',
+            reason: revokeReason,
           },
         });
         for (const client of wsClients) {
@@ -6361,6 +7138,7 @@ async function startServer() {
             client.email = undefined;
           }
         }
+        broadcastAll({ type: 'presence:update', payload: getPresencePayload() });
       }
     }
 
@@ -6384,8 +7162,129 @@ async function startServer() {
         ensureKtaForUser(db, target);
       }
     }
+    const changeNotes: string[] = [];
+    if (roleChanged) changeNotes.push(`peran ${prevRole} -> ${nextRole}`);
+    if (nextStatus !== prevStatus) changeNotes.push(`status ${prevStatus} -> ${nextStatus}`);
+    if (kelurahanScopeChanged) changeNotes.push(`wilayah ${prevKelurahan || '-'} -> ${target.kelurahan || '-'}`);
+    if (passwordChanged) changeNotes.push('reset kata sandi');
+    recordAuditLog(actor, {
+      action: 'Perbarui Akun Pengguna',
+      category: 'akun',
+      targetId: target.id,
+      targetLabel: `${target.namaLengkap} (@${target.username})`,
+      details:
+        changeNotes.length > 0
+          ? `Memperbarui akun @${target.username} (${changeNotes.join(', ')}).`
+          : `Memperbarui data profil akun @${target.username} (${target.role}).`,
+    });
     saveDatabase();
     res.json({ user: sanitizeUser(target) });
+  });
+
+  // Super Admin ONLY: Authorize/Revoke Face Re-Enrollment (keeps existing face data intact until employee re-enrolls)
+  app.post('/api/admin/users/:id/face-allow-change', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Super Admin yang berwenang memberikan izin perubahan data wajah pegawai.',
+      });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Izin ubah wajah hanya berlaku untuk akun Anggota.' });
+      return;
+    }
+
+    const allow = typeof req.body?.allow === 'boolean' ? req.body.allow : !Boolean(target.allowFaceReenroll);
+    target.allowFaceReenroll = allow;
+
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actorId: actor.id,
+      actorName: actor.namaLengkap,
+      actorRole: actor.role,
+      action: allow ? 'Izinkan Ubah Wajah Pegawai' : 'Kunci Kembali Data Wajah Pegawai',
+      category: 'akun',
+      targetId: target.id,
+      targetLabel: target.namaLengkap,
+      details: allow
+        ? `Super Admin membuka izin 1x ubah wajah untuk ${target.namaLengkap} (@${target.username}) tanpa menghapus wajah lama.`
+        : `Super Admin mengunci kembali data wajah milik ${target.namaLengkap} (@${target.username}).`,
+      createdAt: new Date().toISOString(),
+    });
+    if (db.auditLogs.length > 500) db.auditLogs.length = 500;
+
+    saveDatabase();
+    broadcastToUser(target.id, {
+      type: 'face_profile:updated',
+      payload: { userId: target.id, allowFaceReenroll: allow },
+    });
+    res.json({
+      ok: true,
+      allowFaceReenroll: allow,
+      message: allow
+        ? `Izin ubah wajah diberikan untuk ${target.namaLengkap}. Wajah lama tetap dipertahankan hingga pegawai menyimpan wajah baru.`
+        : `Izin ubah wajah untuk ${target.namaLengkap} dikunci kembali.`,
+      user: sanitizeUser(target),
+    });
+  });
+
+  // Super Admin ONLY: Reset Face Biometric Data for an Employee
+  app.delete('/api/admin/users/:id/face-reset', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Super Admin yang berwenang mereset atau mengubah data wajah pegawai.',
+      });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Reset data wajah hanya berlaku untuk akun Anggota.' });
+      return;
+    }
+
+    target.faceRegistered = false;
+    target.faceEmbeddings = undefined;
+    target.faceSampleUrl = undefined;
+    target.faceRegisteredAt = undefined;
+    target.allowFaceReenroll = false;
+
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actorId: actor.id,
+      actorName: actor.namaLengkap,
+      actorRole: actor.role,
+      action: 'Reset Data Wajah Pegawai',
+      category: 'akun',
+      targetId: target.id,
+      targetLabel: target.namaLengkap,
+      details: `Data sampel wajah milik ${target.namaLengkap} (@${target.username}) direset oleh Super Admin agar dapat mendaftar ulang.`,
+      createdAt: new Date().toISOString(),
+    });
+    if (db.auditLogs.length > 500) db.auditLogs.length = 500;
+
+    saveDatabase();
+    broadcastToUser(target.id, {
+      type: 'face_profile:reset',
+      payload: { userId: target.id },
+    });
+    res.json({
+      ok: true,
+      message: `Data wajah ${target.namaLengkap} berhasil direset. Pegawai dapat mendaftar wajah ulang.`,
+      user: sanitizeUser(target),
+    });
   });
 
   app.delete('/api/admin/users/:id', requireAuth, (req: AuthedRequest, res) => {
@@ -6410,15 +7309,22 @@ async function startServer() {
       return;
     }
     if (target.role === 'super_admin') {
-      const remainingSuper = db.users.filter((u) => u.role === 'super_admin' && u.id !== target.id);
-      if (remainingSuper.length === 0) {
-        res.status(400).json({ error: 'Minimal harus terdapat satu akun Super Admin di sistem.' });
+      const remainingActiveSuper = db.users.filter(
+        (u) => u.role === 'super_admin' && u.id !== target.id && (u.status || 'Aktif') === 'Aktif'
+      );
+      if (remainingActiveSuper.length === 0) {
+        res.status(400).json({
+          error: 'Minimal harus terdapat satu akun Super Admin yang tetap aktif di sistem.',
+        });
         return;
       }
     }
 
     db.users.splice(idx, 1);
     db.sessions = db.sessions.filter((s) => s.userId !== target.id);
+    if (Array.isArray(db.pushSubscriptions)) {
+      db.pushSubscriptions = db.pushSubscriptions.filter((s) => s.userId !== target.id);
+    }
     if (Array.isArray(db.ktaCards)) {
       db.ktaCards = db.ktaCards.filter((k) => k.userId !== target.id);
     }
@@ -6445,7 +7351,7 @@ async function startServer() {
     res.json({ ok: true, id: target.id, message: `Akun @${target.username} berhasil dihapus.` });
   });
 
-  app.post('/api/admin/users', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users', requireAuth, async (req: AuthedRequest, res) => {
     const actor = req.currentUser!;
     const isKelAdmin = actor.role === 'admin_kelurahan' && Boolean(actor.kelurahan);
     if (actor.role !== 'super_admin' && !isKelAdmin) {
@@ -6466,6 +7372,7 @@ async function startServer() {
       rw,
       tahunPengangkatan,
       status,
+      isP3k,
     } = req.body ?? {};
     const cleanUser = String(username ?? '').trim().toLowerCase();
     const cleanName = String(namaLengkap ?? '').trim().replace(/\s+/g, ' ');
@@ -6484,7 +7391,12 @@ async function startServer() {
       res.status(400).json({ error: 'Format email aktif tidak valid.' });
       return;
     }
-    if (!password || !isStrongPassword(String(password))) {
+    const rawPassword = typeof password === 'string' ? password : String(password ?? '');
+    if (Buffer.byteLength(rawPassword, 'utf8') > 72) {
+      res.status(400).json({ error: 'Kata sandi terlalu panjang (maksimal 72 byte).' });
+      return;
+    }
+    if (!rawPassword || !isStrongPassword(rawPassword)) {
       res.status(400).json({
         error: 'Kata sandi wajib minimal 8 karakter serta mengandung huruf besar, huruf kecil, dan angka.',
       });
@@ -6581,7 +7493,7 @@ async function startServer() {
       username: cleanUser,
       namaLengkap: cleanName,
       email: cleanEmail,
-      passwordHash: bcrypt.hashSync(String(password), 10),
+      passwordHash: await bcrypt.hash(rawPassword, 10),
       role: resolvedRole,
       status: resolvedStatus,
       kelurahan: resolvedKel,
@@ -6590,12 +7502,20 @@ async function startServer() {
       rw: resolvedRw,
       tahunPengangkatan: resolvedTahun,
       emailVerified: true,
+      isP3k: resolvedRole === 'anggota' ? Boolean(isP3k) : false,
       createdAt: new Date().toISOString(),
     };
     db.users.push(created);
     if (created.role === 'anggota') {
       ensureKtaForUser(db, created, { forceRecreate: true });
     }
+    recordAuditLog(actor, {
+      action: 'Tambah Akun Pengguna',
+      category: 'akun',
+      targetId: created.id,
+      targetLabel: `${created.namaLengkap} (@${created.username})`,
+      details: `Membuat akun ${created.role} (${created.unitTugas || created.kelurahan || 'Kecamatan'}, status: ${created.status}).`,
+    });
     saveDatabase();
     res.status(201).json({ user: sanitizeUser(created) });
   });
@@ -6606,6 +7526,7 @@ async function startServer() {
       res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses status database.' });
       return;
     }
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ status: dbManager.getStatus(db) });
   });
 
@@ -6614,18 +7535,26 @@ async function startServer() {
       res.status(403).json({ error: 'Hanya Super Admin yang dapat mengekspor database SQL.' });
       return;
     }
-    const sqlDump = generateMysqlDumpSql(db, dbManager.getMysqlDatabaseName());
     const dateStamp = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Jakarta',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
     }).format(new Date());
+    recordAuditLog(req.currentUser!, {
+      action: 'Ekspor Backup SQL',
+      category: 'sistem',
+      targetLabel: `simandja_xampp_${dateStamp}.sql`,
+      details: `Mengekspor dump SQL MySQL/MariaDB tersanitasi (${db.reports.length} laporan, ${db.users.length} akun).`,
+    });
+    saveDatabase();
+    const sqlDump = generateMysqlDumpSql(db, dbManager.getMysqlDatabaseName());
     res.setHeader('Content-Type', 'application/sql; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="simandja_xampp_${dateStamp}.sql"`
     );
+    res.setHeader('Cache-Control', 'no-store');
     res.send(sqlDump);
   });
 
@@ -6683,6 +7612,14 @@ async function startServer() {
         }
       }
     }
+    recordAuditLog(req.currentUser!, {
+      action: updated.enabled ? 'Aktifkan Mode Maintenance' : 'Nonaktifkan Mode Maintenance',
+      category: 'sistem',
+      targetLabel: updated.title,
+      details: updated.enabled
+        ? `Mode Maintenance diaktifkan${updated.estimatedEnd ? ` (estimasi: ${updated.estimatedEnd})` : ''}.`
+        : 'Mode Maintenance dinonaktifkan; layanan publik dibuka kembali.',
+    });
     saveDatabase();
     broadcastAll({ type: 'maintenance:updated', payload: updated });
     res.json({ maintenance: updated });
@@ -6843,17 +7780,28 @@ async function startServer() {
       res.status(400).json({ error: 'Format gambar postingan tidak diizinkan.' });
       return;
     }
-    const cleanSlug =
-      String(slug ?? '')
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9-]+/g, '-') ||
-      String(judul)
+    const rawCustomSlug = String(slug ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/(^-+|-+$)/g, '')
+      .slice(0, 120);
+    let cleanSlug =
+      rawCustomSlug ||
+      (String(judul)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '') +
+        .replace(/(^-+|-+$)/g, '')
+        .slice(0, 100) || 'informasi') +
         '-' +
         Date.now().toString().slice(-4);
+    if (rawCustomSlug && db.posts.some((p) => p.slug === cleanSlug)) {
+      res.status(409).json({ error: `Slug URL "/informasi-publik/${cleanSlug}" sudah digunakan postingan lain.` });
+      return;
+    }
+    if (db.posts.some((p) => p.slug === cleanSlug)) {
+      cleanSlug = `${cleanSlug}-${crypto.randomUUID().slice(0, 4)}`;
+    }
 
     const newPost: PublicPost = {
       id: `post-${crypto.randomUUID().slice(0, 8)}`,
@@ -6931,10 +7879,21 @@ async function startServer() {
             .filter(Boolean);
     }
     if (slug !== undefined && String(slug).trim()) {
-      post.slug = String(slug)
+      const nextSlug = String(slug)
         .trim()
         .toLowerCase()
-        .replace(/[^a-z0-9-]+/g, '-');
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/(^-+|-+$)/g, '')
+        .slice(0, 120);
+      if (!nextSlug) {
+        res.status(400).json({ error: 'Slug URL postingan tidak valid.' });
+        return;
+      }
+      if (db.posts.some((p) => p.id !== post.id && p.slug === nextSlug)) {
+        res.status(409).json({ error: `Slug URL "/informasi-publik/${nextSlug}" sudah digunakan postingan lain.` });
+        return;
+      }
+      post.slug = nextSlug;
     }
     if (seoTitle !== undefined) post.seoTitle = String(seoTitle).trim() || post.judul;
     if (seoDescription !== undefined) {
@@ -6953,8 +7912,20 @@ async function startServer() {
       res.status(403).json({ error: 'Akses ditolak.' });
       return;
     }
+    const target = db.posts.find((p) => p.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Postingan informasi publik tidak ditemukan.' });
+      return;
+    }
     db.posts = db.posts.filter((p) => p.id !== req.params.id);
     db.postComments = db.postComments.filter((c) => c.postId !== req.params.id);
+    recordAuditLog(req.currentUser!, {
+      action: 'Hapus Informasi Publik',
+      category: 'sistem',
+      targetId: target.id,
+      targetLabel: target.judul,
+      details: `Menghapus artikel "${target.judul}" (/${target.slug}) beserta komentarnya.`,
+    });
     saveDatabase();
     res.json({ ok: true });
   });
@@ -6981,6 +7952,7 @@ async function startServer() {
         : [];
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ records, pattern: POLA_JADWAL_PIKET });
   });
 
@@ -7185,12 +8157,16 @@ async function startServer() {
     } else {
       db.schedules.unshift(schedule);
     }
+    recordAuditLog(user, {
+      action: 'Simpan Jadwal Piket',
+      category: 'sistem',
+      targetId: schedule.id,
+      targetLabel: `${schedule.unitTugas} (${schedule.year}-${String(schedule.month).padStart(2, '0')})`,
+      details: `Memperbarui jadwal piket ${schedule.unitTugas} periode ${schedule.month}/${schedule.year} (${schedule.members.length} personel).`,
+    });
     saveDatabase();
 
-    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-      type: 'schedule:updated',
-      payload: schedule,
-    });
+    broadcastScheduleScoped(schedule.unitTugas, schedule);
     res.json({ schedule });
   });
 
@@ -7211,16 +8187,22 @@ async function startServer() {
     const target = db.schedules[idx];
     if (user.role === 'admin_kelurahan' && (!user.kelurahan || target.unitTugas !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan || ''} hanya dapat menghapus jadwal piket di wilayah Kelurahan ${user.kelurahan || ''}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat menghapus jadwal piket di wilayah Kelurahan ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
     db.schedules.splice(idx, 1);
-    saveDatabase();
-    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-      type: 'schedule:updated',
-      payload: { deletedId: target.id },
+    recordAuditLog(user, {
+      action: 'Hapus Jadwal Piket',
+      category: 'sistem',
+      targetId: target.id,
+      targetLabel: `${target.unitTugas} (${target.year}-${String(target.month).padStart(2, '0')})`,
+      details: `Menghapus jadwal piket ${target.unitTugas} periode ${target.month}/${target.year}.`,
     });
+    saveDatabase();
+    broadcastScheduleScoped(target.unitTugas, { deletedId: target.id });
     res.json({ ok: true, id: target.id });
   });
 
@@ -7229,6 +8211,12 @@ async function startServer() {
     if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
       res.status(403).json({
         error: 'Hanya Super Admin atau Admin Kelurahan yang dapat mengimpor jadwal piket dari foto.',
+      });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && !user.kelurahan) {
+      res.status(403).json({
+        error: 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -7420,6 +8408,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
           signerTitle: signTitle,
           signerNip: signNip,
           fallbackSignerName: user.namaLengkap,
+          schema: db,
         }),
         members,
         sourceType: 'photo',
@@ -7433,10 +8422,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         if (existingIdx >= 0) db.schedules[existingIdx] = schedule;
         else db.schedules.unshift(schedule);
         saveDatabase();
-        broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-          type: 'schedule:updated',
-          payload: schedule,
-        });
+        broadcastScheduleScoped(schedule.unitTugas, schedule);
       }
 
       res.json({ schedule });
@@ -7451,6 +8437,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
       res.status(403).json({
         error: 'Hanya Super Admin atau Admin Kelurahan yang dapat melakukan auto-generate jadwal bulan berikutnya.',
+      });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && !user.kelurahan) {
+      res.status(403).json({
+        error: 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -7569,6 +8561,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         signerTitle: sourceSchedule.signatoryTitle,
         signerNip: sourceSchedule.signatoryNip,
         fallbackSignerName: user.namaLengkap,
+        schema: db,
       }),
       members: generatedMembers,
       sourceType: 'auto',
@@ -7584,11 +8577,16 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       db.schedules.unshift(generatedSchedule);
     }
     dbManager.saveSchedule(db, generatedSchedule);
-
-    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-      type: 'schedule:updated',
-      payload: generatedSchedule,
+    recordAuditLog(user, {
+      action: 'Auto-Generate Jadwal Piket',
+      category: 'sistem',
+      targetId: generatedSchedule.id,
+      targetLabel: `${generatedSchedule.unitTugas} (${generatedSchedule.year}-${String(generatedSchedule.month).padStart(2, '0')})`,
+      details: `Membuat jadwal piket otomatis ${generatedSchedule.unitTugas} periode ${generatedSchedule.month}/${generatedSchedule.year} (${generatedSchedule.members.length} personel).`,
     });
+    saveDatabase();
+
+    broadcastScheduleScoped(generatedSchedule.unitTugas, generatedSchedule);
 
     res.status(201).json({
       schedule: generatedSchedule,
@@ -7596,29 +8594,294 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     });
   });
 
-  // Face Registration (Optional reference only — does NOT overwrite KTA photo!)
+  // Face Verification Settings (Dynamic Admin Thresholds & Manual Fallback Toggle)
+  app.get('/api/attendance/face-settings', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const settings = normalizeFaceVerificationSettings(db.faceVerificationSettings);
+    res.json({
+      settings,
+      isP3kEligible: isUserP3kEligible(user),
+    });
+  });
+
+  app.put('/api/attendance/face-settings', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({
+        error:
+          'Hanya Super Admin yang dapat mengubah kebijakan metode absensi (Wajah / Manual) dan threshold biometrik.',
+      });
+      return;
+    }
+    const currentSettings = normalizeFaceVerificationSettings(db.faceVerificationSettings);
+    const {
+      minSimilarity,
+      minLiveness,
+      minAntispoof,
+      allowFaceAttendance,
+      allowManualFallback,
+    } = req.body ?? {};
+
+    const nextAllowFace =
+      typeof allowFaceAttendance === 'boolean'
+        ? allowFaceAttendance
+        : currentSettings.allowFaceAttendance;
+    const nextAllowManual =
+      typeof allowManualFallback === 'boolean'
+        ? allowManualFallback
+        : currentSettings.allowManualFallback;
+
+    if (!nextAllowFace && !nextAllowManual) {
+      res.status(400).json({
+        error:
+          'Minimal satu metode absensi (Verifikasi Wajah atau Manual) harus aktif agar anggota tetap bisa absen.',
+      });
+      return;
+    }
+
+    const nextSettings = normalizeFaceVerificationSettings({
+      minSimilarity: minSimilarity ?? currentSettings.minSimilarity,
+      minLiveness: minLiveness ?? currentSettings.minLiveness,
+      minAntispoof: minAntispoof ?? currentSettings.minAntispoof,
+      allowFaceAttendance: nextAllowFace,
+      allowManualFallback: nextAllowManual,
+      updatedAt: new Date().toISOString(),
+      updatedBy: actor.namaLengkap,
+    });
+    db.faceVerificationSettings = nextSettings;
+
+    const modeLabel =
+      nextSettings.allowFaceAttendance && nextSettings.allowManualFallback
+        ? 'Keduanya Aktif (Wajah & Manual)'
+        : nextSettings.allowFaceAttendance
+          ? 'Wajib Wajah Saja (Manual Nonaktif)'
+          : 'Wajib Manual Saja (Wajah Nonaktif)';
+
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actorId: actor.id,
+      actorName: actor.namaLengkap,
+      actorRole: actor.role,
+      action: 'Ubah Pengaturan Metode & Verifikasi Absensi',
+      category: 'sistem',
+      targetLabel: modeLabel,
+      details: `Mode: ${modeLabel} · Kemiripan >= ${Math.round(
+        nextSettings.minSimilarity * 100
+      )}%, Liveness >= ${Math.round(nextSettings.minLiveness * 100)}%, Anti-Spoof >= ${Math.round(
+        nextSettings.minAntispoof * 100
+      )}%`,
+      createdAt: nextSettings.updatedAt!,
+    });
+    if (db.auditLogs.length > 500) db.auditLogs.length = 500;
+
+    saveDatabase();
+    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
+      type: 'face_settings:updated',
+      payload: nextSettings,
+    });
+    res.json({
+      message: `Pengaturan absensi (${modeLabel}) berhasil disimpan dan langsung berlaku untuk seluruh anggota.`,
+      settings: nextSettings,
+    });
+  });
+
+  // Employee Own Face Profile (Embeddings kept private to authenticated employee only)
+  app.get('/api/attendance/face-profile', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Profil wajah hanya tersedia untuk akun Anggota.' });
+      return;
+    }
+    const embeddings = Array.isArray(user.faceEmbeddings) ? user.faceEmbeddings : [];
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      faceRegistered: Boolean(user.faceRegistered || embeddings.length > 0),
+      faceSampleCount: embeddings.length,
+      faceRegisteredAt: user.faceRegisteredAt,
+      faceSampleUrl: user.faceSampleUrl,
+      faceEmbeddings: embeddings,
+      allowFaceReenroll: Boolean(user.allowFaceReenroll),
+      isP3kEligible: isUserP3kEligible(user),
+    });
+  });
+
+  // Single-use timed challenge token for live Face Verification (anti-replay / freshness guard)
+  app.post('/api/attendance/face-challenge', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({
+        error: 'Sesi verifikasi wajah hanya tersedia untuk akun Anggota.',
+      });
+      return;
+    }
+    const faceSettings = normalizeFaceVerificationSettings(db.faceVerificationSettings);
+    if (!faceSettings.allowFaceAttendance) {
+      res.status(403).json({
+        error:
+          'Absensi Verifikasi Wajah sedang dinonaktifkan oleh Super Admin. Gunakan Absensi Manual (Kamera Langsung).',
+        faceDisabled: true,
+      });
+      return;
+    }
+    const rawPurpose = req.body?.purpose;
+    const purpose: 'clock_in' | 'clock_out' =
+      rawPurpose === 'clock_out' ? 'clock_out' : 'clock_in';
+    const issued = issueFaceScanChallenge(user.id, purpose);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      challengeToken: issued.challengeToken,
+      purpose,
+      expiresAt: issued.expiresAt,
+      ttlSeconds: issued.ttlSeconds,
+    });
+  });
+
+  // Multi-Enrollment Face Registration (3-5 Face Embeddings via @vladmandic/human — ONE-TIME ONLY unless authorized by Super Admin)
   app.post('/api/attendance/face-register', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'anggota') {
       res.status(403).json({
-        error: 'Pendaftaran referensi foto hanya tersedia untuk akun Anggota.',
+        error: 'Pendaftaran wajah hanya tersedia untuk akun Anggota.',
       });
       return;
     }
-    const { fotoUrl } = req.body ?? {};
-    const checkFoto = sanitizeImageUrl(fotoUrl);
-    if (!checkFoto.valid || !checkFoto.value) {
-      res.status(400).json({ error: 'Ambil foto yang jelas sebelum menyimpan.' });
+
+    // Izinkan akun lama dengan < 3 sampel untuk melengkapi pendaftaran 3-5 sampel 1 kali,
+    // lalu kunci permanen setelah >= 3 sampel tersimpan kecuali diizinkan Super Admin.
+    const existingSampleCount = Array.isArray(user.faceEmbeddings) ? user.faceEmbeddings.length : 0;
+    const alreadyFullyEnrolled = existingSampleCount >= 3;
+    if (alreadyFullyEnrolled && !user.allowFaceReenroll) {
+      res.status(403).json({
+        error:
+          'Wajah Anda sudah terdaftar dan terkunci. Pendaftaran wajah hanya dapat dilakukan sekali kecuali diizinkan oleh Super Admin untuk mengubah wajah.',
+        faceLocked: true,
+      });
       return;
     }
+
+    const { embeddings, fotoUrl } = req.body ?? {};
     const nowIso = new Date().toISOString();
-    user.faceRegistered = true;
-    user.faceSampleUrl = checkFoto.value;
-    user.faceRegisteredAt = nowIso;
-    saveDatabase();
-    res.json({
-      message: 'Foto referensi absensi berhasil disimpan.',
-      user: sanitizeUser(user),
+
+    let sanitizedPhoto: string | undefined;
+    if (fotoUrl !== undefined && fotoUrl !== null && String(fotoUrl).trim() !== '') {
+      const checkFoto = sanitizeImageUrl(fotoUrl);
+      if (!checkFoto.valid) {
+        res.status(400).json({ error: 'Format foto sampel wajah tidak valid.' });
+        return;
+      }
+      sanitizedPhoto = checkFoto.value;
+    }
+
+    if (Array.isArray(embeddings)) {
+      if (embeddings.length < 3 || embeddings.length > 5) {
+        res.status(400).json({
+          error: 'Pendaftaran wajah membutuhkan minimal 3 hingga 5 sampel wajah yang valid.',
+        });
+        return;
+      }
+      const cleanedEmbeddings: number[][] = [];
+      for (const sample of embeddings) {
+        if (!Array.isArray(sample) || sample.length < 64 || sample.length > 2048) {
+          res.status(400).json({
+            error: 'Format vektor wajah (embedding) tidak valid. Silakan ulangi pengambilan sampel.',
+          });
+          return;
+        }
+        const vec = sample.map((v) => Number(v));
+        if (!vec.every((v) => Number.isFinite(v))) {
+          res.status(400).json({
+            error: 'Data vektor wajah mengandung nilai tidak valid. Silakan ulangi pemindaian.',
+          });
+          return;
+        }
+        cleanedEmbeddings.push(vec.map((v) => Math.round(v * 1e6) / 1e6));
+      }
+
+      // 1. Cek konsistensi antar 3-5 sampel: tidak boleh identik beku & harus milik 1 orang yang sama
+      let minPairSim = 1;
+      for (let i = 0; i < cleanedEmbeddings.length; i++) {
+        for (let j = i + 1; j < cleanedEmbeddings.length; j++) {
+          const pair = computeHumanSimilarityServer(cleanedEmbeddings[i], cleanedEmbeddings[j]);
+          if (pair.exactCopy) {
+            res.status(400).json({
+              error:
+                'Sampel wajah terdeteksi identik (indikasi kamera beku/duplikasi). Ambil 3–5 pose ringan secara langsung.',
+            });
+            return;
+          }
+          if (pair.similarity < minPairSim) {
+            minPairSim = pair.similarity;
+          }
+        }
+      }
+      if (minPairSim < 0.52) {
+        res.status(400).json({
+          error:
+            'Sampel wajah tidak konsisten (terdeteksi seperti wajah berbeda). Pastikan ke-3 sampai 5 sampel adalah wajah Anda sendiri dengan pencahayaan cukup.',
+        });
+        return;
+      }
+
+      // 2. Cek duplikasi wajah lintas akun (1 wajah tidak boleh didaftarkan pada 2 akun anggota berbeda)
+      const CROSS_ACCOUNT_DUP_THRESHOLD = 0.78;
+      let duplicateOwner: StoredUser | null = null;
+      let duplicateSim = 0;
+      for (const other of db.users) {
+        if (other.id === user.id || other.role !== 'anggota') continue;
+        if (!Array.isArray(other.faceEmbeddings) || other.faceEmbeddings.length === 0) continue;
+        let bestWithOther = 0;
+        for (const newSample of cleanedEmbeddings) {
+          for (const otherSample of other.faceEmbeddings) {
+            if (!Array.isArray(otherSample) || otherSample.length !== newSample.length) continue;
+            const cmp = computeHumanSimilarityServer(newSample, otherSample);
+            if (cmp.similarity > bestWithOther) bestWithOther = cmp.similarity;
+          }
+        }
+        if (bestWithOther >= CROSS_ACCOUNT_DUP_THRESHOLD && bestWithOther > duplicateSim) {
+          duplicateSim = bestWithOther;
+          duplicateOwner = other;
+        }
+      }
+      if (duplicateOwner) {
+        recordAuditLog(user, {
+          category: 'akun',
+          action: 'Blokir Pendaftaran Wajah Ganda',
+          targetId: user.id,
+          targetLabel: user.namaLengkap,
+          details: `Pendaftaran wajah ${user.namaLengkap} ditolak karena cocok (${Math.round(
+            duplicateSim * 100
+          )}%) dengan wajah yang sudah terdaftar pada akun anggota lain (${duplicateOwner.namaLengkap}).`,
+        });
+        saveDatabase();
+        res.status(409).json({
+          error:
+            'Wajah ini sudah terdaftar pada akun anggota lain. Satu wajah hanya dapat digunakan untuk satu akun. Hubungi Super Admin jika terjadi kekeliruan.',
+          duplicateFaceAccount: true,
+        });
+        return;
+      }
+
+      user.faceEmbeddings = cleanedEmbeddings;
+      user.faceRegistered = true;
+      user.faceRegisteredAt = nowIso;
+      user.allowFaceReenroll = false;
+      if (sanitizedPhoto) {
+        user.faceSampleUrl = sanitizedPhoto;
+      }
+      saveDatabase();
+      res.json({
+        message: `Pendaftaran wajah berhasil (${cleanedEmbeddings.length} sampel tersimpan & dikunci).`,
+        faceSampleCount: cleanedEmbeddings.length,
+        allowFaceReenroll: false,
+        user: sanitizeUser(user),
+      });
+      return;
+    }
+
+    res.status(400).json({
+      error:
+        'Pendaftaran wajah wajib menyertakan 3–5 sampel vektor wajah (embedding) hasil pemindaian langsung.',
     });
   });
 
@@ -7632,10 +8895,32 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
+    // Anti-curang #1: Blokir absensi jika sedang Izin resmi yang sudah disetujui Admin hari ini
+    const approvedLeaveToday = getApprovedLeaveForUserToday(user.id);
+    if (approvedLeaveToday) {
+      res.status(403).json({
+        error: `Anda sedang dalam status ${formatApprovedLeaveLabel(approvedLeaveToday)} sehingga tidak dapat melakukan absensi hari ini.`,
+      });
+      return;
+    }
+
+    // Anti-curang #2: Cegah absensi ganda jika masih ada sesi piket aktif ('Bertugas')
+    const existingActiveAtt = db.attendance.find(
+      (a) => a.userId === user.id && a.status === 'Bertugas'
+    );
+    if (existingActiveAtt) {
+      res.status(409).json({
+        error: `Anda masih memiliki sesi piket aktif (Shift ${existingActiveAtt.shift}, masuk ${existingActiveAtt.jamMasukWib || ''} WIB). Klik "Akhiri Piket" terlebih dahulu sebelum absen lagi.`,
+        duplicateAttendance: true,
+      });
+      return;
+    }
+
     const {
       shift,
       catatan,
       fotoUrl,
+      foto_bukti,
       kegiatanFleksibel,
       latitude,
       longitude,
@@ -7645,17 +8930,145 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       isDinasLuar,
       dinasLuarLokasi,
       dinasLuarKeterangan,
+      isWfh,
+      wfhKeterangan,
+      metode_absen,
+      skor_kemiripan,
+      skor_liveness,
+      skor_antispoof,
+      liveEmbedding,
+      faceChallengeToken,
     } = req.body ?? {};
 
-    const checkFoto = sanitizeImageUrl(fotoUrl);
-    if (!checkFoto.valid || !checkFoto.value) {
-      res.status(400).json({
-        error: 'Foto bukti kehadiran di lokasi wajib dilampirkan saat absen.',
+    const faceSettings = normalizeFaceVerificationSettings(db.faceVerificationSettings);
+    const metodeAbsen: 'wajah' | 'manual' = metode_absen === 'wajah' ? 'wajah' : 'manual';
+    if (metodeAbsen === 'manual' && !faceSettings.allowManualFallback) {
+      res.status(403).json({
+        error:
+          'Absensi manual sedang dinonaktifkan oleh Super Admin. Seluruh anggota wajib menggunakan Verifikasi Wajah Langsung.',
+        manualDisabled: true,
+      });
+      return;
+    }
+    if (metodeAbsen === 'wajah' && !faceSettings.allowFaceAttendance) {
+      res.status(403).json({
+        error:
+          'Absensi Verifikasi Wajah sedang dinonaktifkan oleh Super Admin. Silakan gunakan Absensi Manual (Kamera Langsung).',
+        faceDisabled: true,
       });
       return;
     }
 
+    const rawPhotoInput = foto_bukti || fotoUrl;
+    const checkFoto = sanitizeImageUrl(rawPhotoInput);
+    if (!checkFoto.valid || !checkFoto.value) {
+      res.status(400).json({
+        error: 'Foto bukti kehadiran wajib dilampirkan saat absen.',
+      });
+      return;
+    }
+    // Anti-curang: Cegah penggunaan ulang foto absensi lama (hash SHA-256)
+    if (isReusedAttendancePhoto(user.id, checkFoto.value)) {
+      res.status(403).json({
+        error:
+          'Foto bukti ini sudah pernah digunakan pada absensi sebelumnya. Ambil foto langsung di lokasi sekarang.',
+        reusedPhoto: true,
+      });
+      return;
+    }
+
+    let parsedSimilarity: number | undefined;
+    let parsedLiveness: number | undefined;
+    let parsedAntispoof: number | undefined;
+    if (metodeAbsen === 'wajah') {
+      // Validasi token sesi tantangan sekali pakai berbatas waktu (maks 90 detik)
+      const challengeCheck = consumeFaceScanChallenge(faceChallengeToken, user.id, 'clock_in');
+      if (!challengeCheck.ok) {
+        res.status(403).json({
+          error:
+            challengeCheck.error ||
+            'Sesi verifikasi wajah tidak valid atau sudah kedaluwarsa. Ulangi pemindaian wajah.',
+          challengeExpired: true,
+        });
+        return;
+      }
+
+      // Verifikasi langsung vektor embedding di server agar skor kemiripan tidak bisa dipalsukan dari client
+      const embCheck = verifyLiveFaceEmbeddingOnServer(liveEmbedding, user.faceEmbeddings);
+      if (!embCheck.valid) {
+        res.status(embCheck.exactReplay ? 403 : 400).json({
+          error: embCheck.error || 'Verifikasi vektor wajah gagal. Ulangi pemindaian.',
+          faceNotEnrolled: !Array.isArray(user.faceEmbeddings) || user.faceEmbeddings.length < 3,
+          replayDetected: embCheck.exactReplay,
+        });
+        return;
+      }
+
+      const normalizePct = (v: unknown): number | undefined => {
+        const num = typeof v === 'number' ? v : Number(v);
+        if (!Number.isFinite(num) || num < 0 || num > 100) return undefined;
+        return Math.round(num * 10) / 10;
+      };
+      // Gunakan skor kemiripan hasil hitung langsung server (anti-spoof payload client)
+      parsedSimilarity = embCheck.similarityPct;
+      const clientSim = normalizePct(skor_kemiripan);
+      if (clientSim !== undefined && Math.abs(clientSim - parsedSimilarity) > 15) {
+        res.status(403).json({
+          error: 'Ketidakcocokan verifikasi biometrik terdeteksi. Ulangi pemindaian wajah langsung.',
+        });
+        return;
+      }
+      parsedLiveness = normalizePct(skor_liveness);
+      parsedAntispoof = normalizePct(skor_antispoof);
+      if (parsedLiveness === undefined || parsedAntispoof === undefined) {
+        res.status(400).json({
+          error: 'Skor liveness / anti-spoofing tidak valid. Silakan ulangi pemindaian wajah.',
+        });
+        return;
+      }
+      const reqSimPct = Math.round(faceSettings.minSimilarity * 100);
+      const reqLivePct = Math.round(faceSettings.minLiveness * 100);
+      const reqAntiPct = Math.round(faceSettings.minAntispoof * 100);
+      if (parsedLiveness + 0.5 < reqLivePct || parsedAntispoof + 0.5 < reqAntiPct) {
+        res.status(403).json({
+          error:
+            'Wajah tidak terdeteksi asli, pastikan pencahayaan cukup dan tidak menggunakan foto.',
+          antiSpoofFailed: true,
+        });
+        return;
+      }
+      if (parsedSimilarity + 0.5 < reqSimPct) {
+        res.status(403).json({
+          error: `Kemiripan wajah (${parsedSimilarity}%) di bawah batas minimum Admin (${reqSimPct}%).`,
+          similarityFailed: true,
+        });
+        return;
+      }
+    }
+
     const dinasLuarMode = Boolean(isDinasLuar);
+    const wfhMode = Boolean(isWfh);
+    if (wfhMode && dinasLuarMode) {
+      res.status(400).json({
+        error: 'Pilih salah satu mode saja: Mode WFH (Khusus P3K) atau Mode Dinas Luar.',
+      });
+      return;
+    }
+    if (wfhMode && !isUserP3kEligible(user)) {
+      res.status(403).json({
+        error: 'Mode WFH hanya tersedia khusus untuk pegawai P3K yang ditetapkan Admin.',
+      });
+      return;
+    }
+    const cleanWfhKet = String(wfhKeterangan ?? '').trim();
+    if (wfhMode && (cleanWfhKet.length < 5 || cleanWfhKet.length > 400)) {
+      res.status(400).json({
+        error: 'Untuk absensi WFH P3K, uraian rencana kerja / tugas WFH wajib diisi (5–400 karakter).',
+      });
+      return;
+    }
+
+    const bypassOfficeGeofence = dinasLuarMode || wfhMode;
     const parsedLat =
       typeof latitude === 'number' && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
         ? latitude
@@ -7671,7 +9084,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const parsedSamples = parseServerGpsSamples(geoSamples);
     const tamperedFlag = Boolean(geoTampered);
 
-    // Deteksi Fake GPS / Mock Location langsung di server (berlaku untuk semua mode)
+    // Deteksi Fake GPS / Mock Location langsung di server (berlaku bila koordinat dikirim)
     const fakeGpsCheck = detectFakeGpsServer({
       userId: user.id,
       lat: parsedLat,
@@ -7692,10 +9105,18 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     let detectedKelurahan: string | undefined;
     let distanceKm: number | undefined;
     if (parsedLat !== undefined && parsedLng !== undefined) {
-      if (!dinasLuarMode && parsedAccuracy === undefined) {
+      if (!bypassOfficeGeofence && parsedAccuracy === undefined) {
         res.status(403).json({
           error:
             'Data akurasi GPS tidak terbaca (indikasi manipulasi lokasi). Aktifkan GPS akurasi tinggi dan deteksi ulang lokasi.',
+          fakeGpsDetected: true,
+        });
+        return;
+      }
+      if (!bypassOfficeGeofence && parsedSamples.length === 0) {
+        res.status(403).json({
+          error:
+            'Sampel GPS real-time tidak terbaca. Klik Deteksi GPS ulang sebelum melakukan absensi.',
           fakeGpsDetected: true,
         });
         return;
@@ -7711,7 +9132,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
       attendanceGeoHistoryStore.set(user.id, { lat: parsedLat, lng: parsedLng, at: Date.now() });
 
-      if (!dinasLuarMode && geo.accuracyTooLow) {
+      if (!bypassOfficeGeofence && geo.accuracyTooLow) {
         res.status(403).json({
           error: `Sinyal GPS terlalu lemah (±${Math.round(
             parsedAccuracy ?? 0
@@ -7721,7 +9142,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         return;
       }
 
-      if (!dinasLuarMode && !geo.inside) {
+      if (!bypassOfficeGeofence && !geo.inside) {
         res.status(403).json({
           error: `Maaf kamu tidak berada di wilayah kantor. Lokasi Anda berjarak ${formatDistanceServer(
             geo.distanceMeters
@@ -7734,7 +9155,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         });
         return;
       }
-    } else if (!dinasLuarMode) {
+    } else if (!bypassOfficeGeofence) {
       res.status(400).json({
         error:
           'Akses lokasi GPS akurasi tinggi wajib aktif untuk memastikan Anda berada sangat dekat (≤ 150 m) dengan Kantor Kecamatan Mandalajati atau Kantor Kelurahan.',
@@ -7759,8 +9180,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
-    const validShift: 'Pagi' | 'Malam' | 'Non Shift' =
-      shift === 'Malam' ? 'Malam' : shift === 'Non Shift' ? 'Non Shift' : 'Pagi';
+    const validShift: 'Pagi' | 'Malam' | 'Non Shift' = wfhMode
+      ? 'Non Shift'
+      : shift === 'Malam'
+        ? 'Malam'
+        : shift === 'Non Shift'
+          ? 'Non Shift'
+          : 'Pagi';
     const jamShift: AttendanceRecord['jamShift'] =
       validShift === 'Pagi'
         ? '07:00–19:00'
@@ -7792,28 +9218,24 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const jamMasukWib = `${String(wibHour).padStart(2, '0')}:${String(wibMinute).padStart(2, '0')}`;
     const tanggalWib = `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
 
-    // Wajib sesuai jadwal piket hari ini KECUALI mengaktifkan Mode Dinas Luar
-    // atau lanjutan pagi (00:00–11:59 WIB) dari jadwal Piket Malam hari sebelumnya
-    if (!dinasLuarMode) {
-      const normalizedUser = user.namaLengkap.trim().toUpperCase();
+    // Wajib sesuai jadwal piket hari ini KECUALI mengaktifkan Mode Dinas Luar, Mode WFH P3K,
+    // atau lanjutan pagi (00:00–06:59 WIB) dari jadwal Piket Malam hari sebelumnya
+    let resolvedTodayCode: string | null = null;
+    if (!dinasLuarMode && !wfhMode) {
       const getMemberCode = (year: number, month: number, day: number): string | null => {
         const sched = (db.schedules || []).find(
           (s) => s.unitTugas === targetUnit && s.year === year && s.month === month
         );
-        const member = sched?.members.find((m) => {
-          const mName = m.nama.trim().toUpperCase();
-          return (
-            mName === normalizedUser ||
-            normalizedUser.includes(mName) ||
-            mName.includes(normalizedUser)
-          );
-        });
+        const member = sched?.members.find((m) =>
+          isSameServerScheduleName(user.namaLengkap, m.nama)
+        );
         if (!member) return null;
         const idx = Math.min((member.days.length || 31) - 1, Math.max(0, day - 1));
         return member.days[idx] || 'L';
       };
 
       const todayCode = getMemberCode(wibYear, wibMonth, wibDay);
+      resolvedTodayCode = todayCode;
       const prevDate = new Date(Date.UTC(wibYear, wibMonth - 1, wibDay - 1));
       const prevCode = getMemberCode(
         prevDate.getUTCFullYear(),
@@ -7821,7 +9243,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         prevDate.getUTCDate()
       );
       const isNightShiftCarryover =
-        (!todayCode || todayCode === 'L') && prevCode === 'M' && wibHour < 12;
+        (!todayCode || todayCode === 'L') && prevCode === 'M' && wibHour < 7;
 
       if (!isNightShiftCarryover && (!todayCode || todayCode === 'L')) {
         res.status(403).json({
@@ -7848,12 +9270,65 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
     }
 
-    // Aturan buka absen Shift Pagi: masuk 07:00 WIB, dibuka mulai 06:00 WIB
-    if (validShift === 'Pagi' && totalMins < 6 * 60) {
+    // Aturan jam buka absen masuk:
+    // - Shift Pagi (12 jam: 07:00–19:00 WIB): dibuka 06:00–18:59 WIB
+    // - Shift Malam (12 jam: 19:00–07:00 WIB): dibuka 18:00–23:59 WIB & lanjutan telat 00:00–06:59 WIB (blokir 07:00–17:59 WIB)
+    // - Non Shift (8 jam: 08:00–16:00 WIB atau fleksibel): dibuka >= 07:00 WIB kecuali kegiatanFleksibel / WFH P3K
+    if (validShift === 'Pagi') {
+      if (totalMins < 6 * 60) {
+        res.status(403).json({
+          error: 'Absensi Shift Pagi (07:00–19:00 WIB · 12 jam) baru dibuka mulai pukul 06:00 WIB.',
+        });
+        return;
+      }
+      if (totalMins >= 19 * 60) {
+        res.status(403).json({
+          error: 'Waktu Shift Pagi (07:00–19:00 WIB) telah berakhir pada pukul 19:00 WIB.',
+        });
+        return;
+      }
+    } else if (validShift === 'Malam') {
+      if (totalMins >= 7 * 60 && totalMins < 18 * 60) {
+        res.status(403).json({
+          error:
+            'Absensi Shift Malam (19:00–07:00 WIB · 12 jam) baru dibuka mulai pukul 18:00 WIB.',
+        });
+        return;
+      }
+    } else if (!kegiatanFleksibel && !wfhMode && totalMins < 7 * 60) {
       res.status(403).json({
-        error: 'Absensi Shift Pagi (masuk 07:00 WIB) baru dapat dibuka mulai pukul 06:00 WIB.',
+        error:
+          'Absensi Non Shift (08:00–16:00 WIB · 8 jam) dibuka mulai pukul 07:00 WIB (atau aktifkan Mode Kegiatan/Pulang Fleksibel).',
       });
       return;
+    }
+
+    // Anti-curang #3 (Otoritatif): Cegah absensi ganda pada tanggal WIB yang sama
+    // Pengecualian sah hanya jika pagi hari (< 07:00 WIB) merupakan lanjutan telat Malam 1 yang sudah 'Selesai'
+    // dan malam harinya (>= 18:00 WIB) anggota masuk Shift Malam 2 yang terjadwal hari ini.
+    const sameDayRecords = db.attendance.filter(
+      (a) => a.userId === user.id && a.tanggal === tanggalWib
+    );
+    if (sameDayRecords.length > 0) {
+      const canStartTonightMalam2 =
+        validShift === 'Malam' &&
+        wibHour >= 18 &&
+        (resolvedTodayCode === 'M' || dinasLuarMode) &&
+        sameDayRecords.every(
+          (a) =>
+            a.shift === 'Malam' &&
+            a.status === 'Selesai' &&
+            Boolean(a.jamMasukWib) &&
+            a.jamMasukWib! < '07:00'
+        );
+      if (!canStartTonightMalam2) {
+        const latestSameDay = sameDayRecords[0];
+        res.status(409).json({
+          error: `Anda sudah tercatat melakukan absensi pada tanggal ${tanggalWib} (Shift ${latestSameDay.shift} · ${latestSameDay.status}). Absensi ganda di hari yang sama tidak diperbolehkan.`,
+          duplicateAttendance: true,
+        });
+        return;
+      }
     }
 
     let ketepatan: 'Tepat Waktu' | 'Telat' = 'Tepat Waktu';
@@ -7870,38 +9345,18 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       if (totalMins > cutoff) {
         ketepatan = 'Telat';
         telatMenit = totalMins - cutoff;
-      } else if (totalMins < 12 * 60) {
+      } else if (totalMins < 7 * 60) {
         ketepatan = 'Telat';
         telatMenit = 24 * 60 - cutoff + totalMins;
       }
     } else {
-      if (!kegiatanFleksibel) {
+      if (!kegiatanFleksibel && !wfhMode) {
         const cutoff = 8 * 60;
         if (totalMins > cutoff) {
           ketepatan = 'Telat';
           telatMenit = totalMins - cutoff;
         }
       }
-    }
-
-    // Blokir absen masuk ganda jika anggota masih berstatus Bertugas atau sudah absen pada tanggal & shift yang sama
-    const activeAttendance = db.attendance.find(
-      (a) => a.userId === user.id && a.status === 'Bertugas'
-    );
-    if (activeAttendance) {
-      res.status(409).json({
-        error: `Anda masih memiliki absensi aktif (${activeAttendance.shift} tanggal ${activeAttendance.tanggal}). Selesaikan absen pulang terlebih dahulu sebelum absen masuk kembali.`,
-      });
-      return;
-    }
-    const duplicateAttendance = db.attendance.find(
-      (a) => a.userId === user.id && a.tanggal === tanggalWib && a.shift === validShift
-    );
-    if (duplicateAttendance) {
-      res.status(409).json({
-        error: `Anda sudah melakukan absensi Shift ${validShift} pada tanggal ${tanggalWib}.`,
-      });
-      return;
     }
 
     const record: AttendanceRecord = {
@@ -7917,26 +9372,44 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       tanggal: tanggalWib,
       waktuMasuk: nowIso,
       fotoUrl: checkFoto.value,
+      foto_bukti: checkFoto.value,
       catatan: catatan ? String(catatan).trim().slice(0, 300) : undefined,
-      kegiatanFleksibel: validShift === 'Non Shift' ? Boolean(kegiatanFleksibel) : undefined,
+      kegiatanFleksibel:
+        validShift === 'Non Shift' ? Boolean(kegiatanFleksibel || wfhMode) : undefined,
       ketepatan,
       telatMenit,
       jamMasukWib,
       latitude: parsedLat,
       longitude: parsedLng,
-      detectedKelurahan: dinasLuarMode ? 'Luar Wilayah Mandalajati' : detectedKelurahan,
+      detectedKelurahan: wfhMode
+        ? 'WFH (Khusus P3K)'
+        : dinasLuarMode
+          ? 'Luar Wilayah Mandalajati'
+          : detectedKelurahan,
       distanceKm,
       isDinasLuar: dinasLuarMode,
       dinasLuarLokasi: dinasLuarMode ? cleanDinasLokasi : undefined,
       dinasLuarKeterangan: dinasLuarMode ? cleanDinasKet : undefined,
-      faceVerified: Boolean(user.faceRegistered && checkFoto.value),
+      isWfh: wfhMode,
+      wfhKeterangan: wfhMode ? cleanWfhKet : undefined,
+      faceVerified: metodeAbsen === 'wajah',
+      metode_absen: metodeAbsen,
+      skor_kemiripan: metodeAbsen === 'wajah' ? parsedSimilarity : undefined,
+      skor_liveness: metodeAbsen === 'wajah' ? parsedLiveness : undefined,
+      skor_antispoof: metodeAbsen === 'wajah' ? parsedAntispoof : undefined,
       status: 'Bertugas',
     };
     db.attendance.unshift(record);
+    if (metodeAbsen === 'wajah' && Array.isArray(liveEmbedding) && liveEmbedding.length >= 64) {
+      recordClockInEmbeddings.set(
+        record.id,
+        liveEmbedding.map((v) => Number(v))
+      );
+    }
 
-    // Kirim notifikasi lonceng otomatis ke Super Admin & Admin Kelurahan terkait saat anggota absen Dinas Luar
+    // Kirim notifikasi lonceng otomatis ke Super Admin & Admin Kelurahan terkait saat anggota absen Dinas Luar atau WFH P3K
     const dinasNotifs: ReportNotification[] = [];
-    if (dinasLuarMode) {
+    if (dinasLuarMode || wfhMode) {
       const targetLeaders = db.users.filter((u) => {
         if ((u.status || 'Aktif') !== 'Aktif' || u.id === user.id) return false;
         if (u.role === 'super_admin') return true;
@@ -7946,17 +9419,22 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         }
         return false;
       });
+      const detailSource = wfhMode ? cleanWfhKet : cleanDinasKet;
       const previewKet =
-        cleanDinasKet.length > 120 ? `${cleanDinasKet.slice(0, 117)}...` : cleanDinasKet;
+        detailSource.length > 120 ? `${detailSource.slice(0, 117)}...` : detailSource;
       for (const leader of targetLeaders) {
         const nf: ReportNotification = {
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: leader.id,
           reportId: record.id,
-          ticketNumber: 'DINAS LUAR',
-          judul: `Absensi Dinas Luar — ${user.namaLengkap}`,
+          ticketNumber: wfhMode ? 'WFH P3K' : 'DINAS LUAR',
+          judul: wfhMode
+            ? `Absensi WFH P3K — ${user.namaLengkap}`
+            : `Absensi Dinas Luar — ${user.namaLengkap}`,
           tahap: 'Tindak Lanjut',
-          message: `${targetUnit} (${validShift} · ${jamMasukWib} WIB) · Lokasi: ${cleanDinasLokasi} — ${previewKet}`,
+          message: wfhMode
+            ? `${targetUnit} (WFH P3K · ${jamMasukWib} WIB) — ${previewKet}`
+            : `${targetUnit} (${validShift} · ${jamMasukWib} WIB) · Lokasi: ${cleanDinasLokasi} — ${previewKet}`,
           actorName: user.namaLengkap,
           type: 'attendance_dinas_luar',
           read: false,
@@ -7968,14 +9446,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
 
     saveDatabase();
-    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-      type: 'attendance:updated',
-      payload: { userId: user.id },
-    });
+    broadcastAttendanceScoped(record.unitTugas || record.kelurahan, user.id);
     for (const nf of dinasNotifs) {
       broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
     }
-    res.status(201).json({ record });
+    res.status(201).json({ record, dutyStatus: getAnggotaDutyStatus(user.id) });
   });
 
   app.post('/api/attendance/clock-out', requireAuth, (req: AuthedRequest, res) => {
@@ -7990,25 +9465,184 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const {
       recordId,
       catatan,
+      alasanPulangFleksibel,
       latitude,
       longitude,
       accuracyMeters,
       geoSamples,
       geoTampered,
+      metode_absen_pulang,
+      metode_absen,
+      foto_bukti_pulang,
+      foto_bukti,
+      skor_kemiripan_pulang,
+      skor_kemiripan,
+      skor_liveness_pulang,
+      skor_liveness,
+      skor_antispoof_pulang,
+      skor_antispoof,
+      liveEmbedding,
+      faceChallengeToken,
     } = req.body ?? {};
+    // Validasi metode Verifikasi Wajah vs Manual sesuai kebijakan Super Admin pada saat Akhiri Piket
+    const faceSettings = normalizeFaceVerificationSettings(db.faceVerificationSettings);
+    const rawOutMethod = metode_absen_pulang ?? metode_absen;
+    const resolvedOutMethod: 'wajah' | 'manual' = rawOutMethod === 'wajah' ? 'wajah' : 'manual';
+
+    if (resolvedOutMethod === 'manual' && !faceSettings.allowManualFallback) {
+      res.status(403).json({
+        error:
+          'Absensi pulang manual sedang dinonaktifkan oleh Super Admin. Wajib menggunakan Verifikasi Wajah Langsung untuk mengakhiri piket.',
+        manualDisabled: true,
+      });
+      return;
+    }
+    if (resolvedOutMethod === 'wajah' && !faceSettings.allowFaceAttendance) {
+      res.status(403).json({
+        error:
+          'Absensi pulang Verifikasi Wajah sedang dinonaktifkan oleh Super Admin. Silakan gunakan Akhiri Manual (Kamera Langsung).',
+        faceDisabled: true,
+      });
+      return;
+    }
+
     const record = db.attendance.find((a) => a.id === recordId && a.userId === user.id);
     if (!record) {
       res.status(404).json({ error: 'Data absensi piket tidak ditemukan.' });
       return;
     }
     if (record.status === 'Selesai') {
-      res.json({ record });
+      res.json({ record, dutyStatus: getAnggotaDutyStatus(user.id) });
       return;
     }
-    const lock = getServerClockOutLock(record.shift, record.waktuMasuk);
+    const cleanFlexExitReason = String(alasanPulangFleksibel ?? '').trim().slice(0, 200);
+    const lock = getServerClockOutLock(record.shift, record.waktuMasuk, new Date(), {
+      kegiatanFleksibel: record.kegiatanFleksibel,
+      isWfh: record.isWfh,
+      alasanPulangFleksibel: cleanFlexExitReason,
+    });
     if (!lock.allowed) {
       res.status(400).json({ error: lock.reason });
       return;
+    }
+
+    const rawOutPhoto = typeof (foto_bukti_pulang ?? foto_bukti) === 'string'
+      ? String(foto_bukti_pulang ?? foto_bukti).trim()
+      : '';
+    const checkOutPhoto = rawOutPhoto ? sanitizeImageUrl(rawOutPhoto) : { valid: false, value: undefined };
+    const validOutPhoto = checkOutPhoto.valid ? checkOutPhoto.value : undefined;
+    if (!validOutPhoto) {
+      res.status(400).json({
+        error:
+          resolvedOutMethod === 'wajah'
+            ? 'Foto bukti verifikasi wajah saat akhiri piket wajib dilampirkan.'
+            : 'Foto bukti langsung saat akhiri piket manual wajib dilampirkan.',
+      });
+      return;
+    }
+    if (isReusedAttendancePhoto(user.id, validOutPhoto)) {
+      res.status(403).json({
+        error:
+          'Foto bukti pulang tidak boleh menggunakan ulang foto absensi sebelumnya. Ambil foto langsung sekarang.',
+        reusedPhoto: true,
+      });
+      return;
+    }
+
+    const parsePct = (v: unknown): number | undefined => {
+      const num = typeof v === 'number' ? v : Number(v);
+      if (!Number.isFinite(num) || num < 0 || num > 100) return undefined;
+      return Math.round(num * 10) / 10;
+    };
+    let outSimPct = parsePct(skor_kemiripan_pulang ?? skor_kemiripan);
+    const outLivePct = parsePct(skor_liveness_pulang ?? skor_liveness);
+    const outAntiPct = parsePct(skor_antispoof_pulang ?? skor_antispoof);
+
+    if (resolvedOutMethod === 'wajah') {
+      const challengeCheck = consumeFaceScanChallenge(faceChallengeToken, user.id, 'clock_out');
+      if (!challengeCheck.ok) {
+        res.status(403).json({
+          error:
+            challengeCheck.error ||
+            'Sesi verifikasi wajah pulang sudah kedaluwarsa. Ulangi pemindaian wajah.',
+          challengeExpired: true,
+        });
+        return;
+      }
+
+      const embCheck = verifyLiveFaceEmbeddingOnServer(liveEmbedding, user.faceEmbeddings);
+      if (!embCheck.valid) {
+        res.status(embCheck.exactReplay ? 403 : 400).json({
+          error: embCheck.error || 'Verifikasi vektor wajah saat akhiri piket gagal.',
+          faceNotEnrolled: !Array.isArray(user.faceEmbeddings) || user.faceEmbeddings.length < 3,
+          replayDetected: embCheck.exactReplay,
+        });
+        return;
+      }
+
+      // Cegah reuse exact vektor embedding datang dipakai ulang sebagai absen pulang
+      const prevInEmb = recordClockInEmbeddings.get(record.id);
+      if (prevInEmb && Array.isArray(liveEmbedding) && prevInEmb.length === liveEmbedding.length) {
+        const cmpInOut = computeHumanSimilarityServer(
+          liveEmbedding.map((v) => Number(v)),
+          prevInEmb
+        );
+        if (cmpInOut.exactCopy) {
+          res.status(403).json({
+            error:
+              'Vektor verifikasi pulang identik dengan data datang (indikasi pengulangan). Lakukan pemindaian wajah langsung.',
+            replayDetected: true,
+          });
+          return;
+        }
+      }
+
+      if (!validOutPhoto) {
+        res.status(400).json({
+          error: 'Foto bukti verifikasi wajah saat akhiri piket wajib dilampirkan.',
+        });
+        return;
+      }
+
+      // Cegah reuse foto selfie datang dipakai lagi sebagai foto selfie pulang
+      if (record.foto_bukti && validOutPhoto === record.foto_bukti) {
+        res.status(403).json({
+          error: 'Foto verifikasi pulang tidak boleh sama persis dengan foto datang. Lakukan pemindaian wajah langsung.',
+        });
+        return;
+      }
+
+      const clientOutSim = outSimPct;
+      outSimPct = embCheck.similarityPct;
+      if (clientOutSim !== undefined && Math.abs(clientOutSim - outSimPct) > 15) {
+        res.status(403).json({
+          error: 'Ketidakcocokan verifikasi biometrik saat akhiri piket terdeteksi. Ulangi pemindaian.',
+        });
+        return;
+      }
+
+      const minSimPct = Math.round(faceSettings.minSimilarity * 100);
+      const minLivePct = Math.round(faceSettings.minLiveness * 100);
+      const minAntiPct = Math.round(faceSettings.minAntispoof * 100);
+
+      if (
+        outLivePct === undefined ||
+        outAntiPct === undefined ||
+        outLivePct + 0.5 < minLivePct ||
+        outAntiPct + 0.5 < minAntiPct
+      ) {
+        res.status(403).json({
+          error:
+            'Wajah tidak terdeteksi asli, pastikan pencahayaan cukup dan tidak menggunakan foto',
+        });
+        return;
+      }
+      if (outSimPct + 0.5 < minSimPct) {
+        res.status(403).json({
+          error: `Skor kemiripan wajah saat akhiri piket (${outSimPct}%) belum mencapai batas minimum (${minSimPct}%).`,
+        });
+        return;
+      }
     }
 
     const parsedLat =
@@ -8026,7 +9660,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const parsedSamples = parseServerGpsSamples(geoSamples);
     const tamperedFlag = Boolean(geoTampered);
 
-    if (parsedLat === undefined || parsedLng === undefined) {
+    const bypassClockOutGeofence = Boolean(record.isWfh || record.isDinasLuar);
+
+    if (!bypassClockOutGeofence && (parsedLat === undefined || parsedLng === undefined)) {
       res.status(400).json({
         error:
           'Akses lokasi GPS akurasi tinggi wajib aktif untuk mengakhiri piket. Pastikan Anda berada di dekat Kantor Kecamatan Mandalajati atau Kantor Kelurahan.',
@@ -8034,71 +9670,95 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
-    const fakeGpsCheck = detectFakeGpsServer({
-      userId: user.id,
-      lat: parsedLat,
-      lng: parsedLng,
-      accuracyMeters: parsedAccuracy,
-      geoSamples: parsedSamples,
-      geoTampered: tamperedFlag,
-    });
-    if (fakeGpsCheck.suspected) {
-      res.status(403).json({
-        error: `Fake GPS / lokasi palsu terdeteksi saat mengakhiri piket! ${fakeGpsCheck.reasons[0]} Matikan aplikasi Fake GPS / Mock Location lalu coba lagi.`,
-        fakeGpsDetected: true,
-        reasons: fakeGpsCheck.reasons,
+    if (parsedLat !== undefined && parsedLng !== undefined) {
+      const fakeGpsCheck = detectFakeGpsServer({
+        userId: user.id,
+        lat: parsedLat,
+        lng: parsedLng,
+        accuracyMeters: parsedAccuracy,
+        geoSamples: parsedSamples,
+        geoTampered: tamperedFlag,
       });
-      return;
-    }
+      if (fakeGpsCheck.suspected) {
+        res.status(403).json({
+          error: `Fake GPS / lokasi palsu terdeteksi saat mengakhiri piket! ${fakeGpsCheck.reasons[0]} Matikan aplikasi Fake GPS / Mock Location lalu coba lagi.`,
+          fakeGpsDetected: true,
+          reasons: fakeGpsCheck.reasons,
+        });
+        return;
+      }
 
-    if (parsedAccuracy === undefined) {
-      res.status(403).json({
-        error:
-          'Data akurasi GPS tidak terbaca (indikasi manipulasi lokasi). Aktifkan GPS akurasi tinggi lalu coba akhiri piket ulang.',
-        fakeGpsDetected: true,
-      });
-      return;
-    }
+      if (!bypassClockOutGeofence) {
+        if (parsedAccuracy === undefined) {
+          res.status(403).json({
+            error:
+              'Data akurasi GPS tidak terbaca (indikasi manipulasi lokasi). Aktifkan GPS akurasi tinggi lalu coba akhiri piket ulang.',
+            fakeGpsDetected: true,
+          });
+          return;
+        }
+        if (parsedSamples.length === 0) {
+          res.status(403).json({
+            error:
+              'Sampel GPS real-time saat akhiri piket tidak terbaca. Aktifkan GPS akurasi tinggi lalu coba lagi.',
+            fakeGpsDetected: true,
+          });
+          return;
+        }
 
-    const geo = checkMandalajatiGeofenceServer(parsedLat, parsedLng, parsedAccuracy);
-    if (geo.accuracyTooLow) {
-      res.status(403).json({
-        error: `Sinyal GPS terlalu lemah (±${Math.round(
-          parsedAccuracy
-        )} m, batas maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka dekat kantor lalu coba akhiri piket ulang.`,
-        accuracyTooLow: true,
-      });
-      return;
-    }
+        const geo = checkMandalajatiGeofenceServer(parsedLat, parsedLng, parsedAccuracy);
+        if (geo.accuracyTooLow) {
+          res.status(403).json({
+            error: `Sinyal GPS terlalu lemah (±${Math.round(
+              parsedAccuracy
+            )} m, batas maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka dekat kantor lalu coba akhiri piket ulang.`,
+            accuracyTooLow: true,
+          });
+          return;
+        }
 
-    if (!geo.inside) {
-      res.status(403).json({
-        error: `Tidak bisa mengakhiri piket karena lokasi Anda jauh dari kantor. Jarak Anda ${formatDistanceServer(
-          geo.distanceMeters
-        )} dari ${geo.nearestOfficeName} (batas maksimal ${geo.maxRadiusMeters} m dari Kantor Kecamatan Mandalajati atau Kantor Kelurahan).`,
-        outsideMandalajati: true,
-        nearestKelurahan: geo.nearestKelurahan,
-        nearestOfficeName: geo.nearestOfficeName,
-        distanceMeters: geo.distanceMeters,
-        distanceKm: geo.distanceKm,
-      });
-      return;
-    }
+        if (!geo.inside) {
+          res.status(403).json({
+            error: `Tidak bisa mengakhiri piket karena lokasi Anda jauh dari kantor. Jarak Anda ${formatDistanceServer(
+              geo.distanceMeters
+            )} dari ${geo.nearestOfficeName} (batas maksimal ${geo.maxRadiusMeters} m dari Kantor Kecamatan Mandalajati atau Kantor Kelurahan).`,
+            outsideMandalajati: true,
+            nearestKelurahan: geo.nearestKelurahan,
+            nearestOfficeName: geo.nearestOfficeName,
+            distanceMeters: geo.distanceMeters,
+            distanceKm: geo.distanceKm,
+          });
+          return;
+        }
+      }
 
-    if (attendanceGeoHistoryStore.size > 500) {
-      attendanceGeoHistoryStore.clear();
+      if (attendanceGeoHistoryStore.size > 500) {
+        attendanceGeoHistoryStore.clear();
+      }
+      attendanceGeoHistoryStore.set(user.id, { lat: parsedLat, lng: parsedLng, at: Date.now() });
     }
-    attendanceGeoHistoryStore.set(user.id, { lat: parsedLat, lng: parsedLng, at: Date.now() });
 
     record.waktuKeluar = new Date().toISOString();
     record.status = 'Selesai';
-    if (catatan) record.catatan = String(catatan).trim();
+    record.metode_absen_pulang = resolvedOutMethod;
+    if (validOutPhoto) record.foto_bukti_pulang = validOutPhoto;
+    if (resolvedOutMethod === 'wajah') {
+      record.skor_kemiripan_pulang = outSimPct;
+      record.skor_liveness_pulang = outLivePct;
+      record.skor_antispoof_pulang = outAntiPct;
+    }
+    if (lock.usedFlexibleExit && cleanFlexExitReason) {
+      record.kegiatanFleksibel = true;
+      const flexTag = `[Pulang Fleksibel: ${cleanFlexExitReason}]`;
+      record.catatan = record.catatan ? `${record.catatan} · ${flexTag}` : flexTag;
+    }
+    if (catatan) {
+      const cleanNote = String(catatan).trim().slice(0, 300);
+      record.catatan = record.catatan ? `${record.catatan} · ${cleanNote}` : cleanNote;
+    }
     saveDatabase();
-    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-      type: 'attendance:updated',
-      payload: { userId: user.id },
-    });
-    res.json({ record });
+    broadcastAttendanceScoped(record.unitTugas || record.kelurahan, user.id);
+    res.json({ record, dutyStatus: getAnggotaDutyStatus(user.id) });
   });
 
   // Activity Reports (Anggota creates ONLY; Super Admin & scoped Admin Kelurahan can view, review, edit, and delete — CANNOT create)
@@ -8117,6 +9777,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     if (user.role === 'admin_kelurahan') {
       list = user.kelurahan ? list.filter((a) => a.unitTugas === user.kelurahan) : [];
+    } else if (user.role === 'anggota') {
+      list = list.filter((a) => a.userId === user.id);
     }
 
     const { unitTugas, jenisKegiatan, statusPantauan } = req.query;
@@ -8134,6 +9796,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       list = list.filter((a) => a.statusPantauan === statusPantauan);
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ activities: list });
   });
 
@@ -8285,9 +9948,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(404).json({ error: 'Laporan kegiatan tidak ditemukan.' });
       return;
     }
-    if (user.role === 'admin_kelurahan' && user.kelurahan && target.unitTugas !== user.kelurahan) {
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || target.unitTugas !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat memantau kegiatan di wilayah ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memantau kegiatan di wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -8316,9 +9981,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(404).json({ error: 'Laporan kegiatan tidak ditemukan.' });
       return;
     }
-    if (user.role === 'admin_kelurahan' && user.kelurahan && target.unitTugas !== user.kelurahan) {
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || target.unitTugas !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat mengedit laporan kegiatan di wilayah ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat mengedit laporan kegiatan di wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -8370,6 +10037,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
     }
 
+    recordAuditLog(user, {
+      action: 'Edit Laporan Kegiatan',
+      category: 'laporan',
+      targetId: target.id,
+      targetLabel: `${target.judul} (${target.unitTugas})`,
+      details: `Memperbarui laporan kegiatan "${target.judul}" milik ${target.namaAnggota}.`,
+    });
     saveDatabase();
     broadcastActivityScoped('activity:updated', target);
     res.json({ activity: target });
@@ -8389,14 +10063,23 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     const target = db.activityReports[idx];
-    if (user.role === 'admin_kelurahan' && user.kelurahan && target.unitTugas !== user.kelurahan) {
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || target.unitTugas !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat menghapus laporan kegiatan di wilayah ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat menghapus laporan kegiatan di wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
 
     db.activityReports.splice(idx, 1);
+    recordAuditLog(user, {
+      action: 'Hapus Laporan Kegiatan',
+      category: 'laporan',
+      targetId: target.id,
+      targetLabel: `${target.judul} (${target.unitTugas})`,
+      details: `Menghapus laporan kegiatan "${target.judul}" milik ${target.namaAnggota}.`,
+    });
     saveDatabase();
     broadcastActivityScoped('activity:deleted', target, { id: target.id });
     res.json({ ok: true, id: target.id });
@@ -8418,10 +10101,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     if (user.role === 'anggota') {
       list = list.filter((l) => l.userId === user.id);
-    } else if (user.role === 'admin_kelurahan' && user.kelurahan) {
-      list = list.filter((l) => l.unitTugas === user.kelurahan);
+    } else if (user.role === 'admin_kelurahan') {
+      list = user.kelurahan ? list.filter((l) => l.unitTugas === user.kelurahan) : [];
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ leaves: list });
   });
 
@@ -8447,20 +10131,61 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(400).json({ error: 'Pilih jenis izin: Izin Sakit, Izin Cuti, atau Izin Lainnya.' });
       return;
     }
-    if (jenisIzin === 'Izin Lainnya' && (!jenisLainnya || String(jenisLainnya).trim().length < 2)) {
-      res.status(400).json({ error: 'Sebutkan jenis keperluan izin pada kolom Izin Lainnya.' });
+    const cleanJenisLainnya =
+      jenisIzin === 'Izin Lainnya' ? String(jenisLainnya ?? '').trim() : '';
+    if (jenisIzin === 'Izin Lainnya' && (cleanJenisLainnya.length < 2 || cleanJenisLainnya.length > 100)) {
+      res.status(400).json({ error: 'Jenis keperluan izin lainnya harus berisi 2 hingga 100 karakter.' });
       return;
     }
-    if (!tanggalMulai || !tanggalSelesai) {
-      res.status(400).json({ error: 'Tanggal mulai dan tanggal selesai izin wajib diisi.' });
+
+    const startDateStr = String(tanggalMulai ?? '').trim();
+    const endDateStr = String(tanggalSelesai ?? '').trim();
+    const isValidYmd = (v: string): boolean => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+      const [y, m, d] = v.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return (
+        dt.getUTCFullYear() === y &&
+        dt.getUTCMonth() === m - 1 &&
+        dt.getUTCDate() === d
+      );
+    };
+    if (!isValidYmd(startDateStr) || !isValidYmd(endDateStr)) {
+      res.status(400).json({ error: 'Format tanggal mulai dan tanggal selesai izin tidak valid (YYYY-MM-DD).' });
       return;
     }
-    if (String(tanggalSelesai) < String(tanggalMulai)) {
+    if (endDateStr < startDateStr) {
       res.status(400).json({ error: 'Tanggal selesai izin tidak boleh lebih awal dari tanggal mulai.' });
       return;
     }
-    if (!keterangan || String(keterangan).trim().length < 3) {
-      res.status(400).json({ error: 'Keterangan atau alasan pengajuan izin wajib diisi.' });
+    const spanDays =
+      Math.round(
+        (Date.parse(`${endDateStr}T00:00:00Z`) - Date.parse(`${startDateStr}T00:00:00Z`)) /
+          86_400_000
+      ) + 1;
+    if (spanDays > 90) {
+      res.status(400).json({ error: 'Rentang pengajuan izin maksimal 90 hari dalam satu pengajuan.' });
+      return;
+    }
+
+    const cleanKet = String(keterangan ?? '').trim();
+    if (cleanKet.length < 3 || cleanKet.length > 1500) {
+      res.status(400).json({ error: 'Keterangan atau alasan pengajuan izin harus berisi 3 hingga 1.500 karakter.' });
+      return;
+    }
+
+    const overlappingPending = db.leaveRequests.some(
+      (existing) =>
+        existing.userId === user.id &&
+        existing.status === 'Menunggu Persetujuan' &&
+        existing.tanggalMulai <= endDateStr &&
+        existing.tanggalSelesai >= startDateStr
+    );
+    if (overlappingPending) {
+      res.status(409).json({
+        error:
+          'Anda sudah memiliki pengajuan izin yang masih Menunggu Persetujuan pada rentang tanggal yang bertumpuk.',
+      });
       return;
     }
 
@@ -8479,10 +10204,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       namaAnggota: user.namaLengkap,
       unitTugas: resolvedUnit,
       jenisIzin,
-      jenisLainnya: jenisIzin === 'Izin Lainnya' ? String(jenisLainnya).trim() : undefined,
-      tanggalMulai: String(tanggalMulai),
-      tanggalSelesai: String(tanggalSelesai),
-      keterangan: String(keterangan).trim(),
+      jenisLainnya: jenisIzin === 'Izin Lainnya' ? cleanJenisLainnya : undefined,
+      tanggalMulai: startDateStr,
+      tanggalSelesai: endDateStr,
+      keterangan: cleanKet,
       fotoUrl: checkFoto.value,
       status: 'Menunggu Persetujuan',
       createdAt: new Date().toISOString(),
@@ -8546,9 +10271,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(404).json({ error: 'Data pengajuan izin tidak ditemukan.' });
       return;
     }
-    if (user.role === 'admin_kelurahan' && user.kelurahan && leave.unitTugas !== user.kelurahan) {
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || leave.unitTugas !== user.kelurahan)) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat memproses izin anggota Kelurahan ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses izin anggota Kelurahan ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -8621,6 +10348,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const alerts = (db.emergencyAlerts || [])
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ alerts });
   });
 
@@ -8699,27 +10427,54 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // Info Khusus Anggota (Acara, Daftar Ulang/Lamaran Tahunan, Rapat, dll)
   const canViewSpecialAnnouncement = (usr: StoredUser, item: SpecialAnnouncement): boolean => {
     if (usr.role === 'super_admin') return true;
-    if (usr.role === 'admin_kelurahan') {
-      if (item.targetScope === 'semua' || item.targetScope === 'satlinmas') return true;
-      if (item.targetScope === 'kelurahan' && item.targetKelurahan === usr.kelurahan) return true;
-      return item.createdById === usr.id;
-    }
+    // Informasi Khusus Anggota tidak ditampilkan di dashboard Admin Kelurahan
+    if (usr.role === 'admin_kelurahan') return false;
     if (usr.role === 'anggota') {
-      const unit = usr.unitTugas || usr.kelurahan || 'Satgas Linmas Kecamatan';
+      const isSatgas =
+        !isLinmasRwUser(usr) &&
+        (usr.memberCategory === 'satgas' ||
+          usr.unitTugas === 'Satgas Linmas Kecamatan' ||
+          (!usr.kelurahan && usr.memberCategory !== 'satlinmas'));
+      const unit = usr.unitTugas || usr.kelurahan || (isSatgas ? 'Satgas Linmas Kecamatan' : '');
       if (item.targetScope === 'semua') return true;
-      if (item.targetScope === 'satgas') return unit === 'Satgas Linmas Kecamatan';
-      if (item.targetScope === 'satlinmas') return unit !== 'Satgas Linmas Kecamatan';
+      if (item.targetScope === 'satgas') return isSatgas;
+      if (item.targetScope === 'satlinmas') return !isSatgas && Boolean(unit);
       if (item.targetScope === 'kelurahan') {
-        return unit === item.targetKelurahan || usr.kelurahan === item.targetKelurahan;
+        return (
+          Boolean(item.targetKelurahan) &&
+          (unit === item.targetKelurahan || usr.kelurahan === item.targetKelurahan)
+        );
       }
       return false;
     }
     return false;
   };
 
+  const broadcastSpecialAnnouncementScoped = (
+    type: 'special_announcement:created' | 'special_announcement:deleted',
+    announcement: SpecialAnnouncement,
+    payloadOverride?: Record<string, unknown>
+  ) => {
+    const data = JSON.stringify({
+      type,
+      payload: payloadOverride ?? announcement,
+    });
+    for (const client of wsClients) {
+      if (client.ws.readyState !== WebSocket.OPEN || !client.userId) continue;
+      const usr = db.users.find((u) => u.id === client.userId);
+      if (!usr) continue;
+      const allowed =
+        usr.role === 'super_admin' ||
+        (usr.role === 'anggota' && canViewSpecialAnnouncement(usr, announcement));
+      if (allowed) {
+        client.ws.send(data);
+      }
+    }
+  };
+
   app.get('/api/special-announcements', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(user.role)) {
+    if (!['super_admin', 'anggota'].includes(user.role)) {
       res.json({ announcements: [] });
       return;
     }
@@ -8730,6 +10485,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       )
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ announcements });
   });
 
@@ -8804,51 +10560,19 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
     db.specialAnnouncements.unshift(announcement);
 
-    const targetLabel =
-      announcement.targetScope === 'semua'
-        ? 'Semua Satgas & Satlinmas'
-        : announcement.targetScope === 'satgas'
-          ? 'Satgas Linmas Kecamatan'
-          : announcement.targetScope === 'satlinmas'
-            ? 'Seluruh Satlinmas Kelurahan'
-            : `Satlinmas Kel. ${announcement.targetKelurahan}`;
-
     const recipients = db.users.filter((u) => {
       if ((u.status || 'Aktif') !== 'Aktif') return false;
       if (u.id === user.id) return false;
-      if (u.role === 'anggota' || u.role === 'admin_kelurahan') {
+      if (u.role === 'anggota') {
         return canViewSpecialAnnouncement(u, announcement);
       }
       return false;
     });
 
-    const createdNotifs: ReportNotification[] = [];
-    for (const target of recipients) {
-      const nf: ReportNotification = {
-        id: `notif-${crypto.randomUUID().slice(0, 8)}`,
-        userId: target.id,
-        reportId: announcement.id,
-        ticketNumber: 'INFO KHUSUS',
-        judul: `[${announcement.category}] ${announcement.title}`,
-        tahap: 'Tindak Lanjut',
-        message: `${announcement.content.slice(0, 140)} (${targetLabel})`,
-        actorName: user.namaLengkap,
-        type: announcement.isImportant ? 'emergency' : 'progress',
-        read: false,
-        createdAt: announcement.createdAt,
-      };
-      db.notifications.unshift(nf);
-      createdNotifs.push(nf);
-    }
-
+    // Informasi Khusus Anggota hanya muncul sebagai pop-up & teks berjalan di dashboard Anggota
+    // (tidak masuk lonceng notifikasi dan tidak ditampilkan di dashboard Admin Kelurahan)
     saveDatabase();
-    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-      type: 'special_announcement:created',
-      payload: announcement,
-    });
-    for (const nf of createdNotifs) {
-      broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
-    }
+    broadcastSpecialAnnouncementScoped('special_announcement:created', announcement);
 
     res.status(201).json({ announcement, recipientCount: recipients.length });
   });
@@ -8870,10 +10594,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     db.specialAnnouncements!.splice(idx, 1);
     saveDatabase();
-    broadcastToRoles(['super_admin', 'admin_kelurahan', 'anggota'], {
-      type: 'special_announcement:deleted',
-      payload: { id: target.id },
-    });
+    broadcastSpecialAnnouncementScoped('special_announcement:deleted', target, { id: target.id });
     res.json({ deletedId: target.id });
   });
 
@@ -9334,6 +11055,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     'DEFAULT_STAFF_PASSWORD',
     'SESSION_SECRET',
     'JWT_SECRET',
+    'AUTH_SECRET',
+    'COOKIE_SECRET',
+    'VAPID_PRIVATE_KEY',
+    'NODE_OPTIONS',
   ]);
 
   const getVaultCipherKey = (): Buffer => {
@@ -9597,6 +11322,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     };
 
     db.siteConfig = nextConfig;
+    recordAuditLog(req.currentUser!, {
+      action: 'Perbarui Pengaturan Situs',
+      category: 'sistem',
+      targetLabel: 'Pengaturan Situs & Kanal Resmi',
+      details: `Memperbarui konfigurasi situs (${nextConfig.officialChannels.length} kanal resmi, ${nextConfig.emergencyPhones.length} kontak darurat).`,
+    });
     saveDatabase();
     broadcastAll({ type: 'site_config:updated', payload: { updatedAt: nextConfig.updatedAt } });
     res.json({ siteConfig: nextConfig });
@@ -9630,6 +11361,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const pages = [...(db.customPages || [])].sort((a, b) =>
       (b.updatedAt || '').localeCompare(a.updatedAt || '')
     );
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ pages });
   });
 
@@ -9673,6 +11405,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       updatedAt: nowIso,
     };
     db.customPages.unshift(page);
+    recordAuditLog(req.currentUser!, {
+      action: 'Tambah Halaman Kustom',
+      category: 'sistem',
+      targetId: page.id,
+      targetLabel: `/halaman/${page.slug}`,
+      details: `Membuat halaman "${page.title}" (publik: ${page.isPublished ? 'Ya' : 'Draft'}).`,
+    });
     saveDatabase();
     broadcastAll({ type: 'site_config:updated', payload: { pageId: page.id } });
     res.status(201).json({ page });
@@ -9729,6 +11468,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       updatedAt: new Date().toISOString(),
     };
     db.customPages[idx] = updated;
+    recordAuditLog(req.currentUser!, {
+      action: 'Perbarui Halaman Kustom',
+      category: 'sistem',
+      targetId: updated.id,
+      targetLabel: `/halaman/${updated.slug}`,
+      details: `Memperbarui halaman "${updated.title}" (publik: ${updated.isPublished ? 'Ya' : 'Draft'}).`,
+    });
     saveDatabase();
     broadcastAll({ type: 'site_config:updated', payload: { pageId: updated.id } });
     res.json({ page: updated });
@@ -9746,6 +11492,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     const [removed] = db.customPages.splice(idx, 1);
+    recordAuditLog(req.currentUser!, {
+      action: 'Hapus Halaman Kustom',
+      category: 'sistem',
+      targetId: removed.id,
+      targetLabel: `/halaman/${removed.slug}`,
+      details: `Menghapus halaman kustom "${removed.title}".`,
+    });
     saveDatabase();
     broadcastAll({ type: 'site_config:updated', payload: { deletedPageId: removed.id } });
     res.json({ deletedId: removed.id });
@@ -9883,6 +11636,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     } else {
       db.apiKeyVault.push(record);
     }
+    recordAuditLog(req.currentUser!, {
+      action: existingIdx >= 0 ? 'Perbarui API Key Server' : 'Simpan API Key Server',
+      category: 'sistem',
+      targetLabel: keyName,
+      details: `Menyimpan API Key "${keyName}" secara terenkripsi (akhiran ••••${enc.last4}).`,
+    });
     saveDatabase();
     res.json({
       saved: {
@@ -9908,6 +11667,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     db.apiKeyVault.splice(idx, 1);
+    recordAuditLog(req.currentUser!, {
+      action: 'Hapus API Key Server',
+      category: 'sistem',
+      targetLabel: keyName,
+      details: `Menghapus API Key "${keyName}" dari penyimpanan terenkripsi dashboard.`,
+    });
     saveDatabase();
     res.json({ deletedName: keyName });
   });
@@ -10533,10 +12298,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     let findings = (db.patrolReports || []).slice();
     if (user.role === 'anggota') {
       findings = findings.filter((p) => p.userId === user.id);
-    } else if (user.role === 'admin_kelurahan' && user.kelurahan) {
-      findings = findings.filter((p) => p.kelurahan === user.kelurahan || p.unitTugas === user.kelurahan);
+    } else if (user.role === 'admin_kelurahan') {
+      findings = user.kelurahan
+        ? findings.filter((p) => p.kelurahan === user.kelurahan || p.unitTugas === user.kelurahan)
+        : [];
     }
     findings.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ findings });
   });
 
@@ -10551,17 +12319,50 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const cleanJudul = String(judul ?? '').trim();
     const cleanDesc = String(deskripsi ?? '').trim();
     const cleanLoc = String(lokasi ?? '').trim();
-    const resolvedKel: Kelurahan = KELURAHAN_LIST.includes(kelurahan)
-      ? kelurahan
-      : user.kelurahan || 'Pasir Impun';
+    const isSatgasKecamatan =
+      !isLinmasRwUser(user) &&
+      (user.memberCategory === 'satgas' ||
+        user.unitTugas === 'Satgas Linmas Kecamatan' ||
+        (!user.kelurahan && user.memberCategory !== 'satlinmas'));
+
+    let resolvedKel: Kelurahan;
+    if (isSatgasKecamatan) {
+      resolvedKel = KELURAHAN_LIST.includes(kelurahan)
+        ? kelurahan
+        : user.kelurahan || 'Pasir Impun';
+    } else {
+      if (!user.kelurahan || !KELURAHAN_LIST.includes(user.kelurahan)) {
+        res.status(403).json({
+          error: 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+        });
+        return;
+      }
+      resolvedKel = user.kelurahan;
+    }
+
     const validUrg: Urgensi[] = ['Darurat', 'Tinggi', 'Sedang', 'Rendah'];
     const resolvedUrg: Urgensi = validUrg.includes(urgensi) ? urgensi : 'Sedang';
-    const cleanCat = String(kategori ?? 'Ketertiban & Keamanan Patroli').trim();
+    const cleanCat = String(kategori ?? 'Ketertiban & Keamanan Patroli').trim().slice(0, 100);
 
     if (cleanJudul.length < 4 || cleanDesc.length < 8 || cleanLoc.length < 4) {
       res.status(400).json({ error: 'Judul, lokasi, dan uraian temuan patroli wajib diisi lengkap.' });
       return;
     }
+    if (cleanJudul.length > 200 || cleanLoc.length > 300 || cleanDesc.length > 2000) {
+      res.status(400).json({
+        error: 'Panjang teks temuan patroli melebihi batas (judul maks 200, lokasi maks 300, uraian maks 2.000 karakter).',
+      });
+      return;
+    }
+
+    const validLat =
+      typeof latitude === 'number' && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
+        ? latitude
+        : undefined;
+    const validLng =
+      typeof longitude === 'number' && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
+        ? longitude
+        : undefined;
 
     const checkFoto = sanitizeImageUrl(fotoUrl);
     if (!checkFoto.valid) {
@@ -10578,10 +12379,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       deskripsi: cleanDesc,
       lokasi: cleanLoc,
       kelurahan: resolvedKel,
-      kategori: cleanCat,
+      kategori: cleanCat || 'Ketertiban & Keamanan Patroli',
       urgensi: resolvedUrg,
-      latitude: typeof latitude === 'number' && Number.isFinite(latitude) ? latitude : undefined,
-      longitude: typeof longitude === 'number' && Number.isFinite(longitude) ? longitude : undefined,
+      latitude: validLat,
+      longitude: validLng,
       fotoUrl: checkFoto.value,
       status: 'Dilaporkan',
       createdAt: new Date().toISOString(),
@@ -10634,9 +12435,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(404).json({ error: 'Data temuan patroli tidak ditemukan.' });
       return;
     }
-    if (user.role === 'admin_kelurahan' && user.kelurahan && finding.kelurahan !== user.kelurahan) {
+    if (
+      user.role === 'admin_kelurahan' &&
+      (!user.kelurahan || (finding.kelurahan !== user.kelurahan && finding.unitTugas !== user.kelurahan))
+    ) {
       res.status(403).json({
-        error: `Admin Kelurahan ${user.kelurahan} hanya dapat memproses temuan wilayah ${user.kelurahan}.`,
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses temuan wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -10646,9 +12452,18 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       finding.status = status;
     }
     if (catatanAdmin !== undefined) {
-      finding.catatanAdmin = String(catatanAdmin).trim() || undefined;
+      finding.catatanAdmin = String(catatanAdmin).trim().slice(0, 500) || undefined;
     }
     finding.ditindakOleh = user.namaLengkap;
+    recordAuditLog(user, {
+      action: `Update Temuan Patroli (${finding.status})`,
+      category: 'laporan',
+      targetId: finding.id,
+      targetLabel: `${finding.judul} (${finding.kelurahan})`,
+      details: `Memperbarui status temuan patroli "${finding.judul}" menjadi ${finding.status}.${
+        finding.catatanAdmin ? ` Catatan: ${finding.catatanAdmin}` : ''
+      }`,
+    });
     saveDatabase();
     broadcastPatrolScoped('patrol:updated', finding);
     res.json({ finding });
@@ -11258,6 +13073,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     };
     db.tteSettings = current;
     syncScopeDocumentsWithTte('kecamatan');
+    recordAuditLog(req.currentUser!, {
+      action: 'Perbarui Pengaturan TTE Kecamatan',
+      category: 'sistem',
+      targetLabel: cleanName,
+      details: `Memperbarui penandatangan TTE Kecamatan: ${cleanTitle} (${cleanName}, aktif: ${current.kecamatan.enabled ? 'Ya' : 'Tidak'}).`,
+    });
     saveDatabase();
     broadcastAll({ type: 'tte:updated', payload: current });
     res.json({ tteSettings: current });
@@ -11299,6 +13120,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     };
     db.tteSettings = current;
     syncScopeDocumentsWithTte(kelurahan);
+    recordAuditLog(user, {
+      action: 'Perbarui Pengaturan TTE Kelurahan',
+      category: 'sistem',
+      targetLabel: `Kelurahan ${kelurahan}`,
+      details: `Memperbarui penandatangan TTE Kelurahan ${kelurahan}: ${cleanTitle} (${cleanName}, aktif: ${current.kelurahan[kelurahan].enabled ? 'Ya' : 'Tidak'}).`,
+    });
     saveDatabase();
     broadcastAll({ type: 'tte:updated', payload: current });
     res.json({ tteSettings: current });
@@ -11313,6 +13140,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       });
       return;
     }
+    res.setHeader('Cache-Control', 'no-store');
     if (user.role === 'anggota') {
       const card = ensureKtaForUser(db, user);
       if (card) saveDatabase();
@@ -11343,8 +13171,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const { nomorKta, tahunPengangkatan, nik, golonganDarah, alamat, fotoUrl } = req.body ?? {};
     if (nomorKta !== undefined) {
       const nextNo = String(nomorKta).trim().toUpperCase();
-      if (nextNo.length < 4 || nextNo.length > 48) {
-        res.status(400).json({ error: 'Nomor KTA harus berisi 4 hingga 48 karakter.' });
+      if (nextNo.length < 4 || nextNo.length > 48 || /[<>{}]/.test(nextNo)) {
+        res.status(400).json({ error: 'Nomor KTA harus berisi 4 hingga 48 karakter yang valid.' });
         return;
       }
       if ((db.ktaCards || []).some((k) => k.id !== card.id && k.nomorKta.toUpperCase() === nextNo)) {
@@ -11371,9 +13199,22 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       card.nik = cleanNik || undefined;
     }
     if (golonganDarah !== undefined) {
-      card.golonganDarah = String(golonganDarah).trim().toUpperCase() || undefined;
+      const cleanBlood = String(golonganDarah).trim().toUpperCase();
+      const allowedBlood = new Set(['', '-', 'A', 'B', 'AB', 'O', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
+      if (!allowedBlood.has(cleanBlood)) {
+        res.status(400).json({ error: 'Golongan darah tidak valid (gunakan A, B, AB, O, atau -).' });
+        return;
+      }
+      card.golonganDarah = cleanBlood || undefined;
     }
-    if (alamat !== undefined) card.alamat = String(alamat).trim() || undefined;
+    if (alamat !== undefined) {
+      const cleanAddr = String(alamat).trim();
+      if (cleanAddr.length > 300) {
+        res.status(400).json({ error: 'Alamat KTA maksimal 300 karakter.' });
+        return;
+      }
+      card.alamat = cleanAddr || undefined;
+    }
     if (fotoUrl !== undefined) {
       const checkFoto = sanitizeImageUrl(fotoUrl);
       if (!checkFoto.valid) {
@@ -11386,6 +13227,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     syncExistingKtaWithUser(card, user, db);
     card.updatedAt = new Date().toISOString();
     saveDatabase();
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ kta: card, user: sanitizeUser(user) });
   });
 
@@ -11598,9 +13440,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     } = req.body ?? {};
 
     if (nomorKta !== undefined) {
-      const nextNo = String(nomorKta).trim().toUpperCase();
+      const nextNo = String(nomorKta).trim().toUpperCase().slice(0, 48);
       if (nextNo.length < 4) {
-        res.status(400).json({ error: 'Nomor KTA tidak valid.' });
+        res.status(400).json({ error: 'Nomor KTA tidak valid (minimal 4 karakter).' });
         return;
       }
       if ((db.ktaCards || []).some((k) => k.id !== card.id && k.nomorKta.toUpperCase() === nextNo)) {
@@ -11610,7 +13452,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       card.nomorKta = nextNo;
     }
     if (namaLengkap !== undefined) {
-      const nextName = String(namaLengkap).trim();
+      const nextName = String(namaLengkap).trim().slice(0, 120);
       if (nextName.length < 3) {
         res.status(400).json({ error: 'Nama lengkap pada KTA minimal 3 karakter.' });
         return;
@@ -11618,7 +13460,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       card.namaLengkap = nextName;
     }
     if (jabatan !== undefined && String(jabatan).trim()) {
-      card.jabatan = String(jabatan).trim();
+      card.jabatan = String(jabatan).trim().slice(0, 120);
     }
     if (unitTugas !== undefined && UNIT_ABSENSI_LIST.includes(unitTugas)) {
       card.unitTugas = unitTugas;
@@ -11647,11 +13489,19 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       card.tahunPengangkatan = cleanYear || card.tanggalTerbit.slice(0, 4);
       if (owner) owner.tahunPengangkatan = card.tahunPengangkatan;
     }
-    if (nik !== undefined) card.nik = String(nik).trim() || undefined;
-    if (golonganDarah !== undefined) {
-      card.golonganDarah = String(golonganDarah).trim().toUpperCase() || undefined;
+    if (nik !== undefined) {
+      const cleanNik = String(nik).replace(/\D/g, '').slice(0, 20);
+      card.nik = cleanNik || undefined;
     }
-    if (alamat !== undefined) card.alamat = String(alamat).trim() || undefined;
+    if (golonganDarah !== undefined) {
+      const cleanGoldar = String(golonganDarah).trim().toUpperCase().slice(0, 4);
+      card.golonganDarah = ['A', 'B', 'AB', 'O', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].includes(cleanGoldar)
+        ? cleanGoldar
+        : cleanGoldar
+          ? cleanGoldar
+          : undefined;
+    }
+    if (alamat !== undefined) card.alamat = String(alamat).trim().slice(0, 300) || undefined;
     if (fotoUrl !== undefined) {
       const checkFoto = sanitizeImageUrl(fotoUrl);
       if (!checkFoto.valid) {
@@ -11662,10 +13512,20 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       if (owner) owner.avatarUrl = checkFoto.value;
     }
     if (tanggalTerbit !== undefined && String(tanggalTerbit).trim()) {
-      card.tanggalTerbit = String(tanggalTerbit).trim();
+      const cleanIssue = String(tanggalTerbit).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanIssue)) {
+        res.status(400).json({ error: 'Format tanggal terbit KTA harus YYYY-MM-DD.' });
+        return;
+      }
+      card.tanggalTerbit = cleanIssue;
     }
     if (berlakuHingga !== undefined && String(berlakuHingga).trim()) {
-      card.berlakuHingga = String(berlakuHingga).trim();
+      const cleanExpiry = String(berlakuHingga).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanExpiry)) {
+        res.status(400).json({ error: 'Format tanggal berlaku hingga KTA harus YYYY-MM-DD.' });
+        return;
+      }
+      card.berlakuHingga = cleanExpiry;
     } else if (!card.berlakuHingga) {
       card.berlakuHingga = computeAutoRenewingKtaExpiry(card.tanggalTerbit);
     }
@@ -12044,7 +13904,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(10, limitRaw), 300) : 100;
 
     let logs = (db.auditLogs || []).slice();
-    if (user.role === 'admin_kelurahan' && user.kelurahan) {
+    if (user.role === 'admin_kelurahan') {
+      if (!user.kelurahan) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ logs: [], total: 0 });
+        return;
+      }
       const kelLower = user.kelurahan.toLowerCase();
       logs = logs.filter(
         (l) =>
@@ -12066,6 +13931,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       );
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       logs: logs.slice(0, limit),
       total: logs.length,
@@ -12165,18 +14031,48 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     return `Perorangan (${count} anggota)`;
   };
 
-  const broadcastEventChanged = (ev: SpecialEventAssignment) => {
-    broadcastToRoles(['super_admin', 'admin_kelurahan'], {
-      type: 'event:changed',
-      payload: { eventId: ev.id, tanggal: ev.tanggal, status: ev.status },
-    });
-    const targets = getTargetedUsersForEvent(ev);
-    targets.forEach((u) => {
-      broadcastToUser(u.id, {
-        type: 'event:changed',
-        payload: { eventId: ev.id, tanggal: ev.tanggal, status: ev.status },
-      });
-    });
+  const isAdminKelurahanRelevantForEvent = (
+    kel: Kelurahan | undefined,
+    ev: SpecialEventAssignment,
+    targetedUsers: StoredUser[]
+  ): boolean => {
+    if (!kel) return false;
+    if (ev.targetScope === 'semua') return true;
+    if (ev.targetScope === 'kelurahan') {
+      return !ev.targetKelurahan || ev.targetKelurahan === kel;
+    }
+    if (ev.targetScope === 'perorangan') {
+      return targetedUsers.some((t) => t.kelurahan === kel || t.unitTugas === kel);
+    }
+    return false;
+  };
+
+  const broadcastEventChanged = (
+    ev: SpecialEventAssignment,
+    extraPayload?: Record<string, unknown>,
+    precomputedTargets?: StoredUser[]
+  ) => {
+    const targets = precomputedTargets ?? getTargetedUsersForEvent(ev);
+    const payload = {
+      eventId: ev.id,
+      tanggal: ev.tanggal,
+      status: ev.status,
+      ...(extraPayload || {}),
+    };
+    const data = JSON.stringify({ type: 'event:changed', payload });
+    const targetIds = new Set(targets.map((u) => u.id));
+    for (const client of wsClients) {
+      if (client.ws.readyState !== WebSocket.OPEN || !client.userId) continue;
+      const usr = db.users.find((u) => u.id === client.userId);
+      if (!usr) continue;
+      const allowed =
+        usr.role === 'super_admin' ||
+        (usr.role === 'admin_kelurahan' && isAdminKelurahanRelevantForEvent(usr.kelurahan, ev, targets)) ||
+        targetIds.has(usr.id);
+      if (allowed) {
+        client.ws.send(data);
+      }
+    }
   };
 
   app.get('/api/events', requireAuth, (req: AuthedRequest, res) => {
@@ -12196,17 +14092,21 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       events = events.filter((ev) => isUserTargetedByEvent(user, ev));
     } else if (user.role === 'admin_kelurahan') {
       const kel = user.kelurahan;
-      events = events.filter((ev) => {
-        if (ev.targetScope === 'semua') return true;
-        if (ev.targetScope === 'kelurahan') {
-          return !ev.targetKelurahan || ev.targetKelurahan === kel;
-        }
-        if (ev.targetScope === 'perorangan') {
-          const targets = getTargetedUsersForEvent(ev);
-          return targets.some((t) => !kel || t.kelurahan === kel || t.unitTugas === kel);
-        }
-        return false;
-      });
+      if (!kel) {
+        events = [];
+      } else {
+        events = events.filter((ev) => {
+          if (ev.targetScope === 'semua') return true;
+          if (ev.targetScope === 'kelurahan') {
+            return !ev.targetKelurahan || ev.targetKelurahan === kel;
+          }
+          if (ev.targetScope === 'perorangan') {
+            const targets = getTargetedUsersForEvent(ev);
+            return targets.some((t) => t.kelurahan === kel || t.unitTugas === kel);
+          }
+          return false;
+        });
+      }
     }
 
     if (statusFilter && ['Aktif', 'Selesai', 'Dibatalkan'].includes(statusFilter)) {
@@ -12243,17 +14143,21 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
 
       const scopedTargets =
-        user.role === 'admin_kelurahan' && user.kelurahan
-          ? targetedUsers.filter(
-              (t) => t.kelurahan === user.kelurahan || t.unitTugas === user.kelurahan
-            )
+        user.role === 'admin_kelurahan'
+          ? user.kelurahan
+            ? targetedUsers.filter(
+                (t) => t.kelurahan === user.kelurahan || t.unitTugas === user.kelurahan
+              )
+            : []
           : targetedUsers;
 
       const scopedAttendances =
-        user.role === 'admin_kelurahan' && user.kelurahan
-          ? eventAtts.filter(
-              (a) => a.kelurahan === user.kelurahan || a.unitTugas === user.kelurahan
-            )
+        user.role === 'admin_kelurahan'
+          ? user.kelurahan
+            ? eventAtts.filter(
+                (a) => a.kelurahan === user.kelurahan || a.unitTugas === user.kelurahan
+              )
+            : []
           : eventAtts;
 
       return {
@@ -12273,6 +14177,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       };
     });
 
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       events: enriched,
       todayWib,
@@ -12576,16 +14481,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     });
 
     saveDatabase();
-    broadcastToRoles(['super_admin', 'admin_kelurahan'], {
-      type: 'event:changed',
-      payload: { eventId: removed.id, deleted: true },
-    });
-    affectedTargets.forEach((u) => {
-      broadcastToUser(u.id, {
-        type: 'event:changed',
-        payload: { eventId: removed.id, deleted: true },
-      });
-    });
+    broadcastEventChanged(removed, { deleted: true }, affectedTargets);
 
     res.json({ deleted: true, id: removed.id });
   });
@@ -12767,6 +14663,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       const imgCheck = sanitizeImageUrl(body.fotoPulangUrl);
       if (!imgCheck.valid) {
         res.status(400).json({ error: 'Format foto bukti selesai acara tidak valid.' });
+        return;
+      }
+      if (rec.fotoUrl && imgCheck.value === rec.fotoUrl) {
+        res.status(400).json({
+          error: 'Foto selesai acara tidak boleh menggunakan foto yang sama dengan foto absen hadir.',
+        });
         return;
       }
       rec.fotoPulangUrl = imgCheck.value;

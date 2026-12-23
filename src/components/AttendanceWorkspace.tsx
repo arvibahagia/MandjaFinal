@@ -6,19 +6,30 @@ import {
   Briefcase,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileText,
+  Home,
   Image as ImageIcon,
   Lock,
   LogIn,
   LogOut,
   MapPin,
   RefreshCw,
+  ScanFace,
   ShieldAlert,
+  ShieldCheck,
   SwitchCamera,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { FaceEnrollmentModal } from './FaceEnrollmentModal';
+import {
+  FaceAttendanceModal,
+  type FaceVerificationResultPayload,
+} from './FaceAttendanceModal';
+import { DEFAULT_FACE_SETTINGS } from '../lib/faceVerification';
 import { isRunningInIframe } from '../lib/notifications';
 import { markSessionCamGranted, markSessionGeoGranted } from './DevicePermissionsCard';
 import {
@@ -45,9 +56,12 @@ import {
   SHIFT_CODE_META,
 } from '../lib/kecamatanSchedule';
 import { downloadScheduleImage, downloadSchedulePdf } from '../lib/pdfGenerator';
-import { apiFetch, compressImageFile, formatDateIndo } from '../lib/api';
+import { apiFetch, formatDateIndo } from '../lib/api';
+import { ManualClockOutCameraModal } from './ManualClockOutCameraModal';
 import {
+  AnggotaDutyStatus,
   AttendanceRecord,
+  FaceVerificationSettings,
   isLinmasRwMember,
   POLA_JADWAL_PIKET,
   UNIT_ABSENSI_LIST,
@@ -114,11 +128,11 @@ function previewPunctuality(
 }
 
 interface AttendanceWorkspaceProps {
-  onAttendanceChanged?: () => void;
+  onAttendanceChanged?: (nextDutyStatus?: AnggotaDutyStatus) => void;
 }
 
 export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspaceProps) {
-  const { user, subscribeWsEvent, tteSettings } = useAuth();
+  const { user, subscribeWsEvent, tteSettings, refreshUser } = useAuth();
   const isSuperAdmin = user?.role === 'super_admin';
   const lockedUnitTugas: UnitAbsensi =
     user?.unitTugas || user?.kelurahan || 'Satgas Linmas Kecamatan';
@@ -157,13 +171,59 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const [geoCheck, setGeoCheck] = useState<GeofenceCheckResult | null>(null);
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoError, setGeoError] = useState('');
+  const geoCapturedAtRef = useRef<number>(0);
   const [isDinasLuar, setIsDinasLuar] = useState(false);
   const [dinasLuarLokasi, setDinasLuarLokasi] = useState('');
   const [dinasLuarKeterangan, setDinasLuarKeterangan] = useState('');
+  const [isWfh, setIsWfh] = useState(false);
+  const [wfhKeterangan, setWfhKeterangan] = useState('');
+  const [isP3kEligible, setIsP3kEligible] = useState(() => Boolean(user?.isP3k));
   const geoWatchIdRef = useRef<number | null>(null);
   const geoSettleTimerRef = useRef<number | null>(null);
 
-  // Camera state (foto bukti di lokasi — mendukung kamera depan & belakang)
+  // Face Verification AI (@vladmandic/human) state
+  const [faceSettings, setFaceSettings] = useState<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
+  const [faceEmbeddings, setFaceEmbeddings] = useState<number[][]>([]);
+  const [faceSampleCount, setFaceSampleCount] = useState<number>(
+    () => user?.faceSampleCount ?? 0
+  );
+  const [allowFaceReenroll, setAllowFaceReenroll] = useState<boolean>(
+    () => Boolean(user?.allowFaceReenroll)
+  );
+  const [faceProfileLoading, setFaceProfileLoading] = useState(false);
+  const [enrollModalOpen, setEnrollModalOpen] = useState(false);
+  const [faceScanModalOpen, setFaceScanModalOpen] = useState(false);
+  const [faceScanMode, setFaceScanMode] = useState<'clock_in' | 'clock_out'>('clock_in');
+  const [pendingClockOut, setPendingClockOut] = useState<{
+    recordId: string;
+    alasanPulangFleksibel?: string;
+    gpsCapturedAt: number;
+    gpsPayload: {
+      latitude?: number;
+      longitude?: number;
+      accuracyMeters?: number;
+      geoSamples?: GpsSample[];
+      geoTampered?: boolean;
+    };
+  } | null>(null);
+  const [manualClockOutTarget, setManualClockOutTarget] = useState<{
+    recordId: string;
+    shiftLabel: string;
+    alasanPulangFleksibel?: string;
+    gpsCapturedAt: number;
+    gpsPayload: {
+      latitude?: number;
+      longitude?: number;
+      accuracyMeters?: number;
+      geoSamples?: GpsSample[];
+      geoTampered?: boolean;
+    };
+  } | null>(null);
+  const [flexExitReason, setFlexExitReason] = useState('');
+  const [manualFallbackExpanded, setManualFallbackExpanded] = useState(false);
+  const [previewSelfieUrl, setPreviewSelfieUrl] = useState<string | null>(null);
+
+  // Camera state (cadangan absensi manual — mendukung kamera depan & belakang)
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
   const [cameraSwitching, setCameraSwitching] = useState(false);
@@ -171,6 +231,8 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const activeDeviceIdRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  const cameraReqIdRef = useRef(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -181,6 +243,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   }, []);
 
   const stopCamera = () => {
+    cameraReqIdRef.current += 1;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -209,7 +272,10 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      cameraReqIdRef.current += 1;
       stopGeoWatch();
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
@@ -219,13 +285,13 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   }, []);
 
   const loadAttendance = () => {
-    apiFetch<{ records: AttendanceRecord[] }>('/api/attendance')
+    apiFetch<{ records: AttendanceRecord[] }>('/api/attendance', { cache: 'no-store' })
       .then((res) => setRecords(res.records))
       .catch((err) => setError((err as Error).message));
   };
 
   const loadSchedules = () => {
-    apiFetch<{ schedules: UnitShiftSchedule[] }>('/api/schedules')
+    apiFetch<{ schedules: UnitShiftSchedule[] }>('/api/schedules', { cache: 'no-store' })
       .then((res) => {
         const list = Array.isArray(res.schedules) ? res.schedules : [];
         if (!isSuperAdmin) {
@@ -235,6 +301,38 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         }
       })
       .catch(() => null);
+  };
+
+  const loadFaceProfileAndSettings = () => {
+    apiFetch<{ settings?: FaceVerificationSettings; isP3kEligible?: boolean }>(
+      '/api/attendance/face-settings',
+      { cache: 'no-store' }
+    )
+      .then((res) => {
+        if (res.settings) setFaceSettings(res.settings);
+        if (typeof res.isP3kEligible === 'boolean') setIsP3kEligible(res.isP3kEligible);
+      })
+      .catch(() => null);
+
+    if (user?.role === 'anggota') {
+      setFaceProfileLoading(true);
+      apiFetch<{
+        faceRegistered?: boolean;
+        faceSampleCount?: number;
+        faceEmbeddings?: number[][];
+        allowFaceReenroll?: boolean;
+        isP3kEligible?: boolean;
+      }>('/api/attendance/face-profile', { cache: 'no-store' })
+        .then((res) => {
+          const embs = Array.isArray(res.faceEmbeddings) ? res.faceEmbeddings : [];
+          setFaceEmbeddings(embs);
+          setFaceSampleCount(res.faceSampleCount ?? embs.length);
+          setAllowFaceReenroll(Boolean(res.allowFaceReenroll));
+          if (typeof res.isP3kEligible === 'boolean') setIsP3kEligible(res.isP3kEligible);
+        })
+        .catch(() => null)
+        .finally(() => setFaceProfileLoading(false));
+    }
   };
 
   const detectLocation = () => {
@@ -304,6 +402,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
 
       collected.push(sample);
       const snapshot = collected.slice(-4);
+      geoCapturedAtRef.current = Date.now();
       setGeoCoords({ lat, lng, accuracy: accuracy ?? undefined });
       setGeoSamples(snapshot);
       markSessionGeoGranted();
@@ -385,12 +484,31 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   }, [user, isSuperAdmin, lockedUnitTugas, schedules.length]);
 
   useEffect(() => {
+    if (!user) return;
+    loadFaceProfileAndSettings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, user?.role]);
+
+  useEffect(() => {
     return subscribeWsEvent((evt) => {
       if (evt.type === 'attendance:updated') {
         loadAttendance();
       }
       if (evt.type === 'schedule:updated') {
         loadSchedules();
+      }
+      if (evt.type === 'face_settings:updated' && evt.payload) {
+        setFaceSettings(evt.payload as FaceVerificationSettings);
+      }
+      if (evt.type === 'face_profile:reset') {
+        setFaceEmbeddings([]);
+        setFaceSampleCount(0);
+        setAllowFaceReenroll(false);
+        void refreshUser();
+      }
+      if (evt.type === 'face_profile:updated') {
+        loadFaceProfileAndSettings();
+        void refreshUser();
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -492,7 +610,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     const todayIdx = Math.min(todayTotalDays - 1, Math.max(0, wibNow.day - 1));
     const todayCode = currentMember ? currentMember.days[todayIdx] || 'L' : null;
 
-    // Cek jadwal kemarin (mendukung pergantian bulan/tahun) untuk lanjutan Piket Malam terakhir (00:00–11:59 WIB)
+    // Cek jadwal kemarin (mendukung pergantian bulan/tahun) untuk lanjutan Piket Malam terakhir (00:00–06:59 WIB)
     const prevDate = new Date(Date.UTC(wibNow.year, wibNow.month - 1, wibNow.day - 1));
     const prevYear = prevDate.getUTCFullYear();
     const prevMonth = prevDate.getUTCMonth() + 1;
@@ -504,7 +622,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     const prevCode = prevMember ? prevMember.days[prevIdx] || 'L' : null;
 
     const isNightShiftCarryover =
-      (!todayCode || todayCode === 'L') && prevCode === 'M' && wibNow.hour < 12;
+      (!todayCode || todayCode === 'L') && prevCode === 'M' && wibNow.hour < 7;
 
     if (!currentMonthSchedule || !currentMember) {
       if (isNightShiftCarryover && prevMonthSchedule && prevMember) {
@@ -551,9 +669,12 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const isAnggota = user.role === 'anggota';
 
   const startCameraStream = async (targetFacing: 'environment' | 'user') => {
+    const reqId = ++cameraReqIdRef.current;
     setCameraError('');
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Browser tidak mendukung akses kamera langsung. Gunakan tombol Unggah Foto Bukti.');
+      setCameraError(
+        'Browser tidak mendukung akses kamera langsung. Gunakan Chrome/Safari pada koneksi HTTPS.'
+      );
       return;
     }
     setCameraSwitching(true);
@@ -624,6 +745,11 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         }
       }
 
+      if (!mountedRef.current || reqId !== cameraReqIdRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
       const activeTrack = stream.getVideoTracks()[0];
       const settings = activeTrack?.getSettings?.();
       activeDeviceIdRef.current = settings?.deviceId || null;
@@ -644,6 +770,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         videoRef.current.play().catch(() => null);
       }
     } catch (err) {
+      if (!mountedRef.current || reqId !== cameraReqIdRef.current) return;
       const errName = (err as Error)?.name || '';
       const denied =
         errName === 'NotAllowedError' ||
@@ -652,12 +779,14 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
       setCameraError(
         denied
           ? isRunningInIframe()
-            ? 'Izin kamera ditolak atau dibatasi di mode pratinjau. Izinkan di ikon gembok browser, buka tab baru, atau unggah foto bukti.'
-            : 'Izin akses kamera ditolak. Izinkan kamera di pengaturan situs browser atau unggah foto bukti.'
-          : 'Kamera tidak terdeteksi atau sedang dipakai aplikasi lain. Silakan unggah foto bukti di lokasi.'
+            ? 'Izin kamera ditolak atau dibatasi di mode pratinjau. Izinkan di ikon gembok browser atau buka di tab baru.'
+            : 'Izin akses kamera ditolak. Izinkan kamera di pengaturan situs browser untuk mengambil foto langsung di lokasi.'
+          : 'Kamera tidak terdeteksi atau sedang dipakai aplikasi lain. Tutup aplikasi lain yang memakai kamera lalu coba lagi.'
       );
     } finally {
-      setCameraSwitching(false);
+      if (mountedRef.current && reqId === cameraReqIdRef.current) {
+        setCameraSwitching(false);
+      }
     }
   };
 
@@ -700,30 +829,86 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
           ? 'Non Shift'
           : null;
 
-  const clockInWindow = getClockInWindowStatus(shift, wibNow.hour, wibNow.minute);
+  const todayWibIso = `${wibNow.year}-${String(wibNow.month).padStart(2, '0')}-${String(
+    wibNow.day
+  ).padStart(2, '0')}`;
+  const myActiveAttendance =
+    user?.role === 'anggota'
+      ? records.find((rec) => rec.userId === user.id && rec.status === 'Bertugas')
+      : undefined;
+  const myTodayRecords =
+    user?.role === 'anggota'
+      ? records.filter((rec) => rec.userId === user.id && rec.tanggal === todayWibIso)
+      : [];
+  const canStartTonightMalam2 =
+    myTodayRecords.length > 0 &&
+    (shift === 'Malam' || memberScheduleToday?.effectiveCode === 'M') &&
+    wibNow.hour >= 18 &&
+    myTodayRecords.every(
+      (rec) =>
+        rec.shift === 'Malam' &&
+        rec.status === 'Selesai' &&
+        Boolean(rec.jamMasukWib) &&
+        rec.jamMasukWib! < '07:00'
+    );
+  const myTodayAttendance = canStartTonightMalam2 ? undefined : myTodayRecords[0];
+  const hasBlockedDoubleClockIn = Boolean(myActiveAttendance || myTodayAttendance);
+
+  const effectiveSelectedShift = isWfh ? 'Non Shift' : shift;
+  const clockInWindow = getClockInWindowStatus(
+    effectiveSelectedShift,
+    wibNow.hour,
+    wibNow.minute,
+    { kegiatanFleksibel, isWfh }
+  );
   const isFakeGpsBlocked = Boolean(fakeGpsAnalysis?.suspected);
   const isScheduleSatisfied =
-    isDinasLuar || (hasScheduledDutyToday && scheduledShiftToday === shift);
+    isDinasLuar || isWfh || (hasScheduledDutyToday && scheduledShiftToday === shift);
   const isLocationSatisfied =
     !isFakeGpsBlocked &&
-    (isDinasLuar
-      ? dinasLuarLokasi.trim().length >= 3 && dinasLuarKeterangan.trim().length >= 5
-      : Boolean(geoCoords && geoCheck?.inside && !geoCheck.accuracyTooLow));
+    (isWfh
+      ? wfhKeterangan.trim().length >= 5
+      : isDinasLuar
+        ? dinasLuarLokasi.trim().length >= 3 && dinasLuarKeterangan.trim().length >= 5
+        : Boolean(geoCoords && geoCheck?.inside && !geoCheck.accuracyTooLow));
   const isPhotoSatisfied = Boolean(fotoUrl);
+  const isFaceEnrolled = faceEmbeddings.length >= 3;
+  const faceEnabled = faceSettings.allowFaceAttendance !== false;
+  const manualEnabled = Boolean(faceSettings.allowManualFallback);
 
-  const canSubmitClockIn =
+  const canStartFaceScan =
+    faceEnabled &&
     !clockInBusy &&
+    !hasBlockedDoubleClockIn &&
     !isFakeGpsBlocked &&
     isScheduleSatisfied &&
-    clockInWindow.allowed &&
+    (isWfh || clockInWindow.allowed) &&
+    isLocationSatisfied &&
+    isFaceEnrolled;
+
+  const canSubmitManualClockIn =
+    manualEnabled &&
+    !clockInBusy &&
+    !hasBlockedDoubleClockIn &&
+    !isFakeGpsBlocked &&
+    isScheduleSatisfied &&
+    (isWfh || clockInWindow.allowed) &&
     isLocationSatisfied &&
     isPhotoSatisfied;
 
-  const handleClockIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMessage('');
-    setError('');
-
+  const validatePreClockIn = (): boolean => {
+    if (myActiveAttendance) {
+      setError(
+        'Anda masih memiliki sesi piket aktif. Selesaikan piket (Akhiri Piket) terlebih dahulu sebelum mencatat absensi baru.'
+      );
+      return false;
+    }
+    if (myTodayAttendance) {
+      setError(
+        'Anda sudah tercatat absen hari ini. Sistem mencegah absensi ganda pada tanggal yang sama.'
+      );
+      return false;
+    }
     if (isFakeGpsBlocked) {
       setError(
         `Fake GPS / lokasi palsu terdeteksi! ${
@@ -731,36 +916,42 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
           'Matikan aplikasi Fake GPS / Mock Location lalu klik Deteksi GPS ulang.'
         }`
       );
-      return;
+      return false;
     }
     if (!isScheduleSatisfied) {
       setError(
-        'Hari ini Anda tidak terjadwal piket (Lepas Piket / Belum Terjadwal). Absensi hanya bisa dilakukan sesuai jadwal piket atau klik Mode Dinas Luar.'
+        'Hari ini Anda tidak terjadwal piket (Lepas Piket / Belum Terjadwal). Absensi hanya bisa dilakukan sesuai jadwal piket atau klik Mode Dinas Luar / WFH P3K.'
       );
-      return;
+      return false;
     }
-    if (!clockInWindow.allowed) {
+    if (!isWfh && !clockInWindow.allowed) {
       setError(
         clockInWindow.reason || 'Waktu absensi masuk untuk shift ini belum dibuka.'
       );
-      return;
+      return false;
     }
-    if (!fotoUrl) {
-      setError('Ambil atau unggah foto bukti kehadiran di lokasi terlebih dahulu sebelum absen.');
-      return;
-    }
-    if (!isDinasLuar) {
+    if (isWfh) {
+      if (wfhKeterangan.trim().length < 5) {
+        setError('Untuk Mode WFH P3K, isi uraian rencana kerja / tugas WFH minimal 5 karakter.');
+        return false;
+      }
+    } else if (isDinasLuar) {
+      if (dinasLuarLokasi.trim().length < 3 || dinasLuarKeterangan.trim().length < 5) {
+        setError('Untuk Mode Dinas Luar, isi lokasi tugas luar dan keterangan surat tugas/kegiatan.');
+        return false;
+      }
+    } else {
       if (!geoCoords || !geoCheck) {
         setError(
           'Lokasi GPS belum terdeteksi. Aktifkan GPS akurasi tinggi dan pastikan berada di dekat Kantor Kecamatan Mandalajati atau Kantor Kelurahan.'
         );
-        return;
+        return false;
       }
       if (geoCheck.accuracyTooLow) {
         setError(
           `Sinyal GPS terlalu lemah (±${geoCheck.accuracyMeters ?? 0} m, maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka lalu klik Deteksi GPS ulang.`
         );
-        return;
+        return false;
       }
       if (!geoCheck.inside) {
         setError(
@@ -768,60 +959,10 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
             geoCheck.distanceMeters
           )} dari ${geoCheck.nearestOfficeName} (batas maksimal ${geoCheck.maxRadiusMeters} m dari Kantor Kecamatan/Kelurahan).`
         );
-        return;
-      }
-    } else {
-      if (dinasLuarLokasi.trim().length < 3 || dinasLuarKeterangan.trim().length < 5) {
-        setError('Untuk Mode Dinas Luar, isi lokasi tugas luar dan keterangan surat tugas/kegiatan.');
-        return;
+        return false;
       }
     }
-
-    setClockInBusy(true);
-    try {
-      const res = await apiFetch<{ record: AttendanceRecord }>('/api/attendance/clock-in', {
-        method: 'POST',
-        body: JSON.stringify({
-          shift,
-          kegiatanFleksibel: shift === 'Non Shift' ? kegiatanFleksibel : undefined,
-          unitTugas: lockedUnitTugas,
-          namaAnggota: user.namaLengkap,
-          catatan,
-          fotoUrl,
-          latitude: geoCoords?.lat,
-          longitude: geoCoords?.lng,
-          accuracyMeters: geoCoords?.accuracy,
-          geoSamples,
-          geoTampered,
-          isDinasLuar,
-          dinasLuarLokasi: isDinasLuar ? dinasLuarLokasi.trim() : undefined,
-          dinasLuarKeterangan: isDinasLuar ? dinasLuarKeterangan.trim() : undefined,
-        }),
-      });
-      setRecords((prev) => [res.record, ...prev]);
-      setCatatan('');
-      setFotoUrl('');
-      setDinasLuarLokasi('');
-      setDinasLuarKeterangan('');
-      const ket = res.record.ketepatan || 'Tepat Waktu';
-      const lateNote =
-        ket === 'Telat' && res.record.telatMenit
-          ? ` (Telat ${res.record.telatMenit} menit)`
-          : '';
-      const modeLabel = res.record.isDinasLuar
-        ? ` [Dinas Luar: ${res.record.dinasLuarLokasi}]`
-        : res.record.detectedKelurahan
-          ? ` [Wilayah Kel. ${res.record.detectedKelurahan}]`
-          : '';
-      setMessage(
-        `Absensi ${res.record.namaAnggota}${modeLabel} · Shift ${res.record.shift} tercatat dengan status: ${ket}${lateNote}.`
-      );
-      onAttendanceChanged?.();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setClockInBusy(false);
-    }
+    return true;
   };
 
   const readFreshClockOutGps = (): Promise<{
@@ -835,7 +976,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
         reject(
           new Error(
-            'Browser Anda tidak mendukung akses lokasi GPS. Aktifkan GPS di perangkat untuk mengakhiri piket di dekat kantor.'
+            'Browser Anda tidak mendukung akses lokasi GPS. Aktifkan GPS di perangkat untuk melanjutkan absensi di dekat kantor.'
           )
         );
         return;
@@ -845,12 +986,61 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         setGeoTampered(true);
         reject(
           new Error(
-            'Indikasi manipulasi GPS (Fake GPS) terdeteksi pada browser. Matikan aplikasi lokasi palsu lalu coba akhiri piket ulang.'
+            'Indikasi manipulasi GPS (Fake GPS) terdeteksi pada browser. Matikan aplikasi lokasi palsu lalu coba ulang.'
           )
         );
         return;
       }
-      navigator.geolocation.getCurrentPosition(
+
+      const collected: GpsSample[] = [];
+      let finished = false;
+      let watchId: number | null = null;
+      let settleTimer: number | null = null;
+
+      const finish = (err?: Error) => {
+        if (finished) return;
+        finished = true;
+        if (watchId !== null) {
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+        }
+        if (settleTimer !== null) {
+          window.clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+        if (err) {
+          reject(err);
+          return;
+        }
+        const latest = collected[collected.length - 1];
+        const snapshot = collected.slice(-4);
+        const accuracy = latest.accuracy ?? undefined;
+        geoCapturedAtRef.current = Date.now();
+        setGeoCoords({ lat: latest.lat, lng: latest.lng, accuracy });
+        setGeoSamples(snapshot);
+        setGeoCheck(checkMandalajatiGeofence(latest.lat, latest.lng, accuracy));
+        const analysis = analyzeFakeGpsSamples(snapshot, false);
+        setFakeGpsAnalysis(analysis);
+        if (analysis.suspected) {
+          reject(
+            new Error(
+              `Fake GPS / lokasi palsu terdeteksi! ${
+                analysis.primaryReason || 'Matikan aplikasi lokasi palsu lalu coba lagi.'
+              }`
+            )
+          );
+          return;
+        }
+        resolve({
+          lat: latest.lat,
+          lng: latest.lng,
+          accuracy,
+          samples: snapshot,
+          tampered: false,
+        });
+      };
+
+      watchId = navigator.geolocation.watchPosition(
         (pos) => {
           markSessionGeoGranted();
           const lat = pos.coords.latitude;
@@ -858,11 +1048,11 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
           const accuracy =
             typeof pos.coords.accuracy === 'number' && Number.isFinite(pos.coords.accuracy)
               ? pos.coords.accuracy
-              : undefined;
-          const sample: GpsSample = {
+              : null;
+          collected.push({
             lat,
             lng,
-            accuracy: accuracy ?? null,
+            accuracy,
             altitude:
               typeof pos.coords.altitude === 'number' && Number.isFinite(pos.coords.altitude)
                 ? pos.coords.altitude
@@ -880,69 +1070,348 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               typeof pos.coords.heading === 'number' && Number.isFinite(pos.coords.heading)
                 ? pos.coords.heading
                 : null,
-            timestamp: pos.timestamp || Date.now(),
-          };
-          const samples = [sample];
-          setGeoCoords({ lat, lng, accuracy });
-          setGeoSamples(samples);
-          setGeoCheck(checkMandalajatiGeofence(lat, lng, accuracy));
-          setFakeGpsAnalysis(analyzeFakeGpsSamples(samples, false));
-          resolve({ lat, lng, accuracy, samples, tampered: false });
+            timestamp: typeof pos.timestamp === 'number' ? pos.timestamp : Date.now(),
+          });
+
+          const quickAnalysis = analyzeFakeGpsSamples(collected, false);
+          if (quickAnalysis.suspected || collected.length >= 3) {
+            finish();
+            return;
+          }
+          if (settleTimer === null) {
+            settleTimer = window.setTimeout(() => {
+              finish();
+            }, 1600);
+          }
         },
         (geoErr) => {
+          if (collected.length > 0) {
+            finish();
+            return;
+          }
           if (geoErr.code === geoErr.PERMISSION_DENIED) {
-            reject(
+            finish(
               new Error(
-                'Izin lokasi GPS ditolak. Izinkan akses lokasi di browser dan pastikan Anda berada di dekat Kantor Kecamatan/Kelurahan untuk mengakhiri piket.'
+                'Izin lokasi GPS ditolak. Izinkan akses lokasi di browser dan pastikan Anda berada di dekat Kantor Kecamatan/Kelurahan.'
               )
             );
           } else {
-            reject(
+            finish(
               new Error(
                 'Gagal mendapatkan lokasi GPS terkini. Aktifkan GPS akurasi tinggi, pindah ke area terbuka dekat kantor, lalu coba lagi.'
               )
             );
           }
         },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 14000, maximumAge: 0 }
       );
     });
   };
 
-  const handleClockOut = async (recordId: string) => {
-    setError('');
-    setMessage('');
-    setClockOutError(null);
-    setClockOutBusyId(recordId);
+  const ensureFreshOfficeGps = async (): Promise<{
+    latitude?: number;
+    longitude?: number;
+    accuracyMeters?: number;
+    geoSamples?: GpsSample[];
+    geoTampered?: boolean;
+  }> => {
+    if (isWfh || isDinasLuar) {
+      return {
+        latitude: geoCoords?.lat,
+        longitude: geoCoords?.lng,
+        accuracyMeters: geoCoords?.accuracy,
+        geoSamples,
+        geoTampered,
+      };
+    }
+
+    const isFresh =
+      Boolean(geoCoords) &&
+      geoSamples.length > 0 &&
+      geoCapturedAtRef.current > 0 &&
+      Date.now() - geoCapturedAtRef.current <= 55_000;
+
+    if (isFresh && geoCoords) {
+      return {
+        latitude: geoCoords.lat,
+        longitude: geoCoords.lng,
+        accuracyMeters: geoCoords.accuracy,
+        geoSamples,
+        geoTampered,
+      };
+    }
+
+    const gps = await readFreshClockOutGps();
+    const check = checkMandalajatiGeofence(gps.lat, gps.lng, gps.accuracy);
+    if (check.accuracyTooLow) {
+      throw new Error(
+        `Sinyal GPS terlalu lemah (±${check.accuracyMeters ?? 0} m, maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka lalu klik Deteksi GPS ulang.`
+      );
+    }
+    if (!check.inside) {
+      throw new Error(
+        `Maaf kamu tidak berada di wilayah kantor. Lokasi Anda berjarak ${formatDistanceIndo(
+          check.distanceMeters
+        )} dari ${check.nearestOfficeName} (batas maksimal ${check.maxRadiusMeters} m dari Kantor Kecamatan/Kelurahan).`
+      );
+    }
+    return {
+      latitude: gps.lat,
+      longitude: gps.lng,
+      accuracyMeters: gps.accuracy,
+      geoSamples: gps.samples,
+      geoTampered: gps.tampered,
+    };
+  };
+
+  const submitAttendanceRecord = async (params: {
+    metode_absen: 'wajah' | 'manual';
+    foto_bukti: string;
+    skor_kemiripan?: number;
+    skor_liveness?: number;
+    skor_antispoof?: number;
+    liveEmbedding?: number[];
+    faceChallengeToken?: string;
+    freshGps?: {
+      latitude?: number;
+      longitude?: number;
+      accuracyMeters?: number;
+      geoSamples?: GpsSample[];
+      geoTampered?: boolean;
+    };
+  }) => {
+    setClockInBusy(true);
     try {
-      const gps = await readFreshClockOutGps();
-      const check = checkMandalajatiGeofence(gps.lat, gps.lng, gps.accuracy);
-      if (check.accuracyTooLow) {
-        throw new Error(
-          `Sinyal GPS terlalu lemah (±${check.accuracyMeters ?? 0} m, maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka dekat kantor lalu coba lagi.`
-        );
-      }
-      if (!check.inside) {
-        throw new Error(
-          `Tidak bisa mengakhiri piket karena lokasi Anda jauh dari kantor. Jarak Anda ${formatDistanceIndo(
-            check.distanceMeters
-          )} dari ${check.nearestOfficeName} (batas maksimal ${OFFICE_GEOFENCE_RADIUS_METERS} m dari Kantor Kecamatan/Kelurahan).`
-        );
-      }
-      const res = await apiFetch<{ record: AttendanceRecord }>('/api/attendance/clock-out', {
+      const gpsPayload = params.freshGps ?? (await ensureFreshOfficeGps());
+      const effectiveShift = isWfh ? 'Non Shift' : shift;
+      const res = await apiFetch<{
+        record: AttendanceRecord;
+        dutyStatus?: AnggotaDutyStatus;
+      }>('/api/attendance/clock-in', {
         method: 'POST',
         body: JSON.stringify({
-          recordId,
+          shift: effectiveShift,
+          kegiatanFleksibel:
+            effectiveShift === 'Non Shift' ? Boolean(kegiatanFleksibel || isWfh) : undefined,
+          unitTugas: lockedUnitTugas,
+          namaAnggota: user.namaLengkap,
+          catatan,
+          fotoUrl: params.foto_bukti,
+          foto_bukti: params.foto_bukti,
+          metode_absen: params.metode_absen,
+          skor_kemiripan: params.skor_kemiripan,
+          skor_liveness: params.skor_liveness,
+          skor_antispoof: params.skor_antispoof,
+          liveEmbedding: params.liveEmbedding,
+          faceChallengeToken: params.faceChallengeToken,
+          latitude: gpsPayload.latitude,
+          longitude: gpsPayload.longitude,
+          accuracyMeters: gpsPayload.accuracyMeters,
+          geoSamples: gpsPayload.geoSamples,
+          geoTampered: gpsPayload.geoTampered,
+          isDinasLuar: !isWfh && isDinasLuar,
+          dinasLuarLokasi: !isWfh && isDinasLuar ? dinasLuarLokasi.trim() : undefined,
+          dinasLuarKeterangan: !isWfh && isDinasLuar ? dinasLuarKeterangan.trim() : undefined,
+          isWfh,
+          wfhKeterangan: isWfh ? wfhKeterangan.trim() : undefined,
+        }),
+      });
+      setRecords((prev) => [res.record, ...prev]);
+      setCatatan('');
+      setFotoUrl('');
+      setDinasLuarLokasi('');
+      setDinasLuarKeterangan('');
+      setWfhKeterangan('');
+      const ket = res.record.ketepatan || 'Tepat Waktu';
+      const lateNote =
+        ket === 'Telat' && res.record.telatMenit
+          ? ` (Telat ${res.record.telatMenit} menit)`
+          : '';
+      const modeLabel = res.record.isWfh
+        ? ' [WFH P3K]'
+        : res.record.isDinasLuar
+          ? ` [Dinas Luar: ${res.record.dinasLuarLokasi}]`
+          : res.record.detectedKelurahan
+            ? ` [Wilayah Kel. ${res.record.detectedKelurahan}]`
+            : '';
+      const methodNote =
+        params.metode_absen === 'wajah' && typeof res.record.skor_kemiripan === 'number'
+          ? ` · Verifikasi Wajah (${Math.round(res.record.skor_kemiripan)}%)`
+          : ' · Metode Manual';
+      setMessage(
+        `Absensi ${res.record.namaAnggota}${modeLabel} · Shift ${res.record.shift} tercatat (${ket}${lateNote}${methodNote}). Status Anda aktif Piket hingga jadwal pulang.`
+      );
+      void refreshUser();
+      onAttendanceChanged?.(res.dutyStatus);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setClockInBusy(false);
+    }
+  };
+
+  const handleOpenFaceScan = async () => {
+    setMessage('');
+    setError('');
+    if (!faceEnabled) {
+      setError(
+        'Absensi Verifikasi Wajah sedang dinonaktifkan oleh Super Admin. Gunakan Absensi Manual (Kamera Langsung) di bawah.'
+      );
+      return;
+    }
+    if (!isFaceEnrolled) {
+      setEnrollModalOpen(true);
+      return;
+    }
+    if (!validatePreClockIn()) return;
+    if (!isWfh && !isDinasLuar && Date.now() - geoCapturedAtRef.current > 55_000) {
+      setClockInBusy(true);
+      try {
+        await ensureFreshOfficeGps();
+      } catch (err) {
+        setError((err as Error).message || 'Gagal memperbarui lokasi GPS sebelum scan wajah.');
+        setClockInBusy(false);
+        return;
+      }
+      setClockInBusy(false);
+    }
+    setPendingClockOut(null);
+    setFaceScanMode('clock_in');
+    setFaceScanModalOpen(true);
+  };
+
+  const handleClockIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage('');
+    setError('');
+
+    if (!manualEnabled) {
+      setError(
+        'Absensi manual dinonaktifkan oleh Super Admin. Wajib menggunakan tombol Verifikasi Wajah Langsung.'
+      );
+      return;
+    }
+    if (!validatePreClockIn()) return;
+    if (!fotoUrl) {
+      setError('Ambil foto bukti langsung melalui kamera terlebih dahulu sebelum absen manual.');
+      return;
+    }
+    await submitAttendanceRecord({
+      metode_absen: 'manual',
+      foto_bukti: fotoUrl,
+    });
+  };
+
+  const prepareClockOutGps = async (recordId: string) => {
+    const targetRecord = records.find((r) => r.id === recordId);
+    const bypassOfficeGeofence = Boolean(targetRecord?.isWfh || targetRecord?.isDinasLuar);
+    let gpsPayload: {
+      latitude?: number;
+      longitude?: number;
+      accuracyMeters?: number;
+      geoSamples?: GpsSample[];
+      geoTampered?: boolean;
+    } = {};
+
+    if (bypassOfficeGeofence) {
+      try {
+        const gps = await readFreshClockOutGps();
+        gpsPayload = {
           latitude: gps.lat,
           longitude: gps.lng,
           accuracyMeters: gps.accuracy,
           geoSamples: gps.samples,
           geoTampered: gps.tampered,
+        };
+      } catch {
+        // WFH P3K / Dinas Luar tetap bisa akhiri tugas walau GPS kantor tidak aktif
+      }
+      return gpsPayload;
+    }
+
+    const gps = await readFreshClockOutGps();
+    const check = checkMandalajatiGeofence(gps.lat, gps.lng, gps.accuracy);
+    if (check.accuracyTooLow) {
+      throw new Error(
+        `Sinyal GPS terlalu lemah (±${check.accuracyMeters ?? 0} m, maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka dekat kantor lalu coba lagi.`
+      );
+    }
+    if (!check.inside) {
+      throw new Error(
+        `Tidak bisa mengakhiri piket karena lokasi Anda jauh dari kantor. Jarak Anda ${formatDistanceIndo(
+          check.distanceMeters
+        )} dari ${check.nearestOfficeName} (batas maksimal ${OFFICE_GEOFENCE_RADIUS_METERS} m dari Kantor Kecamatan/Kelurahan).`
+      );
+    }
+    return {
+      latitude: gps.lat,
+      longitude: gps.lng,
+      accuracyMeters: gps.accuracy,
+      geoSamples: gps.samples,
+      geoTampered: gps.tampered,
+    };
+  };
+
+  const executeClockOutRequest = async (
+    recordId: string,
+    initialGpsPayload: {
+      latitude?: number;
+      longitude?: number;
+      accuracyMeters?: number;
+      geoSamples?: GpsSample[];
+      geoTampered?: boolean;
+    },
+    extra: {
+      metode_absen_pulang: 'wajah' | 'manual';
+      foto_bukti_pulang?: string;
+      skor_kemiripan_pulang?: number;
+      skor_liveness_pulang?: number;
+      skor_antispoof_pulang?: number;
+      liveEmbedding?: number[];
+      faceChallengeToken?: string;
+      alasanPulangFleksibel?: string;
+      gpsCapturedAt?: number;
+    }
+  ) => {
+    setClockOutBusyId(recordId);
+    try {
+      let gpsPayload = initialGpsPayload;
+      if (extra.gpsCapturedAt && Date.now() - extra.gpsCapturedAt > 65_000) {
+        gpsPayload = await prepareClockOutGps(recordId);
+      }
+      const res = await apiFetch<{
+        record: AttendanceRecord;
+        dutyStatus?: AnggotaDutyStatus;
+      }>('/api/attendance/clock-out', {
+        method: 'POST',
+        body: JSON.stringify({
+          recordId,
+          ...gpsPayload,
+          metode_absen_pulang: extra.metode_absen_pulang,
+          foto_bukti_pulang: extra.foto_bukti_pulang,
+          skor_kemiripan_pulang: extra.skor_kemiripan_pulang,
+          skor_liveness_pulang: extra.skor_liveness_pulang,
+          skor_antispoof_pulang: extra.skor_antispoof_pulang,
+          liveEmbedding: extra.liveEmbedding,
+          faceChallengeToken: extra.faceChallengeToken,
+          alasanPulangFleksibel: extra.alasanPulangFleksibel,
         }),
       });
       setRecords((prev) => prev.map((r) => (r.id === res.record.id ? res.record : r)));
-      setMessage(`Piket ${res.record.namaAnggota} (${res.record.shift}) telah selesai dicatat.`);
-      onAttendanceChanged?.();
+      setFlexExitReason('');
+      const methodLabel =
+        extra.metode_absen_pulang === 'wajah' &&
+        typeof res.record.skor_kemiripan_pulang === 'number'
+          ? ` · Verifikasi Wajah (${Math.round(res.record.skor_kemiripan_pulang)}%)`
+          : ' · Metode Manual';
+      const nextStatusLabel = res.dutyStatus?.dutyType
+        ? ` Status kini: ${res.dutyStatus.dutyType}.`
+        : '';
+      setMessage(
+        `${res.record.isWfh ? 'WFH P3K' : 'Piket'} ${res.record.namaAnggota} (${res.record.shift}) telah selesai dicatat${methodLabel}.${nextStatusLabel}`
+      );
+      void refreshUser();
+      onAttendanceChanged?.(res.dutyStatus);
     } catch (err) {
       const msg = (err as Error).message || 'Gagal mengakhiri piket.';
       setError(msg);
@@ -950,6 +1419,107 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     } finally {
       setClockOutBusyId(null);
     }
+  };
+
+  const handleStartClockOutFace = async (recordId: string, flexibleReason?: string) => {
+    setError('');
+    setMessage('');
+    setClockOutError(null);
+    if (!faceEnabled) {
+      const msg =
+        'Verifikasi Wajah sedang dinonaktifkan oleh Super Admin. Gunakan tombol Akhiri Manual (Kamera Langsung).';
+      setError(msg);
+      setClockOutError({ recordId, message: msg });
+      return;
+    }
+    if (!isFaceEnrolled) {
+      const msg =
+        'Daftarkan wajah Anda terlebih dahulu (3–5 sampel) sebelum mengakhiri piket dengan Verifikasi Wajah.';
+      setError(msg);
+      setClockOutError({ recordId, message: msg });
+      setEnrollModalOpen(true);
+      return;
+    }
+    setClockOutBusyId(recordId);
+    try {
+      const gpsPayload = await prepareClockOutGps(recordId);
+      setPendingClockOut({
+        recordId,
+        gpsPayload,
+        gpsCapturedAt: Date.now(),
+        alasanPulangFleksibel: flexibleReason?.trim() || undefined,
+      });
+      setFaceScanMode('clock_out');
+      setFaceScanModalOpen(true);
+    } catch (err) {
+      const msg = (err as Error).message || 'Gagal memverifikasi lokasi GPS untuk akhiri piket.';
+      setError(msg);
+      setClockOutError({ recordId, message: msg });
+    } finally {
+      setClockOutBusyId(null);
+    }
+  };
+
+  const handleClockOutManual = async (recordId: string, flexibleReason?: string) => {
+    setError('');
+    setMessage('');
+    setClockOutError(null);
+    if (!manualEnabled) {
+      const msg =
+        'Akhiri piket manual dinonaktifkan oleh Super Admin. Wajib menggunakan Verifikasi Wajah.';
+      setError(msg);
+      setClockOutError({ recordId, message: msg });
+      return;
+    }
+    const targetRec = records.find((r) => r.id === recordId);
+    setClockOutBusyId(recordId);
+    try {
+      const gpsPayload = await prepareClockOutGps(recordId);
+      setManualClockOutTarget({
+        recordId,
+        shiftLabel: targetRec ? `Shift ${targetRec.shift}` : 'Piket',
+        alasanPulangFleksibel: flexibleReason?.trim() || undefined,
+        gpsCapturedAt: Date.now(),
+        gpsPayload,
+      });
+    } catch (err) {
+      const msg = (err as Error).message || 'Gagal mengakhiri piket.';
+      setError(msg);
+      setClockOutError({ recordId, message: msg });
+    } finally {
+      setClockOutBusyId(null);
+    }
+  };
+
+  const handleFaceVerified = async (result: FaceVerificationResultPayload) => {
+    setFaceScanModalOpen(false);
+    setMessage('');
+    setError('');
+    if (faceScanMode === 'clock_out' && pendingClockOut) {
+      const target = pendingClockOut;
+      setPendingClockOut(null);
+      await executeClockOutRequest(target.recordId, target.gpsPayload, {
+        metode_absen_pulang: 'wajah',
+        foto_bukti_pulang: result.foto_bukti,
+        skor_kemiripan_pulang: result.skor_kemiripan,
+        skor_liveness_pulang: result.skor_liveness,
+        skor_antispoof_pulang: result.skor_antispoof,
+        liveEmbedding: result.liveEmbedding,
+        faceChallengeToken: result.faceChallengeToken,
+        alasanPulangFleksibel: target.alasanPulangFleksibel,
+        gpsCapturedAt: target.gpsCapturedAt,
+      });
+      return;
+    }
+    await submitAttendanceRecord({
+      metode_absen: 'wajah',
+      foto_bukti: result.foto_bukti,
+      skor_kemiripan: result.skor_kemiripan,
+      skor_liveness: result.skor_liveness,
+      skor_antispoof: result.skor_antispoof,
+      liveEmbedding: result.liveEmbedding,
+      faceChallengeToken: result.faceChallengeToken,
+    });
   };
 
   const scheduleDays = POLA_JADWAL_PIKET.map((code, idx) => {
@@ -979,20 +1549,27 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const punctualityPreview = previewPunctuality(
     wibNow.hour,
     wibNow.minute,
-    shift,
-    kegiatanFleksibel
+    effectiveSelectedShift,
+    kegiatanFleksibel || isWfh
   );
 
   const totalDaysActive = activeSchedule
     ? daysInMonth(activeSchedule.year, activeSchedule.month)
     : 31;
 
-  const myActiveAttendance = isAnggota
-    ? records.find((rec) => rec.userId === user.id && rec.status === 'Bertugas')
-    : undefined;
   const myActiveClockOutLock = myActiveAttendance
-    ? getClockOutLockStatus(myActiveAttendance.shift, myActiveAttendance.waktuMasuk, nowDate)
+    ? getClockOutLockStatus(myActiveAttendance.shift, myActiveAttendance.waktuMasuk, nowDate, {
+        kegiatanFleksibel: myActiveAttendance.kegiatanFleksibel,
+        isWfh: myActiveAttendance.isWfh,
+      })
     : null;
+  const canUseFlexibleEarlyExit = Boolean(
+    myActiveAttendance &&
+      myActiveClockOutLock &&
+      !myActiveClockOutLock.canClockOut &&
+      myActiveClockOutLock.allowFlexibleExit &&
+      flexExitReason.trim().length >= 5
+  );
 
   return (
     <div className="space-y-6">
@@ -1018,26 +1595,75 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               </h3>
               <p className="text-xs leading-relaxed text-slate-300 max-w-2xl">
                 {myActiveAttendance.shift === 'Malam'
-                  ? 'Laporan masyarakat tetap masuk ke akun Anda hingga pukul 07:00 WIB (termasuk pada pagi hari Lepas Piket malam kedua). Mulai pukul 07:00 WIB, klik tombol di samping untuk Absen Pulang / Akhiri Piket.'
-                  : `Anda tercatat aktif bertugas (${myActiveAttendance.jamShift}). Tombol Akhiri Piket / Absen Pulang terbuka otomatis pukul ${myActiveClockOutLock.unlockLabel}.`}
+                  ? `Status Anda tetap Piket hingga klik Akhiri Piket (${
+                      faceEnabled && manualEnabled
+                        ? 'Verifikasi Wajah atau Kamera Manual'
+                        : faceEnabled
+                          ? 'Wajib Verifikasi Wajah'
+                          : 'Kamera Manual Langsung'
+                    } + zona GPS kantor). Mulai pukul 07:00 WIB, klik tombol di samping agar status berubah menjadi Lepas Piket / Libur.`
+                  : `Status Anda tetap aktif Piket (${myActiveAttendance.jamShift}) hingga klik Akhiri Piket (${
+                      faceEnabled && manualEnabled
+                        ? 'Verifikasi Wajah atau Kamera Manual'
+                        : faceEnabled
+                          ? 'Wajib Verifikasi Wajah'
+                          : 'Kamera Manual Langsung'
+                    } + zona GPS kantor, terbuka pukul ${myActiveClockOutLock.unlockLabel}).`}
               </p>
             </div>
 
             <div className="flex flex-col items-stretch sm:items-end gap-1.5 shrink-0">
-              {myActiveClockOutLock.canClockOut ? (
-                <button
-                  type="button"
-                  disabled={clockOutBusyId === myActiveAttendance.id}
-                  onClick={() => handleClockOut(myActiveAttendance.id)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-3 text-xs font-extrabold text-ink-950 shadow-md transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  <LogOut className="w-4 h-4" />
-                  {clockOutBusyId === myActiveAttendance.id
-                    ? 'Memverifikasi Lokasi GPS...'
-                    : 'Akhiri Piket / Absen Pulang'}
-                </button>
+              {myActiveClockOutLock.canClockOut || canUseFlexibleEarlyExit ? (
+                <div className="flex flex-col items-stretch sm:items-end gap-1.5">
+                  {faceEnabled && (
+                    <button
+                      type="button"
+                      disabled={clockOutBusyId === myActiveAttendance.id}
+                      onClick={() =>
+                        handleStartClockOutFace(
+                          myActiveAttendance.id,
+                          canUseFlexibleEarlyExit ? flexExitReason.trim() : undefined
+                        )
+                      }
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-3 text-xs font-extrabold text-ink-950 shadow-md transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <ScanFace className="w-4 h-4" />
+                      {clockOutBusyId === myActiveAttendance.id
+                        ? 'Memverifikasi Lokasi GPS...'
+                        : canUseFlexibleEarlyExit
+                          ? 'Pulang Fleksibel (Verifikasi Wajah)'
+                          : 'Akhiri Piket (Verifikasi Wajah)'}
+                    </button>
+                  )}
+                  {manualEnabled && (
+                    <button
+                      type="button"
+                      disabled={clockOutBusyId === myActiveAttendance.id}
+                      onClick={() =>
+                        handleClockOutManual(
+                          myActiveAttendance.id,
+                          canUseFlexibleEarlyExit ? flexExitReason.trim() : undefined
+                        )
+                      }
+                      className={
+                        !faceEnabled
+                          ? 'inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-3 text-xs font-extrabold text-ink-950 shadow-md transition-colors cursor-pointer disabled:opacity-60'
+                          : 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors cursor-pointer disabled:opacity-60'
+                      }
+                    >
+                      <Camera className={faceEnabled ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                      {clockOutBusyId === myActiveAttendance.id && !faceEnabled
+                        ? 'Memverifikasi Lokasi GPS...'
+                        : canUseFlexibleEarlyExit
+                          ? 'Pulang Fleksibel (Kamera Manual)'
+                          : !faceEnabled
+                            ? 'Akhiri Piket (Kamera Manual Langsung)'
+                            : 'Akhiri Manual (Kamera Langsung)'}
+                    </button>
+                  )}
+                </div>
               ) : (
-                <div className="flex flex-col items-stretch sm:items-end gap-1">
+                <div className="flex flex-col items-stretch sm:items-end gap-1.5">
                   <span className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold text-slate-200">
                     <Lock className="w-3.5 h-3.5 text-amber-300" />
                     Absen Pulang Terbuka Pukul {myActiveClockOutLock.unlockLabel}
@@ -1049,6 +1675,22 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                   )}
                 </div>
               )}
+
+              {!myActiveClockOutLock.canClockOut && myActiveClockOutLock.allowFlexibleExit && (
+                <div className="mt-1 w-full sm:max-w-xs space-y-1 rounded-xl border border-sky-400/35 bg-white/10 p-2.5">
+                  <label className="block text-[10.5px] font-bold text-sky-200">
+                    Pulang Fleksibel Non Shift (isi alasan min. 5 karakter):
+                  </label>
+                  <input
+                    type="text"
+                    value={flexExitReason}
+                    onChange={(e) => setFlexExitReason(e.target.value)}
+                    placeholder="Contoh: Tugas lapangan selesai / koordinasi kelurahan"
+                    className="w-full rounded-lg border border-white/20 bg-slate-950/80 px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-400 focus:border-amber-300 focus:outline-none"
+                  />
+                </div>
+              )}
+
               {clockOutError?.recordId === myActiveAttendance.id && (
                 <span className="text-[11px] font-semibold text-amber-200 bg-red-950/70 border border-red-400/40 rounded-lg px-2.5 py-1.5 sm:text-right max-w-sm">
                   {clockOutError.message}
@@ -1603,6 +2245,46 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 </p>
               )}
 
+              {isP3kEligible && (
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5 cursor-pointer">
+                  <span className="flex items-center gap-2 text-xs font-bold text-indigo-950">
+                    <Home className="h-4 w-4 text-indigo-700" />
+                    Mode WFH (Khusus P3K)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isWfh}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setIsWfh(next);
+                      if (next) {
+                        setIsDinasLuar(false);
+                        setShift('Non Shift');
+                      }
+                    }}
+                    className="h-4 w-4 accent-indigo-700 rounded"
+                  />
+                </label>
+              )}
+
+              {isWfh && isP3kEligible && (
+                <div className="space-y-2 rounded-xl border border-indigo-200 bg-white p-3">
+                  <label className="block text-[11px] font-bold text-indigo-950">
+                    Uraian Tugas / Rencana Kerja WFH (Khusus P3K) *
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={wfhKeterangan}
+                    onChange={(e) => setWfhKeterangan(e.target.value)}
+                    placeholder="Contoh: Penyusunan rekap laporan bulanan trantibum & koordinasi daring wilayah."
+                    className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+                  />
+                  <p className="text-[10px] text-indigo-700">
+                    Mode WFH khusus P3K tidak memerlukan jarak kantor ≤ {OFFICE_GEOFENCE_RADIUS_METERS} m untuk absen masuk maupun selesai tugas.
+                  </p>
+                </div>
+              )}
+
               <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 cursor-pointer">
                 <span className="flex items-center gap-2 text-xs font-bold text-slate-800">
                   <Briefcase className="h-4 w-4 text-sky-700" />
@@ -1611,7 +2293,11 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 <input
                   type="checkbox"
                   checked={isDinasLuar}
-                  onChange={(e) => setIsDinasLuar(e.target.checked)}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setIsDinasLuar(next);
+                    if (next) setIsWfh(false);
+                  }}
                   className="h-4 w-4 accent-sky-700 rounded"
                 />
               </label>
@@ -1694,16 +2380,17 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                           }
                         </span>
                       </p>
-                      {memberScheduleToday.isNightShiftCarryover && !isDinasLuar && (
+                      {memberScheduleToday.isNightShiftCarryover && !isDinasLuar && !isWfh && (
                         <p className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-900">
                           Tanggal hari ini sudah masuk <strong>Lepas Piket</strong>, namun Anda masih
-                          dapat melakukan absensi lanjutan <strong>Piket Malam tgl {memberScheduleToday.prevDay} ({memberScheduleToday.prevMonthLabel})</strong> hingga pukul 12:00 WIB.
+                          dapat melakukan absensi lanjutan <strong>Piket Malam tgl {memberScheduleToday.prevDay} ({memberScheduleToday.prevMonthLabel})</strong> hingga pukul 06:59 WIB (Shift Malam 19:00–07:00 WIB).
                         </p>
                       )}
-                      {!hasScheduledDutyToday && !isDinasLuar && (
+                      {!hasScheduledDutyToday && !isDinasLuar && !isWfh && (
                         <p className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
                           Hari ini jadwal Anda <strong>Lepas Piket / Libur</strong>. Absensi hanya
-                          diizinkan saat jadwal piket atau setelah klik <strong>Mode Dinas Luar</strong>.
+                          diizinkan saat jadwal piket atau setelah klik <strong>Mode Dinas Luar</strong>
+                          {isP3kEligible ? ' / Mode WFH P3K' : ''}.
                         </p>
                       )}
                     </div>
@@ -1727,10 +2414,10 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                       !isDinasLuar && (!hasScheduledDutyToday || scheduledShiftToday !== sOption);
                     const subLabel =
                       sOption === 'Pagi'
-                        ? '07:00–19:00 (Buka 06:00)'
+                        ? '07:00–19:00 (12 Jam · Buka 06:00)'
                         : sOption === 'Malam'
-                          ? '19:00–07:00 WIB'
-                          : '08:00–16:00 / Fleksibel';
+                          ? '19:00–07:00 (12 Jam · Buka 18:00)'
+                          : '08:00–16:00 (8 Jam / Fleksibel)';
                     return (
                       <button
                         key={sOption}
@@ -1778,7 +2465,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                       className="w-4 h-4 accent-sky-700 rounded"
                     />
                     <span className="font-medium">
-                      Sedang ada kegiatan fleksibel (tugas di luar jam standar 08:00–16:00 WIB)
+                      Mode Kegiatan / Pulang Fleksibel (di luar jam standar 8 jam 08:00–16:00 WIB)
                     </span>
                   </label>
                 )}
@@ -1810,144 +2497,117 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 </span>
               </div>
 
-              {/* Foto Bukti Kehadiran di Lokasi (Wajib) */}
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Foto Bukti Kehadiran di Lokasi (Wajib) *
-                </label>
-                <p className="text-[11px] text-slate-500">
-                  Ambil foto langsung dari kamera atau unggah foto bukti di lokasi tugas (tanpa
-                  pencocokan wajah).
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={cameraSwitching}
-                    onClick={() => handleOpenCamera('user')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl cursor-pointer disabled:opacity-60"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    Kamera Depan
-                  </button>
-                  <button
-                    type="button"
-                    disabled={cameraSwitching}
-                    onClick={() => handleOpenCamera('environment')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl cursor-pointer disabled:opacity-60"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    Kamera Belakang
-                  </button>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl cursor-pointer">
-                    Unggah Foto
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (f) {
-                          const compressed = await compressImageFile(f, 720);
-                          setFotoUrl(compressed);
-                        }
-                      }}
-                      className="hidden"
-                    />
-                  </label>
+              {/* METODE WAJAH: Verifikasi Wajah Langsung (Face Verification + Passive Anti-Spoofing) */}
+              {faceEnabled ? (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                        <ScanFace className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-extrabold text-emerald-950">
+                          {manualEnabled
+                            ? 'Verifikasi Wajah Langsung (Utama)'
+                            : 'Verifikasi Wajah Langsung (Metode Wajib)'}
+                        </p>
+                        <p className="text-[11px] text-emerald-800">
+                          {faceProfileLoading
+                            ? 'Memeriksa data wajah...'
+                            : isFaceEnrolled
+                              ? `Terdaftar · ${faceSampleCount} sampel · Auto-Capture`
+                              : faceSampleCount > 0 || user?.faceRegistered
+                                ? `Data wajah lama belum lengkap (${faceSampleCount}/3 sampel) — lengkapi 3–5 sampel`
+                                : 'Belum mendaftar wajah (butuh 3–5 sampel)'}
+                        </p>
+                      </div>
+                    </div>
+                    {!isFaceEnrolled ? (
+                      <button
+                        type="button"
+                        onClick={() => setEnrollModalOpen(true)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        Daftar Wajah
+                      </button>
+                    ) : allowFaceReenroll ? (
+                      <button
+                        type="button"
+                        onClick={() => setEnrollModalOpen(true)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-400 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        Ubah Wajah (Diizinkan Super Admin)
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white/80 px-2.5 py-1 text-[11px] font-bold text-emerald-900">
+                        <Lock className="h-3 w-3 text-emerald-700" />
+                        Terkunci Permanen
+                      </span>
+                    )}
+                  </div>
+
+                  {hasBlockedDoubleClockIn ? (
+                    <div className="rounded-xl border border-emerald-300 bg-white px-3.5 py-3 text-xs font-semibold text-emerald-950 flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                      <span>
+                        {myActiveAttendance
+                          ? 'Anda sudah absen masuk dan sedang berstatus Piket. Gunakan tombol Akhiri Piket saat jadwal pulang tiba.'
+                          : 'Absensi Anda hari ini sudah tercatat. Sistem mencegah absensi ganda pada tanggal yang sama.'}
+                      </span>
+                    </div>
+                  ) : !isFaceEnrolled ? (
+                    <button
+                      type="button"
+                      onClick={() => setEnrollModalOpen(true)}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-emerald-800 cursor-pointer"
+                    >
+                      <ScanFace className="h-4 w-4 text-emerald-300" />
+                      Daftar Wajah Sekarang (3–5 Sampel · Sekali Daftar)
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!canStartFaceScan}
+                      onClick={handleOpenFaceScan}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      <ScanFace className="h-4 w-4" />
+                      {clockInBusy
+                        ? 'Menyimpan Absensi...'
+                        : isWfh
+                          ? 'Absen WFH P3K (Verifikasi Wajah)'
+                          : isDinasLuar
+                            ? 'Absen Dinas Luar (Verifikasi Wajah)'
+                            : 'Absen Wajah Langsung (Auto-Capture)'}
+                    </button>
+                  )}
+
+                  <p className="text-[10px] text-emerald-900/80">
+                    Threshold aktif: Kemiripan ≥ {Math.round(faceSettings.minSimilarity * 100)}% ·
+                    Liveness ≥ {Math.round(faceSettings.minLiveness * 100)}% · Anti-Spoof ≥{' '}
+                    {Math.round(faceSettings.minAntispoof * 100)}%.
+                    {isFaceEnrolled && !allowFaceReenroll
+                      ? ' Data wajah hanya didaftarkan 1 kali; perubahan hanya dapat dibuka oleh Super Admin.'
+                      : ''}
+                  </p>
                 </div>
-
-                {cameraError && <p className="text-xs text-red-700">{cameraError}</p>}
-
-                {cameraOpen && (
-                  <div className="p-3 rounded-xl border border-slate-300 bg-slate-950 space-y-2.5">
-                    <div className="relative overflow-hidden rounded-lg bg-black">
-                      <video
-                        ref={videoRef}
-                        autoPlay
-                        playsInline
-                        muted
-                        className={`w-full h-56 sm:h-60 object-cover ${
-                          cameraFacing === 'user' ? 'scale-x-[-1]' : ''
-                        }`}
-                      />
-                      <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-                        <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                        {cameraFacing === 'user' ? 'Kamera Depan' : 'Kamera Belakang'}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={cameraSwitching}
-                        onClick={handleSwitchCamera}
-                        title="Putar Kamera Depan / Belakang"
-                        className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-lg bg-white/90 hover:bg-white px-2.5 py-1 text-[11px] font-bold text-slate-900 shadow cursor-pointer disabled:opacity-60"
-                      >
-                        <SwitchCamera className="w-3.5 h-3.5" />
-                        {cameraSwitching
-                          ? 'Mengganti...'
-                          : cameraFacing === 'user'
-                            ? 'Ke Belakang'
-                            : 'Ke Depan'}
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        disabled={cameraSwitching}
-                        onClick={handleSwitchCamera}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 rounded-lg cursor-pointer disabled:opacity-60"
-                      >
-                        <SwitchCamera className="w-3.5 h-3.5" />
-                        Putar Kamera
-                      </button>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={stopCamera}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-lg cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" /> Batal
-                        </button>
-                        <button
-                          type="button"
-                          disabled={cameraSwitching}
-                          onClick={handleCapturePhoto}
-                          className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg cursor-pointer disabled:opacity-60"
-                        >
-                          <Camera className="w-3.5 h-3.5" /> Ambil Foto
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {fotoUrl && (
-                  <div className="flex items-center gap-3 pt-1">
-                    <img
-                      src={fotoUrl}
-                      alt="Foto Bukti Kehadiran di Lokasi"
-                      className="w-16 h-16 object-cover rounded-xl border-2 border-emerald-500 shrink-0"
-                    />
-                    <div className="space-y-1 min-w-0">
-                      <p className="text-[11px] font-bold text-emerald-700">
-                        Foto bukti kehadiran di lokasi siap dikirim.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setFotoUrl('')}
-                        className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
-                      >
-                        Hapus / Ambil Ulang Foto
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+              ) : (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-[11px] font-medium text-amber-950 flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                  <span>
+                    Absensi <strong>Verifikasi Wajah</strong> sedang dinonaktifkan oleh Super Admin. Gunakan <strong>Absensi Manual (Kamera Langsung)</strong> di bawah.
+                  </span>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Catatan Kesiapsiagaan / Patroli
+                  Catatan Kesiapsiagaan / Patroli (Opsional)
                 </label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={catatan}
                   onChange={(e) => setCatatan(e.target.value)}
                   placeholder="Contoh: Siaga Mako Kecamatan, kelengkapan HT & kendaraan patroli siap."
@@ -1955,52 +2615,239 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 />
               </div>
 
-              {!canSubmitClockIn && !clockInBusy && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-[11px] text-amber-950 space-y-1">
-                  <p className="font-bold">Syarat agar tombol absen aktif:</p>
-                  <ul className="list-disc pl-4 space-y-0.5 text-amber-900">
-                    {isFakeGpsBlocked && (
-                      <li className="font-bold text-red-700">
-                        Fake GPS / lokasi palsu terdeteksi. Matikan Fake GPS lalu klik Deteksi GPS
-                        ulang.
-                      </li>
-                    )}
-                    {!isScheduleSatisfied && (
-                      <li>
-                        Memiliki jadwal piket hari ini atau mengaktifkan <strong>Mode Dinas Luar</strong>.
-                      </li>
-                    )}
-                    {!clockInWindow.allowed && <li>{clockInWindow.reason}</li>}
-                    {!isFakeGpsBlocked && !isLocationSatisfied && (
-                      <li>
-                        {isDinasLuar
-                          ? 'Isi lokasi dan keterangan tugas Dinas Luar.'
-                          : geoCheck?.accuracyTooLow
-                            ? `Sinyal GPS terlalu lemah (±${geoCheck.accuracyMeters ?? 0} m, maks ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Klik Deteksi GPS ulang.`
-                            : geoCheck && !geoCheck.inside
-                              ? `Maaf kamu tidak berada di wilayah kantor (jarak ${formatDistanceIndo(
-                                  geoCheck.distanceMeters
-                                )} dari ${geoCheck.nearestOfficeName}).`
-                              : `Lokasi GPS harus berada di dekat (≤ ${OFFICE_GEOFENCE_RADIUS_METERS} m) Kantor Kecamatan Mandalajati atau Kantor Kelurahan.`}
-                      </li>
-                    )}
-                    {!fotoUrl && <li>Ambil atau unggah foto bukti kehadiran di lokasi.</li>}
-                  </ul>
+              {((faceEnabled && !canStartFaceScan) || (!faceEnabled && !canSubmitManualClockIn)) &&
+                !clockInBusy &&
+                !hasBlockedDoubleClockIn && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-[11px] text-amber-950 space-y-1">
+                    <p className="font-bold">
+                      {faceEnabled
+                        ? 'Syarat agar absensi wajah siap digunakan:'
+                        : 'Syarat agar absensi manual siap dikirim:'}
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-amber-900">
+                      {faceEnabled && !isFaceEnrolled && (
+                        <li>
+                          Daftarkan 3–5 sampel wajah terlebih dahulu melalui tombol Daftar Wajah.
+                        </li>
+                      )}
+                      {!faceEnabled && !isPhotoSatisfied && (
+                        <li>
+                          Ambil foto bukti langsung melalui tombol <strong>Kamera Depan</strong> atau{' '}
+                          <strong>Kamera Belakang</strong> di bawah.
+                        </li>
+                      )}
+                      {isFakeGpsBlocked && (
+                        <li className="font-bold text-red-700">
+                          Fake GPS / lokasi palsu terdeteksi. Matikan Fake GPS lalu klik Deteksi GPS
+                          ulang.
+                        </li>
+                      )}
+                      {!isScheduleSatisfied && (
+                        <li>
+                          Memiliki jadwal piket hari ini atau aktifkan <strong>Mode Dinas Luar</strong>
+                          {isP3kEligible ? ' / Mode WFH (Khusus P3K)' : ''}.
+                        </li>
+                      )}
+                      {!isWfh && !clockInWindow.allowed && <li>{clockInWindow.reason}</li>}
+                      {!isFakeGpsBlocked && !isLocationSatisfied && (
+                        <li>
+                          {isWfh
+                            ? 'Isi uraian tugas / rencana kerja WFH (minimal 5 karakter).'
+                            : isDinasLuar
+                              ? 'Isi lokasi dan keterangan tugas Dinas Luar.'
+                              : geoCheck?.accuracyTooLow
+                                ? `Sinyal GPS terlalu lemah (±${geoCheck.accuracyMeters ?? 0} m, maks ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Klik Deteksi GPS ulang.`
+                                : geoCheck && !geoCheck.inside
+                                  ? `Maaf kamu tidak berada di wilayah kantor (jarak ${formatDistanceIndo(
+                                      geoCheck.distanceMeters
+                                    )} dari ${geoCheck.nearestOfficeName}).`
+                                  : `Lokasi GPS harus berada di dekat (≤ ${OFFICE_GEOFENCE_RADIUS_METERS} m) Kantor Kecamatan Mandalajati atau Kantor Kelurahan.`}
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+
+              {/* METODE MANUAL: Otomatis terbuka & menjadi utama jika Wajah nonaktif, atau cadangan jika Keduanya aktif */}
+              {manualEnabled ? (
+                <div
+                  className={`rounded-2xl border overflow-hidden ${
+                    !faceEnabled
+                      ? 'border-emerald-300 bg-emerald-50/50'
+                      : 'border-slate-200 bg-slate-50/80'
+                  }`}
+                >
+                  {faceEnabled ? (
+                    <button
+                      type="button"
+                      onClick={() => setManualFallbackExpanded((v) => !v)}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left text-xs font-bold text-slate-700 hover:bg-slate-100/80"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Camera className="h-4 w-4 text-slate-500" />
+                        Absensi Manual (Cadangan Foto Lokasi)
+                      </span>
+                      {manualFallbackExpanded ? (
+                        <ChevronUp className="h-4 w-4 text-slate-500" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-500" />
+                      )}
+                    </button>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 px-4 py-3 bg-emerald-50/80">
+                      <span className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-950">
+                        <Camera className="h-4 w-4 text-emerald-700" />
+                        Absensi Manual Langsung (Metode Wajib)
+                      </span>
+                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                        Kamera Langsung
+                      </span>
+                    </div>
+                  )}
+
+                  {(manualFallbackExpanded || !faceEnabled) && (
+                    <div className="space-y-3 border-t border-slate-200 bg-white p-4">
+                      <p className="text-[11px] text-slate-500">
+                        {!faceEnabled
+                          ? 'Ambil foto bukti langsung dari kamera di lokasi untuk mencatat absensi masuk (unggah galeri dinonaktifkan untuk anti-curang).'
+                          : 'Gunakan metode cadangan ini hanya jika kamera verifikasi wajah sedang terkendala. Wajib ambil foto langsung dari kamera di lokasi (unggah galeri dinonaktifkan untuk anti-curang).'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={cameraSwitching}
+                          onClick={() => handleOpenCamera('user')}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl cursor-pointer disabled:opacity-60"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          Kamera Depan
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cameraSwitching}
+                          onClick={() => handleOpenCamera('environment')}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl cursor-pointer disabled:opacity-60"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          Kamera Belakang
+                        </button>
+                      </div>
+
+                      {cameraError && <p className="text-xs text-red-700">{cameraError}</p>}
+
+                      {cameraOpen && (
+                        <div className="p-3 rounded-xl border border-slate-300 bg-slate-950 space-y-2.5">
+                          <div className="relative overflow-hidden rounded-lg bg-black">
+                            <video
+                              ref={videoRef}
+                              autoPlay
+                              playsInline
+                              muted
+                              className={`w-full h-56 sm:h-60 object-cover ${
+                                cameraFacing === 'user' ? 'scale-x-[-1]' : ''
+                              }`}
+                            />
+                            <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                              {cameraFacing === 'user' ? 'Kamera Depan' : 'Kamera Belakang'}
+                            </div>
+                            <button
+                              type="button"
+                              disabled={cameraSwitching}
+                              onClick={handleSwitchCamera}
+                              title="Putar Kamera Depan / Belakang"
+                              className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-lg bg-white/90 hover:bg-white px-2.5 py-1 text-[11px] font-bold text-slate-900 shadow cursor-pointer disabled:opacity-60"
+                            >
+                              <SwitchCamera className="w-3.5 h-3.5" />
+                              {cameraSwitching
+                                ? 'Mengganti...'
+                                : cameraFacing === 'user'
+                                  ? 'Ke Belakang'
+                                  : 'Ke Depan'}
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              disabled={cameraSwitching}
+                              onClick={handleSwitchCamera}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 rounded-lg cursor-pointer disabled:opacity-60"
+                            >
+                              <SwitchCamera className="w-3.5 h-3.5" />
+                              Putar Kamera
+                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={stopCamera}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-lg cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" /> Batal
+                              </button>
+                              <button
+                                type="button"
+                                disabled={cameraSwitching}
+                                onClick={handleCapturePhoto}
+                                className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg cursor-pointer disabled:opacity-60"
+                              >
+                                <Camera className="w-3.5 h-3.5" /> Ambil Foto
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {fotoUrl && (
+                        <div className="flex items-center gap-3 pt-1">
+                          <img
+                            src={fotoUrl}
+                            alt="Foto Bukti Kehadiran Manual"
+                            className="w-16 h-16 object-cover rounded-xl border-2 border-emerald-500 shrink-0"
+                          />
+                          <div className="space-y-1 min-w-0">
+                            <p className="text-[11px] font-bold text-emerald-700">
+                              Foto cadangan manual siap dikirim.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setFotoUrl('')}
+                              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+                            >
+                              Hapus / Ambil Ulang Foto
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={!canSubmitManualClockIn}
+                        className={`w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                          !faceEnabled
+                            ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm py-3 text-sm'
+                            : 'text-slate-900 bg-slate-200 hover:bg-slate-300'
+                        }`}
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        {clockInBusy
+                          ? 'Menyimpan Absensi...'
+                          : isWfh
+                            ? 'Catat Absen WFH P3K (Manual)'
+                            : isDinasLuar
+                              ? 'Catat Absen Dinas Luar (Manual)'
+                              : 'Catat Masuk Piket (Manual)'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-600 flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <span>
+                    Absensi manual dinonaktifkan oleh Super Admin. Wajib menggunakan tombol <strong>Verifikasi Wajah Langsung</strong> di atas.
+                  </span>
                 </div>
               )}
-
-              <button
-                type="submit"
-                disabled={!canSubmitClockIn}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <LogIn className="w-4 h-4" />
-                {clockInBusy
-                  ? 'Menyimpan Absensi & Lokasi...'
-                  : isDinasLuar
-                    ? 'Catat Absen Dinas Luar'
-                    : 'Catat Masuk Piket'}
-              </button>
             </form>
           </section>
         )}
@@ -2058,12 +2905,19 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                     className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3">
-                      {rec.fotoUrl && (
-                        <img
-                          src={rec.fotoUrl}
-                          alt={`Foto piket ${rec.namaAnggota}`}
-                          className="w-12 h-12 rounded-lg object-cover border border-slate-300 shrink-0"
-                        />
+                      {(rec.foto_bukti || rec.fotoUrl) && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSelfieUrl(rec.foto_bukti || rec.fotoUrl || null)}
+                          className="group relative shrink-0 cursor-pointer overflow-hidden rounded-lg border border-slate-300"
+                          title="Klik untuk memperbesar foto bukti"
+                        >
+                          <img
+                            src={rec.foto_bukti || rec.fotoUrl}
+                            alt={`Foto piket ${rec.namaAnggota}`}
+                            className="w-12 h-12 object-cover transition-transform group-hover:scale-105"
+                          />
+                        </button>
                       )}
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -2089,26 +2943,50 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             ? ` · Selesai: ${formatDateIndo(rec.waktuKeluar, true)}`
                             : ''}
                         </p>
-                        {(rec.isDinasLuar || rec.detectedKelurahan || rec.faceVerified) && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            {rec.isDinasLuar ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900 border border-sky-200">
-                                <Briefcase className="h-3 w-3" />
-                                Dinas Luar: {rec.dinasLuarLokasi}
-                              </span>
-                            ) : rec.detectedKelurahan ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100/80 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                                <MapPin className="h-3 w-3" />
-                                Kel. {rec.detectedKelurahan}
-                              </span>
-                            ) : null}
-                            {rec.fotoUrl && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                                <Camera className="h-3 w-3 text-emerald-700" />
-                                Foto Bukti Lokasi
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {rec.metode_absen === 'wajah' ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900 border border-emerald-200">
+                              <ScanFace className="h-3 w-3" />
+                              Wajah
+                              {typeof rec.skor_kemiripan === 'number'
+                                ? ` · ${Math.round(rec.skor_kemiripan)}%`
+                                : ''}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                              <Camera className="h-3 w-3" />
+                              Manual
+                            </span>
+                          )}
+                          {rec.isWfh ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-900 border border-indigo-200">
+                              <Home className="h-3 w-3" />
+                              WFH P3K
+                            </span>
+                          ) : rec.isDinasLuar ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900 border border-sky-200">
+                              <Briefcase className="h-3 w-3" />
+                              Dinas Luar: {rec.dinasLuarLokasi}
+                            </span>
+                          ) : rec.detectedKelurahan ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100/80 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                              <MapPin className="h-3 w-3" />
+                              Kel. {rec.detectedKelurahan}
+                            </span>
+                          ) : null}
+                          {rec.metode_absen === 'wajah' &&
+                            typeof rec.skor_liveness === 'number' &&
+                            typeof rec.skor_antispoof === 'number' && (
+                              <span className="font-mono text-[10px] text-slate-500 tabular-nums">
+                                Live {Math.round(rec.skor_liveness)}% · Anti-Spoof{' '}
+                                {Math.round(rec.skor_antispoof)}%
                               </span>
                             )}
-                          </div>
+                        </div>
+                        {rec.isWfh && rec.wfhKeterangan && (
+                          <p className="text-[11px] text-indigo-900">
+                            Tugas WFH: {rec.wfhKeterangan}
+                          </p>
                         )}
                         {rec.isDinasLuar && rec.dinasLuarKeterangan && (
                           <p className="text-[11px] text-sky-900">
@@ -2116,6 +2994,33 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                           </p>
                         )}
                         {rec.catatan && <p className="text-xs text-slate-700">{rec.catatan}</p>}
+                      {(rec.metode_absen_pulang === 'wajah' || rec.metode_absen_pulang === 'manual') && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {rec.metode_absen_pulang === 'wajah' ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-900 border border-teal-200">
+                              <ScanFace className="h-3 w-3" />
+                              Pulang Wajah
+                              {typeof rec.skor_kemiripan_pulang === 'number'
+                                ? ` · ${Math.round(rec.skor_kemiripan_pulang)}%`
+                                : ''}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 border border-slate-300">
+                              <Camera className="h-3 w-3" />
+                              Pulang Manual
+                            </span>
+                          )}
+                          {rec.foto_bukti_pulang && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewSelfieUrl(rec.foto_bukti_pulang || null)}
+                              className="text-[10px] font-bold text-teal-800 underline hover:text-teal-950 cursor-pointer"
+                            >
+                              Lihat Foto Pulang
+                            </button>
+                          )}
+                        </div>
+                      )}
                       </div>
                     </div>
 
@@ -2133,18 +3038,65 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                       </span>
 
                       {rec.status === 'Bertugas' && rec.userId === user.id && isAnggota ? (() => {
-                        const lock = getClockOutLockStatus(rec.shift, rec.waktuMasuk, nowDate);
-                        return lock.canClockOut ? (
+                        const lock = getClockOutLockStatus(rec.shift, rec.waktuMasuk, nowDate, {
+                          kegiatanFleksibel: rec.kegiatanFleksibel,
+                          isWfh: rec.isWfh,
+                        });
+                        const rowFlexReady = Boolean(
+                          !lock.canClockOut && lock.allowFlexibleExit && flexExitReason.trim().length >= 5
+                        );
+                        return lock.canClockOut || rowFlexReady ? (
                           <div className="flex flex-col items-end gap-1">
-                            <button
-                              type="button"
-                              disabled={clockOutBusyId === rec.id}
-                              onClick={() => handleClockOut(rec.id)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg cursor-pointer disabled:opacity-60"
-                            >
-                              <LogOut className="w-3.5 h-3.5" />
-                              {clockOutBusyId === rec.id ? 'Cek Lokasi GPS...' : 'Selesai Piket'}
-                            </button>
+                            {faceEnabled && (
+                              <button
+                                type="button"
+                                disabled={clockOutBusyId === rec.id}
+                                onClick={() =>
+                                  handleStartClockOutFace(
+                                    rec.id,
+                                    rowFlexReady ? flexExitReason.trim() : undefined
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg cursor-pointer disabled:opacity-60"
+                              >
+                                <ScanFace className="w-3.5 h-3.5" />
+                                {clockOutBusyId === rec.id
+                                  ? rec.isWfh
+                                    ? 'Menyelesaikan WFH...'
+                                    : 'Cek Lokasi GPS...'
+                                  : rowFlexReady
+                                    ? 'Pulang Fleksibel (Wajah)'
+                                    : rec.isWfh
+                                      ? 'Selesai WFH (Wajah)'
+                                      : 'Akhiri Piket (Wajah)'}
+                              </button>
+                            )}
+                            {manualEnabled && (
+                              <button
+                                type="button"
+                                disabled={clockOutBusyId === rec.id}
+                                onClick={() =>
+                                  handleClockOutManual(
+                                    rec.id,
+                                    rowFlexReady ? flexExitReason.trim() : undefined
+                                  )
+                                }
+                                className={
+                                  !faceEnabled
+                                    ? 'inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg cursor-pointer disabled:opacity-60'
+                                    : 'inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md cursor-pointer disabled:opacity-60'
+                                }
+                              >
+                                <Camera className={!faceEnabled ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
+                                {clockOutBusyId === rec.id && !faceEnabled
+                                  ? 'Cek Lokasi GPS...'
+                                  : rowFlexReady
+                                    ? 'Pulang Fleksibel (Manual)'
+                                    : !faceEnabled
+                                      ? 'Akhiri Piket (Manual)'
+                                      : 'Akhiri Manual'}
+                              </button>
+                            )}
                             {clockOutError?.recordId === rec.id && (
                               <span className="text-[10px] font-semibold text-red-700 text-right max-w-[240px]">
                                 {clockOutError.message}
@@ -2162,10 +3114,12 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                               <Lock className="w-3.5 h-3.5" />
                               Terkunci s/d {lock.unlockLabel}
                             </button>
-                            <span className="text-[10px] text-slate-500 text-right max-w-[180px]">
+                            <span className="text-[10px] text-slate-500 text-right max-w-[190px]">
                               {rec.shift === 'Pagi'
-                                ? 'Shift Pagi baru bisa akhiri piket pukul 19:00 WIB'
-                                : 'Shift Malam baru bisa akhiri piket pukul 07:00 WIB'}
+                                ? 'Shift Pagi (12 jam) pulang pukul 19:00 WIB'
+                                : rec.shift === 'Malam'
+                                  ? 'Shift Malam (12 jam) pulang pukul 07:00 WIB'
+                                  : 'Non Shift (8 jam) pulang 16:00 WIB atau isi alasan Pulang Fleksibel di banner atas'}
                             </span>
                           </div>
                         );
@@ -2186,6 +3140,84 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
           )}
         </section>
       </div>
+
+      {/* Modal Multi-Enrollment Wajah (3–5 Sampel) */}
+      <FaceEnrollmentModal
+        open={enrollModalOpen}
+        onClose={() => setEnrollModalOpen(false)}
+        employeeName={user.namaLengkap}
+        onSaved={(res) => {
+          setEnrollModalOpen(false);
+          setFaceSampleCount(res.faceSampleCount);
+          setAllowFaceReenroll(false);
+          setMessage(
+            `Data wajah berhasil didaftarkan (${res.faceSampleCount} sampel) dan dikunci. Anda kini dapat menggunakan Verifikasi Wajah untuk absen datang & pulang.`
+          );
+          void refreshUser();
+          loadFaceProfileAndSettings();
+        }}
+      />
+
+      {/* Modal Verifikasi Wajah Langsung (Oval Frame + Auto-Capture) */}
+      <FaceAttendanceModal
+        open={faceScanModalOpen}
+        onClose={() => {
+          setFaceScanModalOpen(false);
+          setPendingClockOut(null);
+        }}
+        onVerified={handleFaceVerified}
+        storedEmbeddings={faceEmbeddings}
+        settings={faceSettings}
+        employeeName={user.namaLengkap}
+        mode={faceScanMode}
+      />
+
+      {/* Modal Kamera Langsung untuk Cadangan Akhiri Piket Manual */}
+      <ManualClockOutCameraModal
+        open={Boolean(manualClockOutTarget)}
+        onClose={() => setManualClockOutTarget(null)}
+        employeeName={user.namaLengkap}
+        shiftLabel={manualClockOutTarget?.shiftLabel || 'Piket'}
+        submitting={Boolean(manualClockOutTarget && clockOutBusyId === manualClockOutTarget.recordId)}
+        onCaptured={async (photoDataUrl) => {
+          const target = manualClockOutTarget;
+          if (!target) return;
+          setManualClockOutTarget(null);
+          await executeClockOutRequest(target.recordId, target.gpsPayload, {
+            metode_absen_pulang: 'manual',
+            foto_bukti_pulang: photoDataUrl,
+            alasanPulangFleksibel: target.alasanPulangFleksibel,
+            gpsCapturedAt: target.gpsCapturedAt,
+          });
+        }}
+      />
+
+      {/* Modal Perbesar Foto Bukti Kehadiran */}
+      {previewSelfieUrl && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewSelfieUrl(null)}
+        >
+          <div
+            className="relative max-w-md overflow-hidden rounded-2xl bg-white p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewSelfieUrl(null)}
+              className="absolute top-3 right-3 rounded-full bg-slate-900/80 p-1.5 text-white hover:bg-slate-900"
+              aria-label="Tutup pratinjau foto"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <img
+              src={previewSelfieUrl}
+              alt="Foto Bukti Kehadiran"
+              className="max-h-[75vh] w-full rounded-xl object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

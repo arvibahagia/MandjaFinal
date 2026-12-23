@@ -45,7 +45,11 @@ import {
   type DashboardMenuGroup,
 } from '../components/DashboardMenuDropdown';
 import { markSessionGeoGranted } from '../components/DevicePermissionsCard';
-import { DutyStatusBadge, type DutyBadgeDescriptor } from '../components/DutyStatusBadge';
+import {
+  DutyStatusBadge,
+  resolveDutyBadgeFromStatus,
+  type DutyBadgeDescriptor,
+} from '../components/DutyStatusBadge';
 import { InternalChatPanel } from '../components/InternalChatPanel';
 import { KtaCardModal } from '../components/KtaCardModal';
 import { ModalPortal } from '../components/ModalPortal';
@@ -234,7 +238,9 @@ export function AnggotaDashboardPage() {
   // Routine patrol findings state
   const [patrolFindings, setPatrolFindings] = useState<PatrolReport[]>([]);
   const [patrolJudul, setPatrolJudul] = useState('');
-  const [patrolKelurahan, setPatrolKelurahan] = useState<Kelurahan>('Jatihandap');
+  const [patrolKelurahan, setPatrolKelurahan] = useState<Kelurahan>(
+    user?.kelurahan || 'Jatihandap'
+  );
   const [patrolKategori, setPatrolKategori] = useState<string>(PATROL_KATEGORI_LIST[0]);
   const [patrolUrgensi, setPatrolUrgensi] = useState<PatrolReport['urgensi']>('Sedang');
   const [patrolLokasi, setPatrolLokasi] = useState('');
@@ -293,12 +299,14 @@ export function AnggotaDashboardPage() {
   const [leaveError, setLeaveError] = useState('');
 
   const refreshOfflineDrafts = useCallback(async () => {
-    const items = await listOfflineDrafts();
+    const items = await listOfflineDrafts(user?.id);
     setOfflineDrafts(items);
-  }, []);
+  }, [user?.id]);
 
   const fetchReports = useCallback(() => {
-    apiFetch<{ reports: Report[]; dutyStatus?: AnggotaDutyStatus }>('/api/reports')
+    apiFetch<{ reports: Report[]; dutyStatus?: AnggotaDutyStatus }>('/api/reports', {
+      cache: 'no-store',
+    })
       .then((res) => {
         setReports(res.reports);
         if (res.dutyStatus) setDutyStatus(res.dutyStatus);
@@ -313,7 +321,7 @@ export function AnggotaDashboardPage() {
   }, []);
 
   const fetchSchedules = useCallback(() => {
-    apiFetch<{ schedules: UnitShiftSchedule[] }>('/api/schedules')
+    apiFetch<{ schedules: UnitShiftSchedule[] }>('/api/schedules', { cache: 'no-store' })
       .then((res) => {
         setSchedules(Array.isArray(res.schedules) ? res.schedules : []);
       })
@@ -322,28 +330,30 @@ export function AnggotaDashboardPage() {
   }, []);
 
   const fetchActivities = useCallback(() => {
-    apiFetch<{ activities: ActivityReport[] }>('/api/activities')
+    apiFetch<{ activities: ActivityReport[] }>('/api/activities', { cache: 'no-store' })
       .then((res) => setActivities(res.activities))
       .catch(() => null);
   }, []);
 
   const fetchLeaves = useCallback(() => {
-    apiFetch<{ leaves: LeaveRequest[] }>('/api/leaves')
+    apiFetch<{ leaves: LeaveRequest[] }>('/api/leaves', { cache: 'no-store' })
       .then((res) => setLeaves(res.leaves))
       .catch(() => null);
   }, []);
 
   const fetchPatrolFindings = useCallback(() => {
-    apiFetch<{ findings: PatrolReport[] }>('/api/patrol-findings')
+    apiFetch<{ findings: PatrolReport[] }>('/api/patrol-findings', { cache: 'no-store' })
       .then((res) => setPatrolFindings(res.findings || []))
       .catch(() => null);
   }, []);
 
   const fetchSpecialAnnouncements = useCallback(() => {
-    apiFetch<{ announcements: SpecialAnnouncement[] }>('/api/special-announcements')
+    apiFetch<{ announcements: SpecialAnnouncement[] }>('/api/special-announcements', {
+      cache: 'no-store',
+    })
       .then((res) => setSpecialAnnouncements(res.announcements || []))
       .catch(() => null);
-    apiFetch<{ totalUnread?: number }>('/api/internal-chat/bootstrap')
+    apiFetch<{ totalUnread?: number }>('/api/internal-chat/bootstrap', { cache: 'no-store' })
       .then((res) => setInternalChatUnread(Number(res.totalUnread) || 0))
       .catch(() => null);
   }, []);
@@ -353,7 +363,7 @@ export function AnggotaDashboardPage() {
     setSyncingDrafts(true);
     setSyncNotice('');
     try {
-      const result = await syncOfflineDrafts(token);
+      const result = await syncOfflineDrafts(token, user?.id);
       setOfflineDrafts(result.remaining);
       if (result.syncedCount > 0) {
         fetchReports();
@@ -372,7 +382,7 @@ export function AnggotaDashboardPage() {
     } finally {
       setSyncingDrafts(false);
     }
-  }, [token, syncingDrafts, fetchReports, fetchActivities, fetchPatrolFindings]);
+  }, [token, user?.id, syncingDrafts, fetchReports, fetchActivities, fetchPatrolFindings]);
 
   useEffect(() => {
     refreshOfflineDrafts();
@@ -401,7 +411,7 @@ export function AnggotaDashboardPage() {
   }, [searchParams]);
 
   const fetchMyKta = useCallback(() => {
-    apiFetch<{ kta: KtaCard | null }>('/api/kta/me')
+    apiFetch<{ kta: KtaCard | null }>('/api/kta/me', { cache: 'no-store' })
       .then((res) => setMyKta(res.kta || null))
       .catch(() => null);
   }, []);
@@ -462,6 +472,7 @@ export function AnggotaDashboardPage() {
       }
       if (evt.type === 'attendance:updated') {
         fetchMyKta();
+        void refreshUser();
       }
       if (evt.type === 'schedule:updated' || evt.type === 'ws:open') {
         fetchSchedules();
@@ -753,6 +764,12 @@ export function AnggotaDashboardPage() {
       };
     }
 
+    // 2b. Jika server menyatakan anggota sudah selesai piket / tidak bertugas (mis. setelah klik Akhiri Piket -> Lepas Piket / Libur),
+    // hormati status server dan jangan timpa kembali ke Piket dari kode jadwal harian.
+    if (dutyStatus && !dutyStatus.isOnDuty) {
+      return resolveDutyBadgeFromStatus(dutyStatus);
+    }
+
     const targetUnits = Array.from(
       new Set(
         [user.unitTugas, user.kelurahan].filter((u): u is UnitAbsensi => Boolean(u))
@@ -924,18 +941,33 @@ export function AnggotaDashboardPage() {
           ? `Satlinmas Kel. ${user.kelurahan}`
           : 'Satgas Linmas Kecamatan';
 
+  const isSatgasKecamatanUser =
+    !isLinmasRw &&
+    (user.memberCategory === 'satgas' ||
+      user.unitTugas === 'Satgas Linmas Kecamatan' ||
+      (!user.kelurahan && user.memberCategory !== 'satlinmas'));
+
   const handleOpenEditKta = async () => {
     setKtaEditMsg('');
     setKtaEditErr('');
     let card = myKta;
     if (!card) {
       try {
-        const res = await apiFetch<{ kta: KtaCard | null }>('/api/kta/me');
+        const res = await apiFetch<{ kta: KtaCard | null }>('/api/kta/me', { cache: 'no-store' });
         card = res.kta || null;
         if (card) setMyKta(card);
-      } catch {
-        // ignored
+      } catch (err) {
+        setKtaEditErr(
+          err instanceof Error
+            ? err.message
+            : 'Gagal memuat data KTA dari server. Periksa koneksi Anda lalu coba lagi.'
+        );
       }
+    }
+    if (!card) {
+      setKtaEditErr((prev) =>
+        prev || 'Data KTA Anda belum tersedia atau telah dihapus oleh Super Admin Kecamatan.'
+      );
     }
     setEditNomorKta(card?.nomorKta || '');
     setEditNikKta((card?.nik || '').replace(/\D/g, '').slice(0, 16));
@@ -945,15 +977,21 @@ export function AnggotaDashboardPage() {
 
   const handleSaveMyKta = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (ktaEditSaving) return;
     setKtaEditMsg('');
     setKtaEditErr('');
+    const cleanNomorKta = editNomorKta.trim().toUpperCase();
+    if (cleanNomorKta && (cleanNomorKta.length < 4 || cleanNomorKta.length > 48 || /[<>{}]/.test(cleanNomorKta))) {
+      setKtaEditErr('Nomor KTA harus berisi 4 hingga 48 karakter yang valid.');
+      return;
+    }
     const cleanNik = editNikKta.replace(/\D/g, '');
     if (cleanNik && cleanNik.length !== 16) {
       setKtaEditErr('NIK harus berisi tepat 16 digit angka (atau kosongkan jika belum ada).');
       return;
     }
-    if (editTahunPengangkatan.trim() && !/^\d{4}$/.test(editTahunPengangkatan.trim())) {
-      setKtaEditErr('Tahun pengangkatan harus 4 digit angka (contoh: 2024).');
+    if (editTahunPengangkatan.trim() && !/^(19|20)\d{2}$/.test(editTahunPengangkatan.trim())) {
+      setKtaEditErr('Tahun pengangkatan harus 4 digit angka yang valid (contoh: 2024).');
       return;
     }
     setKtaEditSaving(true);
@@ -961,7 +999,7 @@ export function AnggotaDashboardPage() {
       const res = await apiFetch<{ kta: KtaCard }>('/api/kta/me', {
         method: 'PATCH',
         body: JSON.stringify({
-          nomorKta: editNomorKta.trim() || undefined,
+          nomorKta: cleanNomorKta || undefined,
           nik: cleanNik,
           tahunPengangkatan: editTahunPengangkatan.trim() || undefined,
         }),
@@ -978,9 +1016,19 @@ export function AnggotaDashboardPage() {
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const compressed = await compressImageFile(file);
-    setFotoUrl(compressed);
+    if (!file.type.startsWith('image/')) {
+      setError('Lampiran progres harus berupa file gambar (JPG/PNG/WebP).');
+      return;
+    }
+    setError('');
+    try {
+      const compressed = await compressImageFile(file);
+      setFotoUrl(compressed);
+    } catch {
+      setError('Gagal memproses foto bukti. Pastikan file gambar tidak rusak lalu coba lagi.');
+    }
   };
 
   const handleActivityPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -995,11 +1043,27 @@ export function AnggotaDashboardPage() {
     setActError('');
     const picked = files.slice(0, remaining);
     const compressedList: string[] = [];
+    let failedCount = 0;
     for (const f of picked) {
-      const compressed = await compressImageFile(f, 920);
-      compressedList.push(compressed);
+      if (!f.type.startsWith('image/')) {
+        failedCount += 1;
+        continue;
+      }
+      try {
+        const compressed = await compressImageFile(f, 920);
+        compressedList.push(compressed);
+      } catch {
+        failedCount += 1;
+      }
     }
-    setActFotoUrls((prev) => [...prev, ...compressedList].slice(0, 8));
+    if (compressedList.length > 0) {
+      setActFotoUrls((prev) => [...prev, ...compressedList].slice(0, 8));
+    }
+    if (failedCount > 0) {
+      setActError(
+        `${failedCount} file dilewati karena bukan gambar valid atau gagal diproses.`
+      );
+    }
   };
 
   const handleAddActivityToBatch = () => {
@@ -1124,9 +1188,19 @@ export function AnggotaDashboardPage() {
 
   const handlePatrolPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const compressed = await compressImageFile(file, 960);
-    setPatrolFotoUrl(compressed);
+    if (!file.type.startsWith('image/')) {
+      setPatrolError('Lampiran temuan patroli harus berupa file gambar (JPG/PNG/WebP).');
+      return;
+    }
+    setPatrolError('');
+    try {
+      const compressed = await compressImageFile(file, 960);
+      setPatrolFotoUrl(compressed);
+    } catch {
+      setPatrolError('Gagal memproses foto temuan patroli. Coba pilih foto lain.');
+    }
   };
 
   const handleOfficerStageStep = async (stage: OfficerStage) => {
@@ -1134,6 +1208,7 @@ export function AnggotaDashboardPage() {
     setStageUpdating(stage);
     setMessage('');
     setError('');
+    const encodedReportId = encodeURIComponent(selectedReport.id);
     const payload = {
       stage,
       catatan: catatan.trim() || undefined,
@@ -1142,8 +1217,9 @@ export function AnggotaDashboardPage() {
 
     const queueStageDraft = async () => {
       await enqueueOfflineDraft({
+        userId: user.id,
         type: 'officer_stage',
-        endpoint: `/api/reports/${selectedReport.id}/officer-stage`,
+        endpoint: `/api/reports/${encodedReportId}/officer-stage`,
         method: 'PATCH',
         body: payload,
         label: `Status ${stage} · ${selectedReport.ticketNumber}`,
@@ -1164,7 +1240,7 @@ export function AnggotaDashboardPage() {
 
     try {
       const res = await apiFetch<{ report: Report }>(
-        `/api/reports/${selectedReport.id}/officer-stage`,
+        `/api/reports/${encodedReportId}/officer-stage`,
         {
           method: 'PATCH',
           body: JSON.stringify(payload),
@@ -1197,6 +1273,7 @@ export function AnggotaDashboardPage() {
     setSubmitting(true);
     setMessage('');
     setError('');
+    const encodedReportId = encodeURIComponent(selectedReport.id);
     const payload = {
       tahap,
       catatan,
@@ -1205,8 +1282,9 @@ export function AnggotaDashboardPage() {
 
     const queueProgressDraft = async () => {
       await enqueueOfflineDraft({
+        userId: user.id,
         type: 'report_progress',
-        endpoint: `/api/reports/${selectedReport.id}/progress`,
+        endpoint: `/api/reports/${encodedReportId}/progress`,
         method: 'POST',
         body: payload,
         label: `Progres ${selectedReport.ticketNumber} (${tahap})`,
@@ -1227,7 +1305,7 @@ export function AnggotaDashboardPage() {
 
     try {
       const res = await apiFetch<{ report: Report }>(
-        `/api/reports/${selectedReport.id}/progress`,
+        `/api/reports/${encodedReportId}/progress`,
         {
           method: 'POST',
           body: JSON.stringify(payload),
@@ -1281,6 +1359,7 @@ export function AnggotaDashboardPage() {
 
     const queueActivityDraft = async () => {
       await enqueueOfflineDraft({
+        userId: user.id,
         type: 'activity',
         endpoint: '/api/activities',
         method: 'POST',
@@ -1354,6 +1433,7 @@ export function AnggotaDashboardPage() {
 
     const queuePatrolDraft = async () => {
       await enqueueOfflineDraft({
+        userId: user.id,
         type: 'patrol',
         endpoint: '/api/patrol-findings',
         method: 'POST',
@@ -1403,9 +1483,19 @@ export function AnggotaDashboardPage() {
 
   const handleLeavePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const compressed = await compressImageFile(file, 960);
-    setLeaveFotoUrl(compressed);
+    if (!file.type.startsWith('image/')) {
+      setLeaveError('Lampiran bukti izin harus berupa file gambar (JPG/PNG/WebP).');
+      return;
+    }
+    setLeaveError('');
+    try {
+      const compressed = await compressImageFile(file, 960);
+      setLeaveFotoUrl(compressed);
+    } catch {
+      setLeaveError('Gagal memproses foto lampiran izin. Coba pilih file gambar lain.');
+    }
   };
 
   const handleSubmitLeave = async (e: React.FormEvent) => {
@@ -1520,15 +1610,8 @@ export function AnggotaDashboardPage() {
       ],
     },
     {
-      title: 'Informasi & Komunikasi',
+      title: 'Komunikasi',
       items: [
-        {
-          id: 'info_khusus',
-          label: 'Info Khusus',
-          icon: Megaphone,
-          badge: specialAnnouncements.length,
-          onClick: () => switchMode('info_khusus'),
-        },
         {
           id: 'chat_pimpinan',
           label: 'Chat Pimpinan',
@@ -1605,13 +1688,19 @@ export function AnggotaDashboardPage() {
                   return;
                 }
                 try {
-                  const res = await apiFetch<{ kta: KtaCard | null }>('/api/kta/me');
+                  const res = await apiFetch<{ kta: KtaCard | null }>('/api/kta/me', {
+                    cache: 'no-store',
+                  });
                   if (res.kta) {
                     setMyKta(res.kta);
                     setKtaOpen(true);
+                  } else {
+                    setError('Data KTA Anda belum tersedia atau telah dihapus oleh Super Admin.');
                   }
-                } catch {
-                  // ignored
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : 'Gagal memuat data KTA dari server.'
+                  );
                 }
               }}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-mint-300/40 bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-500"
@@ -1621,11 +1710,15 @@ export function AnggotaDashboardPage() {
             </button>
             <button
               type="button"
-              onClick={handleOpenEditKta}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/[0.08] px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-slate-100 transition-colors hover:bg-white/[0.15]"
+              onClick={() => switchMode('absensi')}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                activeMode === 'absensi'
+                  ? 'border-mint-300/60 bg-mint-400/20 text-white'
+                  : 'border-white/15 bg-white/[0.08] text-slate-100 hover:bg-white/[0.15]'
+              }`}
             >
-              <Edit3 className="h-3 w-3 text-mint-300" />
-              <span>No. KTA</span>
+              <CalendarClock className="h-3.5 w-3.5 shrink-0 text-mint-300" />
+              <span>Absensi</span>
             </button>
             <Link
               to="/pengaturan"
@@ -1686,13 +1779,19 @@ export function AnggotaDashboardPage() {
                         return;
                       }
                       try {
-                        const res = await apiFetch<{ kta: KtaCard | null }>('/api/kta/me');
+                        const res = await apiFetch<{ kta: KtaCard | null }>('/api/kta/me', {
+                          cache: 'no-store',
+                        });
                         if (res.kta) {
                           setMyKta(res.kta);
                           setKtaOpen(true);
+                        } else {
+                          setError('Data KTA Anda belum tersedia atau telah dihapus oleh Super Admin.');
                         }
-                      } catch {
-                        // ignored
+                      } catch (err) {
+                        setError(
+                          err instanceof Error ? err.message : 'Gagal memuat data KTA dari server.'
+                        );
                       }
                     }}
                     className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-mint-300/40 bg-emerald-600 px-2 py-1.5 text-[11px] font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-500"
@@ -1702,11 +1801,15 @@ export function AnggotaDashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={handleOpenEditKta}
-                    className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/[0.08] px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap text-slate-100 transition-colors hover:bg-white/[0.15]"
+                    onClick={() => switchMode('absensi')}
+                    className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                      activeMode === 'absensi'
+                        ? 'border-mint-300/60 bg-mint-400/20 text-white'
+                        : 'border-white/15 bg-white/[0.08] text-slate-100 hover:bg-white/[0.15]'
+                    }`}
                   >
-                    <Edit3 className="h-3 w-3 text-mint-300" />
-                    <span>No. KTA</span>
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0 text-mint-300" />
+                    <span>Absensi</span>
                   </button>
                   <Link
                     to="/pengaturan"
@@ -1769,45 +1872,7 @@ export function AnggotaDashboardPage() {
         />
       )}
 
-      {/* Info Khusus Terbaru — hanya tampil di beranda pengaduan agar menu lain fokus penuh */}
-      {activeMode === 'pengaduan' && specialAnnouncements.length > 0 && (
-        <section className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-ink-950 via-ink-900 to-emerald-950 p-3.5 text-white shadow-md">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mint-400/20 border border-mint-400/35 text-mint-300">
-                <Megaphone className="h-4 w-4" />
-              </div>
-              <div className="space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-mint-400 px-2 py-0.5 text-[10px] font-extrabold text-ink-950 uppercase">
-                    Info Khusus
-                  </span>
-                  <span className="text-[11px] font-semibold text-mint-200">
-                    {specialAnnouncements[0].category}
-                  </span>
-                  <span className="font-mono text-[11px] text-slate-300">
-                    {formatDateIndo(specialAnnouncements[0].createdAt, true)}
-                  </span>
-                </div>
-                <h2 className="font-display text-sm font-extrabold text-white">
-                  {specialAnnouncements[0].title}
-                </h2>
-                <p className="text-xs text-slate-200 line-clamp-2">
-                  {specialAnnouncements[0].content}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => switchMode('info_khusus')}
-              className="shrink-0 self-start sm:self-center inline-flex items-center gap-1.5 rounded-full bg-mint-400 hover:bg-mint-300 px-3.5 py-1.5 text-xs font-extrabold text-ink-950 cursor-pointer transition-colors"
-            >
-              <Megaphone className="h-3.5 w-3.5" />
-              Buka ({specialAnnouncements.length})
-            </button>
-          </div>
-        </section>
-      )}
+      {/* Info Khusus Anggota tampil eksklusif sebagai Pop-up & Teks Berjalan (Marquee) di GlobalLayout */}
 
       {/* Status Koneksi & Draft Offline Lokal (Blank Spot Auto-Sync) */}
       {(!isOnline || offlineDrafts.length > 0 || syncNotice) && (
@@ -2044,7 +2109,13 @@ export function AnggotaDashboardPage() {
               void fetchReports();
             }}
           />
-          <AttendanceWorkspace onAttendanceChanged={fetchReports} />
+          <AttendanceWorkspace
+            onAttendanceChanged={(nextStatus) => {
+              if (nextStatus) setDutyStatus(nextStatus);
+              void fetchReports();
+              void refreshUser();
+            }}
+          />
         </div>
       ) : activeMode === 'pengaduan' || activeMode === 'arsip' ? (
         activeMode === 'pengaduan' &&
@@ -3130,9 +3201,10 @@ export function AnggotaDashboardPage() {
                     Kelurahan Wilayah *
                   </label>
                   <select
-                    value={patrolKelurahan}
+                    value={isSatgasKecamatanUser ? patrolKelurahan : user.kelurahan || patrolKelurahan}
+                    disabled={!isSatgasKecamatanUser}
                     onChange={(e) => setPatrolKelurahan(e.target.value as Kelurahan)}
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-medium bg-white focus:outline-none focus:border-emerald-700"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-medium bg-white focus:outline-none focus:border-emerald-700 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
                   >
                     {KELURAHAN_LIST.map((k) => (
                       <option key={k} value={k}>

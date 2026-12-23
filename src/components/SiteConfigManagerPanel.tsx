@@ -1055,7 +1055,7 @@ export function SiteConfigManagerPanel() {
                         <a
                           href={sanitizePublicHref(`/halaman/${p.slug}`)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
                         >
                           Buka

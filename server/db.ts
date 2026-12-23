@@ -195,9 +195,78 @@ export interface StoredUser {
   verificationToken?: string;
   googleLinked?: boolean;
   faceRegistered?: boolean;
+  faceEmbeddings?: number[][];
   faceSampleUrl?: string;
   faceRegisteredAt?: string;
+  allowFaceReenroll?: boolean;
+  isP3k?: boolean;
   createdAt: string;
+}
+
+export interface FaceVerificationSettings {
+  minSimilarity: number;
+  minLiveness: number;
+  minAntispoof: number;
+  allowFaceAttendance: boolean;
+  allowManualFallback: boolean;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export const DEFAULT_FACE_VERIFICATION_SETTINGS: FaceVerificationSettings = {
+  minSimilarity: 0.7,
+  minLiveness: 0.6,
+  minAntispoof: 0.6,
+  allowFaceAttendance: true,
+  allowManualFallback: true,
+};
+
+export function normalizeFaceVerificationSettings(
+  input?: Partial<FaceVerificationSettings> | null
+): FaceVerificationSettings {
+  const clamp = (val: unknown, min: number, max: number, fallback: number): number => {
+    const num = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.round(Math.min(max, Math.max(min, num)) * 100) / 100;
+  };
+  let allowFaceAttendance =
+    typeof input?.allowFaceAttendance === 'boolean'
+      ? input.allowFaceAttendance
+      : DEFAULT_FACE_VERIFICATION_SETTINGS.allowFaceAttendance;
+  const allowManualFallback =
+    typeof input?.allowManualFallback === 'boolean'
+      ? input.allowManualFallback
+      : DEFAULT_FACE_VERIFICATION_SETTINGS.allowManualFallback;
+
+  // Pastikan minimal satu metode absensi (Wajah atau Manual) selalu aktif
+  if (!allowFaceAttendance && !allowManualFallback) {
+    allowFaceAttendance = true;
+  }
+
+  return {
+    minSimilarity: clamp(
+      input?.minSimilarity,
+      0.5,
+      0.95,
+      DEFAULT_FACE_VERIFICATION_SETTINGS.minSimilarity
+    ),
+    minLiveness: clamp(
+      input?.minLiveness,
+      0.3,
+      0.9,
+      DEFAULT_FACE_VERIFICATION_SETTINGS.minLiveness
+    ),
+    minAntispoof: clamp(
+      input?.minAntispoof,
+      0.3,
+      0.9,
+      DEFAULT_FACE_VERIFICATION_SETTINGS.minAntispoof
+    ),
+    allowFaceAttendance,
+    allowManualFallback,
+    updatedAt: input?.updatedAt ? String(input.updatedAt) : undefined,
+    updatedBy: input?.updatedBy ? String(input.updatedBy) : undefined,
+  };
 }
 
 export interface KtaCard {
@@ -386,7 +455,19 @@ export interface AttendanceRecord {
   isDinasLuar?: boolean;
   dinasLuarLokasi?: string;
   dinasLuarKeterangan?: string;
+  isWfh?: boolean;
+  wfhKeterangan?: string;
   faceVerified?: boolean;
+  metode_absen?: 'wajah' | 'manual';
+  foto_bukti?: string;
+  skor_kemiripan?: number;
+  skor_liveness?: number;
+  skor_antispoof?: number;
+  metode_absen_pulang?: 'wajah' | 'manual';
+  foto_bukti_pulang?: string;
+  skor_kemiripan_pulang?: number;
+  skor_liveness_pulang?: number;
+  skor_antispoof_pulang?: number;
   status: 'Bertugas' | 'Selesai';
 }
 
@@ -712,6 +793,7 @@ export interface DatabaseSchema {
   ticketCounter: number;
   maintenance?: MaintenanceConfig;
   tteSettings?: TteSettings;
+  faceVerificationSettings?: FaceVerificationSettings;
   chatPresenceMode?: 'auto' | 'online' | 'standby';
 }
 
@@ -752,6 +834,21 @@ function parseJsonArray(raw: unknown): string[] | undefined {
   }
 }
 
+function parseFaceEmbeddings(raw: unknown): number[][] | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return undefined;
+    const valid = parsed
+      .filter((vec): vec is number[] => Array.isArray(vec) && vec.length >= 64)
+      .map((vec) => vec.map((v) => Number(v)))
+      .filter((vec) => vec.every((v) => Number.isFinite(v)));
+    return valid.length > 0 ? valid.slice(0, 5) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function sqlVal(v: unknown): string {
   if (v === undefined || v === null) return 'NULL';
   if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL';
@@ -785,8 +882,11 @@ CREATE TABLE IF NOT EXISTS users (
   verification_token TEXT,
   google_linked INTEGER NOT NULL DEFAULT 0,
   face_registered INTEGER NOT NULL DEFAULT 0,
+  face_embeddings_json TEXT,
   face_sample_url TEXT,
   face_registered_at TEXT,
+  allow_face_reenroll INTEGER NOT NULL DEFAULT 0,
+  is_p3k INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sessions (
@@ -942,7 +1042,19 @@ CREATE TABLE IF NOT EXISTS attendance (
   is_dinas_luar INTEGER NOT NULL DEFAULT 0,
   dinas_luar_lokasi TEXT,
   dinas_luar_keterangan TEXT,
+  is_wfh INTEGER NOT NULL DEFAULT 0,
+  wfh_keterangan TEXT,
   face_verified INTEGER NOT NULL DEFAULT 0,
+  metode_absen TEXT,
+  foto_bukti TEXT,
+  skor_kemiripan REAL,
+  skor_liveness REAL,
+  skor_antispoof REAL,
+  metode_absen_pulang TEXT,
+  foto_bukti_pulang TEXT,
+  skor_kemiripan_pulang REAL,
+  skor_liveness_pulang REAL,
+  skor_antispoof_pulang REAL,
   status TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_attendance_user ON attendance(user_id);
@@ -1117,8 +1229,11 @@ export const MYSQL_TABLES_DDL: string[] = [
     verification_token VARCHAR(64) NULL,
     google_linked TINYINT(1) NOT NULL DEFAULT 0,
     face_registered TINYINT(1) NOT NULL DEFAULT 0,
+    face_embeddings_json LONGTEXT NULL,
     face_sample_url LONGTEXT NULL,
     face_registered_at VARCHAR(40) NULL,
+    allow_face_reenroll TINYINT(1) NOT NULL DEFAULT 0,
+    is_p3k TINYINT(1) NOT NULL DEFAULT 0,
     created_at VARCHAR(40) NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
@@ -1275,7 +1390,19 @@ export const MYSQL_TABLES_DDL: string[] = [
     is_dinas_luar TINYINT(1) NOT NULL DEFAULT 0,
     dinas_luar_lokasi VARCHAR(255) NULL,
     dinas_luar_keterangan TEXT NULL,
+    is_wfh TINYINT(1) NOT NULL DEFAULT 0,
+    wfh_keterangan TEXT NULL,
     face_verified TINYINT(1) NOT NULL DEFAULT 0,
+    metode_absen VARCHAR(16) NULL,
+    foto_bukti LONGTEXT NULL,
+    skor_kemiripan DOUBLE NULL,
+    skor_liveness DOUBLE NULL,
+    skor_antispoof DOUBLE NULL,
+    metode_absen_pulang VARCHAR(16) NULL,
+    foto_bukti_pulang LONGTEXT NULL,
+    skor_kemiripan_pulang DOUBLE NULL,
+    skor_liveness_pulang DOUBLE NULL,
+    skor_antispoof_pulang DOUBLE NULL,
     status VARCHAR(32) NOT NULL,
     INDEX idx_attendance_user (user_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
@@ -1848,29 +1975,49 @@ function hydrateFromRows(rows: {
     }
   }
 
+  let faceVerificationSettings: FaceVerificationSettings = normalizeFaceVerificationSettings(null);
+  const faceSettingsMeta = rows.meta.find(
+    (m) => String(m.meta_key) === 'faceVerificationSettings'
+  );
+  if (faceSettingsMeta?.meta_value) {
+    try {
+      faceVerificationSettings = normalizeFaceVerificationSettings(
+        JSON.parse(String(faceSettingsMeta.meta_value))
+      );
+    } catch {
+      faceVerificationSettings = normalizeFaceVerificationSettings(null);
+    }
+  }
+
   return {
-    users: rows.users.map((u) => ({
-      id: String(u.id),
-      username: String(u.username),
-      namaLengkap: String(u.nama_lengkap),
-      email: String(u.email),
-      passwordHash: String(u.password_hash),
-      role: u.role as UserRole,
-      memberCategory: u.member_category ? (String(u.member_category) as MemberCategory) : undefined,
-      status: u.status ? (String(u.status) as AccountStatus) : 'Aktif',
-      kelurahan: u.kelurahan ? (String(u.kelurahan) as Kelurahan) : undefined,
-      rw: u.rw ? String(u.rw) : undefined,
-      unitTugas: u.unit_tugas ? (String(u.unit_tugas) as UnitAbsensi) : undefined,
-      tahunPengangkatan: u.tahun_pengangkatan ? String(u.tahun_pengangkatan) : undefined,
-      avatarUrl: u.avatar_url ? String(u.avatar_url) : undefined,
-      emailVerified: Boolean(u.email_verified),
-      verificationToken: u.verification_token ? String(u.verification_token) : undefined,
-      googleLinked: Boolean(u.google_linked),
-      faceRegistered: Boolean(u.face_registered),
-      faceSampleUrl: u.face_sample_url ? String(u.face_sample_url) : undefined,
-      faceRegisteredAt: u.face_registered_at ? String(u.face_registered_at) : undefined,
-      createdAt: String(u.created_at),
-    })),
+    users: rows.users.map((u) => {
+      const parsedEmbeddings = parseFaceEmbeddings(u.face_embeddings_json);
+      return {
+        id: String(u.id),
+        username: String(u.username),
+        namaLengkap: String(u.nama_lengkap),
+        email: String(u.email),
+        passwordHash: String(u.password_hash),
+        role: u.role as UserRole,
+        memberCategory: u.member_category ? (String(u.member_category) as MemberCategory) : undefined,
+        status: u.status ? (String(u.status) as AccountStatus) : 'Aktif',
+        kelurahan: u.kelurahan ? (String(u.kelurahan) as Kelurahan) : undefined,
+        rw: u.rw ? String(u.rw) : undefined,
+        unitTugas: u.unit_tugas ? (String(u.unit_tugas) as UnitAbsensi) : undefined,
+        tahunPengangkatan: u.tahun_pengangkatan ? String(u.tahun_pengangkatan) : undefined,
+        avatarUrl: u.avatar_url ? String(u.avatar_url) : undefined,
+        emailVerified: Boolean(u.email_verified),
+        verificationToken: u.verification_token ? String(u.verification_token) : undefined,
+        googleLinked: Boolean(u.google_linked),
+        faceRegistered: Boolean(u.face_registered) || Boolean(parsedEmbeddings && parsedEmbeddings.length > 0),
+        faceEmbeddings: parsedEmbeddings,
+        faceSampleUrl: u.face_sample_url ? String(u.face_sample_url) : undefined,
+        faceRegisteredAt: u.face_registered_at ? String(u.face_registered_at) : undefined,
+        allowFaceReenroll: Boolean(u.allow_face_reenroll),
+        isP3k: Boolean(u.is_p3k),
+        createdAt: String(u.created_at),
+      };
+    }),
     sessions: rows.sessions.map((sess) => ({
       token: String(sess.token),
       userId: String(sess.user_id),
@@ -2009,7 +2156,34 @@ function hydrateFromRows(rows: {
       isDinasLuar: Boolean(a.is_dinas_luar),
       dinasLuarLokasi: a.dinas_luar_lokasi ? String(a.dinas_luar_lokasi) : undefined,
       dinasLuarKeterangan: a.dinas_luar_keterangan ? String(a.dinas_luar_keterangan) : undefined,
+      isWfh: Boolean(a.is_wfh),
+      wfhKeterangan: a.wfh_keterangan ? String(a.wfh_keterangan) : undefined,
       faceVerified: Boolean(a.face_verified),
+      metode_absen:
+        a.metode_absen === 'wajah' || a.metode_absen === 'manual'
+          ? (String(a.metode_absen) as 'wajah' | 'manual')
+          : Boolean(a.face_verified)
+            ? 'wajah'
+            : 'manual',
+      foto_bukti: a.foto_bukti
+        ? String(a.foto_bukti)
+        : a.foto_url
+          ? String(a.foto_url)
+          : undefined,
+      skor_kemiripan: typeof a.skor_kemiripan === 'number' ? a.skor_kemiripan : undefined,
+      skor_liveness: typeof a.skor_liveness === 'number' ? a.skor_liveness : undefined,
+      skor_antispoof: typeof a.skor_antispoof === 'number' ? a.skor_antispoof : undefined,
+      metode_absen_pulang:
+        a.metode_absen_pulang === 'wajah' || a.metode_absen_pulang === 'manual'
+          ? (String(a.metode_absen_pulang) as 'wajah' | 'manual')
+          : undefined,
+      foto_bukti_pulang: a.foto_bukti_pulang ? String(a.foto_bukti_pulang) : undefined,
+      skor_kemiripan_pulang:
+        typeof a.skor_kemiripan_pulang === 'number' ? a.skor_kemiripan_pulang : undefined,
+      skor_liveness_pulang:
+        typeof a.skor_liveness_pulang === 'number' ? a.skor_liveness_pulang : undefined,
+      skor_antispoof_pulang:
+        typeof a.skor_antispoof_pulang === 'number' ? a.skor_antispoof_pulang : undefined,
       status: String(a.status) as AttendanceRecord['status'],
     })),
     activityReports: rows.activityReports.map((act) => {
@@ -2240,6 +2414,7 @@ function hydrateFromRows(rows: {
     ticketCounter,
     maintenance,
     tteSettings,
+    faceVerificationSettings,
     chatPresenceMode,
   };
 }
@@ -2266,6 +2441,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       ticketCounter: data.ticketCounter,
       maintenance: data.maintenance ?? DEFAULT_MAINTENANCE_CONFIG,
       tteSettings: normalizeTteSettings(data.tteSettings),
+      faceVerificationSettings: normalizeFaceVerificationSettings(data.faceVerificationSettings),
       chatPresenceMode: data.chatPresenceMode ?? 'auto',
       deletedKtaUserIds: data.deletedKtaUserIds ?? [],
       appliedMigrations: data.appliedMigrations ?? [],
@@ -2304,8 +2480,8 @@ function writeSqliteSchemaData(
     if (isDirty('users')) {
       sqliteDb.exec('DELETE FROM users');
       const insUser = sqliteDb.prepare(
-        `INSERT INTO users (id, username, nama_lengkap, email, password_hash, role, member_category, status, kelurahan, rw, unit_tugas, tahun_pengangkatan, avatar_url, email_verified, verification_token, google_linked, face_registered, face_sample_url, face_registered_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO users (id, username, nama_lengkap, email, password_hash, role, member_category, status, kelurahan, rw, unit_tugas, tahun_pengangkatan, avatar_url, email_verified, verification_token, google_linked, face_registered, face_embeddings_json, face_sample_url, face_registered_at, allow_face_reenroll, is_p3k, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       for (const u of data.users) {
         insUser.run(
@@ -2326,8 +2502,13 @@ function writeSqliteSchemaData(
           s(u.verificationToken),
           b(u.googleLinked),
           b(u.faceRegistered),
+          Array.isArray(u.faceEmbeddings) && u.faceEmbeddings.length > 0
+            ? JSON.stringify(u.faceEmbeddings)
+            : null,
           s(u.faceSampleUrl),
           s(u.faceRegisteredAt),
+          b(u.allowFaceReenroll),
+          b(u.isP3k),
           u.createdAt
         );
       }
@@ -2533,8 +2714,8 @@ function writeSqliteSchemaData(
     if (isDirty('attendance')) {
       sqliteDb.exec('DELETE FROM attendance');
       const insAtt = sqliteDb.prepare(
-      `INSERT INTO attendance (id, user_id, nama_anggota, unit_tugas, kelurahan, shift, jam_shift, tanggal, waktu_masuk, waktu_keluar, foto_url, catatan, kegiatan_fleksibel, ketepatan, telat_menit, jam_masuk_wib, latitude, longitude, detected_kelurahan, distance_km, is_dinas_luar, dinas_luar_lokasi, dinas_luar_keterangan, face_verified, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO attendance (id, user_id, nama_anggota, unit_tugas, kelurahan, shift, jam_shift, tanggal, waktu_masuk, waktu_keluar, foto_url, catatan, kegiatan_fleksibel, ketepatan, telat_menit, jam_masuk_wib, latitude, longitude, detected_kelurahan, distance_km, is_dinas_luar, dinas_luar_lokasi, dinas_luar_keterangan, is_wfh, wfh_keterangan, face_verified, metode_absen, foto_bukti, skor_kemiripan, skor_liveness, skor_antispoof, metode_absen_pulang, foto_bukti_pulang, skor_kemiripan_pulang, skor_liveness_pulang, skor_antispoof_pulang, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
       for (const a of data.attendance) {
         insAtt.run(
@@ -2548,7 +2729,7 @@ function writeSqliteSchemaData(
           a.tanggal,
           a.waktuMasuk,
           s(a.waktuKeluar),
-          s(a.fotoUrl),
+          s(a.fotoUrl || a.foto_bukti),
           s(a.catatan),
           b(a.kegiatanFleksibel),
           s(a.ketepatan),
@@ -2561,7 +2742,19 @@ function writeSqliteSchemaData(
           b(a.isDinasLuar),
           s(a.dinasLuarLokasi),
           s(a.dinasLuarKeterangan),
+          b(a.isWfh),
+          s(a.wfhKeterangan),
           b(a.faceVerified),
+          s(a.metode_absen || (a.faceVerified ? 'wajah' : 'manual')),
+          s(a.foto_bukti || a.fotoUrl),
+          n(a.skor_kemiripan),
+          n(a.skor_liveness),
+          n(a.skor_antispoof),
+          s(a.metode_absen_pulang),
+          s(a.foto_bukti_pulang),
+          n(a.skor_kemiripan_pulang),
+          n(a.skor_liveness_pulang),
+          n(a.skor_antispoof_pulang),
           a.status
         );
       }
@@ -2839,6 +3032,12 @@ function writeSqliteSchemaData(
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run('eventAttendances', JSON.stringify(data.eventAttendances ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run(
+          'faceVerificationSettings',
+          JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings))
+        );
     }
 
     sqliteDb.exec('COMMIT');
@@ -2917,8 +3116,8 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
 
     for (const u of data.users) {
       await conn.execute(
-        `INSERT INTO users (id, username, nama_lengkap, email, password_hash, role, member_category, status, kelurahan, rw, unit_tugas, tahun_pengangkatan, avatar_url, email_verified, verification_token, google_linked, face_registered, face_sample_url, face_registered_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (id, username, nama_lengkap, email, password_hash, role, member_category, status, kelurahan, rw, unit_tugas, tahun_pengangkatan, avatar_url, email_verified, verification_token, google_linked, face_registered, face_embeddings_json, face_sample_url, face_registered_at, allow_face_reenroll, is_p3k, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           u.id,
           u.username,
@@ -2937,8 +3136,13 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
           s(u.verificationToken),
           b(u.googleLinked),
           b(u.faceRegistered),
+          Array.isArray(u.faceEmbeddings) && u.faceEmbeddings.length > 0
+            ? JSON.stringify(u.faceEmbeddings)
+            : null,
           s(u.faceSampleUrl),
           s(u.faceRegisteredAt),
+          b(u.allowFaceReenroll),
+          b(u.isP3k),
           u.createdAt,
         ]
       );
@@ -3121,8 +3325,8 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
 
     for (const a of data.attendance) {
       await conn.execute(
-        `INSERT INTO attendance (id, user_id, nama_anggota, unit_tugas, kelurahan, shift, jam_shift, tanggal, waktu_masuk, waktu_keluar, foto_url, catatan, kegiatan_fleksibel, ketepatan, telat_menit, jam_masuk_wib, latitude, longitude, detected_kelurahan, distance_km, is_dinas_luar, dinas_luar_lokasi, dinas_luar_keterangan, face_verified, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO attendance (id, user_id, nama_anggota, unit_tugas, kelurahan, shift, jam_shift, tanggal, waktu_masuk, waktu_keluar, foto_url, catatan, kegiatan_fleksibel, ketepatan, telat_menit, jam_masuk_wib, latitude, longitude, detected_kelurahan, distance_km, is_dinas_luar, dinas_luar_lokasi, dinas_luar_keterangan, is_wfh, wfh_keterangan, face_verified, metode_absen, foto_bukti, skor_kemiripan, skor_liveness, skor_antispoof, metode_absen_pulang, foto_bukti_pulang, skor_kemiripan_pulang, skor_liveness_pulang, skor_antispoof_pulang, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           a.id,
           a.userId,
@@ -3134,7 +3338,7 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
           a.tanggal,
           a.waktuMasuk,
           s(a.waktuKeluar),
-          s(a.fotoUrl),
+          s(a.fotoUrl || a.foto_bukti),
           s(a.catatan),
           b(a.kegiatanFleksibel),
           s(a.ketepatan),
@@ -3147,7 +3351,19 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
           b(a.isDinasLuar),
           s(a.dinasLuarLokasi),
           s(a.dinasLuarKeterangan),
+          b(a.isWfh),
+          s(a.wfhKeterangan),
           b(a.faceVerified),
+          s(a.metode_absen || (a.faceVerified ? 'wajah' : 'manual')),
+          s(a.foto_bukti || a.fotoUrl),
+          n(a.skor_kemiripan),
+          n(a.skor_liveness),
+          n(a.skor_antispoof),
+          s(a.metode_absen_pulang),
+          s(a.foto_bukti_pulang),
+          n(a.skor_kemiripan_pulang),
+          n(a.skor_liveness_pulang),
+          n(a.skor_antispoof_pulang),
           a.status,
         ]
       );
@@ -3417,6 +3633,13 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
       ['eventAttendances', JSON.stringify(data.eventAttendances ?? [])]
     );
+    await conn.execute(
+      `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
+      [
+        'faceVerificationSettings',
+        JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)),
+      ]
+    );
 
     await conn.commit();
   } catch (err) {
@@ -3520,7 +3743,7 @@ export function generateMysqlDumpSql(
 
   for (const u of data.users) {
     lines.push(
-      `INSERT INTO users (id, username, nama_lengkap, email, password_hash, role, member_category, status, kelurahan, rw, unit_tugas, tahun_pengangkatan, avatar_url, email_verified, verification_token, google_linked, face_registered, face_sample_url, face_registered_at, created_at) VALUES (${sqlVal(u.id)}, ${sqlVal(u.username)}, ${sqlVal(u.namaLengkap)}, ${sqlVal(u.email)}, ${sqlVal(u.passwordHash)}, ${sqlVal(u.role)}, ${sqlVal(s(u.memberCategory))}, ${sqlVal(u.status || 'Aktif')}, ${sqlVal(s(u.kelurahan))}, ${sqlVal(s(u.rw))}, ${sqlVal(s(u.unitTugas))}, ${sqlVal(s(u.tahunPengangkatan))}, ${sqlVal(s(u.avatarUrl))}, ${b(u.emailVerified)}, ${sqlVal(s(u.verificationToken))}, ${b(u.googleLinked)}, ${b(u.faceRegistered)}, ${sqlVal(s(u.faceSampleUrl))}, ${sqlVal(s(u.faceRegisteredAt))}, ${sqlVal(u.createdAt)});`
+      `INSERT INTO users (id, username, nama_lengkap, email, password_hash, role, member_category, status, kelurahan, rw, unit_tugas, tahun_pengangkatan, avatar_url, email_verified, verification_token, google_linked, face_registered, face_embeddings_json, face_sample_url, face_registered_at, allow_face_reenroll, is_p3k, created_at) VALUES (${sqlVal(u.id)}, ${sqlVal(u.username)}, ${sqlVal(u.namaLengkap)}, ${sqlVal(u.email)}, ${sqlVal(u.passwordHash)}, ${sqlVal(u.role)}, ${sqlVal(s(u.memberCategory))}, ${sqlVal(u.status || 'Aktif')}, ${sqlVal(s(u.kelurahan))}, ${sqlVal(s(u.rw))}, ${sqlVal(s(u.unitTugas))}, ${sqlVal(s(u.tahunPengangkatan))}, ${sqlVal(s(u.avatarUrl))}, ${b(u.emailVerified)}, NULL, ${b(u.googleLinked)}, ${b(u.faceRegistered)}, ${sqlVal(Array.isArray(u.faceEmbeddings) && u.faceEmbeddings.length > 0 ? JSON.stringify(u.faceEmbeddings) : null)}, ${sqlVal(s(u.faceSampleUrl))}, ${sqlVal(s(u.faceRegisteredAt))}, ${b(u.allowFaceReenroll)}, ${b(u.isP3k)}, ${sqlVal(u.createdAt)});`
     );
   }
 
@@ -3572,7 +3795,7 @@ export function generateMysqlDumpSql(
 
   for (const a of data.attendance) {
     lines.push(
-      `INSERT INTO attendance (id, user_id, nama_anggota, unit_tugas, kelurahan, shift, jam_shift, tanggal, waktu_masuk, waktu_keluar, foto_url, catatan, kegiatan_fleksibel, ketepatan, telat_menit, jam_masuk_wib, latitude, longitude, detected_kelurahan, distance_km, is_dinas_luar, dinas_luar_lokasi, dinas_luar_keterangan, face_verified, status) VALUES (${sqlVal(a.id)}, ${sqlVal(a.userId)}, ${sqlVal(a.namaAnggota)}, ${sqlVal(a.unitTugas)}, ${sqlVal(s(a.kelurahan))}, ${sqlVal(a.shift)}, ${sqlVal(a.jamShift)}, ${sqlVal(a.tanggal)}, ${sqlVal(a.waktuMasuk)}, ${sqlVal(s(a.waktuKeluar))}, ${sqlVal(s(a.fotoUrl))}, ${sqlVal(s(a.catatan))}, ${b(a.kegiatanFleksibel)}, ${sqlVal(s(a.ketepatan))}, ${n(a.telatMenit) ?? 'NULL'}, ${sqlVal(s(a.jamMasukWib))}, ${n(a.latitude) ?? 'NULL'}, ${n(a.longitude) ?? 'NULL'}, ${sqlVal(s(a.detectedKelurahan))}, ${n(a.distanceKm) ?? 'NULL'}, ${b(a.isDinasLuar)}, ${sqlVal(s(a.dinasLuarLokasi))}, ${sqlVal(s(a.dinasLuarKeterangan))}, ${b(a.faceVerified)}, ${sqlVal(a.status)});`
+      `INSERT INTO attendance (id, user_id, nama_anggota, unit_tugas, kelurahan, shift, jam_shift, tanggal, waktu_masuk, waktu_keluar, foto_url, catatan, kegiatan_fleksibel, ketepatan, telat_menit, jam_masuk_wib, latitude, longitude, detected_kelurahan, distance_km, is_dinas_luar, dinas_luar_lokasi, dinas_luar_keterangan, is_wfh, wfh_keterangan, face_verified, metode_absen, foto_bukti, skor_kemiripan, skor_liveness, skor_antispoof, metode_absen_pulang, foto_bukti_pulang, skor_kemiripan_pulang, skor_liveness_pulang, skor_antispoof_pulang, status) VALUES (${sqlVal(a.id)}, ${sqlVal(a.userId)}, ${sqlVal(a.namaAnggota)}, ${sqlVal(a.unitTugas)}, ${sqlVal(s(a.kelurahan))}, ${sqlVal(a.shift)}, ${sqlVal(a.jamShift)}, ${sqlVal(a.tanggal)}, ${sqlVal(a.waktuMasuk)}, ${sqlVal(s(a.waktuKeluar))}, ${sqlVal(s(a.fotoUrl || a.foto_bukti))}, ${sqlVal(s(a.catatan))}, ${b(a.kegiatanFleksibel)}, ${sqlVal(s(a.ketepatan))}, ${n(a.telatMenit) ?? 'NULL'}, ${sqlVal(s(a.jamMasukWib))}, ${n(a.latitude) ?? 'NULL'}, ${n(a.longitude) ?? 'NULL'}, ${sqlVal(s(a.detectedKelurahan))}, ${n(a.distanceKm) ?? 'NULL'}, ${b(a.isDinasLuar)}, ${sqlVal(s(a.dinasLuarLokasi))}, ${sqlVal(s(a.dinasLuarKeterangan))}, ${b(a.isWfh)}, ${sqlVal(s(a.wfhKeterangan))}, ${b(a.faceVerified)}, ${sqlVal(s(a.metode_absen || (a.faceVerified ? 'wajah' : 'manual')))}, ${sqlVal(s(a.foto_bukti || a.fotoUrl))}, ${n(a.skor_kemiripan) ?? 'NULL'}, ${n(a.skor_liveness) ?? 'NULL'}, ${n(a.skor_antispoof) ?? 'NULL'}, ${sqlVal(s(a.metode_absen_pulang))}, ${sqlVal(s(a.foto_bukti_pulang))}, ${n(a.skor_kemiripan_pulang) ?? 'NULL'}, ${n(a.skor_liveness_pulang) ?? 'NULL'}, ${n(a.skor_antispoof_pulang) ?? 'NULL'}, ${sqlVal(a.status)});`
     );
   }
 
@@ -3646,12 +3869,14 @@ export function generateMysqlDumpSql(
         ]
       : []),
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('customPages', ${sqlVal(JSON.stringify(data.customPages ?? []))});`,
-    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('apiKeyVault', ${sqlVal(JSON.stringify(data.apiKeyVault ?? []))});`,
-    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('pushSubscriptions', ${sqlVal(JSON.stringify(data.pushSubscriptions ?? []))});`,
+    `-- apiKeyVault dan pushSubscriptions dikosongkan demi keamanan kredensial saat ekspor backup`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('apiKeyVault', '[]');`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('pushSubscriptions', '[]');`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('auditLogs', ${sqlVal(JSON.stringify(data.auditLogs ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('slaAlertedKeys', ${sqlVal(JSON.stringify(data.slaAlertedKeys ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('specialEvents', ${sqlVal(JSON.stringify(data.specialEvents ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('eventAttendances', ${sqlVal(JSON.stringify(data.eventAttendances ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('faceVerificationSettings', ${sqlVal(JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)))});`,
     ``,
     `SET FOREIGN_KEY_CHECKS = 1;`
   );
@@ -3727,6 +3952,21 @@ function ensureSqliteColumns(sqliteDb: SqliteDatabaseLike) {
   ensure('chat_sessions', 'closed_by', `ALTER TABLE chat_sessions ADD COLUMN closed_by TEXT`);
   ensure('chat_sessions', 'closed_at', `ALTER TABLE chat_sessions ADD COLUMN closed_at TEXT`);
   ensure('chat_messages', 'image_url', `ALTER TABLE chat_messages ADD COLUMN image_url TEXT`);
+  ensure('users', 'face_embeddings_json', `ALTER TABLE users ADD COLUMN face_embeddings_json TEXT`);
+  ensure('users', 'allow_face_reenroll', `ALTER TABLE users ADD COLUMN allow_face_reenroll INTEGER NOT NULL DEFAULT 0`);
+  ensure('users', 'is_p3k', `ALTER TABLE users ADD COLUMN is_p3k INTEGER NOT NULL DEFAULT 0`);
+  ensure('attendance', 'is_wfh', `ALTER TABLE attendance ADD COLUMN is_wfh INTEGER NOT NULL DEFAULT 0`);
+  ensure('attendance', 'wfh_keterangan', `ALTER TABLE attendance ADD COLUMN wfh_keterangan TEXT`);
+  ensure('attendance', 'metode_absen', `ALTER TABLE attendance ADD COLUMN metode_absen TEXT`);
+  ensure('attendance', 'foto_bukti', `ALTER TABLE attendance ADD COLUMN foto_bukti TEXT`);
+  ensure('attendance', 'skor_kemiripan', `ALTER TABLE attendance ADD COLUMN skor_kemiripan REAL`);
+  ensure('attendance', 'skor_liveness', `ALTER TABLE attendance ADD COLUMN skor_liveness REAL`);
+  ensure('attendance', 'skor_antispoof', `ALTER TABLE attendance ADD COLUMN skor_antispoof REAL`);
+  ensure('attendance', 'metode_absen_pulang', `ALTER TABLE attendance ADD COLUMN metode_absen_pulang TEXT`);
+  ensure('attendance', 'foto_bukti_pulang', `ALTER TABLE attendance ADD COLUMN foto_bukti_pulang TEXT`);
+  ensure('attendance', 'skor_kemiripan_pulang', `ALTER TABLE attendance ADD COLUMN skor_kemiripan_pulang REAL`);
+  ensure('attendance', 'skor_liveness_pulang', `ALTER TABLE attendance ADD COLUMN skor_liveness_pulang REAL`);
+  ensure('attendance', 'skor_antispoof_pulang', `ALTER TABLE attendance ADD COLUMN skor_antispoof_pulang REAL`);
 }
 
 async function ensureMysqlColumns(pool: Pool) {
@@ -3817,6 +4057,21 @@ async function ensureMysqlColumns(pool: Pool) {
   await ensure('chat_sessions', 'closed_by', `ALTER TABLE chat_sessions ADD COLUMN closed_by VARCHAR(255) NULL`);
   await ensure('chat_sessions', 'closed_at', `ALTER TABLE chat_sessions ADD COLUMN closed_at VARCHAR(40) NULL`);
   await ensure('chat_messages', 'image_url', `ALTER TABLE chat_messages ADD COLUMN image_url LONGTEXT NULL`);
+  await ensure('users', 'face_embeddings_json', `ALTER TABLE users ADD COLUMN face_embeddings_json LONGTEXT NULL`);
+  await ensure('users', 'allow_face_reenroll', `ALTER TABLE users ADD COLUMN allow_face_reenroll TINYINT(1) NOT NULL DEFAULT 0`);
+  await ensure('users', 'is_p3k', `ALTER TABLE users ADD COLUMN is_p3k TINYINT(1) NOT NULL DEFAULT 0`);
+  await ensure('attendance', 'is_wfh', `ALTER TABLE attendance ADD COLUMN is_wfh TINYINT(1) NOT NULL DEFAULT 0`);
+  await ensure('attendance', 'wfh_keterangan', `ALTER TABLE attendance ADD COLUMN wfh_keterangan TEXT NULL`);
+  await ensure('attendance', 'metode_absen', `ALTER TABLE attendance ADD COLUMN metode_absen VARCHAR(16) NULL`);
+  await ensure('attendance', 'foto_bukti', `ALTER TABLE attendance ADD COLUMN foto_bukti LONGTEXT NULL`);
+  await ensure('attendance', 'skor_kemiripan', `ALTER TABLE attendance ADD COLUMN skor_kemiripan DOUBLE NULL`);
+  await ensure('attendance', 'skor_liveness', `ALTER TABLE attendance ADD COLUMN skor_liveness DOUBLE NULL`);
+  await ensure('attendance', 'skor_antispoof', `ALTER TABLE attendance ADD COLUMN skor_antispoof DOUBLE NULL`);
+  await ensure('attendance', 'metode_absen_pulang', `ALTER TABLE attendance ADD COLUMN metode_absen_pulang VARCHAR(16) NULL`);
+  await ensure('attendance', 'foto_bukti_pulang', `ALTER TABLE attendance ADD COLUMN foto_bukti_pulang LONGTEXT NULL`);
+  await ensure('attendance', 'skor_kemiripan_pulang', `ALTER TABLE attendance ADD COLUMN skor_kemiripan_pulang DOUBLE NULL`);
+  await ensure('attendance', 'skor_liveness_pulang', `ALTER TABLE attendance ADD COLUMN skor_liveness_pulang DOUBLE NULL`);
+  await ensure('attendance', 'skor_antispoof_pulang', `ALTER TABLE attendance ADD COLUMN skor_antispoof_pulang DOUBLE NULL`);
 }
 
 export class DatabaseManager {

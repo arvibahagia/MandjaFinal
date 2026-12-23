@@ -24,11 +24,13 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Eye,
   FilePlus2,
   FileSpreadsheet,
   Flag,
   HandHelping,
   History,
+  Home,
   ImageIcon,
   Inbox,
   ListChecks,
@@ -43,6 +45,8 @@ import {
   Printer,
   Radio,
   RefreshCw,
+  RotateCcw,
+  ScanFace,
   Search,
   Send,
   Settings,
@@ -60,6 +64,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { AdminFaceSettingsPanel } from '../components/AdminFaceSettingsPanel';
 import {
   DashboardMenuDropdown,
   DashboardSidebarMenu,
@@ -75,6 +80,7 @@ import {
   getAuthToken,
   getDashboardRouteForRole,
 } from '../lib/api';
+import { DEFAULT_FACE_SETTINGS } from '../lib/faceVerification';
 import {
   downloadKtaPdf,
   downloadKtaSideImage,
@@ -91,6 +97,7 @@ import {
   AuditLogCategory,
   ChatMessage,
   ChatSessionSummary,
+  FaceVerificationSettings,
   getKodeWilayah,
   getMemberCategoryLabel,
   isLinmasRwMember,
@@ -406,8 +413,13 @@ export function AdminDashboardPage() {
   const [editTahunPengangkatan, setEditTahunPengangkatan] = useState('');
   const [editPassword, setEditPassword] = useState('');
   const [editAvatar, setEditAvatar] = useState('');
+  const [editIsP3k, setEditIsP3k] = useState(false);
+  const [resettingFaceUserId, setResettingFaceUserId] = useState<string | null>(null);
+  const [togglingFaceAllowUserId, setTogglingFaceAllowUserId] = useState<string | null>(null);
+  const [previewFaceRefUser, setPreviewFaceRefUser] = useState<PublicUser | null>(null);
   const [userSaveMsg, setUserSaveMsg] = useState('');
   const [userErrorMsg, setUserErrorMsg] = useState('');
+  const [savingUser, setSavingUser] = useState(false);
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<PublicUser | null>(null);
   const [deletingUser, setDeletingUser] = useState(false);
 
@@ -516,6 +528,11 @@ export function AdminDashboardPage() {
   const [attFilterUnit, setAttFilterUnit] = useState('Semua');
   const [attFilterShift, setAttFilterShift] = useState('Semua');
   const [attFilterKetepatan, setAttFilterKetepatan] = useState('Semua');
+  const [attFilterMethod, setAttFilterMethod] = useState<
+    'Semua' | 'wajah' | 'manual' | 'wfh' | 'mencurigakan'
+  >('Semua');
+  const [faceSettings, setFaceSettings] = useState<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
+  const [previewAttendance, setPreviewAttendance] = useState<AttendanceRecord | null>(null);
 
   // Leave Requests State (Izin Anggota Satgas Linmas & Satlinmas Kelurahan)
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
@@ -548,6 +565,11 @@ export function AdminDashboardPage() {
     if (!user || !['super_admin', 'admin_kelurahan'].includes(user.role)) return;
     apiFetch<{ records: AttendanceRecord[] }>('/api/attendance')
       .then((res) => setAttendanceRecords(res.records))
+      .catch(() => null);
+    apiFetch<{ settings?: FaceVerificationSettings }>('/api/attendance/face-settings')
+      .then((res) => {
+        if (res.settings) setFaceSettings(res.settings);
+      })
       .catch(() => null);
   };
 
@@ -827,9 +849,9 @@ export function AdminDashboardPage() {
       fetchActivities();
       fetchAttendance();
       fetchPatrolFindings();
-      fetchSpecialAnnouncements();
       void fetchAuditLogs();
       if (isSuperAdmin) {
+        fetchSpecialAnnouncements();
         fetchChatSessions();
         fetchDbStatus();
         fetchKtaList();
@@ -844,11 +866,26 @@ export function AdminDashboardPage() {
     }
   }, [activeTab, canManageUsers, fetchAuditLogs]);
 
+  const SUPER_ADMIN_ONLY_TABS = useMemo(
+    () =>
+      new Set<typeof activeTab>([
+        'peta',
+        'info_khusus',
+        'popup_home',
+        'darurat',
+        'chat',
+        'kta',
+        'site_config',
+        'maintenance',
+      ]),
+    []
+  );
+
   useEffect(() => {
-    if (!isSuperAdmin && ['chat', 'maintenance', 'peta', 'darurat', 'kta'].includes(activeTab)) {
+    if (!isSuperAdmin && SUPER_ADMIN_ONLY_TABS.has(activeTab)) {
       setActiveTab('laporan');
     }
-  }, [isSuperAdmin, activeTab]);
+  }, [isSuperAdmin, activeTab, SUPER_ADMIN_ONLY_TABS]);
 
   // Modern pop-up notifications (toast) for all dashboard success/error alerts
   useEffect(() => {
@@ -873,8 +910,14 @@ export function AdminDashboardPage() {
     if (ktaError) showAuthToast({ type: 'error', title: 'Gagal', message: ktaError });
   }, [ktaError, showAuthToast]);
   useEffect(() => {
+    if (alertNotice) showAuthToast({ type: 'success', title: 'Berhasil', message: alertNotice });
+  }, [alertNotice, showAuthToast]);
+  useEffect(() => {
     if (alertError) showAuthToast({ type: 'error', title: 'Gagal', message: alertError });
   }, [alertError, showAuthToast]);
+  useEffect(() => {
+    if (annNotice) showAuthToast({ type: 'success', title: 'Berhasil', message: annNotice });
+  }, [annNotice, showAuthToast]);
   useEffect(() => {
     if (annError) showAuthToast({ type: 'error', title: 'Gagal', message: annError });
   }, [annError, showAuthToast]);
@@ -920,7 +963,7 @@ export function AdminDashboardPage() {
       if (target) {
         const isDone = !target.isSpam && (target.tahap === 'Selesai' || Boolean(target.kasusDitutup));
         setSearchQuery('');
-        setFilterKelurahan('Semua');
+        if (isSuperAdmin) setFilterKelurahan('Semua');
         setFilterUrgensi('Semua');
         setFilterTahap('Semua');
         if (target.isSpam) {
@@ -955,15 +998,14 @@ export function AdminDashboardPage() {
       'site_config',
       'maintenance',
     ];
-    const superAdminOnlyTabs = new Set(['popup_home', 'darurat', 'chat', 'site_config', 'maintenance']);
     if (allTabs.includes(focusTab as typeof activeTab)) {
-      if (!isSuperAdmin && superAdminOnlyTabs.has(focusTab)) {
+      if (!isSuperAdmin && SUPER_ADMIN_ONLY_TABS.has(focusTab as typeof activeTab)) {
         setActiveTab('laporan');
       } else {
         setActiveTab(focusTab as typeof activeTab);
       }
     }
-  }, [focusTab, navNonce, isSuperAdmin]);
+  }, [focusTab, navNonce, isSuperAdmin, SUPER_ADMIN_ONLY_TABS]);
 
   useEffect(() => {
     if (selectedReport) {
@@ -1098,8 +1140,9 @@ export function AdminDashboardPage() {
         refreshEmergencyAlerts();
       }
       if (
-        evt.type === 'special_announcement:created' ||
-        evt.type === 'special_announcement:deleted'
+        isSuperAdmin &&
+        (evt.type === 'special_announcement:created' ||
+          evt.type === 'special_announcement:deleted')
       ) {
         fetchSpecialAnnouncements();
       }
@@ -1114,6 +1157,9 @@ export function AdminDashboardPage() {
         apiFetch<{ totalUnread?: number }>('/api/internal-chat/bootstrap')
           .then((res) => setInternalChatUnread(Number(res.totalUnread) || 0))
           .catch(() => null);
+      }
+      if (evt.type === 'face_settings:updated' && evt.payload) {
+        setFaceSettings(evt.payload as FaceVerificationSettings);
       }
       if (isSuperAdmin && evt.type === 'chat:typing') {
         const p = evt.payload as { sessionId: string; senderRole: string; isTyping: boolean };
@@ -1442,13 +1488,12 @@ export function AdminDashboardPage() {
   const kpiSummary = useMemo(() => {
     const validReports = reports.filter((r) => !r.isSpam);
     const total = validReports.length;
+    const isCompleted = (r: Report) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup);
     const perluVerifikasi = validReports.filter(
-      (r) => r.tahap === 'Tulis Laporan' || r.tahap === 'Proses Verifikasi'
+      (r) => !isCompleted(r) && (r.tahap === 'Tulis Laporan' || r.tahap === 'Proses Verifikasi')
     ).length;
-    const darurat = validReports.filter(
-      (r) => r.urgensi === 'Darurat' && r.tahap !== 'Selesai'
-    ).length;
-    const selesai = validReports.filter((r) => r.tahap === 'Selesai').length;
+    const darurat = validReports.filter((r) => r.urgensi === 'Darurat' && !isCompleted(r)).length;
+    const selesai = validReports.filter((r) => isCompleted(r)).length;
     return { total, perluVerifikasi, darurat, selesai };
   }, [reports]);
 
@@ -1561,6 +1606,33 @@ export function AdminDashboardPage() {
     [activities]
   );
 
+  const isSuspiciousAttendance = useCallback(
+    (rec: AttendanceRecord): boolean => {
+      const method = rec.metode_absen || (rec.faceVerified ? 'wajah' : 'manual');
+      if (method === 'manual' && !faceSettings.allowManualFallback) return true;
+      if (method === 'wajah' && faceSettings.allowFaceAttendance === false) return true;
+      if (method === 'wajah') {
+        const minSimPct = Math.round(faceSettings.minSimilarity * 100);
+        const minLivePct = Math.round(faceSettings.minLiveness * 100);
+        const minAntiPct = Math.round(faceSettings.minAntispoof * 100);
+        if (typeof rec.skor_kemiripan === 'number' && rec.skor_kemiripan < minSimPct + 4) {
+          return true;
+        }
+        if (typeof rec.skor_liveness === 'number' && rec.skor_liveness < minLivePct + 4) {
+          return true;
+        }
+        if (typeof rec.skor_antispoof === 'number' && rec.skor_antispoof < minAntiPct + 4) {
+          return true;
+        }
+      }
+      if (!rec.isWfh && !rec.isDinasLuar && typeof rec.distanceKm === 'number' && rec.distanceKm > 0.15) {
+        return true;
+      }
+      return false;
+    },
+    [faceSettings]
+  );
+
   const filteredAttendance = useMemo(() => {
     const q = attSearch.trim().toLowerCase();
     return attendanceRecords.filter((rec) => {
@@ -1572,14 +1644,28 @@ export function AdminDashboardPage() {
       if (attFilterShift !== 'Semua' && rec.shift !== attFilterShift) return false;
       const ket = rec.ketepatan || 'Tepat Waktu';
       if (attFilterKetepatan !== 'Semua' && ket !== attFilterKetepatan) return false;
+      const method = rec.metode_absen || (rec.faceVerified ? 'wajah' : 'manual');
+      if (attFilterMethod === 'wajah' && method !== 'wajah') return false;
+      if (attFilterMethod === 'manual' && method !== 'manual') return false;
+      if (attFilterMethod === 'wfh' && !rec.isWfh) return false;
+      if (attFilterMethod === 'mencurigakan' && !isSuspiciousAttendance(rec)) return false;
       if (!q) return true;
       return (
         rec.namaAnggota.toLowerCase().includes(q) ||
         unit.toLowerCase().includes(q) ||
-        (rec.catatan || '').toLowerCase().includes(q)
+        (rec.catatan || '').toLowerCase().includes(q) ||
+        (rec.wfhKeterangan || '').toLowerCase().includes(q)
       );
     });
-  }, [attendanceRecords, attSearch, attFilterUnit, attFilterShift, attFilterKetepatan]);
+  }, [
+    attendanceRecords,
+    attSearch,
+    attFilterUnit,
+    attFilterShift,
+    attFilterKetepatan,
+    attFilterMethod,
+    isSuspiciousAttendance,
+  ]);
 
   const filteredLeaves = useMemo(() => {
     const q = leaveSearch.trim().toLowerCase();
@@ -1641,7 +1727,7 @@ export function AdminDashboardPage() {
     try {
       const res = await apiFetch<{
         report: Report;
-      }>(`/api/reports/${selectedReport.id}/progress`, {
+      }>(`/api/reports/${encodeURIComponent(selectedReport.id)}/progress`, {
         method: 'POST',
         body: JSON.stringify({
           tahap: nextTahap,
@@ -1670,7 +1756,7 @@ export function AdminDashboardPage() {
     setErrorMsg('');
     try {
       const res = await apiFetch<{ report: Report }>(
-        `/api/reports/${selectedReport.id}/assign`,
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/assign`,
         {
           method: 'PATCH',
           body: JSON.stringify({ assignedUserIds: assignedIds }),
@@ -1992,6 +2078,7 @@ export function AdminDashboardPage() {
     setEditRw(u.rw || '');
     setEditTahunPengangkatan(u.tahunPengangkatan || '');
     setEditAvatar(u.avatarUrl || '');
+    setEditIsP3k(Boolean(u.isP3k));
     setEditPassword('');
     setUserSaveMsg('');
     setUserErrorMsg('');
@@ -2015,6 +2102,7 @@ export function AdminDashboardPage() {
     setEditRw('');
     setEditTahunPengangkatan(String(new Date().getFullYear()));
     setEditAvatar('');
+    setEditIsP3k(false);
     setEditPassword('');
     setUserSaveMsg('');
     setUserErrorMsg('');
@@ -2022,6 +2110,7 @@ export function AdminDashboardPage() {
 
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingUser) return;
     setUserSaveMsg('');
     setUserErrorMsg('');
     const effectiveRole: UserRole = isSuperAdmin ? editRole : 'anggota';
@@ -2042,6 +2131,17 @@ export function AdminDashboardPage() {
       setUserErrorMsg('Tahun pengangkatan harus berupa 4 digit angka (contoh: 2024).');
       return;
     }
+    if (editPassword && new TextEncoder().encode(editPassword).length > 72) {
+      setUserErrorMsg('Kata sandi terlalu panjang (maksimal 72 byte).');
+      return;
+    }
+
+    if (!isSuperAdmin && !user?.kelurahan) {
+      setUserErrorMsg(
+        'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan sebelum mengelola akun anggota.'
+      );
+      return;
+    }
 
     const effectiveKelurahan: Kelurahan | '' = isSuperAdmin
       ? effectiveRole === 'anggota' && effectiveCategory !== 'satgas'
@@ -2054,10 +2154,13 @@ export function AdminDashboardPage() {
       effectiveRole === 'anggota'
         ? effectiveCategory === 'satgas' && isSuperAdmin
           ? 'Satgas Linmas Kecamatan'
-          : ((effectiveKelurahan ||
-              (editUnitTugas !== 'Satgas Linmas Kecamatan' ? editUnitTugas : 'Jatihandap')) as UnitAbsensi)
+          : isSuperAdmin
+            ? ((effectiveKelurahan ||
+                (editUnitTugas !== 'Satgas Linmas Kecamatan' ? editUnitTugas : 'Jatihandap')) as UnitAbsensi)
+            : (user?.kelurahan as UnitAbsensi)
         : undefined;
 
+    setSavingUser(true);
     try {
       if (userMode === 'create') {
         const res = await apiFetch<{ user: PublicUser }>('/api/admin/users', {
@@ -2076,6 +2179,7 @@ export function AdminDashboardPage() {
               effectiveRole === 'anggota' && editTahunPengangkatan.trim()
                 ? editTahunPengangkatan.trim()
                 : undefined,
+            isP3k: effectiveRole === 'anggota' ? editIsP3k : undefined,
             password: editPassword,
           }),
         });
@@ -2091,24 +2195,28 @@ export function AdminDashboardPage() {
         );
       } else {
         if (!editingUser) return;
-        const res = await apiFetch<{ user: PublicUser }>(`/api/admin/users/${editingUser.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            namaLengkap: editNama,
-            username: editUsername,
-            email: editEmail,
-            role: effectiveRole,
-            status: editStatus,
-            kelurahan: effectiveKelurahan,
-            unitTugas: effectiveUnitTugas,
-            memberCategory: effectiveCategory,
-            rw: effectiveCategory === 'linmas_rw' ? editRw.trim() : '',
-            tahunPengangkatan:
-              effectiveRole === 'anggota' ? editTahunPengangkatan.trim() : undefined,
-            avatarUrl: editAvatar,
-            password: editPassword || undefined,
-          }),
-        });
+        const res = await apiFetch<{ user: PublicUser }>(
+          `/api/admin/users/${encodeURIComponent(editingUser.id)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({
+              namaLengkap: editNama,
+              username: editUsername,
+              email: editEmail,
+              role: effectiveRole,
+              status: editStatus,
+              kelurahan: effectiveKelurahan,
+              unitTugas: effectiveUnitTugas,
+              memberCategory: effectiveCategory,
+              rw: effectiveCategory === 'linmas_rw' ? editRw.trim() : '',
+              tahunPengangkatan:
+                effectiveRole === 'anggota' ? editTahunPengangkatan.trim() : undefined,
+              isP3k: effectiveRole === 'anggota' ? editIsP3k : false,
+              avatarUrl: editAvatar,
+              password: editPassword || undefined,
+            }),
+          }
+        );
         setUsersList((prev) => prev.map((u) => (u.id === res.user.id ? res.user : u)));
         setEditingUser(res.user);
         setEditPassword('');
@@ -2117,6 +2225,90 @@ export function AdminDashboardPage() {
       }
     } catch (err) {
       setUserErrorMsg((err as Error).message);
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const handleResetUserFace = async (targetUser: PublicUser) => {
+    setResettingFaceUserId(targetUser.id);
+    setUserSaveMsg('');
+    setUserErrorMsg('');
+    try {
+      const res = await apiFetch<{ message?: string; user?: PublicUser }>(
+        `/api/admin/users/${encodeURIComponent(targetUser.id)}/face-reset`,
+        { method: 'DELETE' }
+      );
+      setUsersList((prev) =>
+        prev.map((u) =>
+          u.id === targetUser.id
+            ? {
+                ...u,
+                ...(res.user || {}),
+                faceRegistered: false,
+                faceSampleCount: 0,
+                faceRegisteredAt: undefined,
+              }
+            : u
+        )
+      );
+      if (editingUser?.id === targetUser.id) {
+        setEditingUser((prev) =>
+          prev
+            ? { ...prev, faceRegistered: false, faceSampleCount: 0, faceRegisteredAt: undefined }
+            : prev
+        );
+      }
+      setUserSaveMsg(
+        res.message ||
+          `Data wajah biometrik milik ${targetUser.namaLengkap} berhasil direset. Pegawai dapat mendaftar ulang.`
+      );
+    } catch (err) {
+      setUserErrorMsg((err as Error).message || 'Gagal mereset data wajah pegawai.');
+    } finally {
+      setResettingFaceUserId(null);
+    }
+  };
+
+  const handleToggleAllowFaceChange = async (targetUser: PublicUser) => {
+    const nextAllow = !targetUser.allowFaceReenroll;
+    setTogglingFaceAllowUserId(targetUser.id);
+    setUserSaveMsg('');
+    setUserErrorMsg('');
+    try {
+      const res = await apiFetch<{ message?: string; user?: PublicUser }>(
+        `/api/admin/users/${encodeURIComponent(targetUser.id)}/face-allow-change`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ allow: nextAllow }),
+        }
+      );
+      setUsersList((prev) =>
+        prev.map((u) =>
+          u.id === targetUser.id
+            ? {
+                ...u,
+                ...(res.user || {}),
+                allowFaceReenroll: nextAllow,
+              }
+            : u
+        )
+      );
+      if (editingUser?.id === targetUser.id) {
+        setEditingUser((prev) =>
+          prev ? { ...prev, allowFaceReenroll: nextAllow } : prev
+        );
+      }
+      setUserSaveMsg(
+        res.message ||
+          (nextAllow
+            ? `Izin ubah wajah dibuka untuk ${targetUser.namaLengkap}. Wajah yang sudah terdaftar tetap dipertahankan sampai pegawai mendaftar ulang.`
+            : `Izin ubah wajah untuk ${targetUser.namaLengkap} dikunci kembali.`)
+      );
+    } catch (err) {
+      setUserErrorMsg((err as Error).message || 'Gagal memperbarui izin ubah wajah pegawai.');
+    } finally {
+      setTogglingFaceAllowUserId(null);
     }
   };
 
@@ -2126,7 +2318,9 @@ export function AdminDashboardPage() {
     setUserSaveMsg('');
     setUserErrorMsg('');
     try {
-      await apiFetch(`/api/admin/users/${confirmDeleteUser.id}`, { method: 'DELETE' });
+      await apiFetch(`/api/admin/users/${encodeURIComponent(confirmDeleteUser.id)}`, {
+        method: 'DELETE',
+      });
       setUsersList((prev) => prev.filter((u) => u.id !== confirmDeleteUser.id));
       if (editingUser?.id === confirmDeleteUser.id) {
         setEditingUser(null);
@@ -2145,7 +2339,7 @@ export function AdminDashboardPage() {
     setUserErrorMsg('');
     try {
       const res = await apiFetch<{ message?: string; revokedCount: number }>(
-        `/api/admin/users/${targetUser.id}/sessions`,
+        `/api/admin/users/${encodeURIComponent(targetUser.id)}/sessions`,
         { method: 'DELETE' }
       );
       setUsersList((prev) =>
@@ -2394,26 +2588,29 @@ export function AdminDashboardPage() {
         startEditKta(res.kta);
         setKtaMsg(`KTA ${res.kta.nomorKta} untuk ${res.kta.namaLengkap} berhasil dibuat.`);
       } else if (editingKta) {
-        const res = await apiFetch<{ kta: KtaCard }>(`/api/kta/${editingKta.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            nomorKta: ktaNomor.trim(),
-            namaLengkap: ktaNama.trim(),
-            jabatan: ktaJabatan.trim(),
-            unitTugas: effectiveUnit,
-            kelurahan: effectiveUnit !== 'Satgas Linmas Kecamatan' ? effectiveUnit : undefined,
-            memberCategory: ktaMemberCategory,
-            rw: ktaMemberCategory === 'linmas_rw' ? ktaRw.trim() : '',
-            tahunPengangkatan: ktaTahunPengangkatan.trim() || undefined,
-            nik: ktaNik.trim(),
-            golonganDarah: ktaGolDarah.trim(),
-            alamat: ktaAlamat.trim(),
-            fotoUrl: ktaFoto,
-            tanggalTerbit: ktaTerbit,
-            berlakuHingga: ktaBerlaku,
-            status: ktaStatus,
-          }),
-        });
+        const res = await apiFetch<{ kta: KtaCard }>(
+          `/api/kta/${encodeURIComponent(editingKta.id)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({
+              nomorKta: ktaNomor.trim(),
+              namaLengkap: ktaNama.trim(),
+              jabatan: ktaJabatan.trim(),
+              unitTugas: effectiveUnit,
+              kelurahan: effectiveUnit !== 'Satgas Linmas Kecamatan' ? effectiveUnit : undefined,
+              memberCategory: ktaMemberCategory,
+              rw: ktaMemberCategory === 'linmas_rw' ? ktaRw.trim() : '',
+              tahunPengangkatan: ktaTahunPengangkatan.trim() || undefined,
+              nik: ktaNik.trim(),
+              golonganDarah: ktaGolDarah.trim(),
+              alamat: ktaAlamat.trim(),
+              fotoUrl: ktaFoto,
+              tanggalTerbit: ktaTerbit,
+              berlakuHingga: ktaBerlaku,
+              status: ktaStatus,
+            }),
+          }
+        );
         setKtaList((prev) => prev.map((k) => (k.id === res.kta.id ? res.kta : k)));
         setEditingKta(res.kta);
         setKtaMsg(`Perubahan KTA ${res.kta.nomorKta} berhasil disimpan.`);
@@ -2431,7 +2628,7 @@ export function AdminDashboardPage() {
     setKtaMsg('');
     setKtaError('');
     try {
-      await apiFetch(`/api/kta/${confirmDeleteKta.id}`, { method: 'DELETE' });
+      await apiFetch(`/api/kta/${encodeURIComponent(confirmDeleteKta.id)}`, { method: 'DELETE' });
       setKtaList((prev) => prev.filter((k) => k.id !== confirmDeleteKta.id));
       if (editingKta?.id === confirmDeleteKta.id) {
         startCreateKta();
@@ -2451,13 +2648,16 @@ export function AdminDashboardPage() {
     setErrorMsg('');
     try {
       const nextSpam = !rep.isSpam;
-      const res = await apiFetch<{ report: Report }>(`/api/reports/${rep.id}/spam`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          isSpam: nextSpam,
-          spamReason: nextSpam ? 'Ditandai spam oleh Admin' : '',
-        }),
-      });
+      const res = await apiFetch<{ report: Report }>(
+        `/api/reports/${encodeURIComponent(rep.id)}/spam`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            isSpam: nextSpam,
+            spamReason: nextSpam ? 'Ditandai spam oleh Admin' : '',
+          }),
+        }
+      );
       setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
       setSelectedReport(res.report);
       setStatusMsg(
@@ -2474,15 +2674,28 @@ export function AdminDashboardPage() {
 
   const handleRequestEscalation = async () => {
     if (!selectedReport) return;
+    if (!isSuperAdmin && !user?.kelurahan) {
+      setErrorMsg('Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.');
+      return;
+    }
+    if (selectedReport.isSpam || selectedReport.kasusDitutup || selectedReport.tahap === 'Selesai') {
+      setErrorMsg('Laporan yang sudah selesai, ditutup, atau spam tidak dapat dieskalasikan.');
+      return;
+    }
+    const trimmedReason = escalationReason.trim();
+    if (trimmedReason.length < 5) {
+      setErrorMsg('Tuliskan alasan atau kebutuhan bantuan Kecamatan minimal 5 karakter.');
+      return;
+    }
     setEscalationLoading(true);
     setStatusMsg('');
     setErrorMsg('');
     try {
       const res = await apiFetch<{ report: Report }>(
-        `/api/reports/${selectedReport.id}/escalate`,
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/escalate`,
         {
           method: 'POST',
-          body: JSON.stringify({ reason: escalationReason.trim() }),
+          body: JSON.stringify({ reason: trimmedReason }),
         }
       );
       setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
@@ -2505,7 +2718,7 @@ export function AdminDashboardPage() {
     setErrorMsg('');
     try {
       const res = await apiFetch<{ report: Report }>(
-        `/api/reports/${selectedReport.id}/escalate-decision`,
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/escalate-decision`,
         {
           method: 'PATCH',
           body: JSON.stringify({
@@ -2622,9 +2835,10 @@ export function AdminDashboardPage() {
     findingId: string,
     status: 'Dilaporkan' | 'Ditindaklanjuti' | 'Selesai'
   ) => {
+    setErrorMsg('');
     try {
       const res = await apiFetch<{ finding: PatrolReport }>(
-        `/api/patrol-findings/${findingId}`,
+        `/api/patrol-findings/${encodeURIComponent(findingId)}`,
         {
           method: 'PATCH',
           body: JSON.stringify({ status }),
@@ -2633,8 +2847,9 @@ export function AdminDashboardPage() {
       setPatrolFindings((prev) =>
         prev.map((p) => (p.id === res.finding.id ? res.finding : p))
       );
-    } catch {
-      // ignore
+      setStatusMsg(`Status temuan patroli diperbarui menjadi "${status}".`);
+    } catch (err) {
+      setErrorMsg((err as Error).message || 'Gagal memperbarui status temuan patroli.');
     }
   };
 
@@ -2644,7 +2859,7 @@ export function AdminDashboardPage() {
     setActReviewMsg('');
     try {
       const res = await apiFetch<{ activity: ActivityReport }>(
-        `/api/activities/${selectedActivity.id}/review`,
+        `/api/activities/${encodeURIComponent(selectedActivity.id)}/review`,
         {
           method: 'PATCH',
           body: JSON.stringify({ catatanAdmin: actAdminNote }),
@@ -2674,7 +2889,7 @@ export function AdminDashboardPage() {
     setEditActSaving(true);
     try {
       const res = await apiFetch<{ activity: ActivityReport }>(
-        `/api/activities/${editingActivity.id}`,
+        `/api/activities/${encodeURIComponent(editingActivity.id)}`,
         {
           method: 'PATCH',
           body: JSON.stringify({
@@ -2701,7 +2916,7 @@ export function AdminDashboardPage() {
     if (!confirmDeleteActivity) return;
     setDeletingActivity(true);
     try {
-      await apiFetch(`/api/activities/${confirmDeleteActivity.id}`, {
+      await apiFetch(`/api/activities/${encodeURIComponent(confirmDeleteActivity.id)}`, {
         method: 'DELETE',
       });
       const remaining = activities.filter((a) => a.id !== confirmDeleteActivity.id);
@@ -2719,13 +2934,16 @@ export function AdminDashboardPage() {
   const handleLeaveDecision = async (leaveId: string, status: 'Disetujui' | 'Ditolak') => {
     setLeaveMsg('');
     try {
-      const res = await apiFetch<{ leave: LeaveRequest }>(`/api/leaves/${leaveId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status,
-          catatanAdmin: leaveNotes[leaveId] || undefined,
-        }),
-      });
+      const res = await apiFetch<{ leave: LeaveRequest }>(
+        `/api/leaves/${encodeURIComponent(leaveId)}/status`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status,
+            catatanAdmin: leaveNotes[leaveId] || undefined,
+          }),
+        }
+      );
       setLeaves((prev) => prev.map((l) => (l.id === res.leave.id ? res.leave : l)));
       void fetchUsers();
       setLeaveMsg(`Pengajuan ${res.leave.jenisIzin} atas nama ${res.leave.namaAnggota} ditandai ${status}.`);
@@ -2741,7 +2959,7 @@ export function AdminDashboardPage() {
     setErrorMsg('');
     try {
       const res = await apiFetch<{ report: Report }>(
-        `/api/reports/${selectedReport.id}/reviews/reply`,
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/reviews/reply`,
         {
           method: 'POST',
           body: JSON.stringify({
@@ -2771,10 +2989,13 @@ export function AdminDashboardPage() {
     setStatusMsg('');
     setErrorMsg('');
     try {
-      const res = await apiFetch<{ report: Report }>(`/api/reports/${selectedReport.id}/close`, {
-        method: 'PATCH',
-        body: JSON.stringify({}),
-      });
+      const res = await apiFetch<{ report: Report }>(
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/close`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({}),
+        }
+      );
       setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
       setSelectedReport(res.report);
       setStatusMsg(`Kasus ${res.report.ticketNumber} resmi ditutup oleh Super Admin.`);
@@ -2907,13 +3128,17 @@ export function AdminDashboardPage() {
     {
       title: 'Komunikasi & Informasi',
       items: [
-        {
-          id: 'info_khusus',
-          label: 'Info Khusus Anggota',
-          icon: Megaphone,
-          badge: specialAnnouncements.length,
-          onClick: () => selectTab('info_khusus'),
-        },
+        ...(isSuperAdmin
+          ? [
+              {
+                id: 'info_khusus',
+                label: 'Info Khusus Anggota',
+                icon: Megaphone,
+                badge: specialAnnouncements.length,
+                onClick: () => selectTab('info_khusus'),
+              },
+            ]
+          : []),
         {
           id: 'koordinasi',
           label: 'Chat Koordinasi',
@@ -3061,7 +3286,7 @@ export function AdminDashboardPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate font-mono text-[10px] font-bold tracking-wider text-mint-300 uppercase">
-                    {isSuperAdmin ? 'Super Admin' : `Admin Kel. ${user.kelurahan}`}
+                    {isSuperAdmin ? 'Super Admin' : `Admin Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
                   </p>
                   <h1 className="font-display truncate text-sm font-extrabold leading-tight text-white">
                     {user.namaLengkap}
@@ -3172,7 +3397,7 @@ export function AdminDashboardPage() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-mono text-[10px] font-bold tracking-wider text-mint-300 uppercase">
-                        {isSuperAdmin ? 'Super Admin' : `Admin Kel. ${user.kelurahan}`}
+                        {isSuperAdmin ? 'Super Admin' : `Admin Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
                       </p>
                       <h1 className="font-display truncate text-sm font-extrabold leading-tight text-white">
                         {user.namaLengkap}
@@ -3252,6 +3477,11 @@ export function AdminDashboardPage() {
 
           {/* MAIN FOCUSED WORKSPACE */}
           <div className="min-w-0 flex-1 space-y-5">
+          {!isSuperAdmin && !user.kelurahan && (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-950 shadow-sm">
+              Wilayah kelurahan untuk akun Admin Kelurahan ini belum ditetapkan. Seluruh data wilayah dikunci demi keamanan — hubungi Super Admin Kecamatan untuk melengkapi wilayah tugas Anda.
+            </div>
+          )}
           {/* Operational KPI Strip — hanya saat membuka Pusat Pengaduan / Arsip Pengaduan */}
           {(activeTab === 'laporan' || activeTab === 'arsip') && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
@@ -3275,7 +3505,7 @@ export function AdminDashboardPage() {
                   {kpiSummary.total}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  {isSuperAdmin ? 'Cakupan 4 Kelurahan' : `Wilayah Kel. ${user.kelurahan}`}
+                  {isSuperAdmin ? 'Cakupan 4 Kelurahan' : `Wilayah Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
                 </p>
               </button>
 
@@ -4115,7 +4345,7 @@ export function AdminDashboardPage() {
                               <a
                                 href={`https://maps.google.com/?q=${selectedReport.latitude},${selectedReport.longitude}`}
                                 target="_blank"
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] font-bold text-emerald-700 hover:underline"
                               >
                                 GPS: {selectedReport.latitude.toFixed(5)},{' '}
@@ -4238,19 +4468,24 @@ export function AdminDashboardPage() {
                         )}
 
                         {!isSuperAdmin &&
+                          Boolean(user.kelurahan) &&
+                          !selectedReport.isSpam &&
+                          !selectedReport.kasusDitutup &&
+                          selectedReport.tahap !== 'Selesai' &&
                           (!selectedReport.escalationStatus ||
                             selectedReport.escalationStatus === 'Ditolak') && (
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                               <input
                                 type="text"
+                                maxLength={500}
                                 value={escalationReason}
                                 onChange={(e) => setEscalationReason(e.target.value)}
-                                placeholder="Tuliskan kebutuhan bantuan personel/peralatan dari Kecamatan..."
+                                placeholder="Tuliskan kebutuhan bantuan personel/peralatan dari Kecamatan (min. 5 karakter)..."
                                 className="flex-1 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs focus:border-emerald-700 focus:outline-none"
                               />
                               <button
                                 type="button"
-                                disabled={escalationLoading}
+                                disabled={escalationLoading || escalationReason.trim().length < 5}
                                 onClick={handleRequestEscalation}
                                 className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-60"
                               >
@@ -4300,7 +4535,7 @@ export function AdminDashboardPage() {
                             <h3 className="text-xs font-bold tracking-wider text-emerald-950 uppercase">
                               {isSuperAdmin
                                 ? 'Disposisi / Penunjukan Anggota Tindak Lanjut'
-                                : `Disposisi Satlinmas & Linmas RW Kel. ${user.kelurahan}`}
+                                : `Disposisi Satlinmas & Linmas RW Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
                             </h3>
                             <p className="mt-0.5 text-[11px] text-slate-600">
                               Linmas RW hanya dapat menangani laporan setelah didisposisikan oleh Admin Kelurahan.
@@ -4309,7 +4544,7 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={handleSaveAssignment}
-                            disabled={assignSaving}
+                            disabled={assignSaving || (!isSuperAdmin && !user.kelurahan)}
                             className="shrink-0 cursor-pointer rounded-full bg-emerald-700 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                           >
                             {assignSaving ? 'Menyimpan...' : 'Simpan Disposisi'}
@@ -4318,7 +4553,13 @@ export function AdminDashboardPage() {
 
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             {usersList
-                              .filter((u) => u.role === 'anggota')
+                              .filter((u) => {
+                                if (u.role !== 'anggota' || (u.status || 'Aktif') !== 'Aktif') return false;
+                                if (!isSuperAdmin) {
+                                  return Boolean(user.kelurahan) && (u.unitTugas || u.kelurahan) === user.kelurahan;
+                                }
+                                return true;
+                              })
                               .map((anggota) => {
                                 const checked = assignedIds.includes(anggota.id);
                                 const isRwMember = isLinmasRwMember(anggota);
@@ -4943,26 +5184,30 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: PANTAU ABSENSI ANGGOTA KECAMATAN & KELURAHAN (READ-ONLY) */}
+          {/* TAB: PANTAU ABSENSI ANGGOTA KECAMATAN & KELURAHAN (MONITORING & KONTROL BIOMETRIK) */}
           {activeTab === 'absensi' && (
             <div className="space-y-4">
               <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-900">
-                    Pantauan Absensi Piket &amp; Non Shift Anggota
+                    Pantauan Absensi, Biometrik Wajah &amp; WFH P3K
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {isSuperAdmin
-                      ? 'Rekap kehadiran anggota Satgas Linmas Kecamatan dan Satlinmas 4 Kelurahan (khusus pemantauan).'
-                      : `Rekap kehadiran anggota Satlinmas wilayah Kelurahan ${user.kelurahan} (khusus pemantauan).`}
+                      ? 'Rekap kehadiran, skor verifikasi wajah AI, bukti foto selfie, dan pengaturan threshold untuk Satgas & 4 Kelurahan.'
+                      : `Rekap kehadiran, skor verifikasi wajah AI, dan bukti selfie anggota Satlinmas Kelurahan ${user.kelurahan || 'Belum Ditetapkan'}.`}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono tabular-nums">
                     <span className="text-emerald-800 font-bold">
                       Bertugas: {attendanceRecords.filter((a) => a.status === 'Bertugas').length}
                     </span>
-                    <span className="text-slate-400">·</span>
+                    <span className="text-slate-300">·</span>
+                    <span className="text-teal-700 font-bold">
+                      Wajah: {attendanceRecords.filter((a) => (a.metode_absen || (a.faceVerified ? 'wajah' : 'manual')) === 'wajah').length}
+                    </span>
+                    <span className="text-slate-300">·</span>
                     <span className="text-red-700 font-bold">
                       Telat: {attendanceRecords.filter((a) => a.ketepatan === 'Telat').length}
                     </span>
@@ -4975,62 +5220,86 @@ export function AdminDashboardPage() {
                     <Printer className="w-4 h-4" />
                     {isSuperAdmin
                       ? 'Cetak Rekap Absensi (Kec. & Kel.)'
-                      : `Cetak Rekap Kel. ${user.kelurahan}`}
+                      : `Cetak Rekap Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
                   </button>
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col md:flex-row md:items-center gap-3">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={attSearch}
-                    onChange={(e) => setAttSearch(e.target.value)}
-                    placeholder="Cari nama anggota, unit tugas, atau catatan..."
-                    className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {isSuperAdmin ? (
+              {/* Panel Kontrol Kebijakan Metode Absensi (Wajib Wajah / Wajib Manual / Keduanya) & Threshold AI */}
+              <AdminFaceSettingsPanel
+                isSuperAdmin={isSuperAdmin}
+                externalSettings={faceSettings}
+                onUpdated={(next) => setFaceSettings(next)}
+              />
+
+              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col gap-3">
+                <div className="flex flex-col md:flex-row md:items-center gap-3">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={attSearch}
+                      onChange={(e) => setAttSearch(e.target.value)}
+                      placeholder="Cari nama anggota, unit tugas, catatan, atau keterangan WFH..."
+                      className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-700"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isSuperAdmin ? (
+                      <select
+                        value={attFilterUnit}
+                        onChange={(e) => setAttFilterUnit(e.target.value)}
+                        className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"
+                      >
+                        <option value="Semua">Semua Satuan (Kecamatan &amp; Kel.)</option>
+                        <option value="Satgas Linmas Kecamatan">Satgas Linmas Kecamatan</option>
+                        <option value="Kelurahan">Semua Linmas Kelurahan</option>
+                        {KELURAHAN_LIST.map((k) => (
+                          <option key={k} value={k}>
+                            Kel. {k}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+                        Satlinmas Kel. {user.kelurahan || 'Belum Ditetapkan'}
+                      </span>
+                    )}
                     <select
-                      value={attFilterUnit}
-                      onChange={(e) => setAttFilterUnit(e.target.value)}
+                      value={attFilterShift}
+                      onChange={(e) => setAttFilterShift(e.target.value)}
                       className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"
                     >
-                      <option value="Semua">Semua Satuan (Kecamatan &amp; Kel.)</option>
-                      <option value="Satgas Linmas Kecamatan">Satgas Linmas Kecamatan</option>
-                      <option value="Kelurahan">Semua Linmas Kelurahan</option>
-                      {KELURAHAN_LIST.map((k) => (
-                        <option key={k} value={k}>
-                          Kel. {k}
-                        </option>
-                      ))}
+                      <option value="Semua">Semua Shift</option>
+                      <option value="Pagi">Shift Pagi</option>
+                      <option value="Malam">Shift Malam</option>
+                      <option value="Non Shift">Non Shift</option>
                     </select>
-                  ) : (
-                    <span className="px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
-                      Satlinmas Kel. {user.kelurahan}
-                    </span>
-                  )}
-                  <select
-                    value={attFilterShift}
-                    onChange={(e) => setAttFilterShift(e.target.value)}
-                    className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"
-                  >
-                    <option value="Semua">Semua Shift</option>
-                    <option value="Pagi">Shift Pagi</option>
-                    <option value="Malam">Shift Malam</option>
-                    <option value="Non Shift">Non Shift</option>
-                  </select>
-                  <select
-                    value={attFilterKetepatan}
-                    onChange={(e) => setAttFilterKetepatan(e.target.value)}
-                    className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"
-                  >
-                    <option value="Semua">Semua Ketepatan</option>
-                    <option value="Tepat Waktu">Tepat Waktu</option>
-                    <option value="Telat">Telat</option>
-                  </select>
+                    <select
+                      value={attFilterKetepatan}
+                      onChange={(e) => setAttFilterKetepatan(e.target.value)}
+                      className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"
+                    >
+                      <option value="Semua">Semua Ketepatan</option>
+                      <option value="Tepat Waktu">Tepat Waktu</option>
+                      <option value="Telat">Telat</option>
+                    </select>
+                    <select
+                      value={attFilterMethod}
+                      onChange={(e) =>
+                        setAttFilterMethod(
+                          e.target.value as 'Semua' | 'wajah' | 'manual' | 'wfh' | 'mencurigakan'
+                        )
+                      }
+                      className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"
+                    >
+                      <option value="Semua">Semua Metode</option>
+                      <option value="wajah">Verifikasi Wajah</option>
+                      <option value="manual">Absen Manual</option>
+                      <option value="wfh">WFH Khusus P3K</option>
+                      <option value="mencurigakan">Mencurigakan / Perlu Tinjau</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -5040,88 +5309,201 @@ export function AdminDashboardPage() {
                     Tidak ada catatan absensi anggota yang sesuai filter.
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-200">
-                    {filteredAttendance.map((rec) => {
-                      const unit = rec.unitTugas || rec.kelurahan || 'Satgas Linmas Kecamatan';
-                      const ketepatan = rec.ketepatan || 'Tepat Waktu';
-                      const isLate = ketepatan === 'Telat';
-                      return (
-                        <div
-                          key={rec.id}
-                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                        >
-                          <div className="flex items-start gap-3">
-                            {rec.fotoUrl && (
-                              <img
-                                src={rec.fotoUrl}
-                                alt={`Foto absensi ${rec.namaAnggota}`}
-                                className="w-12 h-12 rounded-lg object-cover border border-slate-300 shrink-0"
-                              />
-                            )}
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-2 text-xs">
-                                <span className="font-bold text-slate-900">{rec.namaAnggota}</span>
-                                <span aria-hidden="true" className="text-slate-400">·</span>
-                                <span className="font-semibold text-emerald-800">
-                                  {unit === 'Satgas Linmas Kecamatan'
-                                    ? 'Satgas Linmas Kecamatan'
-                                    : `Kel. ${unit}`}
-                                </span>
-                                <span aria-hidden="true" className="text-slate-400">·</span>
-                                <span className="font-mono font-semibold text-slate-700">
-                                  {rec.shift} ({rec.jamShift})
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-500 font-mono tabular-nums">
-                                Masuk: {formatDateIndo(rec.waktuMasuk, true)}
-                                {rec.jamMasukWib ? ` (${rec.jamMasukWib} WIB)` : ''}
-                                {rec.waktuKeluar
-                                  ? ` · Selesai: ${formatDateIndo(rec.waktuKeluar, true)}`
-                                  : ''}
-                              </p>
-                              {rec.catatan && (
-                                <p className="text-xs text-slate-700">{rec.catatan}</p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1.5 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border ${
-                                  isLate
-                                    ? 'bg-red-50 text-red-800 border-red-200'
-                                    : 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                                }`}
-                              >
-                                {isLate && rec.telatMenit
-                                  ? `Telat (${rec.telatMenit} menit)`
-                                  : ketepatan}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPrintAnggotaFilter(rec.namaAnggota);
-                                  setPrintRecapType('absensi');
-                                }}
-                                title={`Print absensi ${rec.namaAnggota}`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
-                              >
-                                <Printer className="w-3 h-3" />
-                                Print
-                              </button>
-                            </div>
-                            <span
-                              className={`text-[11px] font-semibold ${
-                                rec.status === 'Bertugas' ? 'text-emerald-800' : 'text-slate-500'
-                              }`}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[820px]">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                          <th className="py-3 px-4">Bukti Selfie</th>
+                          <th className="py-3 px-4">Pegawai &amp; Waktu</th>
+                          <th className="py-3 px-4">Metode &amp; Status</th>
+                          <th className="py-3 px-4 text-center">Kemiripan</th>
+                          <th className="py-3 px-4 text-center">Liveness</th>
+                          <th className="py-3 px-4 text-center">Anti-Spoof</th>
+                          <th className="py-3 px-4 text-right">Ketepatan &amp; Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 text-xs">
+                        {filteredAttendance.map((rec) => {
+                          const unit = rec.unitTugas || rec.kelurahan || 'Satgas Linmas Kecamatan';
+                          const ketepatan = rec.ketepatan || 'Tepat Waktu';
+                          const isLate = ketepatan === 'Telat';
+                          const method = rec.metode_absen || (rec.faceVerified ? 'wajah' : 'manual');
+                          const photoSrc = rec.foto_bukti || rec.fotoUrl;
+                          const suspicious = isSuspiciousAttendance(rec);
+                          return (
+                            <tr
+                              key={rec.id}
+                              className={suspicious ? 'bg-amber-50/40 hover:bg-amber-50/70' : 'hover:bg-slate-50/70'}
                             >
-                              {rec.status}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
+                              <td className="py-3.5 px-4 align-top">
+                                {photoSrc ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewAttendance(rec)}
+                                    title="Klik untuk memperbesar foto selfie bukti"
+                                    className="group relative block w-12 h-12 rounded-xl overflow-hidden border border-slate-300 hover:border-emerald-600 transition-all cursor-pointer shrink-0"
+                                  >
+                                    <img
+                                      src={photoSrc}
+                                      alt={`Foto absensi ${rec.namaAnggota}`}
+                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                    />
+                                    <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/35 flex items-center justify-center transition-colors">
+                                      <Maximize2 className="w-3.5 h-3.5 text-white opacity-0 group-hover:opacity-100" />
+                                    </span>
+                                  </button>
+                                ) : (
+                                  <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
+                                    <Camera className="w-4 h-4" />
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 align-top">
+                                <div className="space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-bold text-slate-900">{rec.namaAnggota}</span>
+                                    <span aria-hidden="true" className="text-slate-300">·</span>
+                                    <span className="font-semibold text-emerald-800">
+                                      {unit === 'Satgas Linmas Kecamatan'
+                                        ? 'Satgas Linmas Kec.'
+                                        : `Kel. ${unit}`}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] font-mono text-slate-600 tabular-nums">
+                                    {rec.shift} ({rec.jamShift}) · Masuk: {formatDateIndo(rec.waktuMasuk, true)}
+                                    {rec.jamMasukWib ? ` (${rec.jamMasukWib} WIB)` : ''}
+                                  </p>
+                                  {rec.waktuKeluar && (
+                                    <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                                      Selesai: {formatDateIndo(rec.waktuKeluar, true)}
+                                    </p>
+                                  )}
+                                  {rec.isWfh && rec.wfhKeterangan && (
+                                    <p className="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-1 mt-1">
+                                      <span className="font-bold">WFH P3K:</span> {rec.wfhKeterangan}
+                                    </p>
+                                  )}
+                                  {rec.catatan && (
+                                    <p className="text-[11px] text-slate-600">{rec.catatan}</p>
+                                  )}
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 align-top">
+                                <div className="flex flex-col items-start gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                                      method === 'wajah'
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                        : 'bg-slate-100 text-slate-700 border-slate-300'
+                                    }`}
+                                  >
+                                    {method === 'wajah' ? (
+                                      <>
+                                        <ScanFace className="w-3 h-3" />
+                                        Wajah AI
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Camera className="w-3 h-3" />
+                                        Manual
+                                      </>
+                                    )}
+                                  </span>
+                                  {rec.metode_absen_pulang === 'wajah' && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                                      <ScanFace className="w-3 h-3" />
+                                      Pulang Wajah
+                                      {typeof rec.skor_kemiripan_pulang === 'number'
+                                        ? ` · ${Math.round(rec.skor_kemiripan_pulang)}%`
+                                        : ''}
+                                    </span>
+                                  )}
+                                  {rec.isWfh && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                      <Home className="w-3 h-3" />
+                                      WFH P3K
+                                    </span>
+                                  )}
+                                  {suspicious && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                      <AlertTriangle className="w-3 h-3" />
+                                      Perlu Tinjau
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`text-[11px] font-semibold ${
+                                      rec.status === 'Bertugas' ? 'text-emerald-800' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {rec.status}
+                                  </span>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 text-center align-top font-mono tabular-nums">
+                                {typeof rec.skor_kemiripan === 'number' ? (
+                                  <span className="inline-block px-2 py-1 rounded-lg font-bold bg-emerald-50 text-emerald-900 border border-emerald-200">
+                                    {rec.skor_kemiripan}%
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 text-center align-top font-mono tabular-nums">
+                                {typeof rec.skor_liveness === 'number' ? (
+                                  <span className="inline-block px-2 py-1 rounded-lg font-bold bg-sky-50 text-sky-900 border border-sky-200">
+                                    {rec.skor_liveness}%
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 text-center align-top font-mono tabular-nums">
+                                {typeof rec.skor_antispoof === 'number' ? (
+                                  <span className="inline-block px-2 py-1 rounded-lg font-bold bg-teal-50 text-teal-900 border border-teal-200">
+                                    {rec.skor_antispoof}%
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 text-right align-top">
+                                <div className="flex flex-col items-end gap-1.5">
+                                  <span
+                                    className={`text-[11px] font-extrabold px-2.5 py-1 rounded-lg border whitespace-nowrap ${
+                                      isLate
+                                        ? 'bg-red-50 text-red-800 border-red-200'
+                                        : 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                                    }`}
+                                  >
+                                    {isLate && rec.telatMenit
+                                      ? `Telat (${rec.telatMenit} mnt)`
+                                      : ketepatan}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPrintAnggotaFilter(rec.namaAnggota);
+                                      setPrintRecapType('absensi');
+                                    }}
+                                    title={`Print absensi ${rec.namaAnggota}`}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                                  >
+                                    <Printer className="w-3 h-3" />
+                                    Print
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
@@ -6161,18 +6543,19 @@ export function AdminDashboardPage() {
                     <h2 className="font-display font-bold text-sm text-slate-900">
                       {isSuperAdmin
                         ? 'Direktori Akun Pengguna & Personel'
-                        : `Direktori Akun Anggota Kel. ${user.kelurahan}`}
+                        : `Direktori Akun Anggota Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
                     </h2>
                     <p className="text-xs text-slate-500">
                       {isSuperAdmin
                         ? 'Kelola peran Admin Kelurahan, Anggota Kecamatan/Kelurahan, dan Warga.'
-                        : `Tambah, edit, atau hapus akun Anggota Satlinmas wilayah Kelurahan ${user.kelurahan}.`}
+                        : `Tambah, edit, atau hapus akun Anggota Satlinmas wilayah Kelurahan ${user.kelurahan || 'Belum Ditetapkan'}.`}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={startCreateUser}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-slate-950 hover:bg-slate-800 rounded-xl cursor-pointer shrink-0"
+                    disabled={!isSuperAdmin && !user.kelurahan}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-slate-950 hover:bg-slate-800 disabled:opacity-50 rounded-xl cursor-pointer shrink-0"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     {isSuperAdmin ? 'Tambah Akun Personel' : 'Tambah Anggota'}
@@ -6239,6 +6622,44 @@ export function AdminDashboardPage() {
                               >
                                 {sessionCount} sesi aktif
                               </span>
+                              {u.role === 'anggota' && (
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                    (u.faceSampleCount ?? 0) > 0 || u.faceRegistered
+                                      ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                      : 'bg-slate-100 text-slate-500 border-slate-200'
+                                  }`}
+                                >
+                                  <ScanFace className="w-3 h-3" />
+                                  {(u.faceSampleCount ?? 0) > 0
+                                    ? `Terdaftar - ${u.faceSampleCount} sampel`
+                                    : u.faceRegistered
+                                      ? 'Terdaftar - 1 sampel'
+                                      : 'Belum Daftar'}
+                                </span>
+                              )}
+                              {u.role === 'anggota' && u.allowFaceReenroll && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                                  Izin Ubah Wajah Aktif
+                                </span>
+                              )}
+                              {isSuperAdmin && u.role === 'anggota' && u.faceSampleUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewFaceRefUser(u)}
+                                  title="Tinjau foto acuan wajah yang didaftarkan pegawai ini"
+                                  className="inline-flex cursor-pointer items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  Foto Wajah
+                                </button>
+                              )}
+                              {u.role === 'anggota' && u.isP3k && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                  <Home className="w-3 h-3" />
+                                  P3K · WFH
+                                </span>
+                              )}
                               {u.role === 'anggota' && !isLinmasRwMember(u) && u.dutyStatus && (() => {
                                 const badge = resolveDutyBadgeFromStatus(u.dutyStatus);
                                 return (
@@ -6274,6 +6695,44 @@ export function AdminDashboardPage() {
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {isSuperAdmin &&
+                            u.role === 'anggota' &&
+                            ((u.faceSampleCount ?? 0) > 0 || u.faceRegistered) && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={togglingFaceAllowUserId === u.id}
+                                  onClick={() => handleToggleAllowFaceChange(u)}
+                                  title={
+                                    u.allowFaceReenroll
+                                      ? 'Kunci kembali pendaftaran wajah pegawai ini'
+                                      : 'Izinkan pegawai mengubah wajah tanpa menghapus wajah yang sudah terdaftar'
+                                  }
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border disabled:opacity-60 cursor-pointer ${
+                                    u.allowFaceReenroll
+                                      ? 'text-amber-900 bg-amber-100 hover:bg-amber-200 border-amber-300'
+                                      : 'text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border-indigo-200'
+                                  }`}
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  {togglingFaceAllowUserId === u.id
+                                    ? 'Menyimpan...'
+                                    : u.allowFaceReenroll
+                                      ? 'Kunci Wajah'
+                                      : 'Izinkan Ubah Wajah'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={resettingFaceUserId === u.id}
+                                  onClick={() => handleResetUserFace(u)}
+                                  title="Hapus sampel wajah agar pegawai mendaftar dari awal (Khusus Super Admin)"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl disabled:opacity-60 cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  {resettingFaceUserId === u.id ? 'Mereset...' : 'Reset Wajah'}
+                                </button>
+                              </>
+                            )}
                           {u.id !== user.id && sessionCount > 0 && (
                             <button
                               type="button"
@@ -6344,7 +6803,18 @@ export function AdminDashboardPage() {
                             accept="image/*"
                             onChange={async (e) => {
                               const f = e.target.files?.[0];
-                              if (f) setEditAvatar(await compressImageFile(f, 360));
+                              e.target.value = '';
+                              if (!f) return;
+                              try {
+                                const compressed = await compressImageFile(f, 360);
+                                setEditAvatar(compressed);
+                              } catch (err) {
+                                setUserErrorMsg(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Gagal memproses file foto profil.'
+                                );
+                              }
                             }}
                             className="hidden"
                           />
@@ -6518,21 +6988,37 @@ export function AdminDashboardPage() {
                         )}
 
                         {editRole === 'anggota' && (
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                              Tahun Pengangkatan (Opsional · 4 Digit)
+                          <div className="space-y-3">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Tahun Pengangkatan (Opsional · 4 Digit)
+                              </label>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={4}
+                                value={editTahunPengangkatan}
+                                onChange={(e) =>
+                                  setEditTahunPengangkatan(e.target.value.replace(/\D/g, '').slice(0, 4))
+                                }
+                                placeholder="Contoh: 2024"
+                                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono"
+                              />
+                            </div>
+                            <label className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={editIsP3k}
+                                onChange={(e) => setEditIsP3k(e.target.checked)}
+                                className="mt-0.5 rounded border-indigo-300 text-indigo-700 focus:ring-indigo-600"
+                              />
+                              <span className="text-xs text-indigo-950">
+                                <span className="font-bold block">Status Pegawai P3K (Izinkan Absen WFH)</span>
+                                <span className="text-[11px] text-indigo-800/80">
+                                  Mengaktifkan opsi Mode WFH Khusus P3K di halaman absensi anggota ini.
+                                </span>
+                              </span>
                             </label>
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              maxLength={4}
-                              value={editTahunPengangkatan}
-                              onChange={(e) =>
-                                setEditTahunPengangkatan(e.target.value.replace(/\D/g, '').slice(0, 4))
-                              }
-                              placeholder="Contoh: 2024"
-                              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono"
-                            />
                           </div>
                         )}
                       </div>
@@ -6591,6 +7077,20 @@ export function AdminDashboardPage() {
                             className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono"
                           />
                         </div>
+                        <label className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editIsP3k}
+                            onChange={(e) => setEditIsP3k(e.target.checked)}
+                            className="mt-0.5 rounded border-indigo-300 text-indigo-700 focus:ring-indigo-600"
+                          />
+                          <span className="text-xs text-indigo-950">
+                            <span className="font-bold block">Status Pegawai P3K (Izinkan Absen WFH)</span>
+                            <span className="text-[11px] text-indigo-800/80">
+                              Mengaktifkan opsi Mode WFH Khusus P3K di halaman absensi anggota ini.
+                            </span>
+                          </span>
+                        </label>
                       </div>
                     )}
                     <div>
@@ -6635,9 +7135,14 @@ export function AdminDashboardPage() {
 
                     <button
                       type="submit"
-                      className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors cursor-pointer"
+                      disabled={savingUser}
+                      className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
                     >
-                      {userMode === 'create' ? 'Buat Akun Personel' : 'Simpan Perubahan Akun'}
+                      {savingUser
+                        ? 'Menyimpan...'
+                        : userMode === 'create'
+                          ? 'Buat Akun Personel'
+                          : 'Simpan Perubahan Akun'}
                     </button>
                   </form>
                 )}
@@ -7667,8 +8172,8 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: INFO KHUSUS ANGGOTA (HANYA DIBUAT OLEH SUPER ADMIN) */}
-          {activeTab === 'info_khusus' && (
+          {/* TAB: INFO KHUSUS ANGGOTA (HANYA SUPER ADMIN; TIDAK TAMPIL DI ADMIN KELURAHAN) */}
+          {activeTab === 'info_khusus' && isSuperAdmin && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
               {isSuperAdmin && (
               <form
@@ -8859,6 +9364,245 @@ export function AdminDashboardPage() {
                   referrerPolicy="no-referrer"
                   className="max-h-[75vh] w-auto rounded-2xl object-contain"
                 />
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+      {previewAttendance && (
+        <ModalPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setPreviewAttendance(null)}
+            className="fixed inset-0 z-[125] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-2xl w-full overflow-hidden rounded-3xl border border-white/15 bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 bg-slate-950 text-white">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold truncate">{previewAttendance.namaAnggota}</p>
+                  <p className="text-[11px] text-slate-300 font-mono tabular-nums">
+                    {formatDateIndo(previewAttendance.waktuMasuk, true)} · {previewAttendance.shift} (
+                    {previewAttendance.jamShift})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewAttendance(null)}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="bg-slate-950/95 p-4 max-h-[58vh] overflow-y-auto">
+                {previewAttendance.foto_bukti_pulang ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5 text-center">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                        Selfie Datang
+                      </p>
+                      <img
+                        src={previewAttendance.foto_bukti || previewAttendance.fotoUrl}
+                        alt={`Selfie datang ${previewAttendance.namaAnggota}`}
+                        className="mx-auto max-h-[42vh] w-auto rounded-2xl object-contain border border-white/10"
+                      />
+                    </div>
+                    <div className="space-y-1.5 text-center">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-teal-300">
+                        Selfie Pulang (Akhiri Piket)
+                      </p>
+                      <img
+                        src={previewAttendance.foto_bukti_pulang}
+                        alt={`Selfie pulang ${previewAttendance.namaAnggota}`}
+                        className="mx-auto max-h-[42vh] w-auto rounded-2xl object-contain border border-teal-400/30"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center">
+                    <img
+                      src={previewAttendance.foto_bukti || previewAttendance.fotoUrl}
+                      alt={`Selfie absensi ${previewAttendance.namaAnggota}`}
+                      className="max-h-[52vh] w-auto rounded-2xl object-contain border border-white/10"
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="p-4 space-y-3 bg-white max-h-[36vh] overflow-y-auto">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border ${
+                      (previewAttendance.metode_absen ||
+                        (previewAttendance.faceVerified ? 'wajah' : 'manual')) === 'wajah'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Datang:{' '}
+                    {(previewAttendance.metode_absen ||
+                      (previewAttendance.faceVerified ? 'wajah' : 'manual')) === 'wajah'
+                      ? 'Verifikasi Wajah AI'
+                      : 'Absensi Manual'}
+                  </span>
+                  {previewAttendance.metode_absen_pulang && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border ${
+                        previewAttendance.metode_absen_pulang === 'wajah'
+                          ? 'bg-teal-50 text-teal-800 border-teal-200'
+                          : 'bg-slate-100 text-slate-700 border-slate-300'
+                      }`}
+                    >
+                      Pulang:{' '}
+                      {previewAttendance.metode_absen_pulang === 'wajah'
+                        ? 'Verifikasi Wajah AI'
+                        : 'Manual'}
+                    </span>
+                  )}
+                  {previewAttendance.isWfh && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                      <Home className="w-3.5 h-3.5" />
+                      Mode WFH Khusus P3K
+                    </span>
+                  )}
+                  <span className="text-slate-500 font-medium">
+                    {previewAttendance.unitTugas || previewAttendance.kelurahan || 'Satgas Linmas Kecamatan'}
+                  </span>
+                </div>
+                {(typeof previewAttendance.skor_kemiripan === 'number' ||
+                  typeof previewAttendance.skor_liveness === 'number' ||
+                  typeof previewAttendance.skor_antispoof === 'number') && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Skor Biometrik Absen Datang
+                    </p>
+                    <div className="grid grid-cols-3 gap-2.5 text-center font-mono tabular-nums">
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5">
+                        <p className="text-[10px] font-bold uppercase text-emerald-700">Kemiripan</p>
+                        <p className="text-base font-extrabold text-emerald-950">
+                          {typeof previewAttendance.skor_kemiripan === 'number'
+                            ? `${previewAttendance.skor_kemiripan}%`
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5">
+                        <p className="text-[10px] font-bold uppercase text-sky-700">Liveness</p>
+                        <p className="text-base font-extrabold text-sky-950">
+                          {typeof previewAttendance.skor_liveness === 'number'
+                            ? `${previewAttendance.skor_liveness}%`
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-2.5">
+                        <p className="text-[10px] font-bold uppercase text-teal-700">Anti-Spoof</p>
+                        <p className="text-base font-extrabold text-teal-950">
+                          {typeof previewAttendance.skor_antispoof === 'number'
+                            ? `${previewAttendance.skor_antispoof}%`
+                            : '—'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {(typeof previewAttendance.skor_kemiripan_pulang === 'number' ||
+                  typeof previewAttendance.skor_liveness_pulang === 'number' ||
+                  typeof previewAttendance.skor_antispoof_pulang === 'number') && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                      Skor Biometrik Absen Pulang (Akhiri Piket)
+                    </p>
+                    <div className="grid grid-cols-3 gap-2.5 text-center font-mono tabular-nums">
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5">
+                        <p className="text-[10px] font-bold uppercase text-emerald-700">Kemiripan</p>
+                        <p className="text-base font-extrabold text-emerald-950">
+                          {typeof previewAttendance.skor_kemiripan_pulang === 'number'
+                            ? `${previewAttendance.skor_kemiripan_pulang}%`
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5">
+                        <p className="text-[10px] font-bold uppercase text-sky-700">Liveness</p>
+                        <p className="text-base font-extrabold text-sky-950">
+                          {typeof previewAttendance.skor_liveness_pulang === 'number'
+                            ? `${previewAttendance.skor_liveness_pulang}%`
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-2.5">
+                        <p className="text-[10px] font-bold uppercase text-teal-700">Anti-Spoof</p>
+                        <p className="text-base font-extrabold text-teal-950">
+                          {typeof previewAttendance.skor_antispoof_pulang === 'number'
+                            ? `${previewAttendance.skor_antispoof_pulang}%`
+                            : '—'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {previewAttendance.wfhKeterangan && (
+                  <p className="text-xs text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2">
+                    <span className="font-bold">Keterangan WFH:</span> {previewAttendance.wfhKeterangan}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+      {previewFaceRefUser && previewFaceRefUser.faceSampleUrl && (
+        <ModalPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setPreviewFaceRefUser(null)}
+            className="fixed inset-0 z-[126] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-950 px-5 py-3.5 text-white">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-mono font-bold tracking-wider text-emerald-300 uppercase">
+                    Foto Acuan Wajah Terdaftar
+                  </p>
+                  <p className="truncate text-sm font-bold">{previewFaceRefUser.namaLengkap}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewFaceRefUser(null)}
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                  aria-label="Tutup foto acuan wajah"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex items-center justify-center bg-slate-950/95 p-4">
+                <img
+                  src={previewFaceRefUser.faceSampleUrl}
+                  alt={`Foto acuan wajah ${previewFaceRefUser.namaLengkap}`}
+                  className="max-h-[52vh] w-auto rounded-2xl border border-white/15 object-contain"
+                />
+              </div>
+              <div className="space-y-2.5 bg-white p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 font-mono text-[11px] font-bold text-teal-900">
+                    <ScanFace className="h-3.5 w-3.5" />
+                    {previewFaceRefUser.faceSampleCount || 1} sampel tersimpan
+                  </span>
+                  {previewFaceRefUser.faceRegisteredAt && (
+                    <span className="font-mono text-[11px] text-slate-500">
+                      Daftar: {formatDateIndo(previewFaceRefUser.faceRegisteredAt, true)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-600">
+                  Pastikan wajah acuan di atas sesuai dengan identitas pemilik akun{' '}
+                  <strong>@{previewFaceRefUser.username}</strong>. Jika tidak sesuai, gunakan tombol{' '}
+                  <strong>Reset Wajah</strong> atau <strong>Izinkan Ubah Wajah</strong>.
+                </p>
               </div>
             </div>
           </div>

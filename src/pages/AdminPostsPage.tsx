@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Edit3,
@@ -22,12 +23,20 @@ export function AdminPostsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'Semua' | 'Terbit' | 'Draft'>('Semua');
   const [notice, setNotice] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadPosts = () => {
     setFetching(true);
+    setErrorMsg('');
     apiFetch<{ posts: PublicPost[] }>('/api/admin/posts')
       .then((res) => setPosts(res.posts))
-      .catch(() => null)
+      .catch((err) =>
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Gagal memuat daftar postingan informasi publik.'
+        )
+      )
       .finally(() => setFetching(false));
   };
 
@@ -63,29 +72,45 @@ export function AdminPostsPage() {
   if (user.role !== 'super_admin') return <Navigate to={getDashboardRouteForRole(user.role)} replace />;
 
   const handleTogglePublish = async (post: PublicPost) => {
+    setBusyId(post.id);
+    setNotice('');
+    setErrorMsg('');
     try {
-      const res = await apiFetch<{ post: PublicPost }>(`/api/posts/${post.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ published: !post.published }),
-      });
+      const res = await apiFetch<{ post: PublicPost }>(
+        `/api/posts/${encodeURIComponent(post.id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ published: !post.published }),
+        }
+      );
       setPosts((prev) => prev.map((p) => (p.id === res.post.id ? res.post : p)));
       setNotice(
         res.post.published
           ? `Postingan "${res.post.judul}" sekarang diterbitkan.`
           : `Postingan "${res.post.judul}" dipindahkan ke Draft.`
       );
-    } catch {
-      // ignore
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memperbarui status terbit postingan.'
+      );
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleDelete = async (post: PublicPost) => {
+    setBusyId(post.id);
+    setNotice('');
+    setErrorMsg('');
     try {
-      await apiFetch(`/api/posts/${post.id}`, { method: 'DELETE' });
+      await apiFetch(`/api/posts/${encodeURIComponent(post.id)}`, { method: 'DELETE' });
       setPosts((prev) => prev.filter((p) => p.id !== post.id));
+      setConfirmDeleteId(null);
       setNotice(`Postingan "${post.judul}" berhasil dihapus.`);
-    } catch {
-      // ignore
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus postingan.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -141,6 +166,12 @@ export function AdminPostsPage() {
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{notice}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-800 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -247,8 +278,9 @@ export function AdminPostsPage() {
                   </Link>
                   <button
                     type="button"
+                    disabled={busyId === post.id}
                     onClick={() => handleTogglePublish(post)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 disabled:opacity-60 border border-slate-300 rounded-xl cursor-pointer"
                   >
                     {post.published ? (
                       <>
@@ -261,20 +293,42 @@ export function AdminPostsPage() {
                     )}
                   </button>
                   <Link
-                    to={`/admin/edit-postingan/${post.id}`}
+                    to={`/admin/edit-postingan/${encodeURIComponent(post.id)}`}
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     Edit
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(post)}
-                    aria-label={`Hapus ${post.judul}`}
-                    className="p-2 text-red-700 hover:bg-red-50 border border-red-200 rounded-xl cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {confirmDeleteId === post.id ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busyId === post.id}
+                        onClick={() => void handleDelete(post)}
+                        className="px-3 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-xl cursor-pointer"
+                      >
+                        {busyId === post.id ? 'Menghapus...' : 'Yakin Hapus'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === post.id}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyId === post.id}
+                      onClick={() => setConfirmDeleteId(post.id)}
+                      aria-label={`Hapus ${post.judul}`}
+                      className="p-2 text-red-700 hover:bg-red-50 disabled:opacity-60 border border-red-200 rounded-xl cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
