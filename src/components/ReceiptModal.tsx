@@ -187,8 +187,16 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
         );
         return;
       }
+      document.body.classList.add('printing-modal');
+      const cleanup = () => {
+        document.body.classList.remove('printing-modal');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
       window.print();
+      window.setTimeout(cleanup, 3500);
     } catch {
+      document.body.classList.remove('printing-modal');
       setDownloadStatus(
         'Browser membatasi cetak langsung. Silakan klik "Unduh PDF" untuk mencetak resi.'
       );

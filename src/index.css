@@ -590,11 +590,23 @@ body.chat-fullpage-mode footer {
     background: #ffffff !important;
     color: #000000 !important;
     height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
     overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  body.printing-kta #root {
+  body.printing-kta #root,
+  body.printing-modal #root,
+  body:has(.print-modal-backdrop) #root {
+    display: none !important;
+  }
+  body.printing-modal > *:not(.print-modal-backdrop),
+  body:has(.print-modal-backdrop) > *:not(.print-modal-backdrop) {
+    display: none !important;
+  }
+  body:not(.printing-kta) #kta-print-sheet {
     display: none !important;
   }
   body.printing-kta #kta-print-sheet {
@@ -651,17 +663,26 @@ body.chat-fullpage-mode footer {
     position: static !important;
     inset: auto !important;
     background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
     display: block !important;
   }
   .print-modal-card {
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     max-width: 100% !important;
     max-height: none !important;
+    height: auto !important;
+    min-height: 0 !important;
     width: 100% !important;
     margin: 0 !important;
+    padding: 0 !important;
     display: block !important;
     overflow: visible !important;
   }
@@ -674,6 +695,7 @@ body.chat-fullpage-mode footer {
     width: 100% !important;
     max-width: 100% !important;
     max-height: none !important;
+    height: auto !important;
     overflow: visible !important;
     font-size: 10px !important;
     line-height: 1.25 !important;

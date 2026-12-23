@@ -259,7 +259,17 @@ export function RecapPrintModal({
   }, [scopedAttendance]);
 
   const handlePrint = () => {
-    window.print();
+    document.body.classList.add('printing-modal');
+    const cleanup = () => {
+      document.body.classList.remove('printing-modal');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    try {
+      window.print();
+    } finally {
+      window.setTimeout(cleanup, 3500);
+    }
   };
 
   const handleDownloadPdf = async () => {
