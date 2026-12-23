@@ -1466,8 +1466,10 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         </motion.div>
       </main>
 
-      {/* Footer */}
-      {!isDedicatedMaintenanceScreen && (
+      {/* Footer (disembunyikan di halaman maintenance & layanan pengaduan langsung) */}
+      {!isDedicatedMaintenanceScreen &&
+        location.pathname !== '/layanan-pengaduan-langsung' &&
+        location.pathname !== '/live-agent' && (
         <footer className="no-print relative mt-20 overflow-hidden bg-ink-950 text-slate-400">
           <div
             aria-hidden="true"

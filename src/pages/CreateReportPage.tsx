@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   Camera,
+  Check,
   CheckCircle2,
   Clock,
   FileText,
@@ -55,31 +57,69 @@ function getLocalTimeString(): string {
   return `${h}:${min}`;
 }
 
+const URGENCY_CARD_META: Record<
+  Urgensi,
+  { desc: string; dot: string; active: string; idle: string }
+> = {
+  Rendah: {
+    desc: 'Pantauan rutin',
+    dot: 'bg-sky-500',
+    active: 'border-sky-500 bg-sky-50/90 text-sky-950 ring-2 ring-sky-400/25 shadow-xs',
+    idle: 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/40',
+  },
+  Sedang: {
+    desc: 'Tindak lanjut harian',
+    dot: 'bg-amber-500',
+    active: 'border-amber-500 bg-amber-50/90 text-amber-950 ring-2 ring-amber-400/25 shadow-xs',
+    idle: 'border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50/40',
+  },
+  Tinggi: {
+    desc: 'Butuh respon cepat',
+    dot: 'bg-orange-500',
+    active: 'border-orange-500 bg-orange-50/90 text-orange-950 ring-2 ring-orange-400/25 shadow-xs',
+    idle: 'border-slate-200 bg-white text-slate-700 hover:border-orange-300 hover:bg-orange-50/40',
+  },
+  Darurat: {
+    desc: 'Prioritas utama 24/7',
+    dot: 'bg-rose-500',
+    active: 'border-rose-500 bg-rose-50/90 text-rose-950 ring-2 ring-rose-400/25 shadow-xs',
+    idle: 'border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/40',
+  },
+};
+
 function FormSection({
   step,
   title,
   description,
   icon: Icon,
+  completed,
   children,
 }: {
   step: string;
   title: string;
   description: string;
   icon: typeof FileText;
+  completed?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-t border-slate-200/80 pt-6 first:border-t-0 first:pt-0">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 font-mono text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-100">
-          {step}
+    <section className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-slate-50/50 p-4 shadow-[0_14px_38px_-32px_rgba(4,35,27,0.28)] sm:p-6">
+      <div className="mb-4 flex items-start gap-3.5 border-b border-slate-100 pb-4">
+        <span
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl font-mono text-xs font-extrabold transition-all ${
+            completed
+              ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25'
+              : 'bg-gradient-to-br from-emerald-50 to-mint-50 text-emerald-900 ring-1 ring-emerald-200/80'
+          }`}
+        >
+          {completed ? <Check className="h-4 w-4" /> : step}
         </span>
-        <div>
-          <h2 className="font-display flex items-center gap-2 text-sm font-bold text-ink-950">
-            <Icon className="h-3.5 w-3.5 text-emerald-700" />
+        <div className="min-w-0">
+          <h2 className="font-display flex items-center gap-2 text-sm font-extrabold text-ink-950 sm:text-[15px]">
+            <Icon className="h-4 w-4 text-emerald-700" />
             {title}
           </h2>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">{description}</p>
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-500">{description}</p>
         </div>
       </div>
       <div className="space-y-4">{children}</div>
@@ -160,8 +200,11 @@ export function CreateReportPage() {
   if (loading) {
     return (
       <div className="page-canvas">
-        <div className="container-shell py-12">
-          <div className="mx-auto h-96 max-w-3xl animate-pulse rounded-3xl border border-slate-200 bg-white" />
+        <div className="container-shell py-10">
+          <div className="mx-auto max-w-6xl space-y-4">
+            <div className="h-36 animate-pulse rounded-[28px] bg-gradient-to-r from-ink-950/90 via-[#072219]/90 to-ink-900/90" />
+            <div className="h-96 animate-pulse rounded-[28px] border border-slate-200 bg-white" />
+          </div>
         </div>
       </div>
     );
@@ -238,7 +281,9 @@ export function CreateReportPage() {
   const handleOpenCamera = async () => {
     setCameraError('');
     if (fotoUrls.length >= MAX_REPORT_PHOTOS) {
-      setCameraError(`Maksimal ${MAX_REPORT_PHOTOS} foto kejadian sudah terlampir. Hapus salah satu foto jika ingin mengganti.`);
+      setCameraError(
+        `Maksimal ${MAX_REPORT_PHOTOS} foto kejadian sudah terlampir. Hapus salah satu foto jika ingin mengganti.`
+      );
       return;
     }
     await openLiveCameraStream();
@@ -350,6 +395,14 @@ export function CreateReportPage() {
 
   const quotaReached = dailyQuota !== null && dailyQuota.remaining <= 0;
 
+  const step1Done = isAnonim || namaPelapor.trim().length >= 2;
+  const step2Done =
+    judul.trim().length >= 3 &&
+    lokasi.trim().length >= 3 &&
+    isiLaporan.trim().length >= 5 &&
+    (jenisLaporan !== 'Lainnya (Sebutkan)' || jenisLainnya.trim().length >= 2);
+  const step3Done = fotoUrls.length > 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (quotaReached) {
@@ -396,14 +449,15 @@ export function CreateReportPage() {
 
   return (
     <div className="page-canvas">
-      <div className="relative container-shell py-10 lg:py-14">
+      <div className="relative container-shell py-6 sm:py-9 lg:py-12">
         <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-12">
-          {/* Aside */}
+          {/* ASIDE PANDUAN EKSKLUSIF */}
           <aside className="order-2 lg:order-1 lg:col-span-4">
-            <div className="relative overflow-hidden rounded-3xl bg-ink-950 p-6 text-white shadow-[0_40px_90px_-50px_rgba(4,11,9,0.9)] lg:sticky lg:top-28">
+            <div className="relative overflow-hidden rounded-[28px] border border-emerald-500/20 bg-gradient-to-br from-[#040b09] via-[#062119] to-[#0a3025] p-6 text-white shadow-[0_40px_90px_-48px_rgba(4,11,9,0.9)] lg:sticky lg:top-24">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
                 <div className="absolute -top-20 -right-16 h-56 w-56 animate-aurora rounded-full bg-emerald-500/25 blur-[80px]" />
-                <div className="bg-grid-mint absolute inset-0 opacity-25" />
+                <div className="absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]" />
+                <div className="bg-grid-mint absolute inset-0 opacity-20" />
               </div>
 
               <div className="relative">
@@ -413,43 +467,45 @@ export function CreateReportPage() {
                 </p>
                 <h2 className="font-display mt-3 text-2xl leading-tight font-extrabold tracking-tight">
                   Suara Anda,{' '}
-                  <span className="text-gradient-mint">aksi nyata kami.</span>
+                  <span className="bg-gradient-to-r from-mint-200 via-mint-400 to-lime-glow bg-clip-text text-transparent">
+                    aksi nyata kami.
+                  </span>
                 </h2>
-                <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
-                  Lengkapi data kejadian sedetail mungkin agar petugas dapat bergerak lebih cepat
-                  dan tepat sasaran.
+                <p className="mt-2.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                  Lengkapi detail kejadian sedetail mungkin agar petugas Satgas Linmas dapat
+                  bergerak cepat, akurat, dan tepat sasaran.
                 </p>
 
-                <div className="mt-7 space-y-4">
+                <div className="mt-6 space-y-4">
                   {[
-                    { icon: FileText, title: 'Tulis kronologi', desc: 'Jelaskan kondisi & lokasi' },
-                    { icon: ShieldCheck, title: 'Verifikasi petugas', desc: 'Piket Mako & kelurahan' },
-                    { icon: MapPin, title: 'Tindak lanjut', desc: 'Personel menuju lokasi' },
-                    { icon: CheckCircle2, title: 'Selesai & terarsip', desc: 'Resi digital permanen' },
+                    { icon: FileText, title: 'Tulis kronologi', desc: 'Jelaskan kondisi & lokasi lengkap' },
+                    { icon: ShieldCheck, title: 'Verifikasi petugas', desc: 'Piket Mako & Admin Kelurahan' },
+                    { icon: MapPin, title: 'Tindak lanjut lapangan', desc: 'Personel menuju titik kejadian' },
+                    { icon: CheckCircle2, title: 'Selesai & terarsip', desc: 'Resi QR digital permanen' },
                   ].map(({ icon: Icon, title, desc }, idx) => (
                     <div key={title} className="flex items-start gap-3">
-                      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-mint-300">
-                        <Icon className="h-3.5 w-3.5" />
+                      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-mint-400/20 bg-white/[0.06] text-mint-300">
+                        <Icon className="h-4 w-4" />
                         {idx < 3 && (
-                          <span className="absolute top-full left-1/2 h-3 w-px -translate-x-1/2 bg-white/10" />
+                          <span className="absolute top-full left-1/2 h-3.5 w-px -translate-x-1/2 bg-white/15" />
                         )}
                       </span>
                       <div className="pt-0.5">
-                        <p className="text-xs font-semibold text-white">{title}</p>
-                        <p className="text-[10px] text-slate-500">{desc}</p>
+                        <p className="text-xs font-bold text-white">{title}</p>
+                        <p className="text-[11px] text-slate-400">{desc}</p>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="mt-7 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
-                  <p className="flex items-center gap-2 text-[11px] font-semibold text-white">
+                <div className="mt-6 rounded-2xl border border-white/[0.1] bg-white/[0.05] p-4 backdrop-blur-xs">
+                  <p className="flex items-center gap-2 text-xs font-bold text-white">
                     <Lock className="h-3.5 w-3.5 text-mint-400" />
-                    Data Anda terlindungi
+                    Data Anda Terlindungi
                   </p>
-                  <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
                     Identitas hanya digunakan untuk verifikasi penanganan, selaras dengan UU
-                    Perlindungan Data Pribadi.
+                    Pelindungan Data Pribadi.
                   </p>
                 </div>
 
@@ -457,138 +513,207 @@ export function CreateReportPage() {
                   href="https://wa.me/62811131025"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 transition-colors hover:border-mint-400/30 hover:bg-white/[0.06]"
+                  className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-white/[0.1] bg-white/[0.04] px-4 py-3 transition-all hover:border-mint-400/40 hover:bg-white/[0.08]"
                 >
-                  <span className="flex items-center gap-2 text-[11px] font-medium text-slate-300">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-slate-200">
                     <Phone className="h-3.5 w-3.5 text-mint-400" />
-                    Butuh bantuan?
+                    Posko Siaga 24 Jam
                   </span>
-                  <span className="font-mono text-[10px] font-bold text-mint-300">0811 131 025</span>
+                  <span className="font-mono text-[11px] font-bold text-mint-300">
+                    0811 131 025
+                  </span>
                 </a>
               </div>
             </div>
           </aside>
 
-          {/* Form */}
+          {/* FORM UTAMA MEWAH */}
           <div className="order-1 lg:order-2 lg:col-span-8">
-            <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_30px_80px_-50px_rgba(4,35,27,0.35)]">
-              <div className="border-b border-slate-200/80 bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 px-6 py-6 sm:px-8">
-                <p className="eyebrow text-emerald-700">
-                  <span aria-hidden="true" className="h-px w-5 bg-emerald-500/70" />
-                  Laporan Warga
-                </p>
-                <h1 className="font-display mt-2 text-2xl font-extrabold tracking-tight text-ink-950 sm:text-3xl">
-                  Buat Laporan Kejadian
-                </h1>
-                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">
-                  Laporan langsung diteruskan ke piket Mako Satgas Linmas Kecamatan Mandalajati dan
-                  Admin Kelurahan terkait.
-                </p>
-                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-slate-600">
-                  <span className="inline-flex items-center gap-1.5 text-emerald-800">
-                    <Clock className="h-3.5 w-3.5 text-emerald-600" /> Respon piket 24 jam
-                  </span>
-                  <span aria-hidden="true" className="hidden text-slate-300 sm:inline">
-                    ·
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Lock className="h-3.5 w-3.5 text-slate-400" /> Opsi anonim
-                  </span>
-                  <span aria-hidden="true" className="hidden text-slate-300 sm:inline">
-                    ·
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Camera className="h-3.5 w-3.5 text-slate-400" /> Lampiran foto
-                  </span>
-                </div>
+            <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_36px_90px_-52px_rgba(4,35,27,0.4)]">
+              {/* HERO HEADER FORM — Obsidian Emerald */}
+              <div className="relative overflow-hidden bg-gradient-to-br from-[#040b09] via-[#062119] to-[#0a3025] px-5 py-6 text-white sm:px-8 sm:py-7">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-mint-400/15 blur-3xl"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent"
+                />
 
-                {dailyQuota && (
-                  <div
-                    className={`mt-4 flex flex-col gap-2.5 rounded-2xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
-                      quotaReached
-                        ? 'border-red-200 bg-red-50/90 text-red-900'
-                        : dailyQuota.remaining <= 2
-                          ? 'border-amber-200 bg-amber-50/80 text-amber-950'
-                          : 'border-emerald-200/80 bg-white text-ink-950'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold">
-                        {quotaReached
-                          ? 'Batas harian tercapai (5/5 laporan)'
-                          : `Kuota laporan hari ini: ${dailyQuota.remaining} dari ${dailyQuota.limit} tersisa`}
-                      </p>
-                      <p className="mt-0.5 text-[11px] opacity-80">
-                        {quotaReached
-                          ? 'Setiap akun maksimal mengirim 5 laporan per hari (WIB). Kuota otomatis direset besok pukul 00.00 WIB.'
-                          : `Terpakai ${dailyQuota.used} dari maksimal ${dailyQuota.limit} laporan per akun per hari.`}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-                      {Array.from({ length: dailyQuota.limit }).map((_, i) => {
-                        const usedSlot = i < dailyQuota.used;
-                        return (
-                          <span
-                            key={i}
-                            className={`h-2 w-6 rounded-full transition-colors ${
-                              usedSlot
-                                ? quotaReached
-                                  ? 'bg-red-500'
-                                  : 'bg-emerald-600'
-                                : 'bg-slate-200'
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
+                <div className="relative space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Link
+                      to="/dashboard"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12]"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5 text-mint-300" />
+                      Kembali ke Dashboard
+                    </Link>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 font-mono text-[10px] font-bold tracking-wider text-mint-300 uppercase">
+                      <Clock className="h-3 w-3" />
+                      Respon Piket 24/7
+                    </span>
                   </div>
-                )}
+
+                  <div>
+                    <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                      Buat Laporan Kejadian
+                    </h1>
+                    <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+                      Laporan Anda diteruskan langsung ke piket Mako Satgas Linmas Kecamatan
+                      Mandalajati dan Admin Kelurahan terkait.
+                    </p>
+                  </div>
+
+                  {/* Step Pills Progress */}
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {[
+                      { code: '01', label: 'Identitas', done: step1Done },
+                      { code: '02', label: 'Detail', done: step2Done },
+                      { code: '03', label: 'Foto Bukti', done: step3Done },
+                    ].map((st) => (
+                      <div
+                        key={st.code}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold transition-all ${
+                          st.done
+                            ? 'border-mint-400/45 bg-mint-400/15 text-mint-200'
+                            : 'border-white/10 bg-white/[0.04] text-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] ${
+                            st.done
+                              ? 'bg-mint-400 text-ink-950'
+                              : 'bg-white/10 text-slate-200'
+                          }`}
+                        >
+                          {st.done ? <Check className="h-3 w-3" /> : st.code}
+                        </span>
+                        <span className="truncate">{st.label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Kuota Harian di dalam Header */}
+                  {dailyQuota && (
+                    <div
+                      className={`flex flex-col gap-2.5 rounded-2xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
+                        quotaReached
+                          ? 'border-rose-400/40 bg-rose-950/50 text-rose-100'
+                          : dailyQuota.remaining <= 2
+                            ? 'border-amber-400/40 bg-amber-950/40 text-amber-100'
+                            : 'border-white/10 bg-white/[0.05] text-white'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold">
+                          {quotaReached
+                            ? 'Batas harian tercapai (5/5 laporan)'
+                            : `Kuota laporan hari ini: ${dailyQuota.remaining} dari ${dailyQuota.limit} tersisa`}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-300">
+                          {quotaReached
+                            ? 'Setiap akun maksimal mengirim 5 laporan per hari (WIB). Direset otomatis pukul 00.00 WIB.'
+                            : `Terpakai ${dailyQuota.used} dari maksimal ${dailyQuota.limit} laporan per akun hari ini.`}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+                        {Array.from({ length: dailyQuota.limit }).map((_, i) => {
+                          const usedSlot = i < dailyQuota.used;
+                          return (
+                            <span
+                              key={i}
+                              className={`h-2 w-6 rounded-full transition-colors ${
+                                usedSlot
+                                  ? quotaReached
+                                    ? 'bg-rose-400'
+                                    : 'bg-mint-400'
+                                  : 'bg-white/20'
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <div className="p-5 sm:p-8">
+              {/* BODY FORM */}
+              <div className="bg-slate-50/40 p-4 sm:p-7">
                 {error && (
-                  <div className="mb-6 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                  <div
+                    role="alert"
+                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-800 sm:text-sm"
+                  >
                     <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-7">
+                <form onSubmit={handleSubmit} className="space-y-5">
                   <FormSection
                     step="01"
                     title="Identitas Pelapor"
-                    description="Anda dapat menyembunyikan identitas dari tampilan publik dan resi."
+                    description="Anda dapat menyembunyikan nama dari tampilan publik dan resi digital."
                     icon={UserIcon}
+                    completed={step1Done}
                   >
-                    <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="text-xs font-semibold text-slate-700">Nama Pelapor</span>
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-semibold text-emerald-900 select-none">
+                    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/80 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                            isAnonim
+                              ? 'bg-ink-950 text-mint-300'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          <Lock className="h-4 w-4" />
+                        </span>
+                        <div>
+                          <p className="text-xs font-bold text-ink-950">Mode Anonim</p>
+                          <p className="text-[10.5px] text-slate-500">
+                            {isAnonim
+                              ? 'Aktif — nama Anda disembunyikan di halaman publik.'
+                              : 'Nonaktif — nama pelapor ditampilkan sesuai isian.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-emerald-950 shadow-xs select-none transition-colors hover:border-emerald-300">
                         <input
                           type="checkbox"
                           checked={isAnonim}
                           onChange={(e) => setIsAnonim(e.target.checked)}
-                          className="h-4 w-4 rounded accent-emerald-800"
+                          className="h-4 w-4 rounded accent-emerald-700"
                         />
-                        <Lock className="h-3.5 w-3.5" />
                         Kirim sebagai anonim
                       </label>
                     </div>
-                    <input
-                      id="rep-name"
-                      type="text"
-                      required
-                      value={namaPelapor}
-                      onChange={(e) => setNamaPelapor(e.target.value)}
-                      disabled={isAnonim}
-                      className="field disabled:bg-slate-100 disabled:text-slate-500"
-                    />
+
+                    <div>
+                      <label htmlFor="rep-name" className="field-label">
+                        Nama Pelapor
+                      </label>
+                      <input
+                        id="rep-name"
+                        type="text"
+                        required
+                        value={namaPelapor}
+                        onChange={(e) => setNamaPelapor(e.target.value)}
+                        disabled={isAnonim}
+                        className="field rounded-2xl disabled:bg-slate-100 disabled:text-slate-500"
+                      />
+                    </div>
                   </FormSection>
 
                   <FormSection
                     step="02"
                     title="Detail Kejadian"
-                    description="Informasi ini menentukan prioritas dan penugasan personel."
+                    description="Informasi ini menentukan tingkat prioritas dan penugasan personel lapangan."
                     icon={FileText}
+                    completed={step2Done}
                   >
                     <div>
                       <label htmlFor="rep-title" className="field-label">
@@ -601,7 +726,7 @@ export function CreateReportPage() {
                         value={judul}
                         onChange={(e) => setJudul(e.target.value)}
                         placeholder="Ringkasan singkat kejadian (contoh: Saluran air meluap di RW 04)"
-                        className="field"
+                        className="field rounded-2xl"
                       />
                     </div>
 
@@ -614,7 +739,7 @@ export function CreateReportPage() {
                           id="rep-kel"
                           value={kelurahan}
                           onChange={(e) => setKelurahan(e.target.value as Kelurahan)}
-                          className="field"
+                          className="field rounded-2xl"
                         >
                           {KELURAHAN_LIST.map((k) => (
                             <option key={k} value={k}>
@@ -633,7 +758,7 @@ export function CreateReportPage() {
                           required
                           value={tanggalKejadian}
                           onChange={(e) => setTanggalKejadian(e.target.value)}
-                          className="field font-mono"
+                          className="field rounded-2xl font-mono"
                         />
                       </div>
                       <div>
@@ -646,46 +771,27 @@ export function CreateReportPage() {
                           required
                           value={jamKejadian}
                           onChange={(e) => setJamKejadian(e.target.value)}
-                          className="field font-mono"
+                          className="field rounded-2xl font-mono"
                         />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor="rep-jenis" className="field-label">
-                          Jenis Laporan
-                        </label>
-                        <select
-                          id="rep-jenis"
-                          value={jenisLaporan}
-                          onChange={(e) => setJenisLaporan(e.target.value)}
-                          className="field"
-                        >
-                          {JENIS_LAPORAN_LIST.map((j) => (
-                            <option key={j} value={j}>
-                              {j}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="rep-urg" className="field-label">
-                          Tingkat Urgensi
-                        </label>
-                        <select
-                          id="rep-urg"
-                          value={urgensi}
-                          onChange={(e) => setUrgensi(e.target.value as Urgensi)}
-                          className="field"
-                        >
-                          {URGENSI_LIST.map((u) => (
-                            <option key={u} value={u}>
-                              {u}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                    <div>
+                      <label htmlFor="rep-jenis" className="field-label">
+                        Jenis Laporan
+                      </label>
+                      <select
+                        id="rep-jenis"
+                        value={jenisLaporan}
+                        onChange={(e) => setJenisLaporan(e.target.value)}
+                        className="field rounded-2xl"
+                      >
+                        {JENIS_LAPORAN_LIST.map((j) => (
+                          <option key={j} value={j}>
+                            {j}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     {jenisLaporan === 'Lainnya (Sebutkan)' && (
@@ -700,10 +806,42 @@ export function CreateReportPage() {
                           value={jenisLainnya}
                           onChange={(e) => setJenisLainnya(e.target.value)}
                           placeholder="Tuliskan kategori kejadian secara spesifik..."
-                          className="field border-emerald-400 bg-emerald-50/40"
+                          className="field rounded-2xl border-emerald-400 bg-emerald-50/40"
                         />
                       </div>
                     )}
+
+                    {/* VISUAL URGENCY SELECTOR CARDS */}
+                    <div className="space-y-2">
+                      <span className="field-label mb-0">Tingkat Urgensi</span>
+                      <div
+                        role="group"
+                        aria-label="Pilih tingkat urgensi"
+                        className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                      >
+                        {URGENSI_LIST.map((u) => {
+                          const meta = URGENCY_CARD_META[u];
+                          const active = urgensi === u;
+                          return (
+                            <button
+                              key={u}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setUrgensi(u)}
+                              className={`flex cursor-pointer flex-col items-start rounded-2xl border px-3.5 py-2.5 text-left transition-all ${
+                                active ? meta.active : meta.idle
+                              }`}
+                            >
+                              <span className="flex items-center gap-1.5 text-xs font-extrabold">
+                                <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
+                                {u}
+                              </span>
+                              <span className="mt-0.5 text-[10.5px] opacity-75">{meta.desc}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -714,7 +852,7 @@ export function CreateReportPage() {
                           type="button"
                           onClick={handleDetectGps}
                           disabled={gpsLoading}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:opacity-60"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-1.5 text-[11px] font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-100 disabled:opacity-60"
                         >
                           <Navigation className="h-3 w-3" />
                           {gpsLoading ? 'Mengambil GPS...' : 'Ambil Koordinat GPS'}
@@ -727,10 +865,11 @@ export function CreateReportPage() {
                         value={lokasi}
                         onChange={(e) => setLokasi(e.target.value)}
                         placeholder="Contoh: Jl. Pasir Impun RT 02 RW 06, depan Masjid Al-Ikhlas"
-                        className="field"
+                        className="field rounded-2xl"
                       />
                       {typeof latitude === 'number' && typeof longitude === 'number' && (
-                        <p className="font-mono text-[11px] font-semibold text-emerald-800">
+                        <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200/70">
+                          <MapPin className="h-3 w-3" />
                           Titik GPS terpasang: {latitude}, {longitude}
                         </p>
                       )}
@@ -740,9 +879,14 @@ export function CreateReportPage() {
                     </div>
 
                     <div>
-                      <label htmlFor="rep-isi" className="field-label">
-                        Isi / Uraian Kejadian
-                      </label>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <label htmlFor="rep-isi" className="field-label mb-0">
+                          Isi / Uraian Kejadian
+                        </label>
+                        <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
+                          {isiLaporan.length} karakter
+                        </span>
+                      </div>
                       <textarea
                         id="rep-isi"
                         required
@@ -750,7 +894,7 @@ export function CreateReportPage() {
                         value={isiLaporan}
                         onChange={(e) => setIsiLaporan(e.target.value)}
                         placeholder="Jelaskan kronologi kejadian, kondisi terkini, serta bantuan yang dibutuhkan..."
-                        className="field resize-y"
+                        className="field resize-y rounded-2xl"
                       />
                     </div>
                   </FormSection>
@@ -760,27 +904,29 @@ export function CreateReportPage() {
                     title="Foto Bukti Kejadian"
                     description="Opsional, maksimal 3 foto kejadian untuk mempercepat verifikasi petugas."
                     icon={Camera}
+                    completed={step3Done}
                   >
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center gap-3">
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <button
                           type="button"
                           disabled={fotoUrls.length >= MAX_REPORT_PHOTOS}
                           onClick={handleOpenCamera}
-                          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-ink-950 px-4 py-3.5 text-xs font-bold text-white shadow-md shadow-black/15 transition-all hover:-translate-y-0.5 hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                         >
                           <Camera className="h-4 w-4 text-mint-300" />
                           Buka Kamera Langsung
                         </button>
+
                         <label
-                          className={`inline-flex items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors ${
+                          className={`flex items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-emerald-300/80 bg-emerald-50/40 px-4 py-3.5 text-xs font-bold text-emerald-900 transition-all ${
                             fotoUrls.length >= MAX_REPORT_PHOTOS
                               ? 'cursor-not-allowed opacity-50'
-                              : 'cursor-pointer hover:border-slate-400 hover:bg-slate-200'
+                              : 'cursor-pointer hover:border-emerald-500 hover:bg-emerald-50'
                           }`}
                         >
-                          <ImageIcon className="h-4 w-4" />
-                          Pilih dari Galeri
+                          <ImageIcon className="h-4 w-4 text-emerald-700" />
+                          Pilih dari Galeri ({fotoUrls.length}/{MAX_REPORT_PHOTOS})
                           <input
                             type="file"
                             accept="image/*"
@@ -790,28 +936,19 @@ export function CreateReportPage() {
                             className="hidden"
                           />
                         </label>
-                        <span
-                          className={`inline-flex items-center rounded-full border px-3 py-1 font-mono text-[11px] font-bold tabular-nums ${
-                            fotoUrls.length >= MAX_REPORT_PHOTOS
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                              : 'border-slate-200 bg-slate-50 text-slate-600'
-                          }`}
-                        >
-                          {fotoUrls.length}/{MAX_REPORT_PHOTOS} Foto
-                        </span>
                       </div>
 
                       {fotoUrls.length > 0 && (
-                        <div className="grid grid-cols-3 gap-3 sm:max-w-md">
+                        <div className="grid grid-cols-3 gap-3 sm:max-w-lg">
                           {fotoUrls.map((src, idx) => (
                             <div
                               key={`${idx}-${src.slice(0, 24)}`}
-                              className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 aspect-[4/3]"
+                              className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs"
                             >
                               <img
                                 src={src}
                                 alt={`Pratinjau foto kejadian ${idx + 1}`}
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
                               <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink-950/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
                                 Foto {idx + 1}
@@ -830,6 +967,7 @@ export function CreateReportPage() {
                         </div>
                       )}
                     </div>
+
                     {cameraPermPromptOpen && !cameraOpen && (
                       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950">
                         <div className="flex items-start gap-2.5">
@@ -852,7 +990,7 @@ export function CreateReportPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           {cameraPermState !== 'unsupported' && (
                             <button
                               type="button"
@@ -890,20 +1028,20 @@ export function CreateReportPage() {
                           autoPlay
                           playsInline
                           muted
-                          className="h-52 w-full rounded-xl object-cover"
+                          className="h-56 w-full rounded-xl object-cover"
                         />
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={stopCamera}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
                           >
                             <X className="h-3.5 w-3.5" /> Batal
                           </button>
                           <button
                             type="button"
                             onClick={handleCapturePhoto}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-mint-400 px-3.5 py-1.5 text-xs font-bold text-ink-950"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-mint-400 px-4 py-2 text-xs font-extrabold text-ink-950 hover:bg-mint-300"
                           >
                             <Camera className="h-3.5 w-3.5" /> Ambil Foto
                           </button>
@@ -912,24 +1050,27 @@ export function CreateReportPage() {
                     )}
                   </FormSection>
 
-                  <div className="space-y-3 border-t border-slate-200/80 pt-6">
+                  <div className="space-y-3 rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 p-4 sm:p-5">
                     <button
                       type="submit"
                       disabled={submitting || quotaReached}
-                      className="btn-shine group flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-6 py-3.5 text-sm font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="btn-shine group flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#040b09] via-[#072a1f] to-[#0a382a] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_18px_40px_-16px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                     >
                       <Send className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-0.5" />
                       {submitting
                         ? 'Mengirim Laporan...'
                         : quotaReached
                           ? 'Batas 5 Laporan Hari Ini Tercapai'
-                          : 'Kirim Laporan'}
+                          : 'Kirim Laporan Sekarang'}
                     </button>
 
-                    <p className="px-2 text-center text-[11px] leading-relaxed text-slate-500">
-                      &ldquo;Identitas pelapor dilindungi oleh Satgas Linmas Kecamatan Mandalajati
-                      dan hanya digunakan untuk keperluan verifikasi penanganan lapangan&rdquo;
-                      (selaras dengan UU Pelindungan Data Pribadi).
+                    <p className="flex items-center justify-center gap-1.5 px-2 text-center text-[11px] leading-relaxed text-slate-500">
+                      <ShieldCheck className="hidden h-3.5 w-3.5 shrink-0 text-emerald-700 sm:inline" />
+                      <span>
+                        Identitas pelapor dilindungi oleh Satgas Linmas Kecamatan Mandalajati dan
+                        hanya digunakan untuk keperluan verifikasi penanganan lapangan (selaras
+                        dengan UU Pelindungan Data Pribadi).
+                      </span>
                     </p>
                   </div>
                 </form>

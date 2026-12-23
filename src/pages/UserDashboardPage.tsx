@@ -29,7 +29,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  DashboardMenuDropdown,
   DashboardSidebarMenu,
   type DashboardMenuGroup,
 } from '../components/DashboardMenuDropdown';
@@ -379,70 +378,6 @@ export function UserDashboardPage() {
   return (
     <div className="page-canvas">
       <div className="relative mx-auto w-full space-y-5 px-3.5 py-4 sm:px-6 sm:py-5 lg:px-6 lg:py-6">
-        {/* TOP BAR PELAPOR — Khusus Mobile/Tablet (Desktop Menyatu di Panel Kiri) */}
-        <header className="relative z-30 rounded-2xl border border-white/10 bg-gradient-to-r from-[#040b09] via-[#072219] to-[#0b3126] p-3 text-white shadow-[0_24px_60px_-34px_rgba(4,11,9,0.9)] sm:p-3.5 lg:hidden">
-          <div className="flex flex-col gap-2.5">
-            <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.namaLengkap}
-                    className="h-10 w-10 shrink-0 rounded-xl border border-mint-400/35 object-cover shadow-md"
-                  />
-                ) : (
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-mint-400/30 bg-gradient-to-br from-mint-400/20 to-emerald-500/10 text-mint-300">
-                    <UserIcon className="h-4.5 w-4.5" />
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate font-mono text-[10px] font-bold tracking-wider text-mint-300 uppercase">
-                    Portal Pelapor{user.kelurahan ? ` · Kel. ${user.kelurahan}` : ''}
-                  </p>
-                  <h1 className="font-display truncate text-sm font-extrabold leading-tight text-white">
-                    {user.namaLengkap}
-                  </h1>
-                </div>
-              </div>
-
-              <nav aria-label="Menu Dashboard Pelapor" className="shrink-0">
-                <DashboardMenuDropdown
-                  ariaLabel="Menu Dashboard Pelapor"
-                  caption="Pilih Menu Pelapor"
-                  activeId={statusFilter === 'Selesai' ? 'arsip' : 'aktif'}
-                  theme="dark"
-                  groups={pelaporMenuGroups}
-                />
-              </nav>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2">
-              <Link
-                to="/buat-laporan"
-                className="btn-shine inline-flex items-center gap-1.5 rounded-xl bg-mint-400 px-3 py-1.5 text-[11px] font-extrabold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300"
-              >
-                <FilePlus2 className="h-3.5 w-3.5" />
-                Buat Laporan
-              </Link>
-              <Link
-                to="/pengaturan"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-slate-100 transition-colors hover:bg-white/10"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                Profil
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-900/70 bg-red-950/60 px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-red-200 transition-colors hover:bg-red-900/75"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Keluar
-              </button>
-            </div>
-          </div>
-        </header>
-
         {/* DESKTOP 2-KOLOM: SIDEBAR EKSKLUSIF DI KIRI, RUANG LAYANAN WARGA DI KANAN */}
         <div className="lg:flex lg:items-start lg:gap-5">
           <aside className="hidden shrink-0 self-start lg:sticky lg:top-20 lg:block lg:w-[276px]">

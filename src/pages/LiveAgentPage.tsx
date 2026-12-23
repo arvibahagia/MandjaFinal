@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ImagePlus,
   Mail,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -65,6 +67,16 @@ export function LiveAgentPage() {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [adminTyping, setAdminTyping] = useState(false);
   const [chatStatus, setChatStatus] = useState<'menunggu' | 'aktif' | 'ditutup' | null>(null);
+  const [isFullSize, setIsFullSize] = useState(false);
+
+  useEffect(() => {
+    if (!isFullSize) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullSize(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullSize]);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -239,7 +251,10 @@ export function LiveAgentPage() {
   }, [subscribeWsEvent]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length === 0 && !adminTyping) return;
+    const container = messagesEndRef.current?.parentElement;
+    if (!container) return;
+    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
   }, [messages, adminTyping]);
 
   if (loading) {
@@ -516,9 +531,21 @@ export function LiveAgentPage() {
   }
 
   return (
-    <div className="page-canvas">
-      <div className="relative container-shell max-w-4xl py-8 sm:py-10">
-        <div className="flex h-[76vh] min-h-[540px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.45)]">
+    <div className={isFullSize ? 'fixed inset-0 z-[80] bg-white' : 'page-canvas'}>
+      <div
+        className={
+          isFullSize
+            ? 'h-[100dvh] w-full'
+            : 'relative container-shell max-w-4xl py-5 sm:py-8'
+        }
+      >
+        <div
+          className={
+            isFullSize
+              ? 'flex h-full w-full flex-col overflow-hidden bg-white'
+              : 'flex h-[calc(100dvh-10.5rem)] min-h-[500px] max-h-[780px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.45)]'
+          }
+        >
           {/* Header */}
           <div className="relative overflow-hidden bg-ink-950 px-5 py-4 text-white sm:px-6">
             <div
@@ -558,15 +585,40 @@ export function LiveAgentPage() {
                 </div>
               </div>
 
-              {!user && (
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setHasEnteredChat(false)}
-                  className="cursor-pointer rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                  onClick={() => setIsFullSize((prev) => !prev)}
+                  title={isFullSize ? 'Kembali ke ukuran normal (Esc)' : 'Tampilkan layar penuh'}
+                  aria-label={isFullSize ? 'Kembali ke ukuran normal' : 'Tampilkan layar penuh'}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-mint-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12] hover:text-white"
                 >
-                  Ubah Identitas
+                  {isFullSize ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Normal</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Layar Penuh</span>
+                    </>
+                  )}
                 </button>
-              )}
+
+                {!user && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsFullSize(false);
+                      setHasEnteredChat(false);
+                    }}
+                    className="cursor-pointer rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                  >
+                    Ubah Identitas
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
