@@ -349,42 +349,42 @@ export async function downloadReceiptPdf(
     y += 3;
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.2);
+    doc.setFontSize(8.2);
     const uraianLines = doc.splitTextToSize(report.isiLaporan || '-', innerRight - innerX - 8) as string[];
-    const uraianBoxH = Math.max(12, uraianLines.length * 4.5 + 6);
-    ensureSpace(uraianBoxH + 4);
+    const uraianBoxH = Math.max(9, uraianLines.length * 3.7 + 4.5);
+    ensureSpace(uraianBoxH + 3);
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
     doc.roundedRect(innerX, y, innerRight - innerX, uraianBoxH, 2.5, 2.5, 'FD');
     doc.setTextColor(30, 41, 59);
-    doc.text(uraianLines, innerX + 4, y + 5.5);
-    y += uraianBoxH + 6;
+    doc.text(uraianLines, innerX + 4, y + 4.5);
+    y += uraianBoxH + 4;
 
     if (evidencePhoto) {
-      const maxPhotoW = 90;
+      const maxPhotoW = 65;
       const ratio = evidencePhoto.height / Math.max(1, evidencePhoto.width);
-      const drawW = Math.min(maxPhotoW, 48 / Math.max(0.25, ratio));
+      const drawW = Math.min(maxPhotoW, 34 / Math.max(0.25, ratio));
       const drawH = drawW * ratio;
-      ensureSpace(drawH + 14);
+      ensureSpace(drawH + 10);
       doc.setFont('courier', 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(7);
       doc.setTextColor(18, 181, 125);
       doc.text('DOKUMENTASI FOTO KEJADIAN', innerX, y);
-      y += 3;
+      y += 2.5;
       doc.addImage(evidencePhoto.dataUrl, 'PNG', innerX, y, drawW, drawH);
-      y += drawH + 7;
+      y += drawH + 4.5;
     }
 
-    ensureSpace(24);
+    ensureSpace(18);
     doc.setFont('courier', 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7);
     doc.setTextColor(18, 181, 125);
     doc.text('RIWAYAT PENANGANAN', innerX, y);
-    y += 3;
+    y += 2.5;
 
     autoTable(doc, {
       startY: y,
-      margin: { left: innerX, right: pageW - innerRight, bottom: 24 },
+      margin: { left: innerX, right: pageW - innerRight, bottom: 22 },
       head: [['Tahap', 'Waktu', 'Catatan Penanganan', 'Petugas']],
       body: report.progressHistory.map((item) => [
         item.tahap,
@@ -392,13 +392,13 @@ export async function downloadReceiptPdf(
         item.catatan,
         item.updatedBy,
       ]),
-      styles: { fontSize: 8.2, cellPadding: 2.5, textColor: [30, 41, 59] },
+      styles: { fontSize: 7.2, cellPadding: 1.5, textColor: [30, 41, 59] },
       headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: {
-        0: { cellWidth: 30, fontStyle: 'bold' },
-        1: { cellWidth: 34 },
-        3: { cellWidth: 34 },
+        0: { cellWidth: 26, fontStyle: 'bold' },
+        1: { cellWidth: 30 },
+        3: { cellWidth: 30 },
       },
     });
   } else {
@@ -751,20 +751,20 @@ export async function downloadRecapPdf(params: {
           });
 
     autoTable(doc, {
-      startY: 74,
-      margin: { left: margin, right: margin, bottom: 18 },
+      startY: 70,
+      margin: { left: margin, right: margin, bottom: 14 },
       head,
       body,
-      styles: { fontSize: 7.8, cellPadding: 2.3, valign: 'top', textColor: [15, 23, 42] },
+      styles: { fontSize: 6.8, cellPadding: 1.35, valign: 'top', textColor: [15, 23, 42] },
       headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: {
-        0: { cellWidth: 9, halign: 'center' },
+        0: { cellWidth: 8, halign: 'center' },
         1: { cellWidth: 42 },
         2: { cellWidth: 46 },
         3: { cellWidth: 38 },
         4: { cellWidth: 28 },
-        5: { cellWidth: 22 },
+        5: { cellWidth: 23 },
       },
     });
   }
@@ -772,10 +772,10 @@ export async function downloadRecapPdf(params: {
   // Signature block on final page
   const lastTableY =
     (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 120;
-  let sigY = lastTableY + 10;
-  if (sigY + 34 > pageH - 12) {
+  let sigY = lastTableY + 6;
+  if (sigY + 26 > pageH - 10) {
     doc.addPage();
-    sigY = 20;
+    sigY = 16;
   }
 
   doc.setFont('helvetica', 'normal');
@@ -1837,14 +1837,14 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
   }
 
   autoTable(doc, {
-    startY: 28,
-    margin: { left: marginX, right: marginX },
+    startY: 25,
+    margin: { left: marginX, right: marginX, bottom: 10 },
     head: [headRow],
     body: bodyRows,
     theme: 'grid',
     styles: {
-      fontSize: 6.5,
-      cellPadding: 1.1,
+      fontSize: 5.8,
+      cellPadding: 0.7,
       lineColor: [148, 163, 184],
       lineWidth: 0.15,
       valign: 'middle',
@@ -1897,10 +1897,10 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
 
   const finalY =
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 150;
-  let footerY = finalY + 5;
-  if (footerY > 174) {
+  let footerY = finalY + 3.5;
+  if (footerY > 180) {
     doc.addPage();
-    footerY = 14;
+    footerY = 12;
   }
 
   // Left Legend & Note
@@ -2271,41 +2271,41 @@ export async function downloadExecutiveMonthlyPdf(
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 14;
+  const margin = 10;
   const contentWidth = pageWidth - margin * 2;
-  let y = 14;
+  let y = 10;
 
-  // Kop / Header Resmi
+  // Kop / Header Resmi (compact 1-page layout)
   doc.setFillColor(4, 11, 9);
-  doc.roundedRect(margin, y, contentWidth, 26, 3, 3, 'F');
+  doc.roundedRect(margin, y, contentWidth, 21, 2.5, 2.5, 'F');
   doc.setFillColor(94, 234, 180);
-  doc.rect(margin, y + 24.5, contentWidth, 1.5, 'F');
+  doc.rect(margin, y + 19.7, contentWidth, 1.3, 'F');
 
   const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 200, 2500);
-  const textX = logo ? margin + 22 : margin + 6;
+  const textX = logo ? margin + 19 : margin + 5;
   if (logo) {
-    doc.addImage(logo.dataUrl, 'PNG', margin + 5, y + 4.5, 14, 14);
+    doc.addImage(logo.dataUrl, 'PNG', margin + 4, y + 3.5, 12, 12);
   }
 
   doc.setTextColor(94, 234, 180);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.text('PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI', textX, y + 8);
+  doc.setFontSize(6.8);
+  doc.text('PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI', textX, y + 6.5);
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(13);
-  doc.text('LAPORAN BULANAN PIMPINAN — LAPOR SiMandja', textX, y + 14.5);
+  doc.setFontSize(11.5);
+  doc.text('LAPORAN BULANAN PIMPINAN — LAPOR SiMandja', textX, y + 12);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
+  doc.setFontSize(7.4);
   doc.setTextColor(203, 213, 225);
   doc.text(
     `Periode: ${summary.monthLabel} ${summary.year} · Cakupan: ${summary.scopeLabel}`,
     textX,
-    y + 20.5
+    y + 16.8
   );
-  y += 32;
+  y += 25;
 
   // Ringkasan KPI 4 Kotak
-  const boxGap = 3;
+  const boxGap = 2.5;
   const boxW = (contentWidth - boxGap * 3) / 4;
   const kpiBoxes = [
     { label: 'TOTAL LAPORAN', value: String(summary.kpi.total), sub: `${summary.kpi.darurat} darurat` },
@@ -2317,38 +2317,38 @@ export async function downloadExecutiveMonthlyPdf(
     const bx = margin + idx * (boxW + boxGap);
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(bx, y, boxW, 18, 2, 2, 'FD');
+    doc.roundedRect(bx, y, boxW, 14.5, 1.8, 1.8, 'FD');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
+    doc.setFontSize(6);
     doc.setTextColor(100, 116, 139);
-    doc.text(box.label, bx + 3, y + 5);
-    doc.setFontSize(12);
+    doc.text(box.label, bx + 2.5, y + 4);
+    doc.setFontSize(10.5);
     doc.setTextColor(4, 11, 9);
-    doc.text(box.value, bx + 3, y + 11.5);
+    doc.text(box.value, bx + 2.5, y + 9.2);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.8);
+    doc.setFontSize(6.1);
     doc.setTextColor(16, 185, 129);
-    doc.text(box.sub, bx + 3, y + 15.5);
+    doc.text(box.sub, bx + 2.5, y + 12.6);
   });
-  y += 24;
+  y += 18.5;
 
   // Grafik Batang Tren Harian (Vector jsPDF)
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.2);
   doc.setTextColor(4, 11, 9);
   doc.text('TREN HARIAN LAPORAN MASUK', margin, y);
-  y += 3;
+  y += 2.2;
 
-  const chartH = 28;
+  const chartH = 22;
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(margin, y, contentWidth, chartH, 2, 2, 'FD');
+  doc.roundedRect(margin, y, contentWidth, chartH, 1.8, 1.8, 'FD');
 
   const days = summary.dailyTrend;
   const maxVal = Math.max(1, ...days.map((d) => d.count));
-  const chartPadX = 6;
+  const chartPadX = 5;
   const plotW = contentWidth - chartPadX * 2;
-  const plotBaseY = y + chartH - 6;
+  const plotBaseY = y + chartH - 5;
   const barStep = plotW / Math.max(1, days.length);
   const barW = Math.max(1.5, barStep * 0.62);
 
@@ -2357,7 +2357,7 @@ export async function downloadExecutiveMonthlyPdf(
 
   days.forEach((d, idx) => {
     const bx = margin + chartPadX + idx * barStep + (barStep - barW) / 2;
-    const h = d.count > 0 ? Math.max(1.2, (d.count / maxVal) * (chartH - 12)) : 0.4;
+    const h = d.count > 0 ? Math.max(1, (d.count / maxVal) * (chartH - 9)) : 0.4;
     if (d.count > 0) {
       doc.setFillColor(16, 185, 129);
     } else {
@@ -2366,19 +2366,19 @@ export async function downloadExecutiveMonthlyPdf(
     doc.rect(bx, plotBaseY - h, barW, h, 'F');
     if (d.day === 1 || d.day % 5 === 0 || d.day === days.length) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(5.5);
+      doc.setFontSize(5.2);
       doc.setTextColor(100, 116, 139);
-      doc.text(String(d.day), bx + barW / 2, plotBaseY + 3.5, { align: 'center' });
+      doc.text(String(d.day), bx + barW / 2, plotBaseY + 3, { align: 'center' });
     }
   });
-  y += chartH + 7;
+  y += chartH + 5;
 
   // Tabel Rekap per Kelurahan
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.2);
   doc.setTextColor(4, 11, 9);
   doc.text('REKAPITULASI PER KELURAHAN', margin, y);
-  y += 2;
+  y += 1.8;
 
   autoTable(doc, {
     startY: y,
@@ -2392,63 +2392,57 @@ export async function downloadExecutiveMonthlyPdf(
       `${k.completionRate}%`,
     ]),
     theme: 'grid',
-    styles: { fontSize: 8, cellPadding: 2.2, textColor: [15, 23, 42] },
+    styles: { fontSize: 7, cellPadding: 1.4, textColor: [15, 23, 42] },
     headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [248, 250, 252] },
   });
 
-  const afterKelY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 30;
-  y = afterKelY + 7;
+  const afterKelY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 25;
+  y = afterKelY + 5;
 
-  if (y > pageHeight - 60) {
-    doc.addPage();
-    y = 16;
-  }
+  // Dua tabel berdampingan (Kategori Terbanyak & Anggota Paling Aktif) agar pas 1 halaman A4
+  const colGap = 4;
+  const leftW = (contentWidth - colGap) * 0.43;
+  const rightW = contentWidth - colGap - leftW;
+  const rightX = margin + leftW + colGap;
 
-  // Tabel Kategori Teratas
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(8);
   doc.setTextColor(4, 11, 9);
   doc.text('KATEGORI PENGADUAN TERBANYAK', margin, y);
-  y += 2;
+  doc.text('DAFTAR ANGGOTA PALING AKTIF', rightX, y);
+  const sideStartY = y + 1.8;
 
-  const topCategories = summary.byJenis.filter((j) => j.count > 0).slice(0, 8);
+  const topCategories = summary.byJenis.filter((j) => j.count > 0).slice(0, 6);
   autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin },
-    head: [['No', 'Kategori Laporan', 'Jumlah']],
+    startY: sideStartY,
+    margin: { left: margin, right: pageWidth - margin - leftW },
+    tableWidth: leftW,
+    head: [['No', 'Kategori Laporan', 'Jml']],
     body:
       topCategories.length > 0
         ? topCategories.map((j, idx) => [String(idx + 1), j.jenis, String(j.count)])
-        : [['-', 'Belum ada laporan pada periode ini', '0']],
+        : [['-', 'Belum ada laporan periode ini', '0']],
     theme: 'grid',
-    styles: { fontSize: 8, cellPadding: 2, textColor: [15, 23, 42] },
+    styles: { fontSize: 6.5, cellPadding: 1.25, textColor: [15, 23, 42] },
     headStyles: { fillColor: [16, 100, 74], textColor: [255, 255, 255], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { cellWidth: 7, halign: 'center' },
+      2: { cellWidth: 10, halign: 'center' },
+    },
   });
+  const afterCatY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? sideStartY + 20;
 
-  const afterCatY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 30;
-  y = afterCatY + 7;
-
-  if (y > pageHeight - 60) {
-    doc.addPage();
-    y = 16;
-  }
-
-  // Tabel Anggota Paling Aktif
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(4, 11, 9);
-  doc.text('DAFTAR ANGGOTA PALING AKTIF', margin, y);
-  y += 2;
-
+  const topMembersLimited = summary.topMembers.slice(0, 6);
   autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin },
-    head: [['No', 'Nama Anggota', 'Satuan / Wilayah', 'Laporan', 'Absensi', 'Giat']],
+    startY: sideStartY,
+    margin: { left: rightX, right: margin },
+    tableWidth: rightW,
+    head: [['No', 'Nama Anggota', 'Wilayah', 'Lap', 'Abs', 'Giat']],
     body:
-      summary.topMembers.length > 0
-        ? summary.topMembers.map((m, idx) => [
+      topMembersLimited.length > 0
+        ? topMembersLimited.map((m, idx) => [
             String(idx + 1),
             m.namaLengkap,
             m.unitTugas,
@@ -2456,17 +2450,23 @@ export async function downloadExecutiveMonthlyPdf(
             String(m.absensiHadir),
             String(m.giatDilaporkan),
           ])
-        : [['-', 'Belum ada data keaktifan anggota pada periode ini', '-', '0', '0', '0']],
+        : [['-', 'Belum ada data keaktifan', '-', '0', '0', '0']],
     theme: 'grid',
-    styles: { fontSize: 7.8, cellPadding: 2, textColor: [15, 23, 42] },
+    styles: { fontSize: 6.3, cellPadding: 1.25, textColor: [15, 23, 42] },
     headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { cellWidth: 7, halign: 'center' },
+      3: { cellWidth: 8, halign: 'center' },
+      4: { cellWidth: 8, halign: 'center' },
+      5: { cellWidth: 8, halign: 'center' },
+    },
   });
+  const afterMemY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? sideStartY + 20;
 
-  const afterMemY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 30;
-  const sigY = Math.min(pageHeight - 30, afterMemY + 12);
+  const sigY = Math.min(pageHeight - 16, Math.max(afterCatY, afterMemY) + 8);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7);
   doc.setTextColor(71, 85, 105);
   doc.text(
     `Dicetak oleh: ${summary.generatedBy} · ${formatDateIndo(summary.generatedAt, true)}`,

@@ -13293,6 +13293,31 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         db.notifications.unshift(nf);
         liveChatNotifs.push(nf);
       }
+    } else if (chatSess.wargaEmail) {
+      const targetEmail = chatSess.wargaEmail.trim().toLowerCase();
+      const matchedCitizen = db.users.find(
+        (u) =>
+          (u.status || 'Aktif') === 'Aktif' &&
+          u.role !== 'super_admin' &&
+          (u.email || '').trim().toLowerCase() === targetEmail
+      );
+      if (matchedCitizen) {
+        const nf: ReportNotification = {
+          id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+          userId: matchedCitizen.id,
+          reportId: targetSessionId,
+          ticketNumber: 'LIVE CHAT',
+          judul: `Balasan Live Chat · ${cleanSenderName}`,
+          tahap: 'Tindak Lanjut',
+          message: sessionPreview.slice(0, 140),
+          actorName: cleanSenderName,
+          type: 'internal_chat',
+          read: false,
+          createdAt: nowIso,
+        };
+        db.notifications.unshift(nf);
+        liveChatNotifs.push(nf);
+      }
     }
     saveDatabase();
 
@@ -15505,6 +15530,31 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
                 ticketNumber: 'LIVE CHAT',
                 judul: `Live Chat · ${cleanSenderName}`,
                 tahap: 'Proses Verifikasi',
+                message: sessionPreview.slice(0, 140),
+                actorName: cleanSenderName,
+                type: 'internal_chat',
+                read: false,
+                createdAt: nowIso,
+              };
+              db.notifications.unshift(nf);
+              wsLiveChatNotifs.push(nf);
+            }
+          } else if (chatSess.wargaEmail) {
+            const targetEmail = chatSess.wargaEmail.trim().toLowerCase();
+            const matchedCitizen = db.users.find(
+              (u) =>
+                (u.status || 'Aktif') === 'Aktif' &&
+                u.role !== 'super_admin' &&
+                (u.email || '').trim().toLowerCase() === targetEmail
+            );
+            if (matchedCitizen) {
+              const nf: ReportNotification = {
+                id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+                userId: matchedCitizen.id,
+                reportId: msg.sessionId,
+                ticketNumber: 'LIVE CHAT',
+                judul: `Balasan Live Chat · ${cleanSenderName}`,
+                tahap: 'Tindak Lanjut',
                 message: sessionPreview.slice(0, 140),
                 actorName: cleanSenderName,
                 type: 'internal_chat',

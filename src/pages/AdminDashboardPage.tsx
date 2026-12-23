@@ -200,11 +200,19 @@ export function AdminDashboardPage() {
     focusReportId?: string;
     focusTab?: string;
     focusItemId?: string;
+    focusChannel?: 'group' | 'direct';
+    focusPeerName?: string;
     navNonce?: number;
   } | null;
   const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const focusReportId = navState?.focusReportId || queryParams.get('reportId') || undefined;
   const focusTab = navState?.focusTab || queryParams.get('tab') || undefined;
+  const focusItemId =
+    navState?.focusItemId || queryParams.get('sessionId') || queryParams.get('itemId') || undefined;
+  const rawFocusChannel = navState?.focusChannel || queryParams.get('channel') || undefined;
+  const focusChannel: 'group' | 'direct' | undefined =
+    rawFocusChannel === 'group' || rawFocusChannel === 'direct' ? rawFocusChannel : undefined;
+  const focusPeerName = navState?.focusPeerName || queryParams.get('peerName') || undefined;
   const navNonce = navState?.navNonce;
 
   const isSuperAdmin = user?.role === 'super_admin';
@@ -1027,19 +1035,39 @@ export function AdminDashboardPage() {
   }, [selectedActivity?.id]);
 
   useEffect(() => {
+    if (!isSuperAdmin || focusTab !== 'chat' || !focusItemId) return;
+    const matched = chatSessions.find((s) => s.sessionId === focusItemId);
+    if (matched) {
+      setChatView(matched.status === 'ditutup' ? 'arsip' : 'masuk');
+      setActiveChatSession(matched.sessionId);
+      setMobileChatOpen(true);
+    } else {
+      setActiveChatSession(focusItemId);
+      setMobileChatOpen(true);
+    }
+  }, [isSuperAdmin, focusTab, focusItemId, navNonce, chatSessions]);
+
+  useEffect(() => {
     if (!isSuperAdmin || activeTab !== 'chat') return;
     const list =
       chatView === 'arsip'
         ? chatSessions.filter((s) => s.status === 'ditutup')
         : chatSessions.filter((s) => s.status !== 'ditutup');
     if (list.length === 0) {
-      if (activeChatSession !== null) {
+      if (activeChatSession !== null && (!focusItemId || chatSessions.length > 0)) {
         setActiveChatSession(null);
         setChatMessages([]);
       }
       return;
     }
+    if (focusItemId && list.some((s) => s.sessionId === focusItemId)) {
+      if (activeChatSession !== focusItemId) {
+        setActiveChatSession(focusItemId);
+      }
+      return;
+    }
     if (!activeChatSession || !list.some((s) => s.sessionId === activeChatSession)) {
+      if (focusItemId && activeChatSession === focusItemId) return;
       if (typeof window === 'undefined' || window.innerWidth >= 1024) {
         setActiveChatSession(list[0].sessionId);
       } else {
@@ -1047,7 +1075,7 @@ export function AdminDashboardPage() {
         setMobileChatOpen(false);
       }
     }
-  }, [isSuperAdmin, activeTab, chatView, chatSessions, activeChatSession]);
+  }, [isSuperAdmin, activeTab, chatView, chatSessions, activeChatSession, focusItemId]);
 
   useEffect(() => {
     if (!activeChatSession) return;
@@ -8510,7 +8538,12 @@ export function AdminDashboardPage() {
           {/* TAB: CHAT KOORDINASI (GRUP 4 KELURAHAN + CHAT PRIBADI ANGGOTA) */}
           {activeTab === 'koordinasi' && (
             <Suspense fallback={<LazyPanelFallback label="Memuat chat koordinasi..." />}>
-              <InternalChatPanel onUnreadChange={setInternalChatUnread} />
+              <InternalChatPanel
+                onUnreadChange={setInternalChatUnread}
+                focusChannel={focusChannel}
+                focusPeerName={focusPeerName}
+                focusNonce={navNonce}
+              />
             </Suspense>
           )}
 

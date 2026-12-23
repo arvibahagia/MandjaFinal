@@ -680,25 +680,25 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                         </div>
 
                         <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-x-hidden overflow-y-auto">
-                          {notifications.length === 0 ? (
-                            <div className="px-3 py-5 text-center text-[11px] text-slate-500">
-                              Belum ada notifikasi baru.
-                            </div>
-                          ) : (
-                            notifications.map((notif) => (
+                          {(() => {
+                            const visibleNotifications = notifications.filter((n) => !n.read);
+                            if (visibleNotifications.length === 0) {
+                              return (
+                                <div className="px-3 py-5 text-center text-[11px] text-slate-500">
+                                  Belum ada notifikasi baru.
+                                </div>
+                              );
+                            }
+                            return visibleNotifications.map((notif) => (
                               <button
                                 key={notif.id}
                                 type="button"
                                 onClick={() => handleOpenNotification(notif)}
-                                className={`w-full min-w-0 cursor-pointer space-y-0.5 px-3 py-2 text-left transition-colors hover:bg-emerald-50/60 ${
-                                  !notif.read ? 'bg-emerald-50/45' : 'bg-white'
-                                }`}
+                                className="w-full min-w-0 cursor-pointer space-y-0.5 bg-emerald-50/45 px-3 py-2 text-left transition-colors hover:bg-emerald-50/75"
                               >
                                 <div className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
                                   <span className="inline-flex min-w-0 items-center gap-1 truncate font-mono font-bold text-emerald-800">
-                                    {!notif.read && (
-                                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
-                                    )}
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
                                     <span className="truncate">
                                       {getNotificationBadgeHeading(notif)}
                                     </span>
@@ -714,8 +714,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                                   {notif.message}
                                 </p>
                               </button>
-                            ))
-                          )}
+                            ));
+                          })()}
                         </div>
                       </motion.div>
                     )}

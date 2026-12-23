@@ -600,6 +600,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const markNotificationRead = useCallback(async (id: string) => {
     setNotifications((prev) => {
       const next = prev.filter((n) => n.id !== id);
+      notificationsRef.current = next;
       setUnreadNotifCount(next.length);
       return next;
     });

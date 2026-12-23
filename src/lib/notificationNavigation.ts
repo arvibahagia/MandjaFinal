@@ -5,6 +5,8 @@ export interface NotificationNavState {
   focusTab?: string;
   focusReportId?: string;
   focusItemId?: string;
+  focusChannel?: 'group' | 'direct';
+  focusPeerName?: string;
   navNonce: number;
 }
 
@@ -41,12 +43,30 @@ export function resolveNotificationTarget(
 
   if (notif.type === 'internal_chat') {
     if (ticket === 'LIVE CHAT') {
-      return build('/admin', { tab: 'chat' }, { focusTab: 'chat', focusItemId: rid || undefined });
+      if (role === 'super_admin') {
+        return build(
+          '/admin',
+          { tab: 'chat', sessionId: rid || undefined },
+          { focusTab: 'chat', focusItemId: rid || undefined }
+        );
+      }
+      return build('/layanan-pengaduan-langsung', {}, {});
     }
+    const isGroup = ticket === 'GRUP';
+    const focusChannel: 'group' | 'direct' = isGroup ? 'group' : 'direct';
+    const focusPeerName = !isGroup && notif.actorName ? notif.actorName : undefined;
     if (role === 'anggota') {
-      return build('/anggota', { tab: 'chat_pimpinan' }, { focusTab: 'chat_pimpinan' });
+      return build(
+        '/anggota',
+        { tab: 'chat_pimpinan', channel: focusChannel, peerName: focusPeerName },
+        { focusTab: 'chat_pimpinan', focusItemId: rid || undefined, focusChannel, focusPeerName }
+      );
     }
-    return build(base, { tab: 'koordinasi' }, { focusTab: 'koordinasi' });
+    return build(
+      base,
+      { tab: 'koordinasi', channel: focusChannel, peerName: focusPeerName },
+      { focusTab: 'koordinasi', focusItemId: rid || undefined, focusChannel, focusPeerName }
+    );
   }
 
   if (notif.type === 'attendance_dinas_luar') {

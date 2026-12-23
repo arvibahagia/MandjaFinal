@@ -46,6 +46,9 @@ type SelectedConversation =
 
 interface InternalChatPanelProps {
   onUnreadChange?: (count: number) => void;
+  focusChannel?: 'group' | 'direct';
+  focusPeerName?: string;
+  focusNonce?: number;
 }
 
 function getRoleBadge(role: UserRole, kelurahan?: string) {
@@ -125,7 +128,12 @@ function formatDayLabel(iso: string): string {
   }
 }
 
-export function InternalChatPanel({ onUnreadChange }: InternalChatPanelProps) {
+export function InternalChatPanel({
+  onUnreadChange,
+  focusChannel,
+  focusPeerName,
+  focusNonce,
+}: InternalChatPanelProps) {
   const { user, subscribeWsEvent, notifications, markNotificationsReadBy } = useAuth();
   const isSuperAdmin = user?.role === 'super_admin';
   const isAdminKel = user?.role === 'admin_kelurahan';
@@ -329,6 +337,23 @@ export function InternalChatPanel({ onUnreadChange }: InternalChatPanelProps) {
     const msgIds = new Set(messages.map((m) => m.id));
     void markNotificationsReadBy((n) => n.type === 'internal_chat' && msgIds.has(n.reportId));
   }, [selected, messages, notifications, markNotificationsReadBy]);
+
+  useEffect(() => {
+    if (!focusChannel) return;
+    if (focusChannel === 'group' && canUseGroup && group) {
+      setSelected({ type: 'group', key: 'group:koordinasi' });
+      return;
+    }
+    if (focusChannel === 'direct' && focusPeerName && contacts.length > 0) {
+      const targetName = focusPeerName.trim().toLowerCase();
+      const matched = contacts.find(
+        (c) => (c.namaLengkap || '').trim().toLowerCase() === targetName
+      );
+      if (matched) {
+        setSelected({ type: 'direct', peerId: matched.id });
+      }
+    }
+  }, [focusChannel, focusPeerName, focusNonce, canUseGroup, group, contacts]);
 
   // Real-time WebSocket updates
   useEffect(() => {

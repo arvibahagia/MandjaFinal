@@ -164,10 +164,16 @@ export function AnggotaDashboardPage() {
     focusReportId?: string;
     focusTab?: string;
     focusItemId?: string;
+    focusChannel?: 'group' | 'direct';
+    focusPeerName?: string;
     navNonce?: number;
   } | null;
   const focusReportId = navState?.focusReportId || searchParams.get('reportId') || undefined;
   const focusTab = navState?.focusTab || searchParams.get('tab') || undefined;
+  const rawFocusChannel = navState?.focusChannel || searchParams.get('channel') || undefined;
+  const focusChannel: 'group' | 'direct' | undefined =
+    rawFocusChannel === 'group' || rawFocusChannel === 'direct' ? rawFocusChannel : undefined;
+  const focusPeerName = navState?.focusPeerName || searchParams.get('peerName') || undefined;
   const navNonce = navState?.navNonce;
   const initialTab = searchParams.get('tab');
   const [activeMode, setActiveMode] = useState<
@@ -2100,7 +2106,12 @@ export function AnggotaDashboardPage() {
           )}
         </section>
       ) : activeMode === 'chat_pimpinan' ? (
-        <InternalChatPanel onUnreadChange={setInternalChatUnread} />
+        <InternalChatPanel
+          onUnreadChange={setInternalChatUnread}
+          focusChannel={focusChannel}
+          focusPeerName={focusPeerName}
+          focusNonce={navNonce}
+        />
       ) : activeMode === 'absensi' ? (
         <div className="space-y-5">
           <AnggotaEventDutyCard
