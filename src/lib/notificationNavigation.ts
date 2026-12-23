@@ -40,6 +40,9 @@ export function resolveNotificationTarget(
   };
 
   if (notif.type === 'internal_chat') {
+    if (ticket === 'LIVE CHAT') {
+      return build('/admin', { tab: 'chat' }, { focusTab: 'chat', focusItemId: rid || undefined });
+    }
     if (role === 'anggota') {
       return build('/anggota', { tab: 'chat_pimpinan' }, { focusTab: 'chat_pimpinan' });
     }
@@ -94,6 +97,7 @@ export function getNotificationBadgeHeading(notif: ReportNotification): string {
   const ticket = (notif.ticketNumber || '').trim().toUpperCase();
   const rid = notif.reportId || '';
   if (notif.type === 'internal_chat') {
+    if (ticket === 'LIVE CHAT') return 'Chat Layanan Langsung';
     return ticket === 'GRUP' ? 'Chat Grup Koordinasi' : 'Chat Pribadi';
   }
   if (notif.type === 'attendance_dinas_luar') {
@@ -120,7 +124,9 @@ export function getNotificationBadgeHeading(notif: ReportNotification): string {
 export function getNotificationActionLabel(notif: ReportNotification, role?: UserRole): string {
   const ticket = (notif.ticketNumber || '').trim().toUpperCase();
   const rid = notif.reportId || '';
-  if (notif.type === 'internal_chat') return 'Buka Chat';
+  if (notif.type === 'internal_chat') {
+    return ticket === 'LIVE CHAT' ? 'Buka Live Chat' : 'Buka Chat';
+  }
   if (notif.type === 'attendance_dinas_luar') return 'Buka Absensi';
   if (notif.type === 'leave' || ticket === 'IZIN' || rid.startsWith('lve-')) return 'Buka Halaman Izin';
   if (notif.type === 'event' || ticket === 'ACARA' || rid.startsWith('evt-')) {

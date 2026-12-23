@@ -13271,6 +13271,29 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         }
       }
     }
+    const liveChatNotifs: ReportNotification[] = [];
+    if (senderRole === 'warga') {
+      const superAdmins = db.users.filter(
+        (u) => (u.status || 'Aktif') === 'Aktif' && u.role === 'super_admin'
+      );
+      for (const adm of superAdmins) {
+        const nf: ReportNotification = {
+          id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+          userId: adm.id,
+          reportId: targetSessionId,
+          ticketNumber: 'LIVE CHAT',
+          judul: `Live Chat · ${cleanSenderName}`,
+          tahap: 'Proses Verifikasi',
+          message: sessionPreview.slice(0, 140),
+          actorName: cleanSenderName,
+          type: 'internal_chat',
+          read: false,
+          createdAt: nowIso,
+        };
+        db.notifications.unshift(nf);
+        liveChatNotifs.push(nf);
+      }
+    }
     saveDatabase();
 
     broadcastToSessionAndAdmins(targetSessionId, {
@@ -13281,6 +13304,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       type: 'chat:session_updated',
       payload: chatSess,
     });
+    for (const nf of liveChatNotifs) {
+      broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+    }
 
     const responseMsg = isSuperAdmin
       ? newMsg
@@ -15466,6 +15492,29 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
               }
             }
           }
+          const wsLiveChatNotifs: ReportNotification[] = [];
+          if (senderRole === 'warga') {
+            const superAdmins = db.users.filter(
+              (u) => (u.status || 'Aktif') === 'Aktif' && u.role === 'super_admin'
+            );
+            for (const adm of superAdmins) {
+              const nf: ReportNotification = {
+                id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+                userId: adm.id,
+                reportId: msg.sessionId,
+                ticketNumber: 'LIVE CHAT',
+                judul: `Live Chat · ${cleanSenderName}`,
+                tahap: 'Proses Verifikasi',
+                message: sessionPreview.slice(0, 140),
+                actorName: cleanSenderName,
+                type: 'internal_chat',
+                read: false,
+                createdAt: nowIso,
+              };
+              db.notifications.unshift(nf);
+              wsLiveChatNotifs.push(nf);
+            }
+          }
           saveDatabase();
 
           broadcastToSessionAndAdmins(msg.sessionId, {
@@ -15476,6 +15525,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
             type: 'chat:session_updated',
             payload: chatSess,
           });
+          for (const nf of wsLiveChatNotifs) {
+            broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+          }
         }
       } catch {
         // Ignore malformed websocket frames
