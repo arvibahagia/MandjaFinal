@@ -703,6 +703,17 @@ export interface OperationalHourItem {
   note?: string;
 }
 
+export interface ShiftHoursConfig {
+  pagiStart: string;
+  pagiEnd: string;
+  malamStart: string;
+  malamEnd: string;
+  nonShiftStart: string;
+  nonShiftEnd: string;
+  earlyClockInMinutes: number;
+  reminderBeforeMinutes: number;
+}
+
 export interface SiteConfig {
   whatsappNumber: string;
   whatsappDisplay: string;
@@ -713,6 +724,7 @@ export interface SiteConfig {
   socialLinks: SocialLinkItem[];
   emergencyPhones: EmergencyPhoneItem[];
   operationalHours: OperationalHourItem[];
+  shiftHours?: ShiftHoursConfig;
   updatedAt?: string;
   updatedBy?: string;
 }

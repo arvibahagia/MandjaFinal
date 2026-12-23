@@ -57,6 +57,7 @@ import {
 } from '../lib/kecamatanSchedule';
 import { downloadScheduleImage, downloadSchedulePdf } from '../lib/pdfGenerator';
 import { apiFetch, formatDateIndo } from '../lib/api';
+import { usePublicSiteConfig } from '../lib/siteConfig';
 import { ManualClockOutCameraModal } from './ManualClockOutCameraModal';
 import {
   AnggotaDutyStatus,
@@ -133,6 +134,7 @@ interface AttendanceWorkspaceProps {
 
 export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspaceProps) {
   const { user, subscribeWsEvent, tteSettings, refreshUser } = useAuth();
+  const { siteConfig } = usePublicSiteConfig();
   const isSuperAdmin = user?.role === 'super_admin';
   const lockedUnitTugas: UnitAbsensi =
     user?.unitTugas || user?.kelurahan || 'Satgas Linmas Kecamatan';
@@ -859,7 +861,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     effectiveSelectedShift,
     wibNow.hour,
     wibNow.minute,
-    { kegiatanFleksibel, isWfh }
+    { kegiatanFleksibel, isWfh, shiftHours: siteConfig.shiftHours }
   );
   const isFakeGpsBlocked = Boolean(fakeGpsAnalysis?.suspected);
   const isScheduleSatisfied =
@@ -1561,6 +1563,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     ? getClockOutLockStatus(myActiveAttendance.shift, myActiveAttendance.waktuMasuk, nowDate, {
         kegiatanFleksibel: myActiveAttendance.kegiatanFleksibel,
         isWfh: myActiveAttendance.isWfh,
+        shiftHours: siteConfig.shiftHours,
       })
     : null;
   const canUseFlexibleEarlyExit = Boolean(
@@ -3041,6 +3044,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                         const lock = getClockOutLockStatus(rec.shift, rec.waktuMasuk, nowDate, {
                           kegiatanFleksibel: rec.kegiatanFleksibel,
                           isWfh: rec.isWfh,
+                          shiftHours: siteConfig.shiftHours,
                         });
                         const rowFlexReady = Boolean(
                           !lock.canClockOut && lock.allowFlexibleExit && flexExitReason.trim().length >= 5

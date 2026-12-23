@@ -712,6 +712,151 @@ export function SiteConfigManagerPanel() {
       {/* TAB 2: NOMOR TELEPON DARURAT & JAM OPERASIONAL */}
       {subTab === 'darurat' && (
         <div className="space-y-5">
+          {/* Aturan Jam Piket Sistem (Absensi & Pengingat Otomatis) */}
+          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 p-4 shadow-xs sm:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-emerald-700" />
+                  <h3 className="font-display text-sm font-bold text-slate-900">
+                    Aturan Jam Piket Sistem (Absensi &amp; Pengingat Otomatis)
+                  </h3>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-600">
+                  Perubahan di sini langsung memengaruhi jam buka/tutup absensi masuk &amp; pulang
+                  serta waktu pengingat otomatis sebelum piket dimulai (format WIB).
+                </p>
+              </div>
+            </div>
+
+            {(() => {
+              const sh = {
+                pagiStart: '07:00',
+                pagiEnd: '19:00',
+                malamStart: '19:00',
+                malamEnd: '07:00',
+                nonShiftStart: '08:00',
+                nonShiftEnd: '16:00',
+                earlyClockInMinutes: 60,
+                reminderBeforeMinutes: 60,
+                ...(config.shiftHours || {}),
+              };
+              const setSh = (patch: Partial<typeof sh>) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  shiftHours: { ...sh, ...patch },
+                }));
+
+              return (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[11px] font-bold text-emerald-900">Piket Pagi (P)</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Mulai
+                        <input
+                          type="time"
+                          value={sh.pagiStart}
+                          onChange={(e) => setSh({ pagiStart: e.target.value })}
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Pulang
+                        <input
+                          type="time"
+                          value={sh.pagiEnd}
+                          onChange={(e) => setSh({ pagiEnd: e.target.value })}
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[11px] font-bold text-rose-900">Piket Malam (M)</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Mulai
+                        <input
+                          type="time"
+                          value={sh.malamStart}
+                          onChange={(e) => setSh({ malamStart: e.target.value })}
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Pulang
+                        <input
+                          type="time"
+                          value={sh.malamEnd}
+                          onChange={(e) => setSh({ malamEnd: e.target.value })}
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[11px] font-bold text-sky-900">Non Shift (N)</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Mulai
+                        <input
+                          type="time"
+                          value={sh.nonShiftStart}
+                          onChange={(e) => setSh({ nonShiftStart: e.target.value })}
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Pulang
+                        <input
+                          type="time"
+                          value={sh.nonShiftEnd}
+                          onChange={(e) => setSh({ nonShiftEnd: e.target.value })}
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[11px] font-bold text-amber-900">Toleransi &amp; Pengingat</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Buka Awal (mnt)
+                        <input
+                          type="number"
+                          min={0}
+                          max={180}
+                          value={sh.earlyClockInMinutes}
+                          onChange={(e) =>
+                            setSh({ earlyClockInMinutes: Math.max(0, Math.min(180, Number(e.target.value) || 0)) })
+                          }
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                      <label className="text-[10px] font-semibold text-slate-500">
+                        Pengingat (mnt)
+                        <input
+                          type="number"
+                          min={15}
+                          max={180}
+                          value={sh.reminderBeforeMinutes}
+                          onChange={(e) =>
+                            setSh({ reminderBeforeMinutes: Math.max(15, Math.min(180, Number(e.target.value) || 60)) })
+                          }
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
           {/* Jam Operasional */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

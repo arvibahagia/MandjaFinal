@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react';
-import type { CustomPageItem, SiteConfig } from '../types';
+import type { CustomPageItem, ShiftHoursConfig, SiteConfig } from '../types';
 import { apiFetch } from './api';
+
+export const DEFAULT_SHIFT_HOURS: ShiftHoursConfig = {
+  pagiStart: '07:00',
+  pagiEnd: '19:00',
+  malamStart: '19:00',
+  malamEnd: '07:00',
+  nonShiftStart: '08:00',
+  nonShiftEnd: '16:00',
+  earlyClockInMinutes: 60,
+  reminderBeforeMinutes: 60,
+};
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   whatsappNumber: '62811131025',
@@ -131,6 +142,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       note: 'Laporan darurat diteruskan langsung ke personel piket.',
     },
   ],
+  shiftHours: DEFAULT_SHIFT_HOURS,
 };
 
 export const SITE_CONFIG_UPDATED_EVENT = 'simandja:site-config-updated';

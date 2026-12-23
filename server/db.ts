@@ -134,6 +134,28 @@ export interface OperationalHourItem {
   note?: string;
 }
 
+export interface ShiftHoursConfig {
+  pagiStart: string;
+  pagiEnd: string;
+  malamStart: string;
+  malamEnd: string;
+  nonShiftStart: string;
+  nonShiftEnd: string;
+  earlyClockInMinutes: number;
+  reminderBeforeMinutes: number;
+}
+
+export const DEFAULT_SHIFT_HOURS: ShiftHoursConfig = {
+  pagiStart: '07:00',
+  pagiEnd: '19:00',
+  malamStart: '19:00',
+  malamEnd: '07:00',
+  nonShiftStart: '08:00',
+  nonShiftEnd: '16:00',
+  earlyClockInMinutes: 60,
+  reminderBeforeMinutes: 60,
+};
+
 export interface SiteConfig {
   whatsappNumber: string;
   whatsappDisplay: string;
@@ -144,6 +166,7 @@ export interface SiteConfig {
   socialLinks: SocialLinkItem[];
   emergencyPhones: EmergencyPhoneItem[];
   operationalHours: OperationalHourItem[];
+  shiftHours?: ShiftHoursConfig;
   updatedAt?: string;
   updatedBy?: string;
 }

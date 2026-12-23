@@ -597,6 +597,33 @@ export interface ClockInWindowStatus {
 export interface ShiftWindowOptions {
   kegiatanFleksibel?: boolean;
   isWfh?: boolean;
+  shiftHours?: import('../types').ShiftHoursConfig;
+}
+
+const FALLBACK_SHIFT_HOURS: import('../types').ShiftHoursConfig = {
+  pagiStart: '07:00',
+  pagiEnd: '19:00',
+  malamStart: '19:00',
+  malamEnd: '07:00',
+  nonShiftStart: '08:00',
+  nonShiftEnd: '16:00',
+  earlyClockInMinutes: 60,
+  reminderBeforeMinutes: 60,
+};
+
+function parseHmToMinutes(raw: string | undefined, fallback: string): number {
+  const value = /^([01]\d|2[0-3]):([0-5]\d)$/.test(String(raw || '').trim())
+    ? String(raw).trim()
+    : fallback;
+  const [h, m] = value.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function formatMinutesToHm(mins: number): string {
+  const wrapped = ((Math.round(mins) % 1440) + 1440) % 1440;
+  const h = Math.floor(wrapped / 60);
+  const m = wrapped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 export function getClockInWindowStatus(
@@ -605,59 +632,75 @@ export function getClockInWindowStatus(
   wibMinute: number,
   options?: ShiftWindowOptions
 ): ClockInWindowStatus {
+  const cfg = { ...FALLBACK_SHIFT_HOURS, ...(options?.shiftHours || {}) };
+  const earlyMins = Math.min(180, Math.max(0, Number(cfg.earlyClockInMinutes ?? 60)));
   const totalMins = wibHour * 60 + wibMinute;
+
   if (shift === 'Pagi') {
-    // Shift Pagi 12 jam (07:00–19:00 WIB): absen masuk dibuka 06:00–18:59 WIB
-    if (totalMins < 6 * 60) {
+    const startMins = parseHmToMinutes(cfg.pagiStart, '07:00');
+    const endMins = parseHmToMinutes(cfg.pagiEnd, '19:00');
+    const openMins = Math.max(0, startMins - earlyMins);
+    const openLabel = `${formatMinutesToHm(openMins)} WIB`;
+    const startLabel = formatMinutesToHm(startMins);
+    const endLabel = formatMinutesToHm(endMins);
+    if (totalMins < openMins) {
       return {
         allowed: false,
-        openLabel: '06:00 WIB',
-        reason:
-          'Absensi Shift Pagi (07:00–19:00 WIB · 12 jam) baru dibuka mulai pukul 06:00 WIB.',
+        openLabel,
+        reason: `Absensi Shift Pagi (${startLabel}–${endLabel} WIB) baru dibuka mulai pukul ${openLabel}.`,
       };
     }
-    if (totalMins >= 19 * 60) {
+    if (endMins > startMins && totalMins >= endMins) {
       return {
         allowed: false,
-        openLabel: '06:00–19:00 WIB',
-        reason:
-          'Waktu Shift Pagi (07:00–19:00 WIB) telah berakhir pada pukul 19:00 WIB.',
+        openLabel: `${formatMinutesToHm(openMins)}–${endLabel} WIB`,
+        reason: `Waktu Shift Pagi (${startLabel}–${endLabel} WIB) telah berakhir pada pukul ${endLabel} WIB.`,
       };
     }
-    return { allowed: true, openLabel: '06:00 WIB' };
+    return { allowed: true, openLabel };
   }
+
   if (shift === 'Malam') {
-    // Shift Malam 12 jam (19:00–07:00 WIB): absen masuk dibuka 18:00–23:59 WIB & lanjutan telat 00:00–06:59 WIB
-    if (totalMins >= 7 * 60 && totalMins < 18 * 60) {
+    const startMins = parseHmToMinutes(cfg.malamStart, '19:00');
+    const endMins = parseHmToMinutes(cfg.malamEnd, '07:00');
+    const openMins = ((startMins - earlyMins) % 1440 + 1440) % 1440;
+    const openLabel = `${formatMinutesToHm(openMins)} WIB`;
+    const startLabel = formatMinutesToHm(startMins);
+    const endLabel = formatMinutesToHm(endMins);
+    // Shift malam lintas tengah malam: tertutup di antara endMins s.d. openMins
+    if (openMins > endMins && totalMins >= endMins && totalMins < openMins) {
       return {
         allowed: false,
-        openLabel: '18:00 WIB',
-        reason:
-          'Absensi Shift Malam (19:00–07:00 WIB · 12 jam) baru dibuka mulai pukul 18:00 WIB.',
+        openLabel,
+        reason: `Absensi Shift Malam (${startLabel}–${endLabel} WIB) baru dibuka mulai pukul ${openLabel}.`,
       };
     }
-    return { allowed: true, openLabel: '18:00 WIB' };
+    return { allowed: true, openLabel };
   }
-  // Non Shift 8 jam (08:00–16:00 WIB) atau fleksibel saat mode Kegiatan Fleksibel / WFH P3K aktif
+
+  // Non Shift atau fleksibel saat mode Kegiatan Fleksibel / WFH P3K aktif
   if (options?.kegiatanFleksibel || options?.isWfh) {
     return { allowed: true, openLabel: 'Fleksibel' };
   }
-  if (totalMins < 7 * 60) {
+  const nsStart = parseHmToMinutes(cfg.nonShiftStart, '08:00');
+  const nsEnd = parseHmToMinutes(cfg.nonShiftEnd, '16:00');
+  const nsOpen = Math.max(0, nsStart - earlyMins);
+  const nsOpenLabel = `${formatMinutesToHm(nsOpen)} WIB`;
+  if (totalMins < nsOpen) {
     return {
       allowed: false,
-      openLabel: '07:00 WIB',
-      reason:
-        'Absensi Non Shift (08:00–16:00 WIB · 8 jam) dibuka mulai pukul 07:00 WIB (atau aktifkan Mode Kegiatan/Pulang Fleksibel).',
+      openLabel: nsOpenLabel,
+      reason: `Absensi Non Shift (${formatMinutesToHm(nsStart)}–${formatMinutesToHm(nsEnd)} WIB) dibuka mulai pukul ${nsOpenLabel} (atau aktifkan Mode Kegiatan/Pulang Fleksibel).`,
     };
   }
-  return { allowed: true, openLabel: '07:00 WIB' };
+  return { allowed: true, openLabel: nsOpenLabel };
 }
 
 export interface ClockOutLockStatus {
   canClockOut: boolean;
   unlockLabel: string;
   reason?: string;
-  /** True untuk Non Shift standar sebelum pukul 16:00 WIB: masih bisa pulang fleksibel jika menyertakan alasan */
+  /** True untuk Non Shift standar sebelum jam pulang: masih bisa pulang fleksibel jika menyertakan alasan */
   allowFlexibleExit?: boolean;
 }
 
@@ -667,12 +710,24 @@ export function getClockOutLockStatus(
   now: Date = new Date(),
   options?: ShiftWindowOptions
 ): ClockOutLockStatus {
+  const cfg = { ...FALLBACK_SHIFT_HOURS, ...(options?.shiftHours || {}) };
+  const pagiStart = parseHmToMinutes(cfg.pagiStart, '07:00');
+  const pagiEnd = parseHmToMinutes(cfg.pagiEnd, '19:00');
+  const malamStart = parseHmToMinutes(cfg.malamStart, '19:00');
+  const malamEnd = parseHmToMinutes(cfg.malamEnd, '07:00');
+  const nsStart = parseHmToMinutes(cfg.nonShiftStart, '08:00');
+  const nsEnd = parseHmToMinutes(cfg.nonShiftEnd, '16:00');
+
   const inMs = new Date(waktuMasukIso).getTime();
   if (Number.isNaN(inMs)) {
     return {
       canClockOut: true,
       unlockLabel:
-        shift === 'Pagi' ? '19:00 WIB' : shift === 'Malam' ? '07:00 WIB' : '16:00 WIB',
+        shift === 'Pagi'
+          ? `${formatMinutesToHm(pagiEnd)} WIB`
+          : shift === 'Malam'
+            ? `${formatMinutesToHm(malamEnd)} WIB`
+            : `${formatMinutesToHm(nsEnd)} WIB`,
     };
   }
 
@@ -692,40 +747,43 @@ export function getClockOutLockStatus(
         allowFlexibleExit: true,
       };
     }
-    const unlockWibMs = Date.UTC(y, m, d, 16, 0, 0);
+    const unlockWibMs = Date.UTC(y, m, d, Math.floor(nsEnd / 60), nsEnd % 60, 0);
+    const unlockLabel = `${formatMinutesToHm(nsEnd)} WIB`;
     if (nowWibMs < unlockWibMs) {
       return {
         canClockOut: false,
-        unlockLabel: '16:00 WIB',
+        unlockLabel,
         allowFlexibleExit: true,
-        reason:
-          'Non Shift standar 8 jam (08:00–16:00 WIB) pulang pukul 16:00 WIB. Jika tugas selesai lebih awal, gunakan Pulang Fleksibel dengan mengisi alasan.',
+        reason: `Non Shift standar (${formatMinutesToHm(nsStart)}–${formatMinutesToHm(nsEnd)} WIB) pulang pukul ${unlockLabel}. Jika tugas selesai lebih awal, gunakan Pulang Fleksibel dengan mengisi alasan.`,
       };
     }
-    return { canClockOut: true, unlockLabel: '16:00 WIB' };
+    return { canClockOut: true, unlockLabel };
   }
 
   if (shift === 'Pagi') {
-    const unlockWibMs = Date.UTC(y, m, d, 19, 0, 0);
+    const unlockWibMs = Date.UTC(y, m, d, Math.floor(pagiEnd / 60), pagiEnd % 60, 0);
+    const unlockLabel = `${formatMinutesToHm(pagiEnd)} WIB`;
     if (nowWibMs < unlockWibMs) {
       return {
         canClockOut: false,
-        unlockLabel: '19:00 WIB',
-        reason:
-          'Shift Pagi (07:00–19:00 WIB · 12 jam) pulang pukul 19:00 WIB. Sebelum pukul 19:00 WIB belum bisa absen pulang.',
+        unlockLabel,
+        reason: `Shift Pagi (${formatMinutesToHm(pagiStart)}–${formatMinutesToHm(pagiEnd)} WIB) pulang pukul ${unlockLabel}. Sebelum pukul ${unlockLabel} belum bisa absen pulang.`,
       };
     }
-    return { canClockOut: true, unlockLabel: '19:00 WIB' };
+    return { canClockOut: true, unlockLabel };
   }
 
-  const unlockWibMs = h >= 12 ? Date.UTC(y, m, d + 1, 7, 0, 0) : Date.UTC(y, m, d, 7, 0, 0);
+  const unlockWibMs =
+    h >= 12
+      ? Date.UTC(y, m, d + 1, Math.floor(malamEnd / 60), malamEnd % 60, 0)
+      : Date.UTC(y, m, d, Math.floor(malamEnd / 60), malamEnd % 60, 0);
+  const unlockLabel = `${formatMinutesToHm(malamEnd)} WIB`;
   if (nowWibMs < unlockWibMs) {
     return {
       canClockOut: false,
-      unlockLabel: '07:00 WIB',
-      reason:
-        'Shift Malam (19:00–07:00 WIB · 12 jam) pulang pukul 07:00 WIB. Sebelum pukul 07:00 WIB belum bisa absen pulang.',
+      unlockLabel,
+      reason: `Shift Malam (${formatMinutesToHm(malamStart)}–${formatMinutesToHm(malamEnd)} WIB) pulang pukul ${unlockLabel}. Sebelum pukul ${unlockLabel} belum bisa absen pulang.`,
     };
   }
-  return { canClockOut: true, unlockLabel: '07:00 WIB' };
+  return { canClockOut: true, unlockLabel };
 }

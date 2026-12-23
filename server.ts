@@ -18,6 +18,7 @@ import {
   DatabaseManager,
   DEFAULT_FACE_VERIFICATION_SETTINGS,
   DEFAULT_MAINTENANCE_CONFIG,
+  DEFAULT_SHIFT_HOURS,
   DEFAULT_TTE_SETTINGS,
   generateMysqlDumpSql,
   normalizeFaceVerificationSettings,
@@ -65,6 +66,7 @@ import {
   type ScheduleElectronicSignature,
   type ScheduleMemberRow,
   type ShiftCode,
+  type ShiftHoursConfig,
   type ShiftLegendMap,
   type SiteConfig,
   type SocialLinkItem,
@@ -3261,25 +3263,47 @@ function runSlaEscalationSweep() {
 
 const shiftReminderSentKeys = new Set<string>();
 
+function parseServerHmToMins(raw: string | undefined, fallback: string): number {
+  const clean = /^([01]\d|2[0-3]):([0-5]\d)$/.test(String(raw || '').trim())
+    ? String(raw).trim()
+    : fallback;
+  const [h, m] = clean.split(':').map(Number);
+  return h * 60 + m;
+}
+
 function runShiftReminderSweep() {
   try {
     const wib = getServerWibDateParts();
     const totalMinutes = wib.hour * 60 + wib.minute;
+    const cfg: ShiftHoursConfig = {
+      ...DEFAULT_SHIFT_HOURS,
+      ...(db.siteConfig?.shiftHours || {}),
+    };
+    const remindMins = Math.min(180, Math.max(15, Number(cfg.reminderBeforeMinutes) || 60));
+
+    const pagiStartMins = parseServerHmToMins(cfg.pagiStart, '07:00');
+    const malamStartMins = parseServerHmToMins(cfg.malamStart, '19:00');
+    const pagiRemindAt = ((pagiStartMins - remindMins) % 1440 + 1440) % 1440;
+    const malamRemindAt = ((malamStartMins - remindMins) % 1440 + 1440) % 1440;
+
+    const isInReminderWindow = (current: number, target: number): boolean => {
+      const diff = ((current - target) % 1440 + 1440) % 1440;
+      return diff >= 0 && diff <= 20;
+    };
 
     let targetShift: 'P' | 'M' | null = null;
     let shiftLabel = '';
     let shiftRange = '';
 
-    // 1 jam sebelum Piket Pagi (07:00 WIB): kirim pada jendela 05:55 - 06:15 WIB
-    if (totalMinutes >= 5 * 60 + 55 && totalMinutes <= 6 * 60 + 15) {
+    // Jendela 20 menit mulai dari (jam mulai - remindMins - 5 menit)
+    if (isInReminderWindow(totalMinutes, (pagiRemindAt - 5 + 1440) % 1440)) {
       targetShift = 'P';
       shiftLabel = 'Piket Pagi';
-      shiftRange = '07:00–19:00 WIB';
-    } else if (totalMinutes >= 17 * 60 + 55 && totalMinutes <= 18 * 60 + 15) {
-      // 1 jam sebelum Piket Malam (19:00 WIB): kirim pada jendela 17:55 - 18:15 WIB
+      shiftRange = `${cfg.pagiStart}–${cfg.pagiEnd} WIB`;
+    } else if (isInReminderWindow(totalMinutes, (malamRemindAt - 5 + 1440) % 1440)) {
       targetShift = 'M';
       shiftLabel = 'Piket Malam';
-      shiftRange = '19:00–07:00 WIB';
+      shiftRange = `${cfg.malamStart}–${cfg.malamEnd} WIB`;
     }
 
     if (!targetShift) return;
@@ -3309,8 +3333,8 @@ function runShiftReminderSweep() {
         userId: user.id,
         type: 'event',
         tahap: 'Tindak Lanjut',
-        judul: `Pengingat ${shiftLabel} · 1 Jam Lagi`,
-        message: `Halo ${user.namaLengkap}, jadwal ${shiftLabel} Anda (${shiftRange}) dimulai sekitar 1 jam lagi. Mohon bersiap dan lakukan absensi tepat waktu.`,
+        judul: `Pengingat ${shiftLabel} · ${remindMins} Menit Lagi`,
+        message: `Halo ${user.namaLengkap}, jadwal ${shiftLabel} Anda (${shiftRange}) dimulai sekitar ${remindMins} menit lagi. Mohon bersiap dan lakukan absensi tepat waktu.`,
         actorName: 'Pengingat Jadwal Otomatis',
         createdAt: new Date().toISOString(),
         read: false,
@@ -11325,6 +11349,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         note: 'Laporan darurat diteruskan langsung ke personel piket.',
       },
     ],
+    shiftHours: DEFAULT_SHIFT_HOURS,
   };
 
   const API_KEY_PRESETS: Array<{ name: string; label: string; description: string }> = [
@@ -11472,6 +11497,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     operationalHours: Array.isArray(db.siteConfig?.operationalHours)
       ? db.siteConfig!.operationalHours
       : DEFAULT_SITE_CONFIG_SERVER.operationalHours,
+    shiftHours: {
+      ...DEFAULT_SHIFT_HOURS,
+      ...(db.siteConfig?.shiftHours || {}),
+    },
   });
 
   const slugifyPageSlug = (raw: unknown): string =>
@@ -11631,6 +11660,46 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
           .filter((item: OperationalHourItem) => Boolean(item.label && item.hours))
       : current.operationalHours;
 
+    const currentShift = {
+      ...DEFAULT_SHIFT_HOURS,
+      ...(current.shiftHours || {}),
+    };
+    const hmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const sanitizeHm = (raw: unknown, fallback: string): string => {
+      const val = String(raw ?? '').trim();
+      return hmRegex.test(val) ? val : fallback;
+    };
+    const rawShift =
+      body.shiftHours && typeof body.shiftHours === 'object'
+        ? (body.shiftHours as Record<string, unknown>)
+        : {};
+    const shiftHours: ShiftHoursConfig = {
+      pagiStart: sanitizeHm(rawShift.pagiStart, currentShift.pagiStart),
+      pagiEnd: sanitizeHm(rawShift.pagiEnd, currentShift.pagiEnd),
+      malamStart: sanitizeHm(rawShift.malamStart, currentShift.malamStart),
+      malamEnd: sanitizeHm(rawShift.malamEnd, currentShift.malamEnd),
+      nonShiftStart: sanitizeHm(rawShift.nonShiftStart, currentShift.nonShiftStart),
+      nonShiftEnd: sanitizeHm(rawShift.nonShiftEnd, currentShift.nonShiftEnd),
+      earlyClockInMinutes: Math.min(
+        180,
+        Math.max(
+          0,
+          Number.isFinite(Number(rawShift.earlyClockInMinutes))
+            ? Math.round(Number(rawShift.earlyClockInMinutes))
+            : currentShift.earlyClockInMinutes
+        )
+      ),
+      reminderBeforeMinutes: Math.min(
+        180,
+        Math.max(
+          15,
+          Number.isFinite(Number(rawShift.reminderBeforeMinutes))
+            ? Math.round(Number(rawShift.reminderBeforeMinutes))
+            : currentShift.reminderBeforeMinutes
+        )
+      ),
+    };
+
     const nextConfig: SiteConfig = {
       whatsappNumber: waDigits || current.whatsappNumber,
       whatsappDisplay: waDisplay || current.whatsappDisplay,
@@ -11641,6 +11710,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       socialLinks,
       emergencyPhones,
       operationalHours,
+      shiftHours,
       updatedAt: new Date().toISOString(),
       updatedBy: req.currentUser!.namaLengkap,
     };
