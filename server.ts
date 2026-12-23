@@ -8280,8 +8280,9 @@ ${hintYear ? `Tahun referensi dari admin: ${hintYear}.` : ''}
 ${hintMonth ? `Bulan referensi dari admin: ${hintMonth}.` : ''}
 Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis pada foto.`;
 
+      const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
       const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: geminiModel,
         contents: [
           {
             role: 'user',
