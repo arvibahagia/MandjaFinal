@@ -156,7 +156,7 @@ export function AboutPage() {
                 {
                   icon: LockKeyhole,
                   title: 'Opsi Anonim & Verifikasi',
-                  desc: 'Pelapor dapat menyembunyikan identitas pada halaman status publik dan resi. Pengiriman dilindungi verifikasi ringan WhatsApp serta batas maksimal 2–3 laporan per jam.',
+                  desc: 'Pelapor dapat menyembunyikan identitas pada halaman status publik dan resi. Pengiriman dilindungi verifikasi ringan WhatsApp serta batas maksimal 5 laporan per hari (WIB).',
                   tone: 'bg-emerald-50 text-emerald-800 ring-emerald-100',
                 },
                 {

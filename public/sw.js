@@ -1,4 +1,7 @@
 const FACE_AI_CACHE = 'simandja-face-ai-models-v1';
+const APP_SHELL_CACHE = 'simandja-app-shell-v1';
+const STATIC_ASSET_CACHE = 'simandja-static-assets-v1';
+const APP_SHELL_ASSETS = ['/manifest.webmanifest', '/favicon-192x192.png', '/apple-touch-icon.png'];
 
 function isFaceAiModelRequest(url) {
   return (
@@ -8,8 +11,31 @@ function isFaceAiModelRequest(url) {
   );
 }
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+function isImmutableHashedAsset(url) {
+  return (
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/assets/') &&
+    /\.[a-zA-Z0-9_-]{6,}\.(js|mjs|css|woff2?)$/i.test(url.pathname)
+  );
+}
+
+function isStaticImageAsset(url) {
+  return (
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith('/assets/') ||
+      url.pathname.startsWith('/favicon') ||
+      url.pathname === '/apple-touch-icon.png') &&
+    /\.(png|jpg|jpeg|webp|svg|ico)$/i.test(url.pathname)
+  );
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(APP_SHELL_CACHE)
+      .then((cache) => cache.addAll(APP_SHELL_ASSETS).catch(() => undefined))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -19,7 +45,12 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('simandja-face-ai-models-') && k !== FACE_AI_CACHE)
+            .filter(
+              (k) =>
+                (k.startsWith('simandja-face-ai-models-') && k !== FACE_AI_CACHE) ||
+                (k.startsWith('simandja-app-shell-') && k !== APP_SHELL_CACHE) ||
+                (k.startsWith('simandja-static-assets-') && k !== STATIC_ASSET_CACHE)
+            )
             .map((k) => caches.delete(k))
         )
       )
@@ -35,21 +66,90 @@ self.addEventListener('fetch', (event) => {
   } catch {
     return;
   }
-  if (!isFaceAiModelRequest(url)) return;
 
-  event.respondWith(
-    caches.open(FACE_AI_CACHE).then((cache) =>
-      cache.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((networkRes) => {
+  if (isFaceAiModelRequest(url)) {
+    event.respondWith(
+      caches.open(FACE_AI_CACHE).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((networkRes) => {
+            if (networkRes && networkRes.ok) {
+              cache.put(event.request, networkRes.clone()).catch(() => undefined);
+            }
+            return networkRes;
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // Immutable hashed JS/CSS bundles: cache-first (instan & hemat bandwidth hosting)
+  if (isImmutableHashedAsset(url)) {
+    event.respondWith(
+      caches.open(STATIC_ASSET_CACHE).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((networkRes) => {
+            if (networkRes && networkRes.ok) {
+              cache.put(event.request, networkRes.clone()).catch(() => undefined);
+            }
+            return networkRes;
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // Gambar & ikon statis lokal: stale-while-revalidate (tampil instan, perbarui di latar belakang)
+  if (isStaticImageAsset(url)) {
+    event.respondWith(
+      caches.open(STATIC_ASSET_CACHE).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const networkFetch = fetch(event.request)
+            .then((networkRes) => {
+              if (networkRes && networkRes.ok) {
+                cache.put(event.request, networkRes.clone()).catch(() => undefined);
+              }
+              return networkRes;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  // Untuk navigasi halaman HTML lokal, pakai network-first lalu fallback ke cache bila offline
+  if (
+    event.request.mode === 'navigate' &&
+    url.origin === self.location.origin &&
+    !url.pathname.startsWith('/api/')
+  ) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkRes) => {
           if (networkRes && networkRes.ok) {
-            cache.put(event.request, networkRes.clone()).catch(() => undefined);
+            caches
+              .open(APP_SHELL_CACHE)
+              .then((cache) => cache.put('/', networkRes.clone()))
+              .catch(() => undefined);
           }
           return networkRes;
-        });
-      })
-    )
-  );
+        })
+        .catch(() =>
+          caches.open(APP_SHELL_CACHE).then((cache) => cache.match('/')).then((cached) => {
+            if (cached) return cached;
+            return new Response(
+              '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LAPOR SiMandja (Offline)</title></head><body style="font-family:system-ui,sans-serif;background:#040b09;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;text-align:center"><div><h1 style="font-size:20px;margin-bottom:8px">Koneksi Sedang Terputus</h1><p style="font-size:14px;color:#cbd5e1;margin-bottom:16px">Periksa jaringan internet Anda lalu coba muat ulang halaman LAPOR SiMandja.</p><button onclick="location.reload()" style="background:#5eeab4;color:#040b09;border:none;padding:10px 18px;border-radius:10px;font-weight:700;cursor:pointer">Muat Ulang</button></div></body></html>',
+              { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+            );
+          })
+        )
+    );
+  }
 });
 
 self.addEventListener('push', (event) => {

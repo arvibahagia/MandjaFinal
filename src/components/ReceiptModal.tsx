@@ -625,7 +625,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
         </div>
         ${
           safePhotoSrcs.length > 0
-            ? `<div style="margin-top:18px;"><span class="lbl" style="color:#12b57d;font-weight:700;">DOKUMENTASI FOTO (${safePhotoSrcs.length} FOTO)</span><div style="display:grid;grid-template-columns:repeat(${Math.min(3, safePhotoSrcs.length)}, minmax(0, 1fr));gap:10px;margin-top:6px;">${safePhotoSrcs
+            ? `<div style="margin-top:18px;"><span class="lbl" style="color:#12b57d;font-weight:700;">DOKUMENTASI FOTO (${safePhotoSrcs.length} FOTO)</span><div class="photo-grid" style="display:grid;grid-template-columns:repeat(${Math.min(3, safePhotoSrcs.length)}, minmax(0, 1fr));gap:10px;margin-top:6px;">${safePhotoSrcs
                 .map(
                   (src, idx) =>
                     `<img src="${escapeHtml(src)}" alt="Foto ${idx + 1}" style="width:100%;height:${safePhotoSrcs.length === 1 ? '260px' : '180px'};object-fit:cover;border-radius:14px;border:1px solid #e2e8f0;display:block;" />`
@@ -682,6 +682,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
       .hero-dark { flex-direction: column; align-items: stretch; padding: 20px; }
       .inner { padding: 18px; }
       .meta-grid { grid-template-columns: 1fr; }
+      .photo-grid { grid-template-columns: 1fr !important; }
       .ticket { font-size: 22px; }
     }
     @media print { .no-print { display: none; } body { margin: 0; background: #fff; } .card { box-shadow: none; } }

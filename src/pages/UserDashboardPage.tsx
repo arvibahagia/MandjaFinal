@@ -214,7 +214,9 @@ export function UserDashboardPage() {
     setReviewNotice((prev) => ({ ...prev, [reportId]: '' }));
     try {
       const ratingVal = reviewRating[reportId] ?? 5;
-      const res = await apiFetch<{ report: Report }>(`/api/reports/${reportId}/reviews`, {
+      const res = await apiFetch<{ report: Report }>(
+        `/api/reports/${encodeURIComponent(reportId)}/reviews`,
+        {
         method: 'POST',
         body: JSON.stringify({ rating: ratingVal, komentar: text }),
       });

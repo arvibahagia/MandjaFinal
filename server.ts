@@ -1049,8 +1049,10 @@ function sendCachedPublicJson(
       etag,
       expiresAt: now + ttlSeconds * 1000,
     };
-    if (publicResponseCache.size > 64) {
-      publicResponseCache.clear();
+    while (publicResponseCache.size >= 128) {
+      const oldestKey = publicResponseCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      publicResponseCache.delete(oldestKey);
     }
     publicResponseCache.set(cacheKey, entry);
   }
@@ -2776,7 +2778,7 @@ function consumeFaceScanChallenge(
   return { ok: true };
 }
 
-function sanitizeUser(u: StoredUser) {
+function sanitizeUser(u: StoredUser, opts?: { includeFaceSample?: boolean }) {
   const resolvedUnit = u.unitTugas || u.kelurahan;
   const resolvedCategory: MemberCategory | undefined =
     u.role === 'anggota'
@@ -2805,7 +2807,7 @@ function sanitizeUser(u: StoredUser) {
     googleLinked: u.googleLinked,
     faceRegistered: Boolean(u.faceRegistered || faceSampleCount > 0),
     faceSampleCount,
-    faceSampleUrl: u.faceSampleUrl,
+    ...(opts?.includeFaceSample ? { faceSampleUrl: u.faceSampleUrl } : {}),
     faceRegisteredAt: u.faceRegisteredAt,
     allowFaceReenroll: Boolean(u.allowFaceReenroll),
     isP3k: isUserP3kEligible(u),
@@ -3254,6 +3256,88 @@ function runSlaEscalationSweep() {
     }
   } catch (err) {
     console.warn('[SLA Sweep] Error:', (err as Error)?.message || err);
+  }
+}
+
+const shiftReminderSentKeys = new Set<string>();
+
+function runShiftReminderSweep() {
+  try {
+    const wib = getServerWibDateParts();
+    const totalMinutes = wib.hour * 60 + wib.minute;
+
+    let targetShift: 'P' | 'M' | null = null;
+    let shiftLabel = '';
+    let shiftRange = '';
+
+    // 1 jam sebelum Piket Pagi (07:00 WIB): kirim pada jendela 05:55 - 06:15 WIB
+    if (totalMinutes >= 5 * 60 + 55 && totalMinutes <= 6 * 60 + 15) {
+      targetShift = 'P';
+      shiftLabel = 'Piket Pagi';
+      shiftRange = '07:00–19:00 WIB';
+    } else if (totalMinutes >= 17 * 60 + 55 && totalMinutes <= 18 * 60 + 15) {
+      // 1 jam sebelum Piket Malam (19:00 WIB): kirim pada jendela 17:55 - 18:15 WIB
+      targetShift = 'M';
+      shiftLabel = 'Piket Malam';
+      shiftRange = '19:00–07:00 WIB';
+    }
+
+    if (!targetShift) return;
+
+    const todayIso = `${String(wib.year).padStart(4, '0')}-${String(wib.month).padStart(2, '0')}-${String(wib.day).padStart(2, '0')}`;
+    const pushedNotifs: ReportNotification[] = [];
+    let changed = false;
+
+    for (const user of db.users) {
+      if (user.role !== 'anggota' || (user.status || 'Aktif') !== 'Aktif') continue;
+      const dedupKey = `${todayIso}:${targetShift}:${user.id}`;
+      const notifId = `notif-shift-${todayIso}-${targetShift}-${user.id}`;
+      if (shiftReminderSentKeys.has(dedupKey)) continue;
+      if (db.notifications.some((n) => n.id === notifId)) {
+        shiftReminderSentKeys.add(dedupKey);
+        continue;
+      }
+
+      if (getApprovedLeaveForUserToday(user.id)) continue;
+      const schedInfo = getScheduledShiftForUserToday(user);
+      if (schedInfo.todayCode !== targetShift) continue;
+
+      const notif: ReportNotification = {
+        id: notifId,
+        reportId: '',
+        ticketNumber: 'PIKET',
+        userId: user.id,
+        type: 'event',
+        tahap: 'Tindak Lanjut',
+        judul: `Pengingat ${shiftLabel} · 1 Jam Lagi`,
+        message: `Halo ${user.namaLengkap}, jadwal ${shiftLabel} Anda (${shiftRange}) dimulai sekitar 1 jam lagi. Mohon bersiap dan lakukan absensi tepat waktu.`,
+        actorName: 'Pengingat Jadwal Otomatis',
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+
+      db.notifications.unshift(notif);
+      shiftReminderSentKeys.add(dedupKey);
+      pushedNotifs.push(notif);
+      changed = true;
+    }
+
+    // Batasi ukuran cache in-memory agar tetap ringan
+    if (shiftReminderSentKeys.size > 1000) {
+      const keepPrefix = `${todayIso}:`;
+      for (const k of Array.from(shiftReminderSentKeys)) {
+        if (!k.startsWith(keepPrefix)) shiftReminderSentKeys.delete(k);
+      }
+    }
+
+    if (changed) {
+      saveDatabase();
+      for (const nf of pushedNotifs) {
+        broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+      }
+    }
+  } catch (err) {
+    console.warn('[Shift Reminder Sweep] Error:', (err as Error)?.message || err);
   }
 }
 
@@ -3827,8 +3911,7 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
-    const status = dbManager.getStatus(db);
-    res.json({ ok: true, database: status.label, driver: status.driver });
+    res.json({ ok: true });
   });
 
   // =========================================================================
@@ -5468,16 +5551,56 @@ async function startServer() {
     res.json({ user: sanitizeUser(user) });
   });
 
-  // Public Statistics (RAM-cached + pre-compressed + ETag 304 for high citizen concurrency)
+  // Public Statistics (RAM-cached + pre-compressed + ETag 304 for default view; server-filtered when query params set)
   app.get('/api/reports/public-stats', (req, res) => {
-    sendCachedPublicJson(req, res, 'public-stats', 15, 60, () => {
-      const total = db.reports.length;
-      const selesai = db.reports.filter((r) => r.tahap === 'Selesai').length;
-      const darurat = db.reports.filter((r) => r.urgensi === 'Darurat').length;
+    const rawKel = String(req.query.kelurahan ?? '').trim();
+    const rawPeriod = String(req.query.period ?? '').trim();
+    const rawStatus = String(req.query.status ?? '').trim();
+    const rawDateFrom = String(req.query.dateFrom ?? '').trim();
+    const rawDateTo = String(req.query.dateTo ?? '').trim();
+    const validKel = KELURAHAN_LIST.includes(rawKel as Kelurahan) ? (rawKel as Kelurahan) : undefined;
+    const validPeriod = rawPeriod === '7d' || rawPeriod === '30d' ? rawPeriod : undefined;
+    const validStatus =
+      rawStatus === 'Aktif' || rawStatus === 'Selesai' || rawStatus === 'Darurat'
+        ? rawStatus
+        : undefined;
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const validDateFrom = dateRe.test(rawDateFrom) ? rawDateFrom : undefined;
+    const validDateTo = dateRe.test(rawDateTo) ? rawDateTo : undefined;
+
+    const buildStatsPayload = () => {
+      let subset = db.reports;
+      if (validKel) {
+        subset = subset.filter((r) => r.kelurahan === validKel);
+      }
+      if (validStatus === 'Selesai') {
+        subset = subset.filter((r) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup));
+      } else if (validStatus === 'Aktif') {
+        subset = subset.filter((r) => r.tahap !== 'Selesai' && !r.kasusDitutup);
+      } else if (validStatus === 'Darurat') {
+        subset = subset.filter((r) => r.urgensi === 'Darurat');
+      }
+      if (validPeriod) {
+        const days = validPeriod === '7d' ? 7 : 30;
+        const cutoffStr = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+        subset = subset.filter((r) => (r.tanggalKejadian || r.createdAt || '').slice(0, 10) >= cutoffStr);
+      }
+      if (validDateFrom || validDateTo) {
+        subset = subset.filter((r) => {
+          const refDateStr = (r.tanggalKejadian || r.createdAt || '').slice(0, 10);
+          if (validDateFrom && refDateStr < validDateFrom) return false;
+          if (validDateTo && refDateStr > validDateTo) return false;
+          return true;
+        });
+      }
+
+      const total = subset.length;
+      const selesai = subset.filter((r) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup)).length;
+      const darurat = subset.filter((r) => r.urgensi === 'Darurat').length;
       const diproses = total - selesai;
 
       const byKelurahan = KELURAHAN_LIST.map((kel) => {
-        const count = db.reports.filter((r) => r.kelurahan === kel).length;
+        const count = subset.filter((r) => r.kelurahan === kel).length;
         return {
           kelurahan: kel,
           count,
@@ -5487,7 +5610,7 @@ async function startServer() {
 
       const jenisCounts = new Map<string, number>();
       for (const j of JENIS_LAPORAN_LIST) jenisCounts.set(j, 0);
-      for (const r of db.reports) {
+      for (const r of subset) {
         const key = JENIS_LAPORAN_LIST.includes(r.jenisLaporan) ? r.jenisLaporan : 'Lainnya (Sebutkan)';
         jenisCounts.set(key, (jenisCounts.get(key) ?? 0) + 1);
       }
@@ -5509,13 +5632,13 @@ async function startServer() {
       ];
       const byTahap = tahapan.map((tahap) => ({
         tahap,
-        count: db.reports.filter((r) => r.tahap === tahap).length,
+        count: subset.filter((r) => r.tahap === tahap).length,
       }));
 
       const urgensiList: Urgensi[] = ['Darurat', 'Tinggi', 'Sedang', 'Rendah'];
       const byUrgensi = urgensiList.map((urgensi) => ({
         urgensi,
-        count: db.reports.filter((r) => r.urgensi === urgensi).length,
+        count: subset.filter((r) => r.urgensi === urgensi).length,
       }));
 
       return {
@@ -5528,7 +5651,13 @@ async function startServer() {
         byTahap,
         byUrgensi,
       };
-    });
+    };
+
+    const hasFilters = Boolean(validKel || validPeriod || validStatus || validDateFrom || validDateTo);
+    const cacheKey = hasFilters
+      ? `public-stats:${validKel || '*'}:${validPeriod || '*'}:${validStatus || '*'}:${validDateFrom || '*'}:${validDateTo || '*'}`
+      : 'public-stats';
+    sendCachedPublicJson(req, res, cacheKey, 15, 60, buildStatsPayload);
   });
 
   // Public Sanitized Hazard Map Endpoint (Zero Reporter PII, Excludes Spam & Sensitive Categories)
@@ -5556,6 +5685,7 @@ async function startServer() {
           longitude: r.longitude,
           urgensi: r.urgensi,
           tahap: r.tahap,
+          kasusDitutup: Boolean(r.kasusDitutup),
           isSpam: false,
           progressHistory: [],
           createdAt: r.createdAt,
@@ -6791,7 +6921,7 @@ async function startServer() {
     const user = req.currentUser!;
     res.setHeader('Cache-Control', 'no-store');
     if (user.role === 'super_admin') {
-      res.json({ users: db.users.map(sanitizeUser) });
+      res.json({ users: db.users.map((u) => sanitizeUser(u, { includeFaceSample: true })) });
       return;
     }
     if (user.role === 'admin_kelurahan' && user.kelurahan) {
@@ -6799,7 +6929,7 @@ async function startServer() {
         .filter(
           (u) => u.role === 'anggota' && (u.unitTugas || u.kelurahan) === user.kelurahan
         )
-        .map(sanitizeUser);
+        .map((u) => sanitizeUser(u));
       res.json({ users: scopedUsers });
       return;
     }
@@ -7107,7 +7237,12 @@ async function startServer() {
         });
         return;
       }
-      target.passwordHash = await bcrypt.hash(rawPassword, 10);
+      try {
+        target.passwordHash = await bcrypt.hash(rawPassword, 10);
+      } catch {
+        res.status(500).json({ error: 'Gagal memproses kata sandi baru. Silakan coba lagi.' });
+        return;
+      }
       passwordChanged = true;
       revokeTargetSessions = true;
     }
@@ -7488,12 +7623,20 @@ async function startServer() {
         ? getWibTodayIso().slice(0, 4)
         : undefined;
 
+    let passwordHash: string;
+    try {
+      passwordHash = await bcrypt.hash(rawPassword, 10);
+    } catch {
+      res.status(500).json({ error: 'Gagal memproses kata sandi pengguna. Silakan coba lagi.' });
+      return;
+    }
+
     const created: StoredUser = {
       id: `usr-${crypto.randomUUID().slice(0, 8)}`,
       username: cleanUser,
       namaLengkap: cleanName,
       email: cleanEmail,
-      passwordHash: await bcrypt.hash(rawPassword, 10),
+      passwordHash,
       role: resolvedRole,
       status: resolvedStatus,
       kelurahan: resolvedKel,
@@ -7518,6 +7661,186 @@ async function startServer() {
     });
     saveDatabase();
     res.status(201).json({ user: sanitizeUser(created) });
+  });
+
+  // Executive Monthly Summary for Leadership (PDF / Excel-CSV export)
+  app.get('/api/admin/reports/executive-monthly', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin' && actor.role !== 'admin_kelurahan') {
+      res.status(403).json({
+        error: 'Hanya Super Admin atau Admin Kelurahan yang dapat mengunduh laporan bulanan pimpinan.',
+      });
+      return;
+    }
+
+    const wibNow = getServerWibDateParts();
+    const rawYear = Number(req.query.year) || wibNow.year;
+    const rawMonth = Number(req.query.month) || wibNow.month;
+    const year = Math.min(2100, Math.max(2020, Math.floor(rawYear)));
+    const month = Math.min(12, Math.max(1, Math.floor(rawMonth)));
+    const monthPrefix = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+    const totalDays = new Date(year, month, 0).getDate();
+
+    const MONTH_NAMES = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    const monthLabel = MONTH_NAMES[month - 1] || String(month);
+    const isScopedKel = actor.role === 'admin_kelurahan' && Boolean(actor.kelurahan);
+    const scopeLabel = isScopedKel
+      ? `Kelurahan ${actor.kelurahan}`
+      : 'Seluruh Kecamatan Mandalajati (4 Kelurahan)';
+
+    const monthReports = db.reports.filter((r) => {
+      if (isScopedKel && r.kelurahan !== actor.kelurahan) return false;
+      const dateStr = (r.tanggalKejadian || r.createdAt || '').slice(0, 7);
+      return dateStr === monthPrefix;
+    });
+
+    const total = monthReports.length;
+    const selesai = monthReports.filter(
+      (r) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup)
+    ).length;
+    const diproses = total - selesai;
+    const darurat = monthReports.filter((r) => r.urgensi === 'Darurat').length;
+    const completionRate = total > 0 ? Math.round((selesai / total) * 100) : 0;
+
+    // Rata-rata waktu respon (dari createdAt ke pembaruan progres pertama oleh petugas/admin)
+    const responseMinutes: number[] = [];
+    for (const r of monthReports) {
+      const startMs = new Date(r.createdAt).getTime();
+      if (!Number.isFinite(startMs)) continue;
+      const firstAction = (r.progressHistory || []).find(
+        (p) => p.updatedByRole !== 'pelapor' && p.tahap !== 'Tulis Laporan'
+      );
+      if (!firstAction) continue;
+      const actionMs = new Date(firstAction.timestamp).getTime();
+      if (!Number.isFinite(actionMs) || actionMs < startMs) continue;
+      responseMinutes.push(Math.max(1, Math.round((actionMs - startMs) / 60_000)));
+    }
+    let avgResponseLabel = '—';
+    if (responseMinutes.length > 0) {
+      const avgMin = Math.round(
+        responseMinutes.reduce((acc, v) => acc + v, 0) / responseMinutes.length
+      );
+      if (avgMin >= 1440) {
+        avgResponseLabel = `${(avgMin / 1440).toFixed(1)} hari`;
+      } else if (avgMin >= 60) {
+        avgResponseLabel = `${Math.floor(avgMin / 60)}j ${avgMin % 60}m`;
+      } else {
+        avgResponseLabel = `${avgMin} menit`;
+      }
+    }
+
+    const kelScopeList = isScopedKel ? [actor.kelurahan!] : KELURAHAN_LIST;
+    const byKelurahan = kelScopeList.map((kel) => {
+      const kelReps = monthReports.filter((r) => r.kelurahan === kel);
+      const kelDone = kelReps.filter(
+        (r) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup)
+      ).length;
+      return {
+        kelurahan: kel,
+        total: kelReps.length,
+        selesai: kelDone,
+        diproses: kelReps.length - kelDone,
+        completionRate: kelReps.length > 0 ? Math.round((kelDone / kelReps.length) * 100) : 0,
+      };
+    });
+
+    const jenisCounts = new Map<string, number>();
+    for (const r of monthReports) {
+      const key = JENIS_LAPORAN_LIST.includes(r.jenisLaporan)
+        ? r.jenisLaporan
+        : 'Lainnya (Sebutkan)';
+      jenisCounts.set(key, (jenisCounts.get(key) ?? 0) + 1);
+    }
+    const byJenis = Array.from(jenisCounts.entries())
+      .map(([jenis, count]) => ({ jenis, count }))
+      .sort((a, b) => b.count - a.count);
+
+    const dailyCounts = new Map<number, number>();
+    for (let d = 1; d <= totalDays; d += 1) dailyCounts.set(d, 0);
+    for (const r of monthReports) {
+      const refStr = (r.tanggalKejadian || r.createdAt || '').slice(0, 10);
+      const dayNum = Number(refStr.slice(8, 10));
+      if (dayNum >= 1 && dayNum <= totalDays) {
+        dailyCounts.set(dayNum, (dailyCounts.get(dayNum) ?? 0) + 1);
+      }
+    }
+    const dailyTrend = Array.from(dailyCounts.entries()).map(([day, count]) => ({ day, count }));
+
+    const memberAttendance = db.attendance.filter((a) => {
+      if ((a.tanggal || a.waktuMasuk || '').slice(0, 7) !== monthPrefix) return false;
+      if (isScopedKel && a.unitTugas !== actor.kelurahan) return false;
+      return true;
+    });
+    const memberActivities = db.activityReports.filter((a) => {
+      if ((a.createdAt || '').slice(0, 7) !== monthPrefix) return false;
+      if (isScopedKel && a.unitTugas !== actor.kelurahan) return false;
+      return true;
+    });
+
+    const scopedAnggota = db.users.filter((u) => {
+      if (u.role !== 'anggota') return false;
+      if (isScopedKel && (u.unitTugas || u.kelurahan) !== actor.kelurahan) return false;
+      return true;
+    });
+
+    const topMembers = scopedAnggota
+      .map((u) => {
+        const laporanDitangani = monthReports.filter(
+          (r) => Array.isArray(r.assignedUserIds) && r.assignedUserIds.includes(u.id)
+        ).length;
+        const absensiHadir = memberAttendance.filter((a) => a.userId === u.id).length;
+        const giatDilaporkan = memberActivities.filter((a) => a.userId === u.id).length;
+        const skorAktivitas = laporanDitangani * 3 + absensiHadir * 2 + giatDilaporkan * 2;
+        return {
+          userId: u.id,
+          namaLengkap: u.namaLengkap,
+          unitTugas: u.unitTugas || u.kelurahan || 'Satgas Linmas Kecamatan',
+          laporanDitangani,
+          absensiHadir,
+          giatDilaporkan,
+          skorAktivitas,
+        };
+      })
+      .filter((m) => m.skorAktivitas > 0)
+      .sort((a, b) => b.skorAktivitas - a.skorAktivitas)
+      .slice(0, 15);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      year,
+      month,
+      monthLabel,
+      scopeLabel,
+      generatedAt: new Date().toISOString(),
+      generatedBy: actor.namaLengkap,
+      kpi: {
+        total,
+        selesai,
+        diproses,
+        darurat,
+        completionRate,
+        avgResponseLabel,
+        totalAttendance: memberAttendance.length,
+        totalActivities: memberActivities.length,
+      },
+      byKelurahan,
+      byJenis,
+      topMembers,
+      dailyTrend,
+    });
   });
 
   // Super Admin Database Status & SQL Backup Export (XAMPP / phpMyAdmin)
@@ -7545,7 +7868,7 @@ async function startServer() {
       action: 'Ekspor Backup SQL',
       category: 'sistem',
       targetLabel: `simandja_xampp_${dateStamp}.sql`,
-      details: `Mengekspor dump SQL MySQL/MariaDB tersanitasi (${db.reports.length} laporan, ${db.users.length} akun).`,
+      details: `Mengekspor dump SQL MySQL/MariaDB penuh untuk pemulihan (${db.reports.length} laporan, ${db.users.length} akun; token verifikasi dikosongkan, simpan file secara aman).`,
     });
     saveDatabase();
     const sqlDump = generateMysqlDumpSql(db, dbManager.getMysqlDatabaseName());
@@ -12965,7 +13288,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         berlakuHingga: card.berlakuHingga,
         tte: {
           enabled: Boolean(card.tte?.enabled ?? verifyScope.signatory.enabled),
-          signatureCode: expectedTte,
+          signatureCode: tteCode ? expectedTte : '',
           signerName: card.tte?.signerName || verifyScope.signatory.name,
           signerTitle: card.tte?.signerTitle || verifyScope.signatory.title,
         },
@@ -13596,8 +13919,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // WEB PUSH (VAPID) SUBSCRIPTION & BACKGROUND PUSH ENDPOINTS
   // =========================================================================
   ensureVapidConfigured();
-  setTimeout(() => runSlaEscalationSweep(), 15_000);
-  setInterval(() => runSlaEscalationSweep(), 5 * 60 * 1000);
+  setTimeout(() => {
+    runSlaEscalationSweep();
+    runShiftReminderSweep();
+  }, 15_000);
+  setInterval(() => {
+    runSlaEscalationSweep();
+    runShiftReminderSweep();
+  }, 5 * 60 * 1000);
 
   app.get('/api/push/vapid-public-key', (_req, res) => {
     const cfg = ensureVapidConfigured();
@@ -13684,15 +14013,19 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const user = req.currentUser!;
     const targetUrl =
       user.role === 'anggota' ? '/anggota' : user.role === 'pelapor' ? '/dashboard' : '/admin';
-    const result = await sendWebPushToUser(user.id, {
-      title: 'Uji Push LAPOR SiMandja',
-      body: `Halo ${user.namaLengkap}, notifikasi push dan suara peringatan sudah aktif di perangkat ini.`,
-      url: targetUrl,
-      tag: `simandja-test-${Date.now()}`,
-      urgent: false,
-      sound: 'default',
-    });
-    res.json({ ok: result.sent > 0, ...result });
+    try {
+      const result = await sendWebPushToUser(user.id, {
+        title: 'Uji Push LAPOR SiMandja',
+        body: `Halo ${user.namaLengkap}, notifikasi push dan suara peringatan sudah aktif di perangkat ini.`,
+        url: targetUrl,
+        tag: `simandja-test-${Date.now()}`,
+        urgent: false,
+        sound: 'default',
+      });
+      res.json({ ok: result.sent > 0, ...result });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Gagal mengirim uji notifikasi push. Silakan coba lagi.' });
+    }
   });
 
   // =========================================================================
@@ -13990,7 +14323,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         eventAttendances: (db.eventAttendances || []).length,
       },
       data: {
-        users: db.users.map(sanitizeUser),
+        users: db.users.map((u) => sanitizeUser(u)),
         reports: db.reports,
         posts: db.posts,
         postComments: db.postComments || [],
@@ -15111,10 +15444,17 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     if (!process.env.CHAT_SECRET?.trim() || process.env.CHAT_SECRET.trim().length < 16) {
       missingProdEnv.push('CHAT_SECRET (min 16 char)');
     }
+    if (!process.env.CONFIG_ENCRYPTION_KEY?.trim()) {
+      missingProdEnv.push('CONFIG_ENCRYPTION_KEY');
+    }
     if (missingProdEnv.length > 0) {
-      console.warn(
-        `[SiMandja] Peringatan produksi: variabel berikut belum diset: ${missingProdEnv.join(', ')}`
+      console.error(
+        `[SiMandja] PERINGATAN KEAMANAN PRODUKSI: variabel berikut belum diset: ${missingProdEnv.join(', ')}`
       );
+      if (process.env.STRICT_PROD_ENV === 'true') {
+        console.error('[SiMandja] Startup dihentikan karena STRICT_PROD_ENV=true.');
+        process.exit(1);
+      }
     }
   }
 

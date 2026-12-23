@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { PwaInstallBanner } from './PwaInstallBanner';
 import { formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import {
   getNotificationActionLabel,
@@ -1843,6 +1844,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           </motion.button>
         )}
       </AnimatePresence>
+
+      {!isDedicatedMaintenanceScreen && <PwaInstallBanner />}
     </div>
   );
 }

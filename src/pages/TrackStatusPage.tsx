@@ -229,11 +229,30 @@ export function TrackStatusPage() {
       const codes = await detector.detect(bitmap);
       bitmap.close();
       if (codes.length > 0 && codes[0].rawValue) {
-        const raw = codes[0].rawValue;
+        const raw = codes[0].rawValue.trim();
         const match = raw.match(/SMJ-\d{4}-\d+/i);
-        const extracted = match ? match[0].toUpperCase() : raw.trim();
+        if (match) {
+          setScannerOpen(false);
+          navigate(`/cek-status/${encodeURIComponent(match[0].toUpperCase())}`);
+          return;
+        }
+        try {
+          const parsedUrl = new URL(raw);
+          if (parsedUrl.hash.startsWith('#kta=')) {
+            setScannerMsg('QR Code ini adalah kartu KTA anggota, bukan resi laporan.');
+            return;
+          }
+          const pathMatch = parsedUrl.pathname.match(/\/cek-status\/([^/?#]+)/i);
+          if (pathMatch?.[1]) {
+            setScannerOpen(false);
+            navigate(`/cek-status/${encodeURIComponent(decodeURIComponent(pathMatch[1]))}`);
+            return;
+          }
+        } catch {
+          // bukan URL lengkap, lanjut ke fallback teks biasa
+        }
         setScannerOpen(false);
-        navigate(`/cek-status/${encodeURIComponent(extracted)}`);
+        navigate(`/cek-status/${encodeURIComponent(raw)}`);
         return;
       }
       setScannerMsg('QR Code tidak terbaca pada gambar tersebut. Pastikan gambar resi jelas.');

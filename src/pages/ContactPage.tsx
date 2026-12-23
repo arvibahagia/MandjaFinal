@@ -95,11 +95,11 @@ export function ContactPage() {
       <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {channels.map(({ href, icon: Icon, label, value, action, tone, external }, index) => (
-            <Reveal key={label} delay={index * 0.07}>
+            <Reveal key={`${label}-${href}-${index}`} delay={index * 0.07}>
               <a
                 href={href}
                 target={external ? '_blank' : undefined}
-                rel={external ? 'noreferrer' : undefined}
+                rel={external ? 'noopener noreferrer' : undefined}
                 className="card-lift group flex h-full flex-col justify-between gap-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm"
               >
                 <div>
@@ -167,6 +167,8 @@ export function ContactPage() {
                         <img
                           src={c.logoUrl}
                           alt={`Logo ${c.name}`}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="h-12 w-12 shrink-0 object-contain drop-shadow-xs"
                         />
@@ -222,7 +224,7 @@ export function ContactPage() {
                       <a
                         href={c.whatsappHref}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-emerald-800"
                       >
                         <MessageCircle className="h-3 w-3" />

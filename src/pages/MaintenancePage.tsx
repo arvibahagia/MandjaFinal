@@ -105,7 +105,7 @@ export function MaintenancePage() {
               <a
                 href="https://wa.me/62811131025"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-ink-950/70 p-3 transition-colors hover:border-mint-400/30 hover:bg-ink-950"
               >
                 <Phone className="h-4 w-4 shrink-0 text-mint-400" />
@@ -133,7 +133,7 @@ export function MaintenancePage() {
                   key={c.id}
                   href={c.primaryTelHref || c.whatsappHref}
                   target={!c.primaryTelHref && c.whatsappHref ? '_blank' : undefined}
-                  rel={!c.primaryTelHref && c.whatsappHref ? 'noreferrer' : undefined}
+                  rel={!c.primaryTelHref && c.whatsappHref ? 'noopener noreferrer' : undefined}
                   className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-ink-950/80 px-2.5 py-1 text-[10px] font-semibold text-slate-200 hover:border-mint-400/40 hover:text-white"
                 >
                   <Phone className="h-2.5 w-2.5 text-mint-400" />

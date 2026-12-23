@@ -456,7 +456,7 @@ export function CreateReportPage() {
                 <a
                   href="https://wa.me/62811131025"
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 transition-colors hover:border-mint-400/30 hover:bg-white/[0.06]"
                 >
                   <span className="flex items-center gap-2 text-[11px] font-medium text-slate-300">
@@ -577,7 +577,7 @@ export function CreateReportPage() {
                       id="rep-name"
                       type="text"
                       required
-                      value={namaPelapor || user.namaLengkap}
+                      value={namaPelapor}
                       onChange={(e) => setNamaPelapor(e.target.value)}
                       disabled={isAnonim}
                       className="field disabled:bg-slate-100 disabled:text-slate-500"
@@ -821,7 +821,7 @@ export function CreateReportPage() {
                                 onClick={() => handleRemovePhoto(idx)}
                                 aria-label={`Hapus foto ${idx + 1}`}
                                 title={`Hapus foto ${idx + 1}`}
-                                className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-red-600 text-white shadow-sm transition-transform hover:scale-105 hover:bg-red-700"
+                                className="absolute top-1.5 right-1.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-red-600 text-white shadow-sm transition-transform hover:scale-105 hover:bg-red-700"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>

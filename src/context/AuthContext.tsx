@@ -991,12 +991,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           if (parsed.type === 'notification:created') {
             const notif = parsed.payload as ReportNotification;
+            const isNewNotif = !seenNotifIdsRef.current.has(notif.id);
             seenNotifIdsRef.current.add(notif.id);
-            setNotifications((prev) => {
-              if (prev.some((n) => n.id === notif.id)) return prev;
-              setUnreadNotifCount((c) => c + (notif.read ? 0 : 1));
-              return [notif, ...prev];
-            });
+            setNotifications((prev) =>
+              prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev]
+            );
+            if (isNewNotif && !notif.read) {
+              setUnreadNotifCount((c) => c + 1);
+            }
             const curr = userRef.current;
             if (curr && notif.userId === curr.id) {
               setPelaporAlert(notif);

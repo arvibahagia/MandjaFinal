@@ -359,11 +359,11 @@ export function AnggotaDashboardPage() {
   }, []);
 
   const handleSyncDrafts = useCallback(async () => {
-    if (!token || syncingDrafts) return;
+    if (!user || syncingDrafts) return;
     setSyncingDrafts(true);
     setSyncNotice('');
     try {
-      const result = await syncOfflineDrafts(token, user?.id);
+      const result = await syncOfflineDrafts(token, user.id);
       setOfflineDrafts(result.remaining);
       if (result.syncedCount > 0) {
         fetchReports();
@@ -382,17 +382,17 @@ export function AnggotaDashboardPage() {
     } finally {
       setSyncingDrafts(false);
     }
-  }, [token, user?.id, syncingDrafts, fetchReports, fetchActivities, fetchPatrolFindings]);
+  }, [user, token, syncingDrafts, fetchReports, fetchActivities, fetchPatrolFindings]);
 
   useEffect(() => {
     refreshOfflineDrafts();
   }, [refreshOfflineDrafts]);
 
   useEffect(() => {
-    if (isOnline && token && offlineDrafts.length > 0 && !syncingDrafts) {
+    if (isOnline && user && offlineDrafts.length > 0 && !syncingDrafts) {
       handleSyncDrafts();
     }
-  }, [isOnline, token, offlineDrafts.length, syncingDrafts, handleSyncDrafts]);
+  }, [isOnline, user, offlineDrafts.length, syncingDrafts, handleSyncDrafts]);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -3515,7 +3515,7 @@ export function AnggotaDashboardPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Jenis Izin *
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {JENIS_IZIN_LIST.map((jenis) => (
                     <button
                       key={jenis}

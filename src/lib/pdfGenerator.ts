@@ -2222,3 +2222,263 @@ export async function downloadUserGuidePdf(): Promise<string> {
   return filename;
 }
 
+export interface ExecutiveMonthlySummary {
+  year: number;
+  month: number;
+  monthLabel: string;
+  scopeLabel: string;
+  generatedAt: string;
+  generatedBy: string;
+  kpi: {
+    total: number;
+    selesai: number;
+    diproses: number;
+    darurat: number;
+    completionRate: number;
+    avgResponseLabel: string;
+    totalAttendance: number;
+    totalActivities: number;
+  };
+  byKelurahan: Array<{
+    kelurahan: string;
+    total: number;
+    selesai: number;
+    diproses: number;
+    completionRate: number;
+  }>;
+  byJenis: Array<{
+    jenis: string;
+    count: number;
+  }>;
+  topMembers: Array<{
+    userId: string;
+    namaLengkap: string;
+    unitTugas: string;
+    laporanDitangani: number;
+    absensiHadir: number;
+    giatDilaporkan: number;
+    skorAktivitas: number;
+  }>;
+  dailyTrend: Array<{
+    day: number;
+    count: number;
+  }>;
+}
+
+export async function downloadExecutiveMonthlyPdf(
+  summary: ExecutiveMonthlySummary
+): Promise<string> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const contentWidth = pageWidth - margin * 2;
+  let y = 14;
+
+  // Kop / Header Resmi
+  doc.setFillColor(4, 11, 9);
+  doc.roundedRect(margin, y, contentWidth, 26, 3, 3, 'F');
+  doc.setFillColor(94, 234, 180);
+  doc.rect(margin, y + 24.5, contentWidth, 1.5, 'F');
+
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 200, 2500);
+  const textX = logo ? margin + 22 : margin + 6;
+  if (logo) {
+    doc.addImage(logo.dataUrl, 'PNG', margin + 5, y + 4.5, 14, 14);
+  }
+
+  doc.setTextColor(94, 234, 180);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.text('PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI', textX, y + 8);
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(13);
+  doc.text('LAPORAN BULANAN PIMPINAN — LAPOR SiMandja', textX, y + 14.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  doc.setTextColor(203, 213, 225);
+  doc.text(
+    `Periode: ${summary.monthLabel} ${summary.year} · Cakupan: ${summary.scopeLabel}`,
+    textX,
+    y + 20.5
+  );
+  y += 32;
+
+  // Ringkasan KPI 4 Kotak
+  const boxGap = 3;
+  const boxW = (contentWidth - boxGap * 3) / 4;
+  const kpiBoxes = [
+    { label: 'TOTAL LAPORAN', value: String(summary.kpi.total), sub: `${summary.kpi.darurat} darurat` },
+    { label: 'SELESAI', value: String(summary.kpi.selesai), sub: `${summary.kpi.completionRate}% tuntas` },
+    { label: 'RATA-RATA RESPON', value: summary.kpi.avgResponseLabel, sub: 'Waktu verifikasi/proses' },
+    { label: 'GIAT & PRESENSI', value: String(summary.kpi.totalAttendance), sub: `${summary.kpi.totalActivities} giat tercatat` },
+  ];
+  kpiBoxes.forEach((box, idx) => {
+    const bx = margin + idx * (boxW + boxGap);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(bx, y, boxW, 18, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(box.label, bx + 3, y + 5);
+    doc.setFontSize(12);
+    doc.setTextColor(4, 11, 9);
+    doc.text(box.value, bx + 3, y + 11.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.8);
+    doc.setTextColor(16, 185, 129);
+    doc.text(box.sub, bx + 3, y + 15.5);
+  });
+  y += 24;
+
+  // Grafik Batang Tren Harian (Vector jsPDF)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(4, 11, 9);
+  doc.text('TREN HARIAN LAPORAN MASUK', margin, y);
+  y += 3;
+
+  const chartH = 28;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(margin, y, contentWidth, chartH, 2, 2, 'FD');
+
+  const days = summary.dailyTrend;
+  const maxVal = Math.max(1, ...days.map((d) => d.count));
+  const chartPadX = 6;
+  const plotW = contentWidth - chartPadX * 2;
+  const plotBaseY = y + chartH - 6;
+  const barStep = plotW / Math.max(1, days.length);
+  const barW = Math.max(1.5, barStep * 0.62);
+
+  doc.setDrawColor(241, 245, 249);
+  doc.line(margin + chartPadX, plotBaseY, margin + contentWidth - chartPadX, plotBaseY);
+
+  days.forEach((d, idx) => {
+    const bx = margin + chartPadX + idx * barStep + (barStep - barW) / 2;
+    const h = d.count > 0 ? Math.max(1.2, (d.count / maxVal) * (chartH - 12)) : 0.4;
+    if (d.count > 0) {
+      doc.setFillColor(16, 185, 129);
+    } else {
+      doc.setFillColor(226, 232, 240);
+    }
+    doc.rect(bx, plotBaseY - h, barW, h, 'F');
+    if (d.day === 1 || d.day % 5 === 0 || d.day === days.length) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(5.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(String(d.day), bx + barW / 2, plotBaseY + 3.5, { align: 'center' });
+    }
+  });
+  y += chartH + 7;
+
+  // Tabel Rekap per Kelurahan
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(4, 11, 9);
+  doc.text('REKAPITULASI PER KELURAHAN', margin, y);
+  y += 2;
+
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['Kelurahan', 'Total Masuk', 'Selesai', 'Diproses', '% Tuntas']],
+    body: summary.byKelurahan.map((k) => [
+      k.kelurahan,
+      String(k.total),
+      String(k.selesai),
+      String(k.diproses),
+      `${k.completionRate}%`,
+    ]),
+    theme: 'grid',
+    styles: { fontSize: 8, cellPadding: 2.2, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+  });
+
+  const afterKelY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 30;
+  y = afterKelY + 7;
+
+  if (y > pageHeight - 60) {
+    doc.addPage();
+    y = 16;
+  }
+
+  // Tabel Kategori Teratas
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(4, 11, 9);
+  doc.text('KATEGORI PENGADUAN TERBANYAK', margin, y);
+  y += 2;
+
+  const topCategories = summary.byJenis.filter((j) => j.count > 0).slice(0, 8);
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['No', 'Kategori Laporan', 'Jumlah']],
+    body:
+      topCategories.length > 0
+        ? topCategories.map((j, idx) => [String(idx + 1), j.jenis, String(j.count)])
+        : [['-', 'Belum ada laporan pada periode ini', '0']],
+    theme: 'grid',
+    styles: { fontSize: 8, cellPadding: 2, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [16, 100, 74], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+  });
+
+  const afterCatY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 30;
+  y = afterCatY + 7;
+
+  if (y > pageHeight - 60) {
+    doc.addPage();
+    y = 16;
+  }
+
+  // Tabel Anggota Paling Aktif
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(4, 11, 9);
+  doc.text('DAFTAR ANGGOTA PALING AKTIF', margin, y);
+  y += 2;
+
+  autoTable(doc, {
+    startY: y,
+    margin: { left: margin, right: margin },
+    head: [['No', 'Nama Anggota', 'Satuan / Wilayah', 'Laporan', 'Absensi', 'Giat']],
+    body:
+      summary.topMembers.length > 0
+        ? summary.topMembers.map((m, idx) => [
+            String(idx + 1),
+            m.namaLengkap,
+            m.unitTugas,
+            String(m.laporanDitangani),
+            String(m.absensiHadir),
+            String(m.giatDilaporkan),
+          ])
+        : [['-', 'Belum ada data keaktifan anggota pada periode ini', '-', '0', '0', '0']],
+    theme: 'grid',
+    styles: { fontSize: 7.8, cellPadding: 2, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+  });
+
+  const afterMemY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 30;
+  const sigY = Math.min(pageHeight - 30, afterMemY + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    `Dicetak oleh: ${summary.generatedBy} · ${formatDateIndo(summary.generatedAt, true)}`,
+    margin,
+    sigY
+  );
+
+  addPageFooters(doc, `Laporan Bulanan Pimpinan (${summary.monthLabel} ${summary.year}) · LAPOR SiMandja`);
+  const safeMonth = String(summary.month).padStart(2, '0');
+  const filename = `Laporan-Bulanan-Pimpinan-${summary.year}-${safeMonth}.pdf`;
+  triggerBlobDownload(doc.output('blob'), filename);
+  return filename;
+}
+
+

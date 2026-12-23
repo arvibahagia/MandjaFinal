@@ -143,6 +143,11 @@ const ReceiptModal = lazy(() =>
 const RecapPrintModal = lazy(() =>
   import('../components/RecapPrintModal').then((m) => ({ default: m.RecapPrintModal }))
 );
+const ExecutiveMonthlyReportCard = lazy(() =>
+  import('../components/ExecutiveMonthlyReportCard').then((m) => ({
+    default: m.ExecutiveMonthlyReportCard,
+  }))
+);
 const ScheduleManagerPanel = lazy(() =>
   import('../components/ScheduleManagerPanel').then((m) => ({ default: m.ScheduleManagerPanel }))
 );
@@ -6449,7 +6454,7 @@ export function AdminDashboardPage() {
                     </div>
 
                     {/* Desktop Table */}
-                    <div className="hidden md:block max-h-80 overflow-y-auto rounded-2xl border border-slate-200">
+                    <div className="hidden md:block max-h-80 overflow-auto rounded-2xl border border-slate-200">
                       <table className="w-full text-left text-xs">
                         <thead className="sticky top-0 bg-slate-50 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
                           <tr>
@@ -7713,6 +7718,9 @@ export function AdminDashboardPage() {
           {/* TAB: RIWAYAT KINERJA INDIVIDU & TEMUAN PATROLI */}
           {activeTab === 'kinerja' && (
             <div className="space-y-5">
+              <Suspense fallback={<LazyPanelFallback label="Memuat laporan bulanan pimpinan..." />}>
+                <ExecutiveMonthlyReportCard />
+              </Suspense>
               <div className="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="font-display text-lg font-extrabold text-ink-950">

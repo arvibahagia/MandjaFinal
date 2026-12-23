@@ -124,7 +124,7 @@ export async function syncOfflineDrafts(
   token: string | null,
   userId?: string
 ): Promise<{ syncedCount: number; failedCount: number; remaining: OfflineDraftItem[] }> {
-  if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
     const remaining = await listOfflineDrafts(userId);
     return { syncedCount: 0, failedCount: 0, remaining };
   }

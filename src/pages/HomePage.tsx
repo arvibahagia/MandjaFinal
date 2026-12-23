@@ -631,7 +631,7 @@ export function HomePage() {
                   const style = KPI_STYLES[kpi.tone];
                   return (
                     <Reveal key={kpi.label} delay={index * 0.07} className="h-full">
-                      <SpotlightCard className="card-lift group relative h-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5">
+                      <SpotlightCard className="card-lift group relative h-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5">
                         <div
                           className={`pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full blur-2xl transition-opacity duration-500 group-hover:opacity-100 ${style.glow} opacity-60`}
                         />
@@ -645,9 +645,9 @@ export function HomePage() {
                             <Icon className="h-4 w-4" />
                           </span>
                         </div>
-                        <div className="relative mt-3 flex items-baseline gap-2">
+                        <div className="relative mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                           <p
-                            className={`font-display text-3xl font-extrabold tracking-tight tabular-nums sm:text-[2.15rem] ${style.value}`}
+                            className={`font-display text-2xl font-extrabold tracking-tight tabular-nums sm:text-[2.15rem] ${style.value}`}
                           >
                             {kpi.value === undefined ? '—' : <CountUp value={kpi.value} />}
                           </p>
@@ -1250,6 +1250,8 @@ export function HomePage() {
                       <img
                         src={visiblePosts[0].gambarUrl}
                         alt={visiblePosts[0].judul}
+                        loading="lazy"
+                        decoding="async"
                         className="absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                       />
                     ) : (
@@ -1307,6 +1309,8 @@ export function HomePage() {
                               <img
                                 src={post.gambarUrl}
                                 alt={post.judul}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                               />
                             </div>

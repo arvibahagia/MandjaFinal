@@ -93,22 +93,40 @@ export function StatsPage() {
   const [showEmptyCategories, setShowEmptyCategories] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(() => new Date());
 
-  const fetchStatsAndMap = useCallback((isManual = false) => {
-    if (isManual) setRefreshing(true);
-    Promise.all([
-      apiFetch<ReportStats>('/api/reports/public-stats'),
-      apiFetch<{ reports: Report[] }>('/api/reports/public-map').catch(() => ({ reports: [] })),
-    ])
-      .then(([statsRes, mapRes]) => {
-        setStats(statsRes);
-        setMapReports(mapRes.reports || []);
-        setLastUpdated(new Date());
-      })
-      .finally(() => {
-        setLoading(false);
-        setRefreshing(false);
-      });
-  }, []);
+  const statsQueryString = useMemo(() => {
+    const params = new URLSearchParams();
+    if (selectedKelurahan !== 'Semua') params.set('kelurahan', selectedKelurahan);
+    if (periodPreset === '7d' || periodPreset === '30d') params.set('period', periodPreset);
+    if (statusFilter !== 'Semua') params.set('status', statusFilter);
+    if (periodPreset === 'custom' || dateFrom || dateTo) {
+      if (dateFrom) params.set('dateFrom', dateFrom);
+      if (dateTo) params.set('dateTo', dateTo);
+    }
+    return params.toString();
+  }, [selectedKelurahan, periodPreset, statusFilter, dateFrom, dateTo]);
+
+  const fetchStatsAndMap = useCallback(
+    (isManual = false) => {
+      if (isManual) setRefreshing(true);
+      const statsUrl = statsQueryString
+        ? `/api/reports/public-stats?${statsQueryString}`
+        : '/api/reports/public-stats';
+      Promise.all([
+        apiFetch<ReportStats>(statsUrl),
+        apiFetch<{ reports: Report[] }>('/api/reports/public-map').catch(() => ({ reports: [] })),
+      ])
+        .then(([statsRes, mapRes]) => {
+          setStats(statsRes);
+          setMapReports(mapRes.reports || []);
+          setLastUpdated(new Date());
+        })
+        .finally(() => {
+          setLoading(false);
+          setRefreshing(false);
+        });
+    },
+    [statsQueryString]
+  );
 
   useEffect(() => {
     fetchStatsAndMap();
@@ -136,86 +154,40 @@ export function StatsPage() {
 
   const scopedView = useMemo(() => {
     if (!stats) return null;
-    if (!hasCustomFilters) {
-      return {
-        total: stats.total,
-        selesai: stats.selesai,
-        diproses: stats.diproses,
-        darurat: stats.darurat,
-        byJenis: [...stats.byJenis].sort((a, b) => b.count - a.count),
-        byTahap: stats.byTahap,
-        byUrgensi: stats.byUrgensi,
-        filteredMapReports: mapReports,
-      };
-    }
 
-    const nowMs = Date.now();
-    const cutoffMs =
+    const cutoffStr =
       periodPreset === '7d'
-        ? nowMs - 7 * 86_400_000
+        ? new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
         : periodPreset === '30d'
-          ? nowMs - 30 * 86_400_000
+          ? new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
           : null;
 
-    const subset = mapReports.filter((r) => {
-      if (selectedKelurahan !== 'Semua' && r.kelurahan !== selectedKelurahan) return false;
+    const filteredMapReports = !hasCustomFilters
+      ? mapReports
+      : mapReports.filter((r) => {
+          if (selectedKelurahan !== 'Semua' && r.kelurahan !== selectedKelurahan) return false;
+          if (statusFilter === 'Selesai' && r.tahap !== 'Selesai' && !r.kasusDitutup) return false;
+          if (statusFilter === 'Aktif' && (r.tahap === 'Selesai' || Boolean(r.kasusDitutup))) return false;
+          if (statusFilter === 'Darurat' && r.urgensi !== 'Darurat') return false;
 
-      if (statusFilter === 'Selesai' && r.tahap !== 'Selesai' && !r.kasusDitutup) return false;
-      if (statusFilter === 'Aktif' && (r.tahap === 'Selesai' || Boolean(r.kasusDitutup))) return false;
-      if (statusFilter === 'Darurat' && r.urgensi !== 'Darurat') return false;
-
-      const refDateStr = (r.tanggalKejadian || r.createdAt || '').slice(0, 10);
-      if (cutoffMs !== null) {
-        const ts = new Date(r.createdAt || refDateStr).getTime();
-        if (Number.isFinite(ts) && ts < cutoffMs) return false;
-      }
-      if (periodPreset === 'custom' || dateFrom || dateTo) {
-        if (dateFrom && refDateStr < dateFrom) return false;
-        if (dateTo && refDateStr > dateTo) return false;
-      }
-      return true;
-    });
-
-    const total = subset.length;
-    const selesai = subset.filter((r) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup)).length;
-    const darurat = subset.filter((r) => r.urgensi === 'Darurat').length;
-    const diproses = total - selesai;
-
-    const jenisCounts = new Map<string, number>();
-    for (const j of JENIS_LAPORAN_LIST) jenisCounts.set(j, 0);
-    for (const r of subset) {
-      const key = JENIS_LAPORAN_LIST.includes(r.jenisLaporan)
-        ? r.jenisLaporan
-        : 'Lainnya (Sebutkan)';
-      jenisCounts.set(key, (jenisCounts.get(key) ?? 0) + 1);
-    }
-    const byJenis = Array.from(jenisCounts.entries())
-      .map(([jenis, count]) => ({
-        jenis,
-        count,
-        percentage: total > 0 ? Math.round((count / total) * 100) : 0,
-      }))
-      .sort((a, b) => b.count - a.count);
-
-    const byTahap = TAHAPAN_TRANSPARANSI.map((tahap) => ({
-      tahap,
-      count: subset.filter((r) => r.tahap === tahap).length,
-    }));
-
-    const byUrgensi = URGENSI_LIST.map((urgensi) => ({
-      urgensi,
-      count: subset.filter((r) => r.urgensi === urgensi).length,
-    }));
+          const refDateStr = (r.tanggalKejadian || r.createdAt || '').slice(0, 10);
+          if (cutoffStr && refDateStr < cutoffStr) return false;
+          if (periodPreset === 'custom' || dateFrom || dateTo) {
+            if (dateFrom && refDateStr < dateFrom) return false;
+            if (dateTo && refDateStr > dateTo) return false;
+          }
+          return true;
+        });
 
     return {
-      total,
-      selesai,
-      diproses,
-      darurat,
-      byJenis,
-      byTahap,
-      byUrgensi,
-      filteredMapReports: subset,
+      total: stats.total,
+      selesai: stats.selesai,
+      diproses: stats.diproses,
+      darurat: stats.darurat,
+      byJenis: [...stats.byJenis].sort((a, b) => b.count - a.count),
+      byTahap: stats.byTahap,
+      byUrgensi: stats.byUrgensi,
+      filteredMapReports,
     };
   }, [stats, mapReports, selectedKelurahan, periodPreset, dateFrom, dateTo, statusFilter, hasCustomFilters]);
 

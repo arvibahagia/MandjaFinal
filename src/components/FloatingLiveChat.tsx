@@ -517,10 +517,13 @@ export function FloatingLiveChat() {
                   )}
 
                   <div>
-                    <label className="field-label text-[10.5px]">Nama Lengkap</label>
+                    <label htmlFor="floating-chat-name" className="field-label text-[10.5px]">
+                      Nama Lengkap
+                    </label>
                     <div className="relative">
                       <UserIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                       <input
+                        id="floating-chat-name"
                         type="text"
                         required
                         value={senderName}
@@ -532,10 +535,13 @@ export function FloatingLiveChat() {
                   </div>
 
                   <div>
-                    <label className="field-label text-[10.5px]">Email Aktif</label>
+                    <label htmlFor="floating-chat-email" className="field-label text-[10.5px]">
+                      Email Aktif
+                    </label>
                     <div className="relative">
                       <Mail className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                       <input
+                        id="floating-chat-email"
                         type="email"
                         required
                         value={senderEmail}

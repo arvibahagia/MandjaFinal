@@ -159,14 +159,14 @@ export function AdminCreatePostPage() {
             {createdPost && (
               <div className="flex items-center gap-2">
                 <Link
-                  to={`/informasi-publik/${createdPost.slug}`}
+                  to={`/informasi-publik/${encodeURIComponent(createdPost.slug)}`}
                   className="underline hover:text-emerald-950"
                 >
                   Lihat Artikel
                 </Link>
                 <span className="text-emerald-400">·</span>
                 <Link
-                  to={`/admin/edit-postingan/${createdPost.id}`}
+                  to={`/admin/edit-postingan/${encodeURIComponent(createdPost.id)}`}
                   className="underline hover:text-emerald-950"
                 >
                   Edit

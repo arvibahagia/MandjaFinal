@@ -27,7 +27,7 @@ import {
 } from '../types';
 
 export function SettingsPage() {
-  const { user, loading, token, setSession, logout } = useAuth();
+  const { user, loading, refreshUser, logout } = useAuth();
   const navigate = useNavigate();
 
   const [namaLengkap, setNamaLengkap] = useState('');
@@ -98,10 +98,22 @@ export function SettingsPage() {
     (passChecks.minLen && passChecks.upper && passChecks.lower && passChecks.digit);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const compressed = await compressImageFile(file, 420, 0.85);
-    setAvatarUrl(compressed);
+    setErrorMsg('');
+    try {
+      const compressed = await compressImageFile(file, 420, 0.85);
+      setAvatarUrl(compressed);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memproses foto profil. Pastikan berkas berupa gambar yang valid.'
+      );
+    } finally {
+      input.value = '';
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -133,7 +145,7 @@ export function SettingsPage() {
 
     setSaving(true);
     try {
-      const res = await apiFetch<{ user: PublicUser }>('/api/auth/profile', {
+      await apiFetch<{ user: PublicUser }>('/api/auth/profile', {
         method: 'PATCH',
         body: JSON.stringify({
           namaLengkap: namaLengkap.trim(),
@@ -145,24 +157,36 @@ export function SettingsPage() {
           newPassword: newPassword || undefined,
         }),
       });
+      let ktaError = '';
       if (isAnggota && (hasKta || nomorKta.trim() || tahunPengangkatan.trim())) {
-        await apiFetch<{ kta: KtaCard }>('/api/kta/me', {
-          method: 'PATCH',
-          body: JSON.stringify({
-            nomorKta: nomorKta.trim() || undefined,
-            tahunPengangkatan: tahunPengangkatan.trim() || undefined,
-          }),
-        }).catch(() => null);
+        try {
+          await apiFetch<{ kta: KtaCard }>('/api/kta/me', {
+            method: 'PATCH',
+            body: JSON.stringify({
+              nomorKta: nomorKta.trim() || undefined,
+              tahunPengangkatan: tahunPengangkatan.trim() || undefined,
+            }),
+          });
+        } catch (err) {
+          ktaError =
+            err instanceof Error
+              ? err.message
+              : 'Perubahan data KTA gagal disimpan.';
+        }
       }
-      if (token) setSession(token, res.user);
+      await refreshUser();
       setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
-      setSuccessMsg(
-        isAnggota
-          ? 'Profil, foto KTA, kode wilayah, dan data KTA Anda berhasil disimpan.'
-          : 'Profil, data diri, dan pengaturan keamanan Anda berhasil disimpan.'
-      );
+      if (ktaError) {
+        setErrorMsg(`Profil utama tersimpan, namun data KTA gagal diperbarui: ${ktaError}`);
+      } else {
+        setSuccessMsg(
+          isAnggota
+            ? 'Profil, foto KTA, kode wilayah, dan data KTA Anda berhasil disimpan.'
+            : 'Profil, data diri, dan pengaturan keamanan Anda berhasil disimpan.'
+        );
+      }
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {

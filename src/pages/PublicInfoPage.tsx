@@ -229,6 +229,7 @@ export function PublicInfoPage() {
                     <img
                       src={activePost.gambarUrl}
                       alt={activePost.judul}
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
@@ -729,6 +730,8 @@ export function PublicInfoPage() {
                         <img
                           src={post.gambarUrl}
                           alt={post.judul}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
