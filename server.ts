@@ -4,7 +4,9 @@ import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import http from 'http';
+import os from 'os';
 import path from 'path';
+import tls from 'tls';
 import { fileURLToPath } from 'url';
 import zlib from 'zlib';
 import * as webpushNamespace from 'web-push';
@@ -7898,6 +7900,401 @@ async function startServer() {
     }
     res.setHeader('Cache-Control', 'no-store');
     res.json({ status: dbManager.getStatus(db) });
+  });
+
+  // Super Admin System Health Check (App, DB, CPU/RAM/Disk, Storage, Cache, WS, SSL, Push, AI Key)
+  app.get('/api/admin/system-health', requireAuth, async (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses Cek Kesehatan Server.' });
+      return;
+    }
+
+    try {
+    const reqStartMs = performance.now();
+    const checkedAt = new Date().toISOString();
+    type HealthLevel = 'healthy' | 'warning' | 'critical';
+    const escalate = (current: HealthLevel, next: HealthLevel): HealthLevel => {
+      const rank: Record<HealthLevel, number> = { healthy: 0, warning: 1, critical: 2 };
+      return rank[next] > rank[current] ? next : current;
+    };
+
+    let overallStatus: HealthLevel = 'healthy';
+
+    // 1. Database connectivity & latency check
+    const dbStartMs = performance.now();
+    let dbInfo: ReturnType<DatabaseManager['getStatus']> | null = null;
+    let dbStatus: HealthLevel = 'healthy';
+    let dbError: string | null = null;
+    try {
+      dbInfo = dbManager.getStatus(db);
+    } catch (err) {
+      dbStatus = 'critical';
+      dbError = err instanceof Error ? err.message : 'Database tidak dapat diakses.';
+    }
+    const dbLatencyMs = Number((performance.now() - dbStartMs).toFixed(2));
+    if (dbLatencyMs > 500) dbStatus = escalate(dbStatus, 'warning');
+    overallStatus = escalate(overallStatus, dbStatus);
+
+    // 2. CPU / Load Average (safe fallback)
+    let cpuCores = 0;
+    let loadAvg: [number, number, number] = [0, 0, 0];
+    let cpuPercent: number | null = null;
+    let cpuStatus: HealthLevel = 'healthy';
+    let cpuNote = '';
+    try {
+      const cpus = os.cpus();
+      cpuCores = Array.isArray(cpus) ? cpus.length : 0;
+      const la = os.loadavg();
+      loadAvg = [
+        Number((la[0] ?? 0).toFixed(2)),
+        Number((la[1] ?? 0).toFixed(2)),
+        Number((la[2] ?? 0).toFixed(2)),
+      ];
+      if (cpuCores > 0 && (loadAvg[0] > 0 || os.platform() !== 'win32')) {
+        cpuPercent = Math.min(100, Math.round((loadAvg[0] / cpuCores) * 100));
+        if (cpuPercent > 85) cpuStatus = 'critical';
+        else if (cpuPercent >= 70) cpuStatus = 'warning';
+      } else {
+        cpuNote = 'Metrik load average OS tidak tersedia di platform ini.';
+      }
+    } catch {
+      cpuNote = 'Akses informasi CPU dibatasi oleh lingkungan server.';
+    }
+    overallStatus = escalate(overallStatus, cpuStatus);
+
+    // 3. RAM (System & Node.js Process)
+    let memTotalBytes = 0;
+    let memFreeBytes = 0;
+    let memUsedBytes = 0;
+    let memPercent: number | null = null;
+    let memStatus: HealthLevel = 'healthy';
+    let memNote = '';
+    try {
+      memTotalBytes = os.totalmem();
+      memFreeBytes = os.freemem();
+      memUsedBytes = Math.max(0, memTotalBytes - memFreeBytes);
+      if (memTotalBytes > 0) {
+        memPercent = Math.round((memUsedBytes / memTotalBytes) * 100);
+        if (memPercent > 85) memStatus = 'critical';
+        else if (memPercent >= 70) memStatus = 'warning';
+      }
+    } catch {
+      memNote = 'Akses informasi RAM dibatasi oleh lingkungan server.';
+    }
+    const procMem = process.memoryUsage();
+    overallStatus = escalate(overallStatus, memStatus);
+
+    // 4. Disk / Storage usage via fs.statfsSync (safe fallback)
+    const storageDir = process.env.DATA_DIR
+      ? path.resolve(process.env.DATA_DIR)
+      : path.resolve(process.cwd(), 'data');
+    let diskTotalBytes: number | null = null;
+    let diskFreeBytes: number | null = null;
+    let diskUsedBytes: number | null = null;
+    let diskPercent: number | null = null;
+    let diskStatus: HealthLevel = 'healthy';
+    let diskNote = '';
+    try {
+      const targetPath = fs.existsSync(storageDir) ? storageDir : process.cwd();
+      const statfsFn = (fs as unknown as { statfsSync?: (p: string) => { blocks: number; bsize: number; bavail: number } }).statfsSync;
+      if (typeof statfsFn === 'function') {
+        const s = statfsFn(targetPath);
+        const total = Number(s.blocks) * Number(s.bsize);
+        const free = Number(s.bavail) * Number(s.bsize);
+        if (Number.isFinite(total) && total > 0) {
+          diskTotalBytes = total;
+          diskFreeBytes = Math.max(0, free);
+          diskUsedBytes = Math.max(0, total - diskFreeBytes);
+          diskPercent = Math.round((diskUsedBytes / total) * 100);
+          if (diskPercent > 85) diskStatus = 'critical';
+          else if (diskPercent >= 70) diskStatus = 'warning';
+        } else {
+          diskNote = 'Kapasitas disk tidak dapat dihitung.';
+        }
+      } else {
+        diskNote = 'Versi runtime tidak mendukung fs.statfsSync.';
+      }
+    } catch {
+      diskNote = 'Akses informasi disk dibatasi oleh hosting/container.';
+    }
+    overallStatus = escalate(overallStatus, diskStatus);
+
+    // 5. Storage Read/Write probe
+    const rwStartMs = performance.now();
+    let storageRwOk = false;
+    let storageRwNote = '';
+    const probeFile = path.join(storageDir, `.health-probe-${crypto.randomUUID().slice(0, 8)}.tmp`);
+    try {
+      if (!fs.existsSync(storageDir)) {
+        fs.mkdirSync(storageDir, { recursive: true });
+      }
+      const token = `ok-${Date.now()}`;
+      fs.writeFileSync(probeFile, token, 'utf8');
+      const readBack = fs.readFileSync(probeFile, 'utf8');
+      storageRwOk = readBack === token;
+      storageRwNote = storageRwOk ? 'Baca & tulis folder data normal.' : 'Verifikasi baca file gagal.';
+    } catch {
+      storageRwOk = false;
+      storageRwNote = 'Folder data tidak dapat ditulis atau dibatasi izin.';
+    } finally {
+      try {
+        if (fs.existsSync(probeFile)) fs.unlinkSync(probeFile);
+      } catch {
+        // ignore cleanup error
+      }
+    }
+    const storageRwLatencyMs = Number((performance.now() - rwStartMs).toFixed(2));
+    const storageRwStatus: HealthLevel = storageRwOk ? 'healthy' : 'critical';
+    overallStatus = escalate(overallStatus, storageRwStatus);
+
+    // 6. Cache & WebSocket & Push & Gemini AI Key (boolean only — never leak secrets)
+    const cacheSize = publicResponseCache.size;
+    const cacheStatus: HealthLevel = cacheSize >= 120 ? 'warning' : 'healthy';
+
+    const wsConnected = wsClients.size;
+    const presence = getPresencePayload();
+
+    const vapidCfg = ensureVapidConfigured();
+    const pushSubCount = Array.isArray(db.pushSubscriptions) ? db.pushSubscriptions.length : 0;
+
+    const envGeminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    const vaultGeminiConfigured = (db.apiKeyVault || []).some((k) => k.name === 'GEMINI_API_KEY');
+    const geminiConfigured = envGeminiConfigured || vaultGeminiConfigured;
+
+    // 7. SSL / HTTPS certificate check for APP_URL (safe timeout, never fails endpoint)
+    const appUrlRaw = (process.env.APP_URL || '').trim();
+    let sslInfo: {
+      status: HealthLevel | 'info';
+      configured: boolean;
+      protocol: string;
+      hostname: string;
+      valid: boolean | null;
+      validTo: string | null;
+      daysRemaining: number | null;
+      issuer: string | null;
+      note: string;
+    } = {
+      status: 'info',
+      configured: false,
+      protocol: req.protocol,
+      hostname: req.hostname,
+      valid: null,
+      validTo: null,
+      daysRemaining: null,
+      issuer: null,
+      note: 'APP_URL belum diset ke domain HTTPS publik.',
+    };
+    if (appUrlRaw.startsWith('https://')) {
+      try {
+        const parsed = new URL(appUrlRaw);
+        const port = parsed.port ? Number(parsed.port) : 443;
+        const certResult = await new Promise<{
+          valid: boolean;
+          validTo: string | null;
+          daysRemaining: number | null;
+          issuer: string | null;
+          note: string;
+        }>((resolve) => {
+          let settled = false;
+          const done = (val: {
+            valid: boolean;
+            validTo: string | null;
+            daysRemaining: number | null;
+            issuer: string | null;
+            note: string;
+          }) => {
+            if (!settled) {
+              settled = true;
+              resolve(val);
+            }
+          };
+          const socket = tls.connect(
+            { host: parsed.hostname, port, servername: parsed.hostname, rejectUnauthorized: false },
+            () => {
+              try {
+                const cert = socket.getPeerCertificate();
+                if (!cert || !cert.valid_to) {
+                  done({ valid: false, validTo: null, daysRemaining: null, issuer: null, note: 'Sertifikat SSL tidak terbaca.' });
+                } else {
+                  const expiryMs = new Date(cert.valid_to).getTime();
+                  const daysRemaining = Math.floor((expiryMs - Date.now()) / (24 * 60 * 60 * 1000));
+                  const issuerName =
+                    typeof cert.issuer?.O === 'string'
+                      ? cert.issuer.O
+                      : typeof cert.issuer?.CN === 'string'
+                        ? cert.issuer.CN
+                        : null;
+                  done({
+                    valid: socket.authorized && daysRemaining > 0,
+                    validTo: new Date(expiryMs).toISOString(),
+                    daysRemaining,
+                    issuer: issuerName,
+                    note:
+                      daysRemaining <= 0
+                        ? 'Sertifikat SSL sudah kedaluwarsa!'
+                        : daysRemaining <= 14
+                          ? `Sertifikat SSL akan berakhir dalam ${daysRemaining} hari.`
+                          : `Sertifikat SSL aktif (${daysRemaining} hari tersisa).`,
+                  });
+                }
+              } catch {
+                done({ valid: false, validTo: null, daysRemaining: null, issuer: null, note: 'Gagal membaca sertifikat SSL.' });
+              } finally {
+                socket.destroy();
+              }
+            }
+          );
+          socket.setTimeout(3000, () => {
+            socket.destroy();
+            done({ valid: false, validTo: null, daysRemaining: null, issuer: null, note: 'Pengecekan SSL timeout (>3 detik).' });
+          });
+          socket.on('error', () => {
+            socket.destroy();
+            done({ valid: false, validTo: null, daysRemaining: null, issuer: null, note: 'Tidak dapat menghubungi host SSL dari server.' });
+          });
+        });
+
+        let sslLevel: HealthLevel = 'healthy';
+        if (certResult.daysRemaining !== null) {
+          if (certResult.daysRemaining <= 0) sslLevel = 'critical';
+          else if (certResult.daysRemaining <= 14) sslLevel = 'warning';
+        } else {
+          sslLevel = 'warning';
+        }
+        sslInfo = {
+          status: sslLevel,
+          configured: true,
+          protocol: 'https',
+          hostname: parsed.hostname,
+          valid: certResult.valid,
+          validTo: certResult.validTo,
+          daysRemaining: certResult.daysRemaining,
+          issuer: certResult.issuer,
+          note: certResult.note,
+        };
+        overallStatus = escalate(overallStatus, sslLevel);
+      } catch {
+        sslInfo = {
+          ...sslInfo,
+          status: 'warning',
+          note: 'Format APP_URL tidak valid untuk pengecekan SSL.',
+        };
+      }
+    }
+
+    const totalCheckLatencyMs = Number((performance.now() - reqStartMs).toFixed(2));
+    const appStatusLabel =
+      overallStatus === 'healthy' ? 'Online' : overallStatus === 'warning' ? 'Degraded' : 'Down';
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      overall_status: overallStatus,
+      checked_at: checkedAt,
+      app: {
+        name: 'LAPOR SiMandja',
+        status: appStatusLabel,
+        environment: process.env.NODE_ENV || 'development',
+        nodeVersion: process.version,
+        platform: `${os.platform()} ${os.arch()}`,
+        hostname: os.hostname(),
+        uptimeSeconds: Math.floor(process.uptime()),
+        pid: process.pid,
+        maintenanceMode: Boolean(db.maintenance?.enabled),
+      },
+      database: {
+        status: dbStatus,
+        driver: dbInfo?.driver ?? 'unknown',
+        label: dbInfo?.label ?? 'Tidak diketahui',
+        location: dbInfo?.location ?? '-',
+        latencyMs: dbLatencyMs,
+        error: dbError,
+        tables: dbInfo?.tables ?? null,
+      },
+      resources: {
+        cpu: {
+          status: cpuStatus,
+          cores: cpuCores,
+          loadAvg,
+          usagePercent: cpuPercent,
+          note: cpuNote,
+        },
+        memory: {
+          status: memStatus,
+          totalBytes: memTotalBytes,
+          usedBytes: memUsedBytes,
+          freeBytes: memFreeBytes,
+          usagePercent: memPercent,
+          processRssBytes: procMem.rss,
+          processHeapUsedBytes: procMem.heapUsed,
+          processHeapTotalBytes: procMem.heapTotal,
+          note: memNote,
+        },
+        disk: {
+          status: diskStatus,
+          path: path.relative(process.cwd(), storageDir) || storageDir,
+          totalBytes: diskTotalBytes,
+          usedBytes: diskUsedBytes,
+          freeBytes: diskFreeBytes,
+          usagePercent: diskPercent,
+          note: diskNote,
+        },
+      },
+      services: {
+        storage: {
+          status: storageRwStatus,
+          writable: storageRwOk,
+          latencyMs: storageRwLatencyMs,
+          note: storageRwNote,
+        },
+        cache: {
+          status: cacheStatus,
+          type: 'In-Memory LRU/FIFO Cache',
+          entries: cacheSize,
+          maxEntries: 128,
+          note: `Menyimpan ${cacheSize} dari maksimal 128 respons publik ter-cache.`,
+        },
+        websocket: {
+          status: 'healthy' as HealthLevel,
+          connectedClients: wsConnected,
+          adminOnline: presence.adminOnline,
+          statusLabel: presence.statusLabel,
+        },
+        web_push: {
+          status: (vapidCfg ? 'healthy' : 'warning') as HealthLevel,
+          configured: Boolean(vapidCfg),
+          subscribers: pushSubCount,
+          note: vapidCfg
+            ? `VAPID aktif · ${pushSubCount} perangkat berlangganan.`
+            : 'VAPID belum aktif.',
+        },
+        gemini_ai: {
+          status: (geminiConfigured ? 'healthy' : 'warning') as HealthLevel,
+          configured: geminiConfigured,
+          source: envGeminiConfigured ? 'env' : vaultGeminiConfigured ? 'vault' : 'none',
+          note: geminiConfigured
+            ? `Tersedia (${envGeminiConfigured ? '.env' : 'API Key Vault'}).`
+            : 'Belum dikonfigurasi (opsional untuk OCR foto jadwal piket).',
+        },
+        ssl: sslInfo,
+        api_latency: {
+          status: (totalCheckLatencyMs > 1500
+            ? 'critical'
+            : totalCheckLatencyMs > 600
+              ? 'warning'
+              : 'healthy') as HealthLevel,
+          latencyMs: totalCheckLatencyMs,
+          note: `Waktu eksekusi diagnostik server ${totalCheckLatencyMs} ms.`,
+        },
+      },
+    });
+    } catch (err) {
+      console.error('[SiMandja] System health check error:', err instanceof Error ? err.message : err);
+      res.status(500).json({
+        overall_status: 'critical',
+        checked_at: new Date().toISOString(),
+        error: 'Pemeriksaan kesehatan server mengalami gangguan internal.',
+      });
+    }
   });
 
   app.get('/api/admin/database/export-sql', requireAuth, (req: AuthedRequest, res) => {

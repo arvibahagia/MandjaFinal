@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Activity,
   AlertTriangle,
   Archive,
   ArrowLeft,
@@ -157,6 +158,9 @@ const SiteConfigManagerPanel = lazy(() =>
 const TteSettingsPanel = lazy(() =>
   import('../components/TteSettingsPanel').then((m) => ({ default: m.TteSettingsPanel }))
 );
+const SystemHealthPanel = lazy(() =>
+  import('../components/SystemHealthPanel').then((m) => ({ default: m.SystemHealthPanel }))
+);
 
 function LazyPanelFallback({ label = 'Memuat panel...' }: { label?: string }) {
   return (
@@ -237,6 +241,7 @@ export function AdminDashboardPage() {
     | 'tte'
     | 'site_config'
     | 'maintenance'
+    | 'system_health'
   >('laporan');
 
   const selectTab = (tab: typeof activeTab) => {
@@ -277,6 +282,7 @@ export function AdminDashboardPage() {
     tte: isSuperAdmin ? 'Data Kasi Trantib & TTE Elektronik' : 'Data Kasi Pemerintahan & TTE',
     site_config: 'Pengaturan Situs, Halaman & API Key',
     maintenance: 'Mode Maintenance Portal',
+    system_health: 'Cek Kesehatan Website & Server',
   };
 
   // Reports State
@@ -1009,6 +1015,7 @@ export function AdminDashboardPage() {
         'kta',
         'site_config',
         'maintenance',
+        'system_health',
       ]),
     []
   );
@@ -1129,6 +1136,7 @@ export function AdminDashboardPage() {
       'tte',
       'site_config',
       'maintenance',
+      'system_health',
     ];
     if (allTabs.includes(focusTab as typeof activeTab)) {
       if (!isSuperAdmin && SUPER_ADMIN_ONLY_TABS.has(focusTab as typeof activeTab)) {
@@ -3389,6 +3397,13 @@ export function AdminDashboardPage() {
                 badge: maintenance.enabled ? 'AKTIF' : 'Normal',
                 badgeTone: maintenance.enabled ? ('amber' as const) : ('default' as const),
                 onClick: () => selectTab('maintenance'),
+              },
+              {
+                id: 'system_health',
+                label: 'Kesehatan Server',
+                icon: Activity,
+                badge: 'LIVE',
+                onClick: () => selectTab('system_health'),
               },
             ]
           : []),
@@ -8722,6 +8737,13 @@ export function AdminDashboardPage() {
           {activeTab === 'site_config' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memuat pengaturan situs..." />}>
               <SiteConfigManagerPanel />
+            </Suspense>
+          )}
+
+          {/* TAB: CEK KESEHATAN WEBSITE & SERVER (KHUSUS SUPER ADMIN) */}
+          {activeTab === 'system_health' && isSuperAdmin && (
+            <Suspense fallback={<LazyPanelFallback label="Memeriksa kesehatan server..." />}>
+              <SystemHealthPanel />
             </Suspense>
           )}
 
