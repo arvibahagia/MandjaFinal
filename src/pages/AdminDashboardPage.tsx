@@ -435,6 +435,7 @@ export function AdminDashboardPage() {
   const [userRoleFilter, setUserRoleFilter] = useState<'Semua' | 'anggota' | 'pelapor' | 'admin_kelurahan'>('Semua');
   const [exportingUsersPdf, setExportingUsersPdf] = useState(false);
   const [userMode, setUserMode] = useState<'edit' | 'create'>('edit');
+  const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<PublicUser | null>(null);
   const [editNama, setEditNama] = useState('');
   const [editUsername, setEditUsername] = useState('');
@@ -463,6 +464,7 @@ export function AdminDashboardPage() {
   const [ktaSearch, setKtaSearch] = useState('');
   const [ktaUnitFilter, setKtaUnitFilter] = useState<string>('Semua');
   const [ktaMode, setKtaMode] = useState<'edit' | 'create'>('create');
+  const [ktaModalOpen, setKtaModalOpen] = useState(false);
   const [editingKta, setEditingKta] = useState<KtaCard | null>(null);
   const [previewKta, setPreviewKta] = useState<KtaCard | null>(null);
   const [ktaUserId, setKtaUserId] = useState('');
@@ -2249,6 +2251,7 @@ export function AdminDashboardPage() {
     setEditPassword('');
     setUserSaveMsg('');
     setUserErrorMsg('');
+    setUserModalOpen(true);
   };
 
   const startCreateUser = () => {
@@ -2273,6 +2276,7 @@ export function AdminDashboardPage() {
     setEditPassword('');
     setUserSaveMsg('');
     setUserErrorMsg('');
+    setUserModalOpen(true);
   };
 
   const handleSaveUser = async (e: React.FormEvent) => {
@@ -2604,6 +2608,7 @@ export function AdminDashboardPage() {
     setKtaStatus('Aktif');
     setKtaMsg('');
     setKtaError('');
+    setKtaModalOpen(true);
   };
 
   const startEditKta = (card: KtaCard) => {
@@ -2631,6 +2636,7 @@ export function AdminDashboardPage() {
     setKtaStatus(card.status);
     setKtaMsg('');
     setKtaError('');
+    setKtaModalOpen(true);
   };
 
   const handleSelectKtaAccount = (uid: string) => {
@@ -6749,7 +6755,7 @@ export function AdminDashboardPage() {
               )}
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-              <div className="xl:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+              <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display font-bold text-sm text-slate-900">
@@ -6980,23 +6986,35 @@ export function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 h-fit">
-                {userMode === 'edit' && !editingUser ? (
-                  <div className="py-12 text-center space-y-2">
-                    <p className="text-sm text-slate-500">
-                      Pilih salah satu akun di daftar sebelah kiri untuk mengubah profil, unit tugas,
-                      peran, atau kata sandi.
-                    </p>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSaveUser} className="space-y-3.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-display font-bold text-base text-slate-900">
-                        {userMode === 'create'
-                          ? 'Tambah Akun Personel Baru'
-                          : `Edit Profil: @${editingUser?.username}`}
-                      </h3>
-                    </div>
+              {userModalOpen && (
+                <ModalPortal>
+                  <div
+                    className="fixed inset-0 z-[120] flex items-center justify-center bg-ink-950/75 p-3 backdrop-blur-sm sm:p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={userMode === 'create' ? 'Tambah Akun Personel Baru' : 'Edit Profil Akun'}
+                    onClick={() => setUserModalOpen(false)}
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[88dvh] sm:max-w-lg sm:rounded-3xl"
+                    >
+                      <div className="flex shrink-0 items-center justify-between gap-2 bg-ink-950 px-4 py-3 text-white sm:px-5">
+                        <h3 className="font-display truncate text-xs font-extrabold sm:text-sm">
+                          {userMode === 'create'
+                            ? 'Tambah Akun Personel Baru'
+                            : `Edit Profil: @${editingUser?.username || ''}`}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setUserModalOpen(false)}
+                          aria-label="Tutup modal edit akun"
+                          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <form onSubmit={handleSaveUser} className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4 sm:p-5">
 
                     {userMode === 'edit' && (
                       <div className="flex items-center gap-3">
@@ -7345,20 +7363,31 @@ export function AdminDashboardPage() {
                       <p className="text-xs font-semibold text-red-700">{userErrorMsg}</p>
                     )}
 
-                    <button
-                      type="submit"
-                      disabled={savingUser}
-                      className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
-                    >
-                      {savingUser
-                        ? 'Menyimpan...'
-                        : userMode === 'create'
-                          ? 'Buat Akun Personel'
-                          : 'Simpan Perubahan Akun'}
-                    </button>
-                  </form>
-                )}
-              </div>
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setUserModalOpen(false)}
+                        className="cursor-pointer rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                      >
+                        Tutup
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingUser}
+                        className="flex-1 cursor-pointer rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 disabled:opacity-60 sm:flex-none"
+                      >
+                        {savingUser
+                          ? 'Menyimpan...'
+                          : userMode === 'create'
+                            ? 'Buat Akun Personel'
+                            : 'Simpan Perubahan Akun'}
+                      </button>
+                    </div>
+                      </form>
+                    </div>
+                  </div>
+                </ModalPortal>
+              )}
             </div>
             </div>
           )}
@@ -7410,7 +7439,7 @@ export function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
                 {/* Left Directory of KTA */}
-                <div className="xl:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+                <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
                   <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row gap-2.5">
                     <div className="relative flex-1">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -7555,15 +7584,39 @@ export function AdminDashboardPage() {
                   </div>
                 </div>
 
-                {/* Right Create / Edit KTA Form */}
-                <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 h-fit">
-                  <form onSubmit={handleSaveKta} className="space-y-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-display font-bold text-base text-slate-900">
-                        {ktaMode === 'create'
-                          ? 'Buat Kartu Tanda Anggota Baru'
-                          : `Edit KTA: ${editingKta?.nomorKta}`}
-                      </h3>
+                {/* Create / Edit KTA Modal */}
+                {ktaModalOpen && (
+                  <ModalPortal>
+                    <div
+                      className="fixed inset-0 z-[120] flex items-center justify-center bg-ink-950/75 p-3 backdrop-blur-sm sm:p-4"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={
+                        ktaMode === 'create' ? 'Buat Kartu Tanda Anggota Baru' : 'Edit KTA'
+                      }
+                      onClick={() => setKtaModalOpen(false)}
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[88dvh] sm:max-w-lg sm:rounded-3xl"
+                      >
+                        <div className="flex shrink-0 items-center justify-between gap-2 bg-ink-950 px-4 py-3 text-white sm:px-5">
+                          <h3 className="font-display truncate text-xs font-extrabold sm:text-sm">
+                            {ktaMode === 'create'
+                              ? 'Buat Kartu Tanda Anggota Baru'
+                              : `Edit KTA: ${editingKta?.nomorKta || ''}`}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setKtaModalOpen(false)}
+                            aria-label="Tutup modal edit KTA"
+                            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <form onSubmit={handleSaveKta} className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-4 sm:p-5">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {ktaMode === 'edit' && editingKta && (
                         <div className="flex flex-wrap items-center gap-1.5">
                           <button
@@ -7891,19 +7944,31 @@ export function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={ktaSaving}
-                      className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
-                    >
-                      {ktaSaving
-                        ? 'Menyimpan KTA...'
-                        : ktaMode === 'create'
-                          ? 'Simpan & Terbitkan KTA'
-                          : 'Simpan Perubahan KTA'}
-                    </button>
-                  </form>
-                </div>
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setKtaModalOpen(false)}
+                        className="cursor-pointer rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                      >
+                        Tutup
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={ktaSaving}
+                        className="flex-1 cursor-pointer rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 disabled:opacity-60 sm:flex-none"
+                      >
+                        {ktaSaving
+                          ? 'Menyimpan KTA...'
+                          : ktaMode === 'create'
+                            ? 'Simpan & Terbitkan KTA'
+                            : 'Simpan Perubahan KTA'}
+                      </button>
+                    </div>
+                        </form>
+                      </div>
+                    </div>
+                  </ModalPortal>
+                )}
               </div>
             </div>
           )}

@@ -1,4 +1,4 @@
-import type { Config, FaceResult, Human } from '@vladmandic/human';
+import type { Config, FaceResult, Human, Result } from '@vladmandic/human';
 import type { FaceVerificationSettings } from '../types';
 
 export const DEFAULT_FACE_SETTINGS: FaceVerificationSettings = {
@@ -30,7 +30,7 @@ function buildHumanConfig(backend: 'webgl' | 'wasm' | 'cpu'): Partial<Config> {
     cacheSensitivity: 0,
     filter: {
       enabled: true,
-      equalization: false,
+      equalization: true,
       flip: false,
     },
     face: {
@@ -254,17 +254,76 @@ export function captureMirroredVideoFrame(
 }
 
 export const LOW_LIGHT_THRESHOLD = 58;
+export const OVEREXPOSED_THRESHOLD = 198;
+
+export type LightingCondition =
+  | 'very_dark'
+  | 'dim'
+  | 'optimal'
+  | 'bright'
+  | 'overexposed'
+  | 'backlit';
+
+export interface LightingAnalysis {
+  luma: number;
+  bgLuma: number;
+  shadowRatio: number;
+  highlightRatio: number;
+  condition: LightingCondition;
+  label: string;
+  hint: string;
+  needsEnhance: boolean;
+}
 
 let brightnessCanvas: HTMLCanvasElement | null = null;
+let enhanceCanvas: HTMLCanvasElement | null = null;
+const lutCache = new Map<string, Uint8ClampedArray>();
+
+function getOrBuildLut(
+  key: string,
+  gamma: number,
+  exposureScale: number,
+  shadowLift: number,
+  contrast: number
+): Uint8ClampedArray {
+  const existing = lutCache.get(key);
+  if (existing) return existing;
+
+  const lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i += 1) {
+    let v = (i / 255) * exposureScale;
+    v = Math.max(0, Math.min(1, v));
+    // Adaptive gamma curve
+    v = Math.pow(v, gamma);
+    // Lift dark shadows gently without crushing midtones
+    let px = v * 255 + shadowLift * (1 - v);
+    // Gentle contrast around midpoint 128
+    px = (px - 128) * contrast + 128;
+    lut[i] = Math.max(0, Math.min(255, Math.round(px)));
+  }
+  lutCache.set(key, lut);
+  return lut;
+}
 
 /**
- * Measures average perceived luminance (0..255) in the central oval area of the video feed.
- * Uses a tiny 48x48 offscreen canvas for negligible CPU cost on mobile devices.
+ * Analyzes central face area vs outer background luminance using a 48x48 offscreen canvas.
+ * Detects very_dark, dim, backlit, bright, overexposed, and optimal lighting locally in <1ms.
  */
-export function measureVideoFrameBrightness(video: HTMLVideoElement): number {
+export function analyzeFrameLighting(video: HTMLVideoElement): LightingAnalysis {
   const vw = video.videoWidth || 0;
   const vh = video.videoHeight || 0;
-  if (vw <= 0 || vh <= 0) return 128;
+  if (vw <= 0 || vh <= 0) {
+    return {
+      luma: 128,
+      bgLuma: 128,
+      shadowRatio: 0,
+      highlightRatio: 0,
+      condition: 'optimal',
+      label: 'Optimal',
+      hint: '',
+      needsEnhance: false,
+    };
+  }
 
   try {
     if (!brightnessCanvas) {
@@ -273,27 +332,243 @@ export function measureVideoFrameBrightness(video: HTMLVideoElement): number {
       brightnessCanvas.height = 48;
     }
     const ctx = brightnessCanvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return 128;
+    if (!ctx) {
+      return {
+        luma: 128,
+        bgLuma: 128,
+        shadowRatio: 0,
+        highlightRatio: 0,
+        condition: 'optimal',
+        label: 'Optimal',
+        hint: '',
+        needsEnhance: false,
+      };
+    }
 
-    // Sample center 60% crop where the face sits
-    const sx = Math.round(vw * 0.2);
-    const sy = Math.round(vh * 0.15);
-    const sw = Math.max(1, Math.round(vw * 0.6));
-    const sh = Math.max(1, Math.round(vh * 0.65));
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 48, 48);
+    ctx.drawImage(video, 0, 0, vw, vh, 0, 0, 48, 48);
     const data = ctx.getImageData(0, 0, 48, 48).data;
 
-    let total = 0;
-    let count = 0;
-    for (let i = 0; i < data.length; i += 16) {
-      // ITU-R BT.601 luma
-      total += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      count += 1;
+    let centerSum = 0;
+    let centerCount = 0;
+    let bgSum = 0;
+    let bgCount = 0;
+    let shadowCount = 0;
+    let highlightCount = 0;
+
+    // Sample every 2nd pixel on X and Y for crisp speed
+    for (let y = 0; y < 48; y += 2) {
+      for (let x = 0; x < 48; x += 2) {
+        const idx = (y * 48 + x) * 4;
+        const yVal = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        const inCenter = x >= 10 && x <= 38 && y >= 8 && y <= 40;
+        if (inCenter) {
+          centerSum += yVal;
+          centerCount += 1;
+          if (yVal < 45) shadowCount += 1;
+          if (yVal > 235) highlightCount += 1;
+        } else {
+          bgSum += yVal;
+          bgCount += 1;
+        }
+      }
     }
-    return count > 0 ? Math.round(total / count) : 128;
+
+    const luma = centerCount > 0 ? Math.round(centerSum / centerCount) : 128;
+    const bgLuma = bgCount > 0 ? Math.round(bgSum / bgCount) : luma;
+    const shadowRatio = centerCount > 0 ? shadowCount / centerCount : 0;
+    const highlightRatio = centerCount > 0 ? highlightCount / centerCount : 0;
+
+    if (luma < 42 || shadowRatio > 0.65) {
+      return {
+        luma,
+        bgLuma,
+        shadowRatio,
+        highlightRatio,
+        condition: 'very_dark',
+        label: 'Sangat Gelap',
+        hint: 'Auto-Cahaya aktif — nyalakan Lampu Layar di kanan atas agar lebih jelas.',
+        needsEnhance: true,
+      };
+    }
+    if (bgLuma - luma > 55 && bgLuma > 165 && luma < 118) {
+      return {
+        luma,
+        bgLuma,
+        shadowRatio,
+        highlightRatio,
+        condition: 'backlit',
+        label: 'Backlight',
+        hint: 'Latar lebih terang dari wajah — Auto-Cahaya menyeimbangkan bayangan wajah.',
+        needsEnhance: true,
+      };
+    }
+    if (luma < 72 || shadowRatio > 0.42) {
+      return {
+        luma,
+        bgLuma,
+        shadowRatio,
+        highlightRatio,
+        condition: 'dim',
+        label: 'Redup',
+        hint: 'Cahaya redup — Auto-Cahaya membantu mencerahkan detail wajah.',
+        needsEnhance: true,
+      };
+    }
+    if (luma > 205 || highlightRatio > 0.35) {
+      return {
+        luma,
+        bgLuma,
+        shadowRatio,
+        highlightRatio,
+        condition: 'overexposed',
+        label: 'Terlalu Terang',
+        hint: 'Cahaya berlebih/silau — Auto-Cahaya meredam pantulan. Hindari sorot langsung.',
+        needsEnhance: true,
+      };
+    }
+    if (luma > 175 || highlightRatio > 0.18) {
+      return {
+        luma,
+        bgLuma,
+        shadowRatio,
+        highlightRatio,
+        condition: 'bright',
+        label: 'Terang',
+        hint: 'Cahaya kuat — Auto-Cahaya menjaga kontras wajah.',
+        needsEnhance: true,
+      };
+    }
+
+    return {
+      luma,
+      bgLuma,
+      shadowRatio,
+      highlightRatio,
+      condition: 'optimal',
+      label: 'Optimal',
+      hint: '',
+      needsEnhance: false,
+    };
   } catch {
-    return 128;
+    return {
+      luma: 128,
+      bgLuma: 128,
+      shadowRatio: 0,
+      highlightRatio: 0,
+      condition: 'optimal',
+      label: 'Optimal',
+      hint: '',
+      needsEnhance: false,
+    };
   }
+}
+
+/**
+ * Measures average perceived luminance (0..255) in the central oval area of the video feed.
+ * Uses a tiny 48x48 offscreen canvas for negligible CPU cost on mobile devices.
+ */
+export function measureVideoFrameBrightness(video: HTMLVideoElement): number {
+  return analyzeFrameLighting(video).luma;
+}
+
+/**
+ * Builds an exposure-normalized offscreen canvas using a 256-entry RGB lookup table.
+ * 100% free, zero external APIs, runs in ~1-3ms per frame on mobile devices.
+ */
+export function buildEnhancedFrameCanvas(
+  video: HTMLVideoElement,
+  lighting: LightingAnalysis,
+  mode: 'auto' | 'boost' | 'darken' = 'auto'
+): HTMLCanvasElement | null {
+  const vw = video.videoWidth || 0;
+  const vh = video.videoHeight || 0;
+  if (vw <= 0 || vh <= 0) return null;
+
+  try {
+    const maxWidth = 640;
+    const scale = vw > maxWidth ? maxWidth / vw : 1;
+    const width = Math.max(1, Math.round(vw * scale));
+    const height = Math.max(1, Math.round(vh * scale));
+
+    if (!enhanceCanvas) {
+      enhanceCanvas = document.createElement('canvas');
+    }
+    if (enhanceCanvas.width !== width || enhanceCanvas.height !== height) {
+      enhanceCanvas.width = width;
+      enhanceCanvas.height = height;
+    }
+    const ctx = enhanceCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.drawImage(video, 0, 0, vw, vh, 0, 0, width, height);
+
+    let lut: Uint8ClampedArray;
+    if (mode === 'boost' || (mode === 'auto' && lighting.condition === 'very_dark')) {
+      lut = getOrBuildLut('boost', 0.52, 1.18, 22, 1.12);
+    } else if (mode === 'auto' && lighting.condition === 'backlit') {
+      lut = getOrBuildLut('backlit', 0.6, 1.08, 18, 1.08);
+    } else if (mode === 'auto' && lighting.condition === 'dim') {
+      lut = getOrBuildLut('dim', 0.72, 1.05, 10, 1.06);
+    } else if (mode === 'darken' || (mode === 'auto' && lighting.condition === 'overexposed')) {
+      lut = getOrBuildLut('overexposed', 1.42, 0.84, 0, 1.08);
+    } else if (mode === 'auto' && lighting.condition === 'bright') {
+      lut = getOrBuildLut('bright', 1.22, 0.94, 0, 1.04);
+    } else {
+      return enhanceCanvas;
+    }
+
+    const img = ctx.getImageData(0, 0, width, height);
+    const data = img.data;
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = lut[data[i]];
+      data[i + 1] = lut[data[i + 1]];
+      data[i + 2] = lut[data[i + 2]];
+    }
+    ctx.putImageData(img, 0, 0);
+    return enhanceCanvas;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Runs @vladmandic/human face detection with adaptive lighting preprocessing
+ * and a single automatic fallback pass so faces stay readable across dark, dim,
+ * backlit, bright, and overexposed conditions — 100% free & client-side.
+ */
+export async function detectFaceAdaptive(
+  human: Human,
+  video: HTMLVideoElement,
+  lighting: LightingAnalysis
+): Promise<{ result: Result; usedEnhanced: boolean }> {
+  if (lighting.needsEnhance) {
+    const enhanced = buildEnhancedFrameCanvas(video, lighting, 'auto');
+    if (enhanced) {
+      const enhancedResult = await human.detect(enhanced);
+      if ((enhancedResult.face?.length || 0) > 0) {
+        return { result: enhancedResult, usedEnhanced: true };
+      }
+    }
+    // Fallback to raw frame in case camera auto-exposure is already sufficient
+    const rawResult = await human.detect(video);
+    return { result: rawResult, usedEnhanced: false };
+  }
+
+  const rawResult = await human.detect(video);
+  if ((rawResult.face?.length || 0) > 0) {
+    return { result: rawResult, usedEnhanced: false };
+  }
+
+  // Fallback pass when optimal luma still fails to detect (e.g. harsh side shadow or glare)
+  const fallbackMode = lighting.luma >= 150 ? 'darken' : 'boost';
+  const fallbackCanvas = buildEnhancedFrameCanvas(video, lighting, fallbackMode);
+  if (fallbackCanvas) {
+    const fallbackResult = await human.detect(fallbackCanvas);
+    if ((fallbackResult.face?.length || 0) > 0) {
+      return { result: fallbackResult, usedEnhanced: true };
+    }
+  }
+  return { result: rawResult, usedEnhanced: false };
 }
 
 /**

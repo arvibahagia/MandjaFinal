@@ -1044,10 +1044,10 @@ export async function renderKtaSideImages(
       : `Satlinmas Kel. ${kta.unitTugas}`;
 
   const wilayahDesc = isLinmasRw
-    ? `RW ${kta.rw || '—'} Kel. ${kta.kelurahan || kta.unitTugas} (${kodeWilayah})`
+    ? `RW ${kta.rw || '—'} Kel. ${kta.kelurahan || kta.unitTugas}`
     : kta.kelurahan
-      ? `Kel. ${kta.kelurahan} (${kodeWilayah})`
-      : `Kec. Mandalajati (${kodeWilayah})`;
+      ? `Kel. ${kta.kelurahan}`
+      : 'Kec. Mandalajati';
 
   // ---------- FRONT CARD ----------
   const frontCanvas = document.createElement('canvas');

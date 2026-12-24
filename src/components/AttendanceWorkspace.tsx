@@ -1704,436 +1704,6 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         </section>
       )}
 
-      {/* JADWAL PIKET RESMI KECAMATAN & KELURAHAN */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
-              Matriks Penugasan Resmi
-            </p>
-            <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
-              {scheduleTab === 'resmi'
-                ? activeSchedule?.title ||
-                  `JADWAL PIKET ${selectedScheduleUnit.toUpperCase()}`
-                : 'Pola Jadwal Piket Berurutan Satlinmas Kelurahan'}
-            </h2>
-          </div>
-
-          {unitSchedules.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl w-fit">
-                <button
-                  type="button"
-                  onClick={() => setScheduleTab('resmi')}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    scheduleTab === 'resmi'
-                      ? 'bg-slate-950 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Jadwal Piket Resmi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScheduleTab('rotasi')}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    scheduleTab === 'rotasi'
-                      ? 'bg-slate-950 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Pola Rotasi 16 Hari
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {scheduleTab === 'resmi' ? (
-          <div className="space-y-5">
-            {/* Unit & Period Selectors */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs font-bold text-slate-700">Satuan:</label>
-                {isSuperAdmin ? (
-                  <select
-                    value={selectedScheduleUnit}
-                    onChange={(e) => {
-                      setSelectedScheduleUnit(e.target.value as UnitAbsensi);
-                      setSelectedScheduleId('');
-                    }}
-                    className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
-                  >
-                    {UNIT_ABSENSI_LIST.map((u) => (
-                      <option key={u} value={u}>
-                        {u === 'Satgas Linmas Kecamatan'
-                          ? 'Satgas Linmas Kecamatan'
-                          : `Satlinmas Kel. ${u}`}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-emerald-200 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-950">
-                    <Lock className="w-3 h-3 text-emerald-700" />
-                    {lockedUnitTugas === 'Satgas Linmas Kecamatan'
-                      ? 'Satgas Linmas Kecamatan'
-                      : `Satlinmas Kel. ${lockedUnitTugas}`}
-                  </span>
-                )}
-
-                {unitSchedules.length > 0 && (
-                  <>
-                    <label className="text-xs font-bold text-slate-700 ml-2">Periode:</label>
-                    <select
-                      value={activeSchedule?.id || ''}
-                      onChange={(e) => setSelectedScheduleId(e.target.value)}
-                      className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
-                    >
-                      {unitSchedules.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {formatMonthYearIndo(s.year, s.month)}
-                          {s.year === wibNow.year && s.month === wibNow.month ? ' (Bulan Ini)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-              </div>
-
-              {activeSchedule && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {activeSchedule.tte?.enabled && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-700" />
-                      TTE Elektronik
-                    </span>
-                  )}
-                  <span className="text-[11px] font-mono text-slate-500">
-                    {activeSchedule.members.length} personel · {totalDaysActive} hari
-                  </span>
-                  <button
-                    type="button"
-                    disabled={downloadingScheduleFmt !== null}
-                    onClick={async () => {
-                      setError('');
-                      setDownloadingScheduleFmt('png');
-                      try {
-                        const file = await downloadScheduleImage(activeSchedule);
-                        setMessage(`Jadwal piket berhasil diunduh sebagai ${file}.`);
-                      } catch (err) {
-                        setError((err as Error).message || 'Gagal mengunduh gambar jadwal piket.');
-                      } finally {
-                        setDownloadingScheduleFmt(null);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900 cursor-pointer disabled:opacity-50"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 text-emerald-700" />
-                    {downloadingScheduleFmt === 'png' ? 'Mengunduh...' : 'Unduh Gambar'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={downloadingScheduleFmt !== null}
-                    onClick={async () => {
-                      setError('');
-                      setDownloadingScheduleFmt('pdf');
-                      try {
-                        const file = await downloadSchedulePdf(activeSchedule);
-                        setMessage(`Jadwal piket berhasil diunduh sebagai ${file}.`);
-                      } catch (err) {
-                        setError((err as Error).message || 'Gagal mengunduh PDF jadwal piket.');
-                      } finally {
-                        setDownloadingScheduleFmt(null);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer disabled:opacity-50"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-mint-300" />
-                    {downloadingScheduleFmt === 'pdf' ? 'Mengunduh...' : 'Unduh PDF'}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {activeSchedule ? (
-              <>
-                <div className="overflow-x-auto border border-slate-300 rounded-xl">
-                  <table className="w-full border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-900 border-b border-slate-300">
-                        <th
-                          rowSpan={2}
-                          className="px-2.5 py-2 border-r border-slate-300 text-center font-bold w-10"
-                        >
-                          NO
-                        </th>
-                        <th
-                          rowSpan={2}
-                          className="px-3 py-2 border-r border-slate-300 text-left font-bold min-w-[132px] sm:min-w-[190px] sticky left-0 bg-slate-100 z-10"
-                        >
-                          NAMA
-                        </th>
-                        <th
-                          colSpan={totalDaysActive}
-                          className="px-2 py-1.5 border-b border-slate-300 font-bold text-center"
-                        >
-                          TANGGAL ({formatMonthYearIndo(activeSchedule.year, activeSchedule.month)})
-                        </th>
-                      </tr>
-                      <tr className="bg-slate-50 text-slate-800 border-b border-slate-300 font-mono">
-                        {Array.from({ length: totalDaysActive }, (_, i) => i + 1).map((d) => {
-                          const tglMerah =
-                            activeSchedule.year === 2026 && activeSchedule.month === 12
-                              ? getTanggalMerahDesember2026(d)
-                              : null;
-                          const isWknd = isWeekendDay(activeSchedule.year, activeSchedule.month, d);
-                          const isCurrentDay =
-                            activeSchedule.year === wibNow.year &&
-                            activeSchedule.month === wibNow.month &&
-                            d === wibNow.day;
-                          return (
-                            <th
-                              key={d}
-                              title={
-                                tglMerah
-                                  ? `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)} — ${tglMerah}`
-                                  : isWknd
-                                    ? `${d} — Akhir Pekan (Sabtu/Minggu)`
-                                    : `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}`
-                              }
-                              className={`px-1 py-1.5 border-r last:border-r-0 border-slate-300 text-center min-w-[26px] font-bold ${
-                                isCurrentDay
-                                  ? 'bg-slate-950 text-white'
-                                  : tglMerah
-                                    ? 'bg-red-100 text-red-900'
-                                    : isWknd
-                                      ? 'bg-amber-50 text-amber-900'
-                                      : ''
-                              }`}
-                            >
-                              {d}
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {activeSchedule.members.map((member) => (
-                        <tr key={member.no} className="border-b last:border-b-0 border-slate-300">
-                          <td
-                            className={`px-2.5 py-2 border-r border-slate-300 text-center font-mono font-semibold ${
-                              member.pppkPw
-                                ? 'bg-slate-300 text-slate-950'
-                                : 'bg-white text-slate-700'
-                            }`}
-                          >
-                            {member.no}
-                          </td>
-                          <td
-                            className={`px-3 py-2 border-r border-slate-300 font-bold whitespace-nowrap sticky left-0 z-10 ${
-                              member.pppkPw
-                                ? 'bg-slate-300 text-slate-950'
-                                : 'bg-white text-slate-900'
-                            }`}
-                          >
-                            {member.nama}
-                          </td>
-                          {Array.from({ length: totalDaysActive }, (_, idx) => {
-                            const code = member.days[idx] || 'L';
-                            const item = resolveShiftLegend(activeSchedule.shiftLegend)[code];
-                            const dayNum = idx + 1;
-                            const isToday =
-                              activeSchedule.year === wibNow.year &&
-                              activeSchedule.month === wibNow.month &&
-                              dayNum === wibNow.day;
-                            const tglMerah =
-                              activeSchedule.year === 2026 && activeSchedule.month === 12
-                                ? getTanggalMerahDesember2026(dayNum)
-                                : null;
-                            return (
-                              <td
-                                key={idx}
-                                title={`${member.nama} · Tgl ${dayNum} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}${
-                                  tglMerah ? ` (${tglMerah})` : ''
-                                }: ${item.label}`}
-                                style={{ backgroundColor: item.color, color: item.textColor }}
-                                className={`border-r last:border-r-0 border-slate-300 text-center font-mono font-bold text-[10px] py-2 ${
-                                  isToday
-                                    ? 'ring-2 ring-inset ring-slate-950'
-                                    : tglMerah
-                                      ? 'ring-1 ring-inset ring-red-600/70'
-                                      : ''
-                                }`}
-                              >
-                                {item.short}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Official Legend, Note, and Signatory */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 text-xs">
-                  <div className="lg:col-span-7 space-y-3">
-                    <p className="font-bold text-slate-900 uppercase tracking-wider">
-                      Keterangan &amp; Aturan Jam Piket
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {(['P', 'M', 'L', 'N'] as const).map((code) => {
-                        const item = resolveShiftLegend(activeSchedule.shiftLegend)[code];
-                        return (
-                          <div key={code} className="flex items-center gap-2.5">
-                            <span
-                              style={{ backgroundColor: item.color, color: item.textColor }}
-                              className="w-10 h-5 rounded border border-black/15 shrink-0 flex items-center justify-center font-mono text-[10px] font-extrabold"
-                            >
-                              {code}
-                            </span>
-                            <span className="font-semibold text-slate-800">
-                              {item.label} ({code})
-                            </span>
-                          </div>
-                        );
-                      })}
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-10 h-5 rounded border border-slate-400 bg-slate-300 shrink-0" />
-                        <span className="font-semibold text-slate-800">PPPK PW</span>
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 space-y-1">
-                      {activeSchedule.note ? (
-                        <p className="italic font-medium">{activeSchedule.note}</p>
-                      ) : (
-                        <p className="italic">
-                          Catatan : untuk yg non shift bila mana ada kegiatan di hari sabtu/minggu
-                          mohon untuk menyesuaikan
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-5 flex flex-col sm:items-end justify-center text-slate-800 space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-4 min-w-0">
-                    {(() => {
-                      const isKec = activeSchedule.unitTugas === 'Satgas Linmas Kecamatan';
-                      const scopedSig =
-                        activeSchedule.unitTugas === 'Satgas Linmas Kecamatan'
-                          ? tteSettings.kecamatan
-                          : tteSettings.kelurahan[activeSchedule.unitTugas];
-                      const displayTitle =
-                        (activeSchedule.tte?.enabled
-                          ? activeSchedule.tte.signerTitle || activeSchedule.signatoryTitle
-                          : activeSchedule.signatoryTitle) ||
-                        scopedSig?.title ||
-                        (isKec
-                          ? 'Kasi. Trantib Kec. Mandalajati'
-                          : `Kasi. Pemerintahan Kel. ${activeSchedule.unitTugas}`);
-                      const displayName =
-                        (activeSchedule.tte?.enabled
-                          ? activeSchedule.tte.signerName || activeSchedule.signatoryName
-                          : activeSchedule.signatoryName) ||
-                        scopedSig?.name ||
-                        '';
-                      const displayNip =
-                        (activeSchedule.tte?.enabled
-                          ? activeSchedule.tte.signerNip ?? activeSchedule.signatoryNip
-                          : activeSchedule.signatoryNip) ??
-                        scopedSig?.nip ??
-                        '';
-                      return (
-                        <>
-                          <p className="font-semibold break-words sm:text-right">{displayTitle}</p>
-
-                          {activeSchedule.tte?.enabled ? (
-                            <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5 my-1 p-2 rounded-xl bg-white border border-emerald-200">
-                              {tteQrDataUrl && (
-                                <img
-                                  src={tteQrDataUrl}
-                                  alt={`QR TTE Elektronik ${activeSchedule.tte.signatureCode}`}
-                                  className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
-                                />
-                              )}
-                              <div className="sm:text-right space-y-0.5 min-w-0">
-                                <p className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-900 px-2 py-0.5 text-[10px] font-extrabold border border-emerald-200">
-                                  <BadgeCheck className="w-3 h-3 shrink-0" />
-                                  TTE Elektronik
-                                </p>
-                                <p className="font-mono text-[10px] font-bold text-emerald-900 break-all">
-                                  {activeSchedule.tte.signatureCode}
-                                </p>
-                                {activeSchedule.tte.signedAt && (
-                                  <p className="text-[10px] text-slate-500">
-                                    {formatDateIndo(activeSchedule.tte.signedAt)}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="pt-3" />
-                          )}
-
-                          <p className="font-display font-extrabold text-sm text-slate-950 break-words sm:text-right">
-                            {displayName || '-'}
-                          </p>
-                          {displayNip && (
-                            <p className="font-mono text-xs text-slate-600 break-all sm:text-right">
-                              {displayNip}
-                            </p>
-                          )}
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="p-8 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50 space-y-1.5">
-                <p className="text-sm font-bold text-slate-800">Jadwal piket belum tersedia</p>
-                <p className="text-xs text-slate-500 max-w-xl mx-auto leading-relaxed">
-                  Jadwal piket resmi untuk{' '}
-                  <strong>
-                    {selectedScheduleUnit === 'Satgas Linmas Kecamatan'
-                      ? 'Satgas Linmas Kecamatan'
-                      : `Satlinmas Kelurahan ${selectedScheduleUnit}`}
-                  </strong>{' '}
-                  belum dibuat. Karena jadwal piket tiap kelurahan dan kecamatan berbeda, jadwal
-                  baru akan tampil setelah dibuat oleh Admin.
-                </p>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <p className="text-xs text-slate-600 font-mono font-semibold">
-              Pola Tetap: Pagi · Pagi · Malam · Malam · Libur · Libur · Pagi · Pagi · Malam ·
-              Malam · Libur · Libur · Malam · Malam · Libur · Libur
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-              {scheduleDays.map((item) => (
-                <div
-                  key={item.dayIndex}
-                  className={`p-3 rounded-xl border text-center space-y-1 transition-colors ${
-                    item.code === 'PAGI'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                      : item.code === 'MALAM'
-                        ? 'bg-slate-950 border-slate-800 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-500'
-                  }`}
-                >
-                  <p className="text-[11px] font-mono opacity-75">Hari {item.dayIndex}</p>
-                  <p className="text-xs font-semibold">{item.dateLabel}</p>
-                  <p className="font-mono text-xs font-extrabold tracking-wide pt-0.5">
-                    {item.code}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Form Catat Absensi */}
         {isAnggota && (
@@ -3144,6 +2714,436 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
           )}
         </section>
       </div>
+
+      {/* JADWAL PIKET RESMI KECAMATAN & KELURAHAN */}
+      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
+              Matriks Penugasan Resmi
+            </p>
+            <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+              {scheduleTab === 'resmi'
+                ? activeSchedule?.title ||
+                  `JADWAL PIKET ${selectedScheduleUnit.toUpperCase()}`
+                : 'Pola Jadwal Piket Berurutan Satlinmas Kelurahan'}
+            </h2>
+          </div>
+
+          {unitSchedules.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl w-fit">
+                <button
+                  type="button"
+                  onClick={() => setScheduleTab('resmi')}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    scheduleTab === 'resmi'
+                      ? 'bg-slate-950 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Jadwal Piket Resmi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScheduleTab('rotasi')}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    scheduleTab === 'rotasi'
+                      ? 'bg-slate-950 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Pola Rotasi 16 Hari
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {scheduleTab === 'resmi' ? (
+          <div className="space-y-5">
+            {/* Unit & Period Selectors */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-xs font-bold text-slate-700">Satuan:</label>
+                {isSuperAdmin ? (
+                  <select
+                    value={selectedScheduleUnit}
+                    onChange={(e) => {
+                      setSelectedScheduleUnit(e.target.value as UnitAbsensi);
+                      setSelectedScheduleId('');
+                    }}
+                    className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
+                  >
+                    {UNIT_ABSENSI_LIST.map((u) => (
+                      <option key={u} value={u}>
+                        {u === 'Satgas Linmas Kecamatan'
+                          ? 'Satgas Linmas Kecamatan'
+                          : `Satlinmas Kel. ${u}`}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-emerald-200 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-950">
+                    <Lock className="w-3 h-3 text-emerald-700" />
+                    {lockedUnitTugas === 'Satgas Linmas Kecamatan'
+                      ? 'Satgas Linmas Kecamatan'
+                      : `Satlinmas Kel. ${lockedUnitTugas}`}
+                  </span>
+                )}
+
+                {unitSchedules.length > 0 && (
+                  <>
+                    <label className="text-xs font-bold text-slate-700 ml-2">Periode:</label>
+                    <select
+                      value={activeSchedule?.id || ''}
+                      onChange={(e) => setSelectedScheduleId(e.target.value)}
+                      className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
+                    >
+                      {unitSchedules.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {formatMonthYearIndo(s.year, s.month)}
+                          {s.year === wibNow.year && s.month === wibNow.month ? ' (Bulan Ini)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </div>
+
+              {activeSchedule && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeSchedule.tte?.enabled && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-700" />
+                      TTE Elektronik
+                    </span>
+                  )}
+                  <span className="text-[11px] font-mono text-slate-500">
+                    {activeSchedule.members.length} personel · {totalDaysActive} hari
+                  </span>
+                  <button
+                    type="button"
+                    disabled={downloadingScheduleFmt !== null}
+                    onClick={async () => {
+                      setError('');
+                      setDownloadingScheduleFmt('png');
+                      try {
+                        const file = await downloadScheduleImage(activeSchedule);
+                        setMessage(`Jadwal piket berhasil diunduh sebagai ${file}.`);
+                      } catch (err) {
+                        setError((err as Error).message || 'Gagal mengunduh gambar jadwal piket.');
+                      } finally {
+                        setDownloadingScheduleFmt(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900 cursor-pointer disabled:opacity-50"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-emerald-700" />
+                    {downloadingScheduleFmt === 'png' ? 'Mengunduh...' : 'Unduh Gambar'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={downloadingScheduleFmt !== null}
+                    onClick={async () => {
+                      setError('');
+                      setDownloadingScheduleFmt('pdf');
+                      try {
+                        const file = await downloadSchedulePdf(activeSchedule);
+                        setMessage(`Jadwal piket berhasil diunduh sebagai ${file}.`);
+                      } catch (err) {
+                        setError((err as Error).message || 'Gagal mengunduh PDF jadwal piket.');
+                      } finally {
+                        setDownloadingScheduleFmt(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-mint-300" />
+                    {downloadingScheduleFmt === 'pdf' ? 'Mengunduh...' : 'Unduh PDF'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {activeSchedule ? (
+              <>
+                <div className="overflow-x-auto border border-slate-300 rounded-xl">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-900 border-b border-slate-300">
+                        <th
+                          rowSpan={2}
+                          className="px-2.5 py-2 border-r border-slate-300 text-center font-bold w-10"
+                        >
+                          NO
+                        </th>
+                        <th
+                          rowSpan={2}
+                          className="px-3 py-2 border-r border-slate-300 text-left font-bold min-w-[132px] sm:min-w-[190px] sticky left-0 bg-slate-100 z-10"
+                        >
+                          NAMA
+                        </th>
+                        <th
+                          colSpan={totalDaysActive}
+                          className="px-2 py-1.5 border-b border-slate-300 font-bold text-center"
+                        >
+                          TANGGAL ({formatMonthYearIndo(activeSchedule.year, activeSchedule.month)})
+                        </th>
+                      </tr>
+                      <tr className="bg-slate-50 text-slate-800 border-b border-slate-300 font-mono">
+                        {Array.from({ length: totalDaysActive }, (_, i) => i + 1).map((d) => {
+                          const tglMerah =
+                            activeSchedule.year === 2026 && activeSchedule.month === 12
+                              ? getTanggalMerahDesember2026(d)
+                              : null;
+                          const isWknd = isWeekendDay(activeSchedule.year, activeSchedule.month, d);
+                          const isCurrentDay =
+                            activeSchedule.year === wibNow.year &&
+                            activeSchedule.month === wibNow.month &&
+                            d === wibNow.day;
+                          return (
+                            <th
+                              key={d}
+                              title={
+                                tglMerah
+                                  ? `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)} — ${tglMerah}`
+                                  : isWknd
+                                    ? `${d} — Akhir Pekan (Sabtu/Minggu)`
+                                    : `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}`
+                              }
+                              className={`px-1 py-1.5 border-r last:border-r-0 border-slate-300 text-center min-w-[26px] font-bold ${
+                                isCurrentDay
+                                  ? 'bg-slate-950 text-white'
+                                  : tglMerah
+                                    ? 'bg-red-100 text-red-900'
+                                    : isWknd
+                                      ? 'bg-amber-50 text-amber-900'
+                                      : ''
+                              }`}
+                            >
+                              {d}
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeSchedule.members.map((member) => (
+                        <tr key={member.no} className="border-b last:border-b-0 border-slate-300">
+                          <td
+                            className={`px-2.5 py-2 border-r border-slate-300 text-center font-mono font-semibold ${
+                              member.pppkPw
+                                ? 'bg-slate-300 text-slate-950'
+                                : 'bg-white text-slate-700'
+                            }`}
+                          >
+                            {member.no}
+                          </td>
+                          <td
+                            className={`px-3 py-2 border-r border-slate-300 font-bold whitespace-nowrap sticky left-0 z-10 ${
+                              member.pppkPw
+                                ? 'bg-slate-300 text-slate-950'
+                                : 'bg-white text-slate-900'
+                            }`}
+                          >
+                            {member.nama}
+                          </td>
+                          {Array.from({ length: totalDaysActive }, (_, idx) => {
+                            const code = member.days[idx] || 'L';
+                            const item = resolveShiftLegend(activeSchedule.shiftLegend)[code];
+                            const dayNum = idx + 1;
+                            const isToday =
+                              activeSchedule.year === wibNow.year &&
+                              activeSchedule.month === wibNow.month &&
+                              dayNum === wibNow.day;
+                            const tglMerah =
+                              activeSchedule.year === 2026 && activeSchedule.month === 12
+                                ? getTanggalMerahDesember2026(dayNum)
+                                : null;
+                            return (
+                              <td
+                                key={idx}
+                                title={`${member.nama} · Tgl ${dayNum} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}${
+                                  tglMerah ? ` (${tglMerah})` : ''
+                                }: ${item.label}`}
+                                style={{ backgroundColor: item.color, color: item.textColor }}
+                                className={`border-r last:border-r-0 border-slate-300 text-center font-mono font-bold text-[10px] py-2 ${
+                                  isToday
+                                    ? 'ring-2 ring-inset ring-slate-950'
+                                    : tglMerah
+                                      ? 'ring-1 ring-inset ring-red-600/70'
+                                      : ''
+                                }`}
+                              >
+                                {item.short}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Official Legend, Note, and Signatory */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 text-xs">
+                  <div className="lg:col-span-7 space-y-3">
+                    <p className="font-bold text-slate-900 uppercase tracking-wider">
+                      Keterangan &amp; Aturan Jam Piket
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(['P', 'M', 'L', 'N'] as const).map((code) => {
+                        const item = resolveShiftLegend(activeSchedule.shiftLegend)[code];
+                        return (
+                          <div key={code} className="flex items-center gap-2.5">
+                            <span
+                              style={{ backgroundColor: item.color, color: item.textColor }}
+                              className="w-10 h-5 rounded border border-black/15 shrink-0 flex items-center justify-center font-mono text-[10px] font-extrabold"
+                            >
+                              {code}
+                            </span>
+                            <span className="font-semibold text-slate-800">
+                              {item.label} ({code})
+                            </span>
+                          </div>
+                        );
+                      })}
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-10 h-5 rounded border border-slate-400 bg-slate-300 shrink-0" />
+                        <span className="font-semibold text-slate-800">PPPK PW</span>
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 space-y-1">
+                      {activeSchedule.note ? (
+                        <p className="italic font-medium">{activeSchedule.note}</p>
+                      ) : (
+                        <p className="italic">
+                          Catatan : untuk yg non shift bila mana ada kegiatan di hari sabtu/minggu
+                          mohon untuk menyesuaikan
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5 flex flex-col sm:items-end justify-center text-slate-800 space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-4 min-w-0">
+                    {(() => {
+                      const isKec = activeSchedule.unitTugas === 'Satgas Linmas Kecamatan';
+                      const scopedSig =
+                        activeSchedule.unitTugas === 'Satgas Linmas Kecamatan'
+                          ? tteSettings.kecamatan
+                          : tteSettings.kelurahan[activeSchedule.unitTugas];
+                      const displayTitle =
+                        (activeSchedule.tte?.enabled
+                          ? activeSchedule.tte.signerTitle || activeSchedule.signatoryTitle
+                          : activeSchedule.signatoryTitle) ||
+                        scopedSig?.title ||
+                        (isKec
+                          ? 'Kasi. Trantib Kec. Mandalajati'
+                          : `Kasi. Pemerintahan Kel. ${activeSchedule.unitTugas}`);
+                      const displayName =
+                        (activeSchedule.tte?.enabled
+                          ? activeSchedule.tte.signerName || activeSchedule.signatoryName
+                          : activeSchedule.signatoryName) ||
+                        scopedSig?.name ||
+                        '';
+                      const displayNip =
+                        (activeSchedule.tte?.enabled
+                          ? activeSchedule.tte.signerNip ?? activeSchedule.signatoryNip
+                          : activeSchedule.signatoryNip) ??
+                        scopedSig?.nip ??
+                        '';
+                      return (
+                        <>
+                          <p className="font-semibold break-words sm:text-right">{displayTitle}</p>
+
+                          {activeSchedule.tte?.enabled ? (
+                            <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5 my-1 p-2 rounded-xl bg-white border border-emerald-200">
+                              {tteQrDataUrl && (
+                                <img
+                                  src={tteQrDataUrl}
+                                  alt={`QR TTE Elektronik ${activeSchedule.tte.signatureCode}`}
+                                  className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
+                                />
+                              )}
+                              <div className="sm:text-right space-y-0.5 min-w-0">
+                                <p className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-900 px-2 py-0.5 text-[10px] font-extrabold border border-emerald-200">
+                                  <BadgeCheck className="w-3 h-3 shrink-0" />
+                                  TTE Elektronik
+                                </p>
+                                <p className="font-mono text-[10px] font-bold text-emerald-900 break-all">
+                                  {activeSchedule.tte.signatureCode}
+                                </p>
+                                {activeSchedule.tte.signedAt && (
+                                  <p className="text-[10px] text-slate-500">
+                                    {formatDateIndo(activeSchedule.tte.signedAt)}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="pt-3" />
+                          )}
+
+                          <p className="font-display font-extrabold text-sm text-slate-950 break-words sm:text-right">
+                            {displayName || '-'}
+                          </p>
+                          {displayNip && (
+                            <p className="font-mono text-xs text-slate-600 break-all sm:text-right">
+                              {displayNip}
+                            </p>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="p-8 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50 space-y-1.5">
+                <p className="text-sm font-bold text-slate-800">Jadwal piket belum tersedia</p>
+                <p className="text-xs text-slate-500 max-w-xl mx-auto leading-relaxed">
+                  Jadwal piket resmi untuk{' '}
+                  <strong>
+                    {selectedScheduleUnit === 'Satgas Linmas Kecamatan'
+                      ? 'Satgas Linmas Kecamatan'
+                      : `Satlinmas Kelurahan ${selectedScheduleUnit}`}
+                  </strong>{' '}
+                  belum dibuat. Karena jadwal piket tiap kelurahan dan kecamatan berbeda, jadwal
+                  baru akan tampil setelah dibuat oleh Admin.
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-xs text-slate-600 font-mono font-semibold">
+              Pola Tetap: Pagi · Pagi · Malam · Malam · Libur · Libur · Pagi · Pagi · Malam ·
+              Malam · Libur · Libur · Malam · Malam · Libur · Libur
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+              {scheduleDays.map((item) => (
+                <div
+                  key={item.dayIndex}
+                  className={`p-3 rounded-xl border text-center space-y-1 transition-colors ${
+                    item.code === 'PAGI'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                      : item.code === 'MALAM'
+                        ? 'bg-slate-950 border-slate-800 text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-500'
+                  }`}
+                >
+                  <p className="text-[11px] font-mono opacity-75">Hari {item.dayIndex}</p>
+                  <p className="text-xs font-semibold">{item.dateLabel}</p>
+                  <p className="font-mono text-xs font-extrabold tracking-wide pt-0.5">
+                    {item.code}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Modal Multi-Enrollment Wajah (3–5 Sampel) */}
       <FaceEnrollmentModal

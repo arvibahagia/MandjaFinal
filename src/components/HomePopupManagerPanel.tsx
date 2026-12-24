@@ -15,6 +15,7 @@ import {
 import { apiFetch, formatDateIndo } from '../lib/api';
 import type { HomePopupAnnouncement, HomePopupFrequency, HomePopupTheme } from '../types';
 import { HomePopupModal } from './HomePopupModal';
+import { ModalPortal } from './ModalPortal';
 
 const THEME_OPTIONS: Array<{
   value: HomePopupTheme;
@@ -106,6 +107,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formModalOpen, setFormModalOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [previewList, setPreviewList] = useState<HomePopupAnnouncement[] | null>(null);
 
@@ -154,6 +156,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
     setStartDate('');
     setEndDate('');
     setActive(true);
+    setFormModalOpen(false);
   };
 
   const handleEdit = (item: HomePopupAnnouncement) => {
@@ -171,7 +174,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
     setStartDate(item.startDate || '');
     setEndDate(item.endDate || '');
     setActive(item.active);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setFormModalOpen(true);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -335,35 +338,47 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
   return (
     <>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Form Create / Edit */}
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-3xl border border-emerald-200/80 bg-white p-5 shadow-sm sm:p-6 lg:col-span-5"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-800 text-mint-300">
-                <Sparkles className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-display text-base font-extrabold text-ink-950 sm:text-lg">
-                  {editingId ? 'Edit Pop-up Beranda' : 'Buat Pop-up Beranda'}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tampil otomatis saat pengunjung pertama kali membuka halaman Home.
-                </p>
-              </div>
-            </div>
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="cursor-pointer rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+        {/* Form Create / Edit Modal */}
+        {formModalOpen && (
+          <ModalPortal>
+            <div
+              className="fixed inset-0 z-[120] flex items-center justify-center bg-ink-950/75 p-3 backdrop-blur-sm sm:p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label={editingId ? 'Edit Pop-up Beranda' : 'Buat Pop-up Beranda'}
+              onClick={resetForm}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[88dvh] sm:max-w-xl sm:rounded-3xl"
               >
-                Batal
-              </button>
-            )}
-          </div>
+                <div className="flex shrink-0 items-center justify-between gap-2 bg-ink-950 px-4 py-3 text-white sm:px-5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-mint-300">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="font-display truncate text-xs font-extrabold sm:text-sm">
+                        {editingId ? 'Edit Pop-up Beranda' : 'Buat Pop-up Beranda'}
+                      </h2>
+                      <p className="truncate text-[10px] text-slate-300">
+                        Tampil otomatis saat pengunjung membuka beranda.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    aria-label="Tutup modal pop-up beranda"
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <form
+                  onSubmit={handleSubmit}
+                  className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5"
+                >
 
           {notice && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900">
@@ -577,10 +592,14 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
               {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Publikasikan Pop-up'}
             </button>
           </div>
-        </form>
+                </form>
+              </div>
+            </div>
+          </ModalPortal>
+        )}
 
         {/* List Pop-ups */}
-        <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:col-span-7">
+        <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-extrabold text-ink-950">
@@ -590,6 +609,18 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                 Jika lebih dari satu pop-up aktif, pengunjung dapat menggeser antar pengumuman.
               </p>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  resetForm();
+                  setFormModalOpen(true);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-900"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Buat Pop-up
+              </button>
             {popups.some((p) => p.active) && (
               <button
                 type="button"
@@ -600,6 +631,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                 Uji Pop-up Aktif
               </button>
             )}
+            </div>
           </div>
 
           {loading ? (

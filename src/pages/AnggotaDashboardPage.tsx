@@ -1791,6 +1791,14 @@ export function AnggotaDashboardPage() {
             </button>
             <button
               type="button"
+              onClick={() => void handleOpenEditKta()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-amber-100 transition-colors hover:bg-amber-500/30"
+            >
+              <Edit3 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>Edit NIK</span>
+            </button>
+            <button
+              type="button"
               onClick={() => switchMode('absensi')}
               className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                 activeMode === 'absensi'
@@ -1851,7 +1859,7 @@ export function AnggotaDashboardPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={async () => {
@@ -1878,7 +1886,15 @@ export function AnggotaDashboardPage() {
                     className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-mint-300/40 bg-emerald-600 px-2 py-1.5 text-[11px] font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-500"
                   >
                     <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-lime-glow" />
-                    <span>{isLinmasRw ? 'KTA' : 'KTA'}</span>
+                    <span>{isLinmasRw ? 'KTA RW' : 'Lihat KTA'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenEditKta()}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2 py-1.5 text-[11px] font-bold whitespace-nowrap text-amber-100 transition-colors hover:bg-amber-500/30"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>Edit NIK KTA</span>
                   </button>
                   <button
                     type="button"
@@ -3818,7 +3834,16 @@ export function AnggotaDashboardPage() {
         </div>
       </div>
       </div>
-      {ktaOpen && myKta && <KtaCardModal kta={myKta} onClose={() => setKtaOpen(false)} />}
+      {ktaOpen && myKta && (
+        <KtaCardModal
+          kta={myKta}
+          onClose={() => setKtaOpen(false)}
+          onEdit={() => {
+            setKtaOpen(false);
+            void handleOpenEditKta();
+          }}
+        />
+      )}
       {ktaEditOpen && (
         <ModalPortal>
           <div

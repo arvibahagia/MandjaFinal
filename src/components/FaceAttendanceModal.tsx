@@ -4,15 +4,16 @@ import type { Human } from '@vladmandic/human';
 import type { FaceVerificationSettings } from '../types';
 import { apiFetch } from '../lib/api';
 import {
+  analyzeFrameLighting,
   captureMirroredVideoFrame,
   computeBestSimilarity,
   DEFAULT_FACE_SETTINGS,
+  detectFaceAdaptive,
   evaluateFaceInOval,
   extractAntiSpoofScores,
   getHumanInstance,
-  LOW_LIGHT_THRESHOLD,
-  measureVideoFrameBrightness,
   stopMediaStream,
+  type LightingAnalysis,
 } from '../lib/faceVerification';
 
 export interface FaceVerificationResultPayload {
@@ -73,6 +74,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
   const [statusText, setStatusText] = useState('Menyiapkan Kamera & AI...');
   const [spoofWarning, setSpoofWarning] = useState('');
   const [lowLightDetected, setLowLightDetected] = useState(false);
+  const [lightingInfo, setLightingInfo] = useState<LightingAnalysis | null>(null);
   const [screenFlashOn, setScreenFlashOn] = useState(false);
   const [challengeSecondsLeft, setChallengeSecondsLeft] = useState<number | null>(null);
   const [liveScores, setLiveScores] = useState<{
@@ -239,11 +241,12 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
           ) {
             lastTick = ts;
             try {
-              const luma = measureVideoFrameBrightness(v);
-              const isTooDark = luma < LOW_LIGHT_THRESHOLD;
+              const lighting = analyzeFrameLighting(v);
+              const isTooDark = lighting.condition === 'very_dark' || lighting.condition === 'dim';
+              setLightingInfo(lighting);
               setLowLightDetected(isTooDark);
 
-              const result = await h.detect(v);
+              const { result } = await detectFaceAdaptive(h, v, lighting);
               if (!activeRef.current || cancelled || capturedOnceRef.current) return;
 
               const faces = result.face || [];
@@ -254,8 +257,12 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 setLiveScores(null);
                 setStatusText(
                   isTooDark
-                    ? 'Cahaya terlalu gelap — aktifkan Lampu Layar di kanan atas'
-                    : 'Wajah tidak terdeteksi — posisikan wajah di dalam oval'
+                    ? 'Cahaya gelap/redup — Auto-Cahaya aktif, atau nyalakan Lampu Layar'
+                    : lighting.condition === 'overexposed'
+                      ? 'Terlalu terang/silau — hindari sorot cahaya langsung ke kamera'
+                      : lighting.condition === 'backlit'
+                        ? 'Backlight terdeteksi — geser agar wajah tidak membelakangi cahaya'
+                        : 'Wajah tidak terdeteksi — posisikan wajah di dalam oval'
                 );
               } else if (faces.length > 1) {
                 stableGreenCountRef.current = 0;
@@ -526,10 +533,31 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
           {/* Bottom live status bar */}
           {!loadingAi && !cameraError && !autoCaptured && (
             <div className="pointer-events-none absolute inset-x-3 bottom-3 space-y-2">
-              {lowLightDetected && !screenFlashOn && (
+              {lightingInfo && (
+                <div className="flex items-center justify-center">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur-md ${
+                      lightingInfo.condition === 'optimal'
+                        ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
+                        : lightingInfo.condition === 'overexposed' ||
+                            lightingInfo.condition === 'bright'
+                          ? 'border-sky-400/50 bg-sky-950/85 text-sky-100'
+                          : 'border-amber-400/60 bg-amber-950/85 text-amber-100'
+                    }`}
+                  >
+                    <Sun className="h-3 w-3 shrink-0" />
+                    <span>
+                      Cahaya: {lightingInfo.label}
+                      {lightingInfo.needsEnhance ? ' · Auto-Cahaya' : ''}
+                    </span>
+                  </span>
+                </div>
+              )}
+
+              {lightingInfo && lightingInfo.hint && !(lowLightDetected && screenFlashOn) && (
                 <div className="flex items-center gap-2 rounded-xl border border-amber-400/60 bg-amber-950/90 px-3 py-2 text-xs font-semibold text-amber-100 backdrop-blur-md">
                   <Sun className="h-4 w-4 shrink-0 text-amber-300" />
-                  <span>Pencahayaan redup terdeteksi — aktifkan tombol Lampu di kanan atas.</span>
+                  <span>{lightingInfo.hint}</span>
                 </div>
               )}
 

@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   CreditCard,
   Download,
+  Edit3,
   Image as ImageIcon,
   Printer,
   X,
@@ -14,17 +15,18 @@ import {
   downloadKtaSideImage,
   renderKtaSideImages,
 } from '../lib/pdfGenerator';
-import { getKodeWilayah, type KtaCard } from '../types';
+import { type KtaCard } from '../types';
 import { ModalPortal } from './ModalPortal';
 
 interface Props {
   kta: KtaCard;
   onClose: () => void;
+  onEdit?: () => void;
 }
 
 type ViewSide = 'front' | 'back' | 'both';
 
-export function KtaCardModal({ kta, onClose }: Props) {
+export function KtaCardModal({ kta, onClose, onEdit }: Props) {
   const [viewSide, setViewSide] = useState<ViewSide>('front');
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [downloadMsg, setDownloadMsg] = useState<string | null>(null);
@@ -35,7 +37,6 @@ export function KtaCardModal({ kta, onClose }: Props) {
   const [printMode, setPrintMode] = useState<ViewSide>('both');
 
   const isLinmasRw = kta.memberCategory === 'linmas_rw';
-  const kodeWilayah = getKodeWilayah(kta.kelurahan, kta.unitTugas);
 
   useEffect(() => {
     let active = true;
@@ -209,19 +210,32 @@ export function KtaCardModal({ kta, onClose }: Props) {
                     )}
                   </div>
                   <p className="truncate font-mono text-[10px] font-semibold text-lime-glow">
-                    No. {kta.nomorKta} · Wil. {kodeWilayah}
+                    No. {kta.nomorKta}
                     {kta.tahunPengangkatan ? ` · Thn. ${kta.tahunPengangkatan}` : ''}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup modal KTA"
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {onEdit && (
+                  <button
+                    type="button"
+                    onClick={onEdit}
+                    aria-label="Edit NIK dan KTA"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2.5 text-[11px] font-bold text-amber-100 transition-colors hover:bg-amber-500/30"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Tutup modal KTA"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             {/* Interactive Side View Switcher */}
