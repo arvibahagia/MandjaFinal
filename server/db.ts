@@ -830,6 +830,11 @@ export interface DatabaseSchema {
     notifyAllReports: boolean;
     notifyDisposisi: boolean;
     notifySlaEscalation: boolean;
+    notifyAttendance?: boolean;
+    notifyReviews?: boolean;
+    notifyDailyRecap?: boolean;
+    webhookSecret?: string;
+    webhookEnabled?: boolean;
     updatedAt?: string;
     updatedBy?: string;
   };
@@ -1944,6 +1949,11 @@ function hydrateFromRows(rows: {
           notifyAllReports: Boolean(parsedTg.notifyAllReports),
           notifyDisposisi: parsedTg.notifyDisposisi !== false,
           notifySlaEscalation: parsedTg.notifySlaEscalation !== false,
+          notifyAttendance: Boolean(parsedTg.notifyAttendance),
+          notifyReviews: parsedTg.notifyReviews !== false,
+          notifyDailyRecap: parsedTg.notifyDailyRecap !== false,
+          webhookSecret: parsedTg.webhookSecret ? String(parsedTg.webhookSecret) : undefined,
+          webhookEnabled: Boolean(parsedTg.webhookEnabled),
           updatedAt: parsedTg.updatedAt ? String(parsedTg.updatedAt) : undefined,
           updatedBy: parsedTg.updatedBy ? String(parsedTg.updatedBy) : undefined,
         };

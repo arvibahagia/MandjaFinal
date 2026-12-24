@@ -3258,14 +3258,62 @@ function getEffectiveTelegramConfig() {
     notifyAllReports: Boolean(saved?.notifyAllReports),
     notifyDisposisi: saved?.notifyDisposisi !== false,
     notifySlaEscalation: saved?.notifySlaEscalation !== false,
+    notifyAttendance: Boolean(saved?.notifyAttendance),
+    notifyReviews: saved?.notifyReviews !== false,
+    notifyDailyRecap: saved?.notifyDailyRecap !== false,
+    webhookSecret: saved?.webhookSecret || '',
+    webhookEnabled: Boolean(saved?.webhookEnabled),
     updatedAt: saved?.updatedAt,
     updatedBy: saved?.updatedBy,
   };
 }
 
+type TelegramInlineButton = { text: string; url: string };
+
+function getTelegramAppBaseUrl(): string {
+  const raw = (process.env.APP_URL || process.env.SHARED_APP_URL || '').trim().replace(/\/+$/, '');
+  return /^https?:\/\//i.test(raw) ? raw : '';
+}
+
+function buildTelegramReportButtons(report: Pick<Report, 'ticketNumber' | 'latitude' | 'longitude'>): TelegramInlineButton[][] {
+  const rows: TelegramInlineButton[][] = [];
+  const baseUrl = getTelegramAppBaseUrl();
+  const navRow: TelegramInlineButton[] = [];
+  if (baseUrl) {
+    navRow.push({
+      text: '🔎 Buka Tiket',
+      url: `${baseUrl}/cek-status/${encodeURIComponent(report.ticketNumber)}`,
+    });
+    navRow.push({
+      text: '🛠️ Dashboard Admin',
+      url: `${baseUrl}/admin`,
+    });
+  }
+  if (navRow.length > 0) rows.push(navRow);
+  if (
+    typeof report.latitude === 'number' &&
+    typeof report.longitude === 'number' &&
+    Number.isFinite(report.latitude) &&
+    Number.isFinite(report.longitude)
+  ) {
+    rows.push([
+      {
+        text: '📍 Lihat Lokasi di Maps',
+        url: `https://maps.google.com/?q=${report.latitude},${report.longitude}`,
+      },
+    ]);
+  }
+  return rows;
+}
+
 async function sendTelegramAlert(
   message: string,
-  override?: { token?: string; chatId?: string; force?: boolean }
+  override?: {
+    token?: string;
+    chatId?: string;
+    force?: boolean;
+    buttons?: TelegramInlineButton[][];
+  }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const cfg = getEffectiveTelegramConfig();
@@ -3277,14 +3325,18 @@ async function sendTelegramAlert(
     if (!token || !chatId) {
       return { ok: false, error: 'Bot Token atau Chat ID Telegram belum diisi.' };
     }
+    const payload: Record<string, unknown> = {
+      chat_id: chatId,
+      text: message.slice(0, 3900),
+      disable_web_page_preview: true,
+    };
+    if (override?.buttons && override.buttons.length > 0) {
+      payload.reply_markup = { inline_keyboard: override.buttons };
+    }
     const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message.slice(0, 3900),
-        disable_web_page_preview: true,
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(5000),
     });
     if (!resp.ok) {
@@ -3302,6 +3354,248 @@ async function sendTelegramAlert(
         ? 'Koneksi ke Telegram API timeout.'
         : 'Gagal menghubungi Telegram API.',
     };
+  }
+}
+
+async function sendTelegramPhotoAlert(
+  photoSource: string | undefined,
+  caption: string,
+  buttons?: TelegramInlineButton[][]
+): Promise<{ ok: boolean; error?: string }> {
+  const cfg = getEffectiveTelegramConfig();
+  if (!cfg.enabled || !cfg.token || !cfg.chatId) {
+    return { ok: false, error: 'Notifikasi Telegram belum aktif.' };
+  }
+  const cleanPhoto = String(photoSource || '').trim();
+  if (!cleanPhoto) {
+    return sendTelegramAlert(caption, { buttons });
+  }
+  try {
+    let resp: globalThis.Response;
+    const safeCaption = caption.slice(0, 1000);
+    if (/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(cleanPhoto)) {
+      const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/i.exec(cleanPhoto);
+      if (!match) return sendTelegramAlert(caption, { buttons });
+      const mime = match[1].toLowerCase();
+      const buf = Buffer.from(match[2], 'base64');
+      if (buf.length === 0 || buf.length > 9 * 1024 * 1024) {
+        return sendTelegramAlert(caption, { buttons });
+      }
+      const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+      const form = new FormData();
+      form.append('chat_id', cfg.chatId);
+      form.append('caption', safeCaption);
+      if (buttons && buttons.length > 0) {
+        form.append('reply_markup', JSON.stringify({ inline_keyboard: buttons }));
+      }
+      form.append('photo', new Blob([buf], { type: mime }), `laporan.${ext}`);
+      resp = await fetch(`https://api.telegram.org/bot${cfg.token}/sendPhoto`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(8000),
+      });
+    } else if (/^https:\/\//i.test(cleanPhoto)) {
+      const payload: Record<string, unknown> = {
+        chat_id: cfg.chatId,
+        photo: cleanPhoto,
+        caption: safeCaption,
+      };
+      if (buttons && buttons.length > 0) {
+        payload.reply_markup = { inline_keyboard: buttons };
+      }
+      resp = await fetch(`https://api.telegram.org/bot${cfg.token}/sendPhoto`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+    } else {
+      return sendTelegramAlert(caption, { buttons });
+    }
+    if (!resp.ok) {
+      // Fallback safely to text message if photo upload rejected
+      return sendTelegramAlert(caption, { buttons });
+    }
+    return { ok: true };
+  } catch {
+    return sendTelegramAlert(caption, { buttons });
+  }
+}
+
+function buildTelegramDailyRecapText(label = 'REKAP HARIAN'): string {
+  const today = getTodayWibIsoDate();
+  const nonSpam = (db.reports || []).filter((r) => !r.isSpam);
+  const activeReports = nonSpam.filter((r) => r.tahap !== 'Selesai' && !r.kasusDitutup);
+  const daruratActive = activeReports.filter((r) => r.urgensi === 'Darurat');
+  const selesaiToday = nonSpam.filter(
+    (r) => (r.tahap === 'Selesai' || r.kasusDitutup) && String(r.updatedAt || '').slice(0, 10) === today
+  );
+  const masukToday = nonSpam.filter((r) => String(r.createdAt || '').slice(0, 10) === today);
+  const nowMs = Date.now();
+  const overdueSla = activeReports.filter((r) => {
+    const target = SLA_MINUTES_BY_URGENCY[r.urgensi] ?? 720;
+    const createdMs = new Date(r.createdAt).getTime();
+    return Number.isFinite(createdMs) && Math.floor((nowMs - createdMs) / 60_000) > target;
+  });
+
+  const attToday = (db.attendance || []).filter((a) => a.tanggal === today);
+  const onDuty = (db.attendance || []).filter((a) => a.status === 'Bertugas');
+  const dinasLuarCount = attToday.filter((a) => a.isDinasLuar).length;
+  const wfhCount = attToday.filter((a) => a.isWfh).length;
+  const eventToday = (db.eventAttendances || []).filter((e) => e.tanggal === today).length;
+
+  let ratingSum = 0;
+  let reviewCount = 0;
+  for (const r of nonSpam) {
+    if (!Array.isArray(r.reviews)) continue;
+    for (const rev of r.reviews) {
+      if (typeof rev.rating === 'number' && rev.rating >= 1 && rev.rating <= 5) {
+        ratingSum += rev.rating;
+        reviewCount += 1;
+      }
+    }
+  }
+  const avgRatingStr = reviewCount > 0 ? `${(ratingSum / reviewCount).toFixed(1)}/5 (${reviewCount} ulasan)` : 'Belum ada';
+
+  return [
+    `📊 ${label} — LAPOR SiMandja`,
+    `Tanggal: ${today} WIB`,
+    ``,
+    `LAPORAN MASYARAKAT:`,
+    `• Masuk hari ini: ${masukToday.length}`,
+    `• Selesai hari ini: ${selesaiToday.length}`,
+    `• Masih aktif: ${activeReports.length}`,
+    `• Darurat aktif: ${daruratActive.length}`,
+    `• Melewati SLA: ${overdueSla.length}`,
+    `• Rating warga: ${avgRatingStr}`,
+    ``,
+    `KEHADIRAN ANGGOTA:`,
+    `• Sedang bertugas: ${onDuty.length}`,
+    `• Absen hari ini: ${attToday.length}`,
+    `• Dinas Luar: ${dinasLuarCount} | WFH: ${wfhCount}`,
+    `• Hadir Acara Besar: ${eventToday}`,
+  ].join('\n');
+}
+
+function handleTelegramBotCommand(rawText: string): string | null {
+  const clean = rawText.trim();
+  if (!clean.startsWith('/')) return null;
+  const parts = clean.split(/\s+/);
+  const cmd = parts[0].split('@')[0].toLowerCase();
+  const arg = parts.slice(1).join(' ').trim();
+
+  if (cmd === '/start' || cmd === '/help') {
+    return [
+      `🤖 Perintah Bot LAPOR SiMandja:`,
+      `/rekap — Ringkasan laporan & absensi hari ini`,
+      `/darurat — Daftar tiket Darurat yang belum selesai`,
+      `/status <NOMOR-TIKET> — Cek status & progres tiket`,
+      `/piket — Anggota yang sedang bertugas aktif`,
+      `/absen — Ringkasan kehadiran hari ini`,
+    ].join('\n');
+  }
+  if (cmd === '/rekap') {
+    return buildTelegramDailyRecapText('REKAP POSKO');
+  }
+  if (cmd === '/darurat') {
+    const list = (db.reports || []).filter(
+      (r) => !r.isSpam && !r.kasusDitutup && r.tahap !== 'Selesai' && r.urgensi === 'Darurat'
+    );
+    if (list.length === 0) {
+      return `✅ Tidak ada tiket DARURAT aktif saat ini.`;
+    }
+    const lines = list.slice(0, 10).map(
+      (r, idx) => `${idx + 1}. ${r.ticketNumber} · Kel. ${r.kelurahan} · ${r.tahap} (${r.jenisLaporan})`
+    );
+    return [`🚨 TIKET DARURAT AKTIF (${list.length}):`, ...lines].join('\n');
+  }
+  if (cmd === '/status') {
+    if (!arg) return `ℹ️ Gunakan format: /status <NOMOR-TIKET>`;
+    const needle = arg.toUpperCase();
+    const rep = (db.reports || []).find((r) => r.ticketNumber.toUpperCase() === needle);
+    if (!rep) return `❌ Tiket "${arg}" tidak ditemukan.`;
+    const lastHist =
+      Array.isArray(rep.progressHistory) && rep.progressHistory.length > 0
+        ? rep.progressHistory[rep.progressHistory.length - 1]
+        : null;
+    return [
+      `🔎 STATUS TIKET ${rep.ticketNumber}`,
+      `Tahap: ${rep.tahap}${rep.kasusDitutup ? ' (Ditutup)' : ''}`,
+      `Urgensi: ${rep.urgensi}`,
+      `Wilayah: Kel. ${rep.kelurahan}`,
+      `Jenis: ${rep.jenisLaporan}`,
+      `Petugas: ${rep.assignedNames?.join(', ') || 'Belum didisposisikan'}`,
+      lastHist ? `Update terakhir: ${lastHist.catatan}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+  if (cmd === '/piket') {
+    const active = (db.attendance || []).filter((a) => a.status === 'Bertugas');
+    if (active.length === 0) {
+      return `ℹ️ Saat ini belum ada anggota dengan status piket aktif.`;
+    }
+    const lines = active.slice(0, 20).map((a, idx) => {
+      const modeLabel = a.isDinasLuar ? 'Dinas Luar' : a.isWfh ? 'WFH' : `Shift ${a.shift}`;
+      return `${idx + 1}. ${a.namaAnggota} (${a.unitTugas}) · ${modeLabel}`;
+    });
+    return [`🟢 ANGGOTA BERTUGAS AKTIF (${active.length}):`, ...lines].join('\n');
+  }
+  if (cmd === '/absen') {
+    const today = getTodayWibIsoDate();
+    const list = (db.attendance || []).filter((a) => a.tanggal === today);
+    const selesai = list.filter((a) => a.status === 'Selesai').length;
+    const bertugas = list.filter((a) => a.status === 'Bertugas').length;
+    const telat = list.filter((a) => a.ketepatan === 'Telat').length;
+    const dl = list.filter((a) => a.isDinasLuar).length;
+    const wfh = list.filter((a) => a.isWfh).length;
+    const evCount = (db.eventAttendances || []).filter((e) => e.tanggal === today).length;
+    return [
+      `📅 ABSENSI HARI INI (${today} WIB):`,
+      `• Total absen: ${list.length}`,
+      `• Sedang bertugas: ${bertugas} | Selesai: ${selesai}`,
+      `• Telat: ${telat} | Dinas Luar: ${dl} | WFH: ${wfh}`,
+      `• Hadir Acara Besar: ${evCount}`,
+    ].join('\n');
+  }
+  return null;
+}
+
+const sentDailyRecapSlots = new Set<string>();
+function runTelegramDailyRecapSweep() {
+  try {
+    const cfg = getEffectiveTelegramConfig();
+    if (!cfg.enabled || !cfg.notifyDailyRecap || !cfg.token || !cfg.chatId) return;
+    const nowParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const y = nowParts.find((p) => p.type === 'year')?.value || '2026';
+    const m = nowParts.find((p) => p.type === 'month')?.value || '01';
+    const d = nowParts.find((p) => p.type === 'day')?.value || '01';
+    const hh = Number(nowParts.find((p) => p.type === 'hour')?.value || '0') % 24;
+    const mm = Number(nowParts.find((p) => p.type === 'minute')?.value || '0');
+    const isMorning = hh === 8 && mm < 10;
+    const isEvening = hh === 19 && mm < 10;
+    if (!isMorning && !isEvening) return;
+    const slotKey = `${y}-${m}-${d}:${isMorning ? '08' : '19'}`;
+    if (sentDailyRecapSlots.has(slotKey)) return;
+    sentDailyRecapSlots.add(slotKey);
+    if (sentDailyRecapSlots.size > 20) {
+      const oldest = sentDailyRecapSlots.values().next().value;
+      if (oldest) sentDailyRecapSlots.delete(oldest);
+    }
+    const label = isMorning ? 'REKAP PAGI (08:00 WIB)' : 'REKAP MALAM (19:00 WIB)';
+    const baseUrl = getTelegramAppBaseUrl();
+    const buttons = baseUrl ? [[{ text: '🛠️ Buka Dashboard Admin', url: `${baseUrl}/admin` }]] : undefined;
+    void sendTelegramAlert(buildTelegramDailyRecapText(label), { buttons });
+  } catch (err) {
+    console.warn('[Telegram Recap] Error:', (err as Error)?.message || err);
   }
 }
 
@@ -3363,7 +3657,8 @@ function runSlaEscalationSweep() {
             `Tahap: ${report.tahap}`,
             `Melewati target: +${overdueStr}`,
             `Jenis: ${report.jenisLaporan}`,
-          ].join('\n')
+          ].join('\n'),
+          { buttons: buildTelegramReportButtons(report) }
         );
       }
 
@@ -6285,7 +6580,13 @@ async function startServer() {
       (tgCfg.notifyAllReports || newReport.urgensi === 'Darurat' || newReport.urgensi === 'Tinggi')
     ) {
       const icon = newReport.urgensi === 'Darurat' ? '🚨' : '🆕';
-      void sendTelegramAlert(
+      const firstPhoto =
+        newReport.fotoUrl ||
+        (Array.isArray(newReport.fotoUrls) && newReport.fotoUrls.length > 0
+          ? newReport.fotoUrls[0]
+          : undefined);
+      void sendTelegramPhotoAlert(
+        firstPhoto,
         [
           `${icon} LAPORAN BARU (${newReport.urgensi.toUpperCase()}) — LAPOR SiMandja`,
           `Tiket: ${newReport.ticketNumber}`,
@@ -6293,7 +6594,8 @@ async function startServer() {
           `Jenis: ${newReport.jenisLaporan}`,
           `Lokasi: ${newReport.lokasi || '-'}`,
           `Pelapor: ${newReport.namaPelapor || 'Warga'}`,
-        ].join('\n')
+        ].join('\n'),
+        buildTelegramReportButtons(newReport)
       );
     }
     for (const n of staffNotifs) {
@@ -6470,7 +6772,8 @@ async function startServer() {
             `Petugas: ${report.assignedNames?.join(', ') || '-'}`,
             `Oleh: ${user.namaLengkap}`,
             `Status: ${report.tahap}`,
-          ].join('\n')
+          ].join('\n'),
+          { buttons: buildTelegramReportButtons(report) }
         );
       }
     }
@@ -6792,6 +7095,27 @@ async function startServer() {
     broadcastToRoles(['super_admin'], { type: 'report:review_added', payload: sanitized });
     for (const n of adminReviewNotifs) {
       broadcastToUser(n.userId, { type: 'notification:created', payload: n });
+    }
+
+    const tgCfg = getEffectiveTelegramConfig();
+    if (tgCfg.enabled && tgCfg.notifyReviews) {
+      const stars =
+        typeof review.rating === 'number' && review.rating >= 1 && review.rating <= 5
+          ? '⭐'.repeat(Math.round(review.rating)) + ` (${review.rating}/5)`
+          : 'Tanpa bintang';
+      void sendTelegramAlert(
+        [
+          `💬 ULASAN & RATING WARGA — LAPOR SiMandja`,
+          `Tiket: ${report.ticketNumber}`,
+          `Wilayah: Kel. ${report.kelurahan}`,
+          `Rating: ${stars}`,
+          `Oleh: ${review.authorName || 'Warga'}`,
+          review.komentar ? `Komentar: "${review.komentar.slice(0, 300)}"` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        { buttons: buildTelegramReportButtons(report) }
+      );
     }
 
     res.status(201).json({ report: sanitized, review });
@@ -10556,6 +10880,30 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     for (const nf of dinasNotifs) {
       broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
     }
+    const tgCfg = getEffectiveTelegramConfig();
+    if (tgCfg.enabled && tgCfg.notifyAttendance) {
+      const modeLabel = record.isDinasLuar
+        ? `Dinas Luar (${record.dinasLuarLokasi || 'Lapangan'})`
+        : record.isWfh
+          ? 'WFH (Khusus P3K)'
+          : `Piket Shift ${record.shift}`;
+      const statusKet =
+        record.ketepatan === 'Mandiri'
+          ? 'Jadwal Mandiri'
+          : record.ketepatan === 'Telat'
+            ? `Telat (${record.telatMenit || 0} mnt)`
+            : 'Tepat Waktu';
+      void sendTelegramAlert(
+        [
+          `🟢 ABSEN MASUK — LAPOR SiMandja`,
+          `Nama: ${user.namaLengkap}`,
+          `Unit: ${record.unitTugas}`,
+          `Mode: ${modeLabel}`,
+          `Jam: ${record.jamMasukWib || ''} WIB · ${statusKet}`,
+        ].join('\n')
+      );
+    }
+
     res.status(201).json({ record, dutyStatus: getAnggotaDutyStatus(user.id) });
   });
 
@@ -10867,6 +11215,18 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
     saveDatabase();
     broadcastAttendanceScoped(record.unitTugas || record.kelurahan, user.id);
+    const tgOutCfg = getEffectiveTelegramConfig();
+    if (tgOutCfg.enabled && tgOutCfg.notifyAttendance) {
+      void sendTelegramAlert(
+        [
+          `🔵 ABSEN PULANG — LAPOR SiMandja`,
+          `Nama: ${user.namaLengkap}`,
+          `Unit: ${record.unitTugas}`,
+          `Mode: ${record.isDinasLuar ? 'Dinas Luar' : record.isWfh ? 'WFH' : `Piket Shift ${record.shift}`}`,
+          `Status: Selesai bertugas`,
+        ].join('\n')
+      );
+    }
     res.json({ record, dutyStatus: getAnggotaDutyStatus(user.id) });
   });
 
@@ -12263,6 +12623,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         notifyAllReports: cfg.notifyAllReports,
         notifyDisposisi: cfg.notifyDisposisi,
         notifySlaEscalation: cfg.notifySlaEscalation,
+        notifyAttendance: cfg.notifyAttendance,
+        notifyReviews: cfg.notifyReviews,
+        notifyDailyRecap: cfg.notifyDailyRecap,
+        webhookEnabled: cfg.webhookEnabled,
         hasBotToken: Boolean(cfg.token),
         tokenLast4: cfg.tokenLast4,
         source: cfg.tokenSource,
@@ -12284,6 +12648,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const nextNotifyAll = Boolean(body.notifyAllReports);
     const nextNotifyDisposisi = body.notifyDisposisi !== false;
     const nextNotifySla = body.notifySlaEscalation !== false;
+    const nextNotifyAttendance = Boolean(body.notifyAttendance);
+    const nextNotifyReviews = body.notifyReviews !== false;
+    const nextNotifyDailyRecap = body.notifyDailyRecap !== false;
     const rawToken = typeof body.botToken === 'string' ? body.botToken.trim() : '';
 
     if (rawToken) {
@@ -12316,12 +12683,18 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       db.apiKeyVault = db.apiKeyVault.filter((k) => k.name !== 'TELEGRAM_BOT_TOKEN');
     }
 
+    const prevTg = db.telegramSettings;
     db.telegramSettings = {
       enabled: nextEnabled,
       chatId: nextChatId,
       notifyAllReports: nextNotifyAll,
       notifyDisposisi: nextNotifyDisposisi,
       notifySlaEscalation: nextNotifySla,
+      notifyAttendance: nextNotifyAttendance,
+      notifyReviews: nextNotifyReviews,
+      notifyDailyRecap: nextNotifyDailyRecap,
+      webhookSecret: prevTg?.webhookSecret,
+      webhookEnabled: prevTg?.webhookEnabled,
       updatedAt: new Date().toISOString(),
       updatedBy: actor.namaLengkap,
     };
@@ -12342,6 +12715,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         notifyAllReports: cfg.notifyAllReports,
         notifyDisposisi: cfg.notifyDisposisi,
         notifySlaEscalation: cfg.notifySlaEscalation,
+        notifyAttendance: cfg.notifyAttendance,
+        notifyReviews: cfg.notifyReviews,
+        notifyDailyRecap: cfg.notifyDailyRecap,
+        webhookEnabled: cfg.webhookEnabled,
         hasBotToken: Boolean(cfg.token),
         tokenLast4: cfg.tokenLast4,
         source: cfg.tokenSource,
@@ -12364,6 +12741,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const overrideChatId = typeof body.chatId === 'string' && body.chatId.trim()
       ? body.chatId.trim()
       : undefined;
+    const baseUrl = getTelegramAppBaseUrl();
+    const buttons = baseUrl ? [[{ text: '🛠️ Buka Dashboard Admin', url: `${baseUrl}/admin` }]] : undefined;
     const result = await sendTelegramAlert(
       [
         `✅ TES NOTIFIKASI — LAPOR SiMandja`,
@@ -12371,13 +12750,119 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         `Diuji oleh: ${actor.namaLengkap}`,
         `Waktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`,
       ].join('\n'),
-      { token: overrideToken, chatId: overrideChatId, force: true }
+      { token: overrideToken, chatId: overrideChatId, force: true, buttons }
     );
     if (!result.ok) {
       res.status(400).json({ error: result.error || 'Gagal mengirim pesan tes Telegram.' });
       return;
     }
     res.json({ ok: true, message: 'Pesan tes berhasil dikirim ke grup Telegram!' });
+  });
+
+  app.post('/api/admin/telegram-recap-now', requireAuth, async (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengirim rekap manual.' });
+      return;
+    }
+    const baseUrl = getTelegramAppBaseUrl();
+    const buttons = baseUrl ? [[{ text: '🛠️ Buka Dashboard Admin', url: `${baseUrl}/admin` }]] : undefined;
+    const result = await sendTelegramAlert(buildTelegramDailyRecapText('REKAP MANUAL POSKO'), {
+      force: true,
+      buttons,
+    });
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || 'Gagal mengirim rekap ke Telegram.' });
+      return;
+    }
+    res.json({ ok: true, message: 'Rekap posko berhasil dikirim ke grup Telegram!' });
+  });
+
+  app.post('/api/admin/telegram-webhook/setup', requireAuth, async (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengaktifkan webhook bot.' });
+      return;
+    }
+    const cfg = getEffectiveTelegramConfig();
+    if (!cfg.token || !cfg.chatId) {
+      res.status(400).json({ error: 'Simpan Bot Token dan Chat ID terlebih dahulu sebelum mengaktifkan perintah bot.' });
+      return;
+    }
+    const baseUrl = getTelegramAppBaseUrl();
+    if (!baseUrl || !baseUrl.startsWith('https://')) {
+      res.status(400).json({
+        error: 'APP_URL di .env hosting harus menggunakan HTTPS publik (contoh: https://simandja.domain.go.id) untuk mengaktifkan perintah bot 2 arah.',
+      });
+      return;
+    }
+    const secret = cfg.webhookSecret || crypto.randomBytes(20).toString('hex');
+    const webhookUrl = `${baseUrl}/api/telegram/webhook/${secret}`;
+    try {
+      const resp = await fetch(`https://api.telegram.org/bot${cfg.token}/setWebhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: webhookUrl,
+          allowed_updates: ['message'],
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const data = await resp.json().catch(() => ({} as { ok?: boolean; description?: string }));
+      if (!resp.ok || !data.ok) {
+        res.status(400).json({ error: data.description || 'Gagal mendaftarkan webhook di Telegram API.' });
+        return;
+      }
+      db.telegramSettings = {
+        enabled: cfg.enabled,
+        chatId: cfg.chatId,
+        notifyAllReports: cfg.notifyAllReports,
+        notifyDisposisi: cfg.notifyDisposisi,
+        notifySlaEscalation: cfg.notifySlaEscalation,
+        notifyAttendance: cfg.notifyAttendance,
+        notifyReviews: cfg.notifyReviews,
+        notifyDailyRecap: cfg.notifyDailyRecap,
+        webhookSecret: secret,
+        webhookEnabled: true,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor.namaLengkap,
+      };
+      saveDatabase();
+      res.json({ ok: true, message: 'Perintah bot 2 arah (/rekap, /darurat, /status, /piket, /absen) berhasil diaktifkan!' });
+    } catch {
+      res.status(502).json({ error: 'Gagal menghubungi Telegram API untuk memasang webhook.' });
+    }
+  });
+
+  // Public Telegram Webhook Receiver — protected by timing-safe secret path + exact chatId whitelist
+  app.post('/api/telegram/webhook/:secret', (req, res) => {
+    const cfg = getEffectiveTelegramConfig();
+    const expected = cfg.webhookSecret || '';
+    const provided = String(req.params.secret || '');
+    if (!expected || !provided) {
+      res.status(403).json({ ok: false });
+      return;
+    }
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(provided, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      res.status(403).json({ ok: false });
+      return;
+    }
+
+    const msg = req.body && typeof req.body === 'object' ? (req.body as { message?: { chat?: { id?: string | number }; text?: string } }).message : undefined;
+    const incomingChatId = msg?.chat?.id !== undefined ? String(msg.chat.id).trim() : '';
+    const text = typeof msg?.text === 'string' ? msg.text : '';
+    if (!incomingChatId || !text || !cfg.chatId || incomingChatId !== cfg.chatId) {
+      res.json({ ok: true });
+      return;
+    }
+
+    const reply = handleTelegramBotCommand(text);
+    if (reply) {
+      void sendTelegramAlert(reply, { chatId: incomingChatId, force: true });
+    }
+    res.json({ ok: true });
   });
 
   const sanitizeSafeHref = (raw: unknown): string => {
@@ -15068,6 +15553,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   const sweepIntervalTimer = setInterval(() => {
     runSlaEscalationSweep();
     runShiftReminderSweep();
+    runTelegramDailyRecapSweep();
   }, 5 * 60 * 1000);
 
   app.get('/api/push/vapid-public-key', (_req, res) => {
@@ -16291,6 +16777,23 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     saveDatabase();
     broadcastEventChanged(ev);
+
+    const tgEvCfg = getEffectiveTelegramConfig();
+    if (tgEvCfg.enabled && tgEvCfg.notifyAttendance) {
+      const evButtons =
+        typeof record.latitude === 'number' && typeof record.longitude === 'number'
+          ? [[{ text: '📍 Lihat Lokasi Absen', url: `https://maps.google.com/?q=${record.latitude},${record.longitude}` }]]
+          : undefined;
+      void sendTelegramAlert(
+        [
+          `🎉 ABSEN ${ev.eventType.toUpperCase()} — LAPOR SiMandja`,
+          `Acara: ${ev.title}`,
+          `Nama: ${user.namaLengkap} (${record.unitTugas})`,
+          `Jam: ${jamMasukWib} WIB · ${ketepatan}`,
+        ].join('\n'),
+        { buttons: evButtons }
+      );
+    }
 
     res.status(201).json({
       attendance: record,

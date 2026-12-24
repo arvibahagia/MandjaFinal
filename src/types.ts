@@ -642,6 +642,10 @@ export interface TelegramNotificationSettings {
   notifyAllReports: boolean;
   notifyDisposisi: boolean;
   notifySlaEscalation: boolean;
+  notifyAttendance?: boolean;
+  notifyReviews?: boolean;
+  notifyDailyRecap?: boolean;
+  webhookEnabled?: boolean;
   hasBotToken?: boolean;
   tokenLast4?: string;
   source?: 'vault' | 'env' | 'none';
