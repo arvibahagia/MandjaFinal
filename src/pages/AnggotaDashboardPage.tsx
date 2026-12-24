@@ -1791,11 +1791,15 @@ export function AnggotaDashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => void handleOpenEditKta()}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-amber-100 transition-colors hover:bg-amber-500/30"
+              onClick={() => switchMode('pengaduan')}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap transition-colors ${
+                activeMode === 'pengaduan'
+                  ? 'border-amber-300/70 bg-amber-500/30 text-white'
+                  : 'border-amber-300/40 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+              }`}
             >
-              <Edit3 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span>Edit NIK</span>
+              <FileText className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>Pengaduan</span>
             </button>
             <button
               type="button"
@@ -1890,11 +1894,15 @@ export function AnggotaDashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleOpenEditKta()}
-                    className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2 py-1.5 text-[11px] font-bold whitespace-nowrap text-amber-100 transition-colors hover:bg-amber-500/30"
+                    onClick={() => switchMode('pengaduan')}
+                    className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold whitespace-nowrap transition-colors ${
+                      activeMode === 'pengaduan'
+                        ? 'border-amber-300/70 bg-amber-500/30 text-white'
+                        : 'border-amber-300/40 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                    }`}
                   >
-                    <Edit3 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <span>Edit NIK KTA</span>
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>Laporan Pengaduan</span>
                   </button>
                   <button
                     type="button"
@@ -2724,11 +2732,15 @@ export function AnggotaDashboardPage() {
                       onChange={(e) => setTahap(e.target.value as TahapLaporan)}
                       className="field font-medium"
                     >
-                      {TAHAPAN_TRANSPARANSI.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
+                      {TAHAPAN_TRANSPARANSI.map((t, idx) => {
+                        const curIdx = TAHAPAN_TRANSPARANSI.indexOf(selectedReport.tahap);
+                        const isBackward = curIdx !== -1 && idx < curIdx;
+                        return (
+                          <option key={t} value={t} disabled={isBackward}>
+                            {isBackward ? `${t} (sudah dilewati)` : t}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
 

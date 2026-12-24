@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { markSessionCamGranted, markSessionGeoGranted } from '../components/DevicePermissionsCard';
+import { LocationPickerMap } from '../components/LocationPickerMap';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, compressImageFile, getDashboardRouteForRole } from '../lib/api';
 import { isRunningInIframe } from '../lib/notifications';
@@ -141,6 +142,7 @@ export function CreateReportPage() {
   const [jenisLainnya, setJenisLainnya] = useState('');
   const [isiLaporan, setIsiLaporan] = useState('');
   const [lokasi, setLokasi] = useState('');
+  const [locationMode, setLocationMode] = useState<'manual' | 'gps' | 'map'>('manual');
   const [latitude, setLatitude] = useState<number | undefined>(undefined);
   const [longitude, setLongitude] = useState<number | undefined>(undefined);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -395,10 +397,14 @@ export function CreateReportPage() {
 
   const quotaReached = dailyQuota !== null && dailyQuota.remaining <= 0;
 
+  const hasCoords = typeof latitude === 'number' && typeof longitude === 'number';
+  const hasLocation = lokasi.trim().length >= 3 || hasCoords;
   const step1Done = isAnonim || namaPelapor.trim().length >= 2;
   const step2Done =
     judul.trim().length >= 3 &&
-    lokasi.trim().length >= 3 &&
+    Boolean(tanggalKejadian) &&
+    Boolean(jamKejadian) &&
+    hasLocation &&
     isiLaporan.trim().length >= 5 &&
     (jenisLaporan !== 'Lainnya (Sebutkan)' || jenisLainnya.trim().length >= 2);
   const step3Done = fotoUrls.length > 0;
@@ -411,6 +417,37 @@ export function CreateReportPage() {
       );
       return;
     }
+    if (!step1Done) {
+      setError('Nama pelapor wajib diisi (atau centang Laporkan secara Anonim).');
+      return;
+    }
+    if (!judul.trim() || judul.trim().length < 3) {
+      setError('Judul laporan wajib diisi minimal 3 karakter.');
+      return;
+    }
+    if (!tanggalKejadian || !jamKejadian) {
+      setError('Tanggal dan jam kejadian wajib diisi.');
+      return;
+    }
+    if (jenisLaporan === 'Lainnya (Sebutkan)' && jenisLainnya.trim().length < 2) {
+      setError('Sebutkan jenis laporan khusus wajib diisi.');
+      return;
+    }
+    if (!hasLocation) {
+      setError('Isi lokasi secara manual, ambil koordinat GPS, atau pilih titik di peta.');
+      return;
+    }
+    if (isiLaporan.trim().length < 5) {
+      setError('Isi / uraian kejadian wajib diisi minimal 5 karakter.');
+      return;
+    }
+    if (fotoUrls.length === 0) {
+      setError('Foto bukti kejadian wajib dilampirkan minimal 1 foto.');
+      return;
+    }
+    const resolvedLokasi =
+      lokasi.trim() ||
+      (hasCoords ? `Titik Koordinat: ${latitude}, ${longitude} (Kel. ${kelurahan})` : '');
     setError('');
     setSubmitting(true);
     try {
@@ -429,9 +466,9 @@ export function CreateReportPage() {
           jenisLaporan,
           jenisLainnya: jenisLaporan === 'Lainnya (Sebutkan)' ? jenisLainnya : undefined,
           isiLaporan,
-          fotoUrl: fotoUrls[0] || undefined,
-          fotoUrls: fotoUrls.length > 0 ? fotoUrls : undefined,
-          lokasi,
+          fotoUrl: fotoUrls[0],
+          fotoUrls,
+          lokasi: resolvedLokasi,
           latitude,
           longitude,
           urgensi,
@@ -750,7 +787,7 @@ export function CreateReportPage() {
                       </div>
                       <div>
                         <label htmlFor="rep-date" className="field-label">
-                          Tanggal Kejadian
+                          Tanggal Kejadian *
                         </label>
                         <input
                           id="rep-date"
@@ -758,12 +795,12 @@ export function CreateReportPage() {
                           required
                           value={tanggalKejadian}
                           onChange={(e) => setTanggalKejadian(e.target.value)}
-                          className="field rounded-2xl font-mono"
+                          className="field min-w-0 rounded-2xl font-mono text-sm"
                         />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <label htmlFor="rep-time" className="field-label">
-                          Jam Kejadian (WIB)
+                          Jam Kejadian (WIB) *
                         </label>
                         <input
                           id="rep-time"
@@ -771,7 +808,7 @@ export function CreateReportPage() {
                           required
                           value={jamKejadian}
                           onChange={(e) => setJamKejadian(e.target.value)}
-                          className="field rounded-2xl font-mono"
+                          className="field min-w-0 rounded-2xl font-mono text-sm"
                         />
                       </div>
                     </div>
@@ -843,35 +880,136 @@ export function CreateReportPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label htmlFor="rep-lokasi" className="field-label mb-0">
-                          Lokasi Kejadian Lengkap (Jalan, RT/RW, Patokan)
+                          Lokasi Kejadian * (pilih salah satu atau kombinasikan)
                         </label>
+                      </div>
+
+                      <div
+                        role="tablist"
+                        aria-label="Pilih metode lokasi kejadian"
+                        className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100 p-1"
+                      >
                         <button
                           type="button"
-                          onClick={handleDetectGps}
-                          disabled={gpsLoading}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-1.5 text-[11px] font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-100 disabled:opacity-60"
+                          role="tab"
+                          aria-selected={locationMode === 'manual'}
+                          onClick={() => setLocationMode('manual')}
+                          className={`cursor-pointer rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${
+                            locationMode === 'manual'
+                              ? 'bg-white text-emerald-900 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
                         >
-                          <Navigation className="h-3 w-3" />
-                          {gpsLoading ? 'Mengambil GPS...' : 'Ambil Koordinat GPS'}
+                          Tulis Manual
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={locationMode === 'gps'}
+                          onClick={() => {
+                            setLocationMode('gps');
+                            handleDetectGps();
+                          }}
+                          className={`cursor-pointer rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${
+                            locationMode === 'gps'
+                              ? 'bg-white text-emerald-900 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          GPS Otomatis
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={locationMode === 'map'}
+                          onClick={() => setLocationMode('map')}
+                          className={`cursor-pointer rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${
+                            locationMode === 'map'
+                              ? 'bg-white text-emerald-900 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Pilih di Peta
                         </button>
                       </div>
-                      <input
-                        id="rep-lokasi"
-                        type="text"
-                        required
-                        value={lokasi}
-                        onChange={(e) => setLokasi(e.target.value)}
-                        placeholder="Contoh: Jl. Pasir Impun RT 02 RW 06, depan Masjid Al-Ikhlas"
-                        className="field rounded-2xl"
-                      />
+
+                      {locationMode === 'manual' && (
+                        <input
+                          id="rep-lokasi"
+                          type="text"
+                          required={!hasCoords}
+                          value={lokasi}
+                          onChange={(e) => setLokasi(e.target.value)}
+                          placeholder="Contoh: Jl. Pasir Impun RT 02 RW 06, depan Masjid Al-Ikhlas"
+                          className="field rounded-2xl"
+                        />
+                      )}
+
+                      {locationMode === 'gps' && (
+                        <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5">
+                          <button
+                            type="button"
+                            onClick={handleDetectGps}
+                            disabled={gpsLoading}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-4 py-2 text-xs font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-50 disabled:opacity-60"
+                          >
+                            <Navigation className="h-3.5 w-3.5 text-emerald-700" />
+                            {gpsLoading ? 'Mengambil Koordinat GPS...' : 'Ambil Koordinat GPS Sekarang'}
+                          </button>
+                          <input
+                            id="rep-lokasi"
+                            type="text"
+                            value={lokasi}
+                            onChange={(e) => setLokasi(e.target.value)}
+                            placeholder="Patokan tambahan (opsional jika GPS sudah terbaca)"
+                            className="field rounded-xl bg-white"
+                          />
+                        </div>
+                      )}
+
+                      {locationMode === 'map' && (
+                        <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-3">
+                          <LocationPickerMap
+                            latitude={latitude}
+                            longitude={longitude}
+                            kelurahan={kelurahan}
+                            onSelect={(lat, lng) => {
+                              setLatitude(lat);
+                              setLongitude(lng);
+                              setGpsFeedback('');
+                            }}
+                          />
+                          <input
+                            id="rep-lokasi"
+                            type="text"
+                            value={lokasi}
+                            onChange={(e) => setLokasi(e.target.value)}
+                            placeholder="Patokan tambahan (opsional jika titik peta sudah dipilih)"
+                            className="field rounded-xl bg-white"
+                          />
+                        </div>
+                      )}
+
                       {typeof latitude === 'number' && typeof longitude === 'number' && (
-                        <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200/70">
-                          <MapPin className="h-3 w-3" />
-                          Titik GPS terpasang: {latitude}, {longitude}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200/70">
+                            <MapPin className="h-3 w-3" />
+                            Titik terpasang: {latitude}, {longitude}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLatitude(undefined);
+                              setLongitude(undefined);
+                            }}
+                            className="cursor-pointer text-[11px] font-semibold text-rose-700 hover:underline"
+                          >
+                            Hapus titik
+                          </button>
+                        </div>
                       )}
                       {gpsFeedback && (
                         <p className="text-[11px] font-semibold text-amber-800">{gpsFeedback}</p>
@@ -881,7 +1019,7 @@ export function CreateReportPage() {
                     <div>
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <label htmlFor="rep-isi" className="field-label mb-0">
-                          Isi / Uraian Kejadian
+                          Isi / Uraian Kejadian *
                         </label>
                         <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
                           {isiLaporan.length} karakter
@@ -901,8 +1039,8 @@ export function CreateReportPage() {
 
                   <FormSection
                     step="03"
-                    title="Foto Bukti Kejadian"
-                    description="Opsional, maksimal 3 foto kejadian untuk mempercepat verifikasi petugas."
+                    title="Foto Bukti Kejadian *"
+                    description="Wajib minimal 1 foto (maksimal 3 foto) kejadian untuk mempercepat verifikasi petugas."
                     icon={Camera}
                     completed={step3Done}
                   >

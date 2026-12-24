@@ -2821,6 +2821,7 @@ function sanitizeUser(u: StoredUser, opts?: { includeFaceSample?: boolean }) {
     username: u.username,
     namaLengkap: u.namaLengkap,
     email: u.email,
+    nik: u.nik,
     role: u.role,
     status: u.status || 'Aktif',
     kelurahan: u.kelurahan,
@@ -5493,6 +5494,7 @@ async function startServer() {
       kelurahan,
       rw,
       tahunPengangkatan,
+      nik,
     } = req.body ?? {};
     if (namaLengkap !== undefined) {
       const cleanName = String(namaLengkap).trim().replace(/\s+/g, ' ');
@@ -5529,6 +5531,20 @@ async function startServer() {
     }
     if (rw !== undefined && isLinmasRwUser(user)) {
       user.rw = normalizeRwValue(rw);
+    }
+    if (nik !== undefined && (user.role === 'anggota' || user.role === 'admin_kelurahan' || user.role === 'super_admin')) {
+      const cleanNik = String(nik ?? '').replace(/\D/g, '');
+      if (cleanNik && cleanNik.length !== 16) {
+        res.status(400).json({ error: 'NIK harus terdiri dari tepat 16 digit angka (atau kosongkan jika belum ada).' });
+        return;
+      }
+      user.nik = cleanNik || undefined;
+      if (user.role === 'anggota') {
+        const ktaCard = (db.ktaCards || []).find((k) => k.userId === user.id);
+        if (ktaCard) {
+          ktaCard.nik = cleanNik || undefined;
+        }
+      }
     }
     if (tahunPengangkatan !== undefined && user.role === 'anggota') {
       const cleanYear = String(tahunPengangkatan ?? '').trim();
@@ -5937,15 +5953,38 @@ async function startServer() {
       return;
     }
 
-    if (!judul || !kelurahan || !tanggalKejadian || !jenisLaporan || !isiLaporan || !lokasi || !urgensi) {
-      res.status(400).json({ error: 'Harap lengkapi seluruh kolom wajib formulir laporan.' });
+    const hasValidCoordsInput =
+      typeof latitude === 'number' &&
+      Number.isFinite(latitude) &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      typeof longitude === 'number' &&
+      Number.isFinite(longitude) &&
+      longitude >= -180 &&
+      longitude <= 180;
+    const rawLokasiStr = String(lokasi ?? '').trim();
+
+    if (
+      !judul ||
+      !kelurahan ||
+      !tanggalKejadian ||
+      !jamKejadian ||
+      !jenisLaporan ||
+      !isiLaporan ||
+      (!rawLokasiStr && !hasValidCoordsInput) ||
+      !urgensi
+    ) {
+      res.status(400).json({
+        error:
+          'Harap lengkapi seluruh kolom wajib formulir laporan (minimal salah satu metode lokasi: tulis alamat, GPS, atau pilih titik peta).',
+      });
       return;
     }
 
     if (
       String(judul).trim().length > 200 ||
       String(isiLaporan).trim().length > 5000 ||
-      String(lokasi).trim().length > 400 ||
+      rawLokasiStr.length > 400 ||
       String(jenisLainnya ?? '').trim().length > 120 ||
       String(namaPelapor ?? '').trim().length > 120
     ) {
@@ -5975,6 +6014,10 @@ async function startServer() {
     }
     if (typeof fotoUrl === 'string' && fotoUrl.trim() && !rawReportPhotos.includes(fotoUrl.trim())) {
       rawReportPhotos.unshift(fotoUrl.trim());
+    }
+    if (rawReportPhotos.length === 0) {
+      res.status(400).json({ error: 'Foto bukti kejadian wajib dilampirkan minimal 1 foto.' });
+      return;
     }
     if (rawReportPhotos.length > 3) {
       res.status(400).json({ error: 'Maksimal 3 foto bukti kejadian yang dapat dilampirkan.' });
@@ -6032,7 +6075,11 @@ async function startServer() {
       isiLaporan: String(isiLaporan).trim(),
       fotoUrl: cleanReportPhotos[0],
       fotoUrls: cleanReportPhotos.length > 0 ? cleanReportPhotos : undefined,
-      lokasi: String(lokasi).trim(),
+      lokasi:
+        rawLokasiStr ||
+        (parsedLat !== undefined && parsedLng !== undefined
+          ? `Titik Koordinat: ${parsedLat}, ${parsedLng} (Kel. ${kelurahan})`
+          : ''),
       latitude: parsedLat,
       longitude: parsedLng,
       urgensi,
@@ -6054,6 +6101,17 @@ async function startServer() {
     };
 
     db.reports.unshift(newReport);
+
+    // Otomatis kirim laporan baru ke grup chat kelurahan wilayah kejadian
+    if (!newReport.isSpam) {
+      postReportToKelurahanGroup(
+        newReport,
+        `LAPORAN BARU (${newReport.urgensi})`,
+        `${newReport.judul}\nJenis: ${newReport.jenisLaporan}\nLokasi: ${newReport.lokasi}\nWaktu: ${newReport.tanggalKejadian} ${newReport.jamKejadian} WIB\nStatus: ${newReport.tahap}`,
+        newReport.isAnonim ? 'Pelapor Anonim' : newReport.namaPelapor,
+        'pelapor'
+      );
+    }
 
     // Notify Super Admin, matching Admin Kelurahan, and on-duty Anggota (termasuk lanjutan Piket Malam ke-2 hingga 07:00 WIB)
     const staffRecipients = db.users.filter((u) => {
@@ -6168,6 +6226,27 @@ async function startServer() {
     report.assignedBy = validAnggota.length > 0 ? user.namaLengkap : undefined;
     report.assignedAt = validAnggota.length > 0 ? new Date().toISOString() : undefined;
     report.updatedAt = new Date().toISOString();
+
+    if (validAnggota.length > 0) {
+      if (report.tahap === 'Tulis Laporan') {
+        report.tahap = 'Proses Verifikasi';
+      }
+      report.progressHistory.push({
+        id: `prg-${crypto.randomUUID().slice(0, 8)}`,
+        tahap: report.tahap,
+        catatan: `Laporan didisposisikan kepada ${report.assignedNames.join(', ')} oleh ${user.namaLengkap}. Status otomatis: ${report.tahap}.`,
+        updatedBy: user.namaLengkap,
+        updatedByRole: user.role,
+        timestamp: report.updatedAt,
+      });
+      postReportToKelurahanGroup(
+        report,
+        'DISPOSISI LAPORAN',
+        `Status: ${report.tahap}\nDisposisi kepada: ${report.assignedNames.join(', ')}\nOleh: ${user.namaLengkap}\nLokasi: ${report.lokasi}`,
+        user.namaLengkap,
+        user.role
+      );
+    }
 
     let notifPelapor: ReportNotification | undefined;
     const anggotaNotifs: ReportNotification[] = [];
@@ -6284,6 +6363,14 @@ async function startServer() {
       'Selesai',
     ];
     const nextTahap: TahapLaporan = validTahap.includes(tahap) ? tahap : report.tahap;
+    const currentIdx = validTahap.indexOf(report.tahap);
+    const nextIdx = validTahap.indexOf(nextTahap);
+    if (currentIdx !== -1 && nextIdx !== -1 && nextIdx < currentIdx) {
+      res.status(400).json({
+        error: `Status laporan tidak dapat dikembalikan dari "${report.tahap}" ke "${nextTahap}".`,
+      });
+      return;
+    }
 
     if (!catatan || String(catatan).trim().length < 3) {
       res.status(400).json({ error: 'Catatan perkembangan lapangan wajib diisi.' });
@@ -6314,6 +6401,15 @@ async function startServer() {
     report.tahap = nextTahap;
     report.updatedAt = nowIso;
     report.progressHistory.push(progressItem);
+
+    // Otomatis kirim follow-up laporan ke grup chat kelurahan wilayah terkait
+    postReportToKelurahanGroup(
+      report,
+      `FOLLOW-UP · ${nextTahap}`,
+      `${progressItem.catatan}\nOleh: ${user.namaLengkap}\nLokasi: ${report.lokasi}`,
+      user.namaLengkap,
+      user.role
+    );
 
     const notif = createReportNotification({
       report,
@@ -12570,6 +12666,98 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     return undefined;
   };
 
+  const GROUP_KEY_SEMUANYA = 'group:semuanya';
+  const GROUP_KEY_KECAMATAN = 'group:kecamatan';
+  const makeKelurahanGroupKey = (kel: Kelurahan) => `group:kelurahan:${kel}`;
+
+  interface GroupDef {
+    channelKey: string;
+    name: string;
+    description: string;
+    groupScope: 'semuanya' | 'kecamatan' | 'kelurahan';
+    kelurahan?: Kelurahan;
+  }
+
+  const getAllGroupDefs = (): GroupDef[] => [
+    {
+      channelKey: GROUP_KEY_SEMUANYA,
+      name: 'Grup Semuanya',
+      description: 'Kecamatan, 4 Kelurahan, Admin Kelurahan & Super Admin',
+      groupScope: 'semuanya',
+    },
+    {
+      channelKey: GROUP_KEY_KECAMATAN,
+      name: 'Grup Kecamatan',
+      description: 'Khusus Anggota Satgas Linmas Kecamatan',
+      groupScope: 'kecamatan',
+    },
+    ...KELURAHAN_LIST.map((kel) => ({
+      channelKey: makeKelurahanGroupKey(kel),
+      name: `Grup Kel. ${kel}`,
+      description: `Anggota & Koordinasi Wilayah Kelurahan ${kel}`,
+      groupScope: 'kelurahan' as const,
+      kelurahan: kel,
+    })),
+  ];
+
+  const isUserInInternalGroup = (u: StoredUser, channelKey: string): boolean => {
+    if (!u || (u.status || 'Aktif') !== 'Aktif') return false;
+    if (u.role === 'pelapor') return false;
+    if (channelKey === GROUP_KEY_SEMUANYA || channelKey === INTERNAL_GROUP_KEY) {
+      return u.role === 'super_admin' || u.role === 'admin_kelurahan' || u.role === 'anggota';
+    }
+    if (channelKey === GROUP_KEY_KECAMATAN) {
+      if (u.role !== 'anggota') return false;
+      const unit = u.unitTugas || '';
+      return unit === 'Satgas Linmas Kecamatan' || (!u.kelurahan && !unit);
+    }
+    if (channelKey.startsWith('group:kelurahan:')) {
+      const kel = channelKey.slice('group:kelurahan:'.length) as Kelurahan;
+      if (!KELURAHAN_LIST.includes(kel)) return false;
+      if (u.role === 'super_admin') return true;
+      if (u.role === 'admin_kelurahan') return u.kelurahan === kel;
+      if (u.role === 'anggota') return u.kelurahan === kel || u.unitTugas === kel;
+    }
+    return false;
+  };
+
+  const postReportToKelurahanGroup = (
+    report: Report,
+    label: string,
+    bodyText: string,
+    actorName = 'Sistem LAPOR SiMandja',
+    actorRole: UserRole = 'super_admin'
+  ) => {
+    if (!report.kelurahan || !KELURAHAN_LIST.includes(report.kelurahan)) return;
+    const channelKey = makeKelurahanGroupKey(report.kelurahan);
+    if (!Array.isArray(db.internalChatMessages)) {
+      db.internalChatMessages = [];
+    }
+    const msg: InternalChatMessage = {
+      id: `icm-rep-${crypto.randomUUID().slice(0, 8)}`,
+      channelType: 'group',
+      channelKey,
+      senderId: 'system',
+      senderName: actorName,
+      senderRole: actorRole,
+      senderKelurahan: report.kelurahan,
+      text: `[${label} · #${report.ticketNumber}]\n${bodyText}`,
+      isSystem: true,
+      reportTicket: report.ticketNumber,
+      reportId: report.id,
+      readByIds: [],
+      createdAt: new Date().toISOString(),
+    };
+    db.internalChatMessages.push(msg);
+    if (db.internalChatMessages.length > 5000) {
+      db.internalChatMessages = db.internalChatMessages.slice(-5000);
+    }
+    const recipients = db.users.filter((u) => isUserInInternalGroup(u, channelKey));
+    for (const r of recipients) {
+      broadcastToUser(r.id, { type: 'internal_chat:message', payload: { message: msg } });
+    }
+  };
+
   app.get('/api/internal-chat/bootstrap', requireAuth, (req: AuthedRequest, res) => {
     const me = req.currentUser!;
     if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(me.role)) {
@@ -12579,23 +12767,22 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     const onlineSet = getOnlineUserIdSet();
     const allMsgs = Array.isArray(db.internalChatMessages) ? db.internalChatMessages : [];
-    const canUseGroup = me.role === 'super_admin' || me.role === 'admin_kelurahan';
 
-    let groupInfo = null;
     let totalUnread = 0;
+    const accessibleDefs = getAllGroupDefs().filter((g) =>
+      isUserInInternalGroup(me, g.channelKey)
+    );
 
-    if (canUseGroup) {
+    const groups = accessibleDefs.map((def) => {
       const groupMembers = db.users
-        .filter(
-          (u) =>
-            (u.status || 'Aktif') === 'Aktif' &&
-            (u.role === 'super_admin' || u.role === 'admin_kelurahan')
-        )
+        .filter((u) => isUserInInternalGroup(u, def.channelKey))
         .sort((a, b) => {
           const w = getPeerDisplayRoleWeight(a.role) - getPeerDisplayRoleWeight(b.role);
           if (w !== 0) return w;
-          return (a.kelurahan || '').localeCompare(b.kelurahan || '') ||
-            a.namaLengkap.localeCompare(b.namaLengkap);
+          return (
+            (a.kelurahan || '').localeCompare(b.kelurahan || '') ||
+            a.namaLengkap.localeCompare(b.namaLengkap)
+          );
         })
         .map((u) => ({
           id: u.id,
@@ -12607,7 +12794,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         }));
 
       const groupMsgs = allMsgs
-        .filter((m) => m.channelType === 'group' && m.channelKey === INTERNAL_GROUP_KEY)
+        .filter(
+          (m) =>
+            m.channelType === 'group' &&
+            (m.channelKey === def.channelKey ||
+              (def.channelKey === GROUP_KEY_SEMUANYA && m.channelKey === INTERNAL_GROUP_KEY))
+        )
         .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
       const lastGroupMsg = groupMsgs[groupMsgs.length - 1];
       const groupUnread = groupMsgs.filter(
@@ -12615,10 +12807,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       ).length;
       totalUnread += groupUnread;
 
-      groupInfo = {
-        channelKey: INTERNAL_GROUP_KEY,
-        name: 'Grup Koordinasi Kecamatan & 4 Kelurahan',
-        description: 'Super Admin & Admin Satlinmas Jatihandap, Pasir Impun, Sindangjaya, Karangpamulang',
+      return {
+        channelKey: def.channelKey,
+        name: def.name,
+        description: def.description,
+        groupScope: def.groupScope,
+        kelurahan: def.kelurahan,
         memberCount: groupMembers.length,
         onlineCount: groupMembers.filter((m) => m.online).length,
         unreadCount: groupUnread,
@@ -12627,7 +12821,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         lastSenderName: lastGroupMsg?.senderName,
         members: groupMembers,
       };
-    }
+    });
+
+    const canUseGroup = groups.length > 0;
+    const groupInfo = groups[0] || null;
 
     const contacts = db.users
       .filter((u) => canUsersDirectChat(me, u))
@@ -12672,7 +12869,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       });
 
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ canUseGroup, group: groupInfo, contacts, totalUnread });
+    res.json({ canUseGroup, group: groupInfo, groups, contacts, totalUnread });
   });
 
   app.get('/api/internal-chat/messages', requireAuth, (req: AuthedRequest, res) => {
@@ -12684,6 +12881,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     const type = String(req.query.type || '').trim();
     const peerId = String(req.query.peerId || '').trim();
+    const reqChannelKey = String(req.query.channelKey || '').trim();
     if (!Array.isArray(db.internalChatMessages)) {
       db.internalChatMessages = [];
     }
@@ -12693,14 +12891,15 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     let peer: StoredUser | undefined;
 
     if (type === 'group') {
-      if (me.role !== 'super_admin' && me.role !== 'admin_kelurahan') {
+      const targetKey = reqChannelKey || GROUP_KEY_SEMUANYA;
+      if (!isUserInInternalGroup(me, targetKey)) {
         res.status(403).json({
-          error: 'Grup koordinasi hanya dapat diakses oleh Super Admin dan Admin 4 Kelurahan.',
+          error: 'Anda tidak termasuk dalam anggota grup koordinasi ini.',
         });
         return;
       }
       channelType = 'group';
-      channelKey = INTERNAL_GROUP_KEY;
+      channelKey = targetKey;
     } else if (type === 'direct') {
       peer = db.users.find((u) => u.id === peerId);
       if (!peer || !canUsersDirectChat(me, peer)) {
@@ -12717,7 +12916,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
 
     const messages = db.internalChatMessages
-      .filter((m) => m.channelType === channelType && m.channelKey === channelKey)
+      .filter(
+        (m) =>
+          m.channelType === channelType &&
+          (m.channelKey === channelKey ||
+            (channelKey === GROUP_KEY_SEMUANYA && m.channelKey === INTERNAL_GROUP_KEY))
+      )
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
     let markedAny = false;
@@ -12734,7 +12938,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         payload: { channelType, channelKey, readerId: me.id, peerId: peer?.id },
       };
       if (channelType === 'group') {
-        broadcastToRoles(['super_admin', 'admin_kelurahan'], readEvt);
+        for (const u of db.users.filter((usr) => isUserInInternalGroup(usr, channelKey))) {
+          broadcastToUser(u.id, readEvt);
+        }
       } else if (peer) {
         broadcastToUser(me.id, readEvt);
         broadcastToUser(peer.id, readEvt);
@@ -12755,6 +12961,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     const type = String(req.body?.type || '').trim();
     const peerId = String(req.body?.peerId || '').trim();
+    const reqChannelKey = String(req.body?.channelKey || '').trim();
     const cleanText = String(req.body?.text ?? '').trim().slice(0, 3000);
     const imgCheck = sanitizeChatImageUrl(req.body?.imageUrl);
     if (imgCheck.error) {
@@ -12774,14 +12981,15 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     let threadMeta: InternalChatThreadMeta | null = null;
 
     if (type === 'group') {
-      if (me.role !== 'super_admin' && me.role !== 'admin_kelurahan') {
+      const targetKey = reqChannelKey || GROUP_KEY_SEMUANYA;
+      if (!isUserInInternalGroup(me, targetKey)) {
         res.status(403).json({
-          error: 'Grup koordinasi hanya untuk Super Admin dan Admin 4 Kelurahan.',
+          error: 'Anda tidak memiliki izin mengirim pesan di grup koordinasi ini.',
         });
         return;
       }
       channelType = 'group';
-      channelKey = INTERNAL_GROUP_KEY;
+      channelKey = targetKey;
     } else if (type === 'direct') {
       peer = db.users.find((u) => u.id === peerId);
       if (!peer || !canUsersDirectChat(me, peer)) {
@@ -12857,12 +13065,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       : 'Mengirim lampiran foto.';
     const recipients =
       channelType === 'group'
-        ? db.users.filter(
-            (u) =>
-              (u.status || 'Aktif') === 'Aktif' &&
-              (u.role === 'super_admin' || u.role === 'admin_kelurahan') &&
-              u.id !== me.id
-          )
+        ? db.users.filter((u) => isUserInInternalGroup(u, channelKey) && u.id !== me.id)
         : peer && peer.id !== me.id
           ? [peer]
           : [];
@@ -14069,6 +14272,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         return;
       }
       card.nik = cleanNik || undefined;
+      user.nik = cleanNik || undefined;
     }
     if (golonganDarah !== undefined) {
       const cleanBlood = String(golonganDarah).trim().toUpperCase();
@@ -15580,6 +15784,48 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
+    const faceSettings = normalizeFaceVerificationSettings(db.faceVerificationSettings);
+    const reqMetode: 'face' | 'manual' =
+      body.metodeVerifikasi === 'face' ? 'face' : 'manual';
+    if (reqMetode === 'manual' && faceSettings.allowFaceAttendance && !faceSettings.allowManualFallback) {
+      res.status(403).json({
+        error: 'Absensi acara wajib menggunakan Verifikasi Wajah.',
+      });
+      return;
+    }
+    let eventSimPct: number | undefined;
+    let eventLivePct: number | undefined;
+    let eventAntiPct: number | undefined;
+    if (reqMetode === 'face') {
+      const challengeCheck = consumeFaceScanChallenge(
+        body.faceChallengeToken,
+        user.id,
+        'clock_in'
+      );
+      if (!challengeCheck.ok) {
+        res.status(403).json({
+          error:
+            challengeCheck.error ||
+            'Sesi verifikasi wajah tidak valid atau sudah kedaluwarsa. Ulangi pemindaian wajah.',
+        });
+        return;
+      }
+      const embCheck = verifyLiveFaceEmbeddingOnServer(body.liveEmbedding, user.faceEmbeddings);
+      if (!embCheck.valid) {
+        res.status(embCheck.exactReplay ? 403 : 400).json({
+          error: embCheck.error || 'Verifikasi wajah gagal. Ulangi pemindaian.',
+        });
+        return;
+      }
+      eventSimPct = embCheck.similarityPct;
+      const toPct = (v: unknown) => {
+        const n = typeof v === 'number' ? v : Number(v);
+        return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10) / 10 : undefined;
+      };
+      eventLivePct = toPct(body.skor_liveness);
+      eventAntiPct = toPct(body.skor_antispoof);
+    }
+
     const catatan =
       typeof body.catatan === 'string' ? body.catatan.trim().slice(0, 500) : undefined;
     const latRaw = typeof body.latitude === 'number' ? body.latitude : Number(body.latitude);
@@ -15614,6 +15860,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       catatan: catatan || undefined,
       latitude: hasValidCoords ? latRaw : undefined,
       longitude: hasValidCoords ? lngRaw : undefined,
+      metodeVerifikasi: reqMetode,
+      skorKemiripan: eventSimPct,
+      skorLiveness: eventLivePct,
+      skorAntispoof: eventAntiPct,
       status: 'Hadir',
     };
 
@@ -15678,6 +15928,37 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
 
     const body = (req.body || {}) as Record<string, unknown>;
+    const faceSettings = normalizeFaceVerificationSettings(db.faceVerificationSettings);
+    const reqMetode: 'face' | 'manual' =
+      body.metodeVerifikasi === 'face' ? 'face' : 'manual';
+    if (reqMetode === 'manual' && faceSettings.allowFaceAttendance && !faceSettings.allowManualFallback) {
+      res.status(403).json({
+        error: 'Absen selesai acara wajib menggunakan Verifikasi Wajah.',
+      });
+      return;
+    }
+    if (reqMetode === 'face') {
+      const challengeCheck = consumeFaceScanChallenge(
+        body.faceChallengeToken,
+        user.id,
+        'clock_out'
+      );
+      if (!challengeCheck.ok) {
+        res.status(403).json({
+          error:
+            challengeCheck.error ||
+            'Sesi verifikasi wajah tidak valid atau sudah kedaluwarsa. Ulangi pemindaian wajah.',
+        });
+        return;
+      }
+      const embCheck = verifyLiveFaceEmbeddingOnServer(body.liveEmbedding, user.faceEmbeddings);
+      if (!embCheck.valid) {
+        res.status(embCheck.exactReplay ? 403 : 400).json({
+          error: embCheck.error || 'Verifikasi wajah gagal. Ulangi pemindaian.',
+        });
+        return;
+      }
+    }
     if (body.fotoPulangUrl !== undefined && body.fotoPulangUrl !== null && body.fotoPulangUrl !== '') {
       const imgCheck = sanitizeImageUrl(body.fotoPulangUrl);
       if (!imgCheck.valid) {

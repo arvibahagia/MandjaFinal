@@ -4857,11 +4857,15 @@ export function AdminDashboardPage() {
                             onChange={(e) => setNextTahap(e.target.value as TahapLaporan)}
                             className="field font-medium"
                           >
-                            {TAHAPAN_TRANSPARANSI.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
+                            {TAHAPAN_TRANSPARANSI.map((t, idx) => {
+                              const curIdx = TAHAPAN_TRANSPARANSI.indexOf(selectedReport.tahap);
+                              const isBackward = curIdx !== -1 && idx < curIdx;
+                              return (
+                                <option key={t} value={t} disabled={isBackward}>
+                                  {isBackward ? `${t} (sudah dilewati)` : t}
+                                </option>
+                              );
+                            })}
                           </select>
                           <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-100">
                             <Camera className="h-4 w-4" />

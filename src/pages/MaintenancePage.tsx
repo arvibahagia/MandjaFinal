@@ -8,7 +8,7 @@ import { formatDateIndo } from '../lib/api';
 import { EMERGENCY_CONTACTS } from '../lib/emergencyContacts';
 
 export function MaintenancePage() {
-  const { user, maintenance, refreshMaintenance } = useAuth();
+  const { user, maintenance, serverDown, refreshMaintenance } = useAuth();
   const [checking, setChecking] = useState(false);
   const isSuperAdmin = user?.role === 'super_admin';
 
@@ -49,12 +49,12 @@ export function MaintenancePage() {
 
           <span
             className={`shrink-0 rounded-full border px-3 py-1 font-mono text-[10px] font-bold tracking-wider uppercase ${
-              maintenance.enabled
+              serverDown || maintenance.enabled
                 ? 'border-amber-400/30 bg-amber-400/10 text-amber-300'
                 : 'border-mint-400/30 bg-mint-400/10 text-mint-300'
             }`}
           >
-            {maintenance.enabled ? 'Maintenance' : 'Pratinjau'}
+            {serverDown ? 'Server Gangguan' : maintenance.enabled ? 'Maintenance' : 'Pratinjau'}
           </span>
         </div>
 
@@ -65,12 +65,18 @@ export function MaintenancePage() {
               <span className="absolute inset-0 animate-pulse-ring rounded-2xl border border-amber-400/30" />
             </span>
             <div className="space-y-2">
-              <p className="eyebrow text-amber-300">Pemeliharaan Sistem</p>
+              <p className="eyebrow text-amber-300">
+                {serverDown ? 'Koneksi Server Terputus' : 'Pemeliharaan Sistem'}
+              </p>
               <h1 className="font-display text-2xl leading-snug font-extrabold tracking-tight text-balance text-white sm:text-3xl">
-                {maintenance.title}
+                {serverDown
+                  ? 'Server Sedang Dalam Pemeliharaan / Tidak Dapat Dijangkau'
+                  : maintenance.title}
               </h1>
               <p className="text-sm leading-relaxed whitespace-pre-line text-slate-300 sm:text-[15px]">
-                {maintenance.message}
+                {serverDown
+                  ? 'Koneksi ke server LAPOR SiMandja terputus sementara. Halaman ini akan mencoba menghubungkan ulang secara otomatis setiap 15 detik.'
+                  : maintenance.message}
               </p>
             </div>
           </div>

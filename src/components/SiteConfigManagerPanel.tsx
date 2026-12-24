@@ -758,7 +758,7 @@ export function SiteConfigManagerPanel() {
                           type="time"
                           value={sh.pagiStart}
                           onChange={(e) => setSh({ pagiStart: e.target.value })}
-                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                          className="mt-0.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-sm text-slate-800 sm:text-xs"
                         />
                       </label>
                       <label className="text-[10px] font-semibold text-slate-500">
@@ -767,7 +767,7 @@ export function SiteConfigManagerPanel() {
                           type="time"
                           value={sh.pagiEnd}
                           onChange={(e) => setSh({ pagiEnd: e.target.value })}
-                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                          className="mt-0.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-sm text-slate-800 sm:text-xs"
                         />
                       </label>
                     </div>
@@ -782,7 +782,7 @@ export function SiteConfigManagerPanel() {
                           type="time"
                           value={sh.malamStart}
                           onChange={(e) => setSh({ malamStart: e.target.value })}
-                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                          className="mt-0.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-sm text-slate-800 sm:text-xs"
                         />
                       </label>
                       <label className="text-[10px] font-semibold text-slate-500">
@@ -791,7 +791,7 @@ export function SiteConfigManagerPanel() {
                           type="time"
                           value={sh.malamEnd}
                           onChange={(e) => setSh({ malamEnd: e.target.value })}
-                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                          className="mt-0.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-sm text-slate-800 sm:text-xs"
                         />
                       </label>
                     </div>
@@ -806,7 +806,7 @@ export function SiteConfigManagerPanel() {
                           type="time"
                           value={sh.nonShiftStart}
                           onChange={(e) => setSh({ nonShiftStart: e.target.value })}
-                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                          className="mt-0.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-sm text-slate-800 sm:text-xs"
                         />
                       </label>
                       <label className="text-[10px] font-semibold text-slate-500">
@@ -815,7 +815,7 @@ export function SiteConfigManagerPanel() {
                           type="time"
                           value={sh.nonShiftEnd}
                           onChange={(e) => setSh({ nonShiftEnd: e.target.value })}
-                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-800"
+                          className="mt-0.5 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-sm text-slate-800 sm:text-xs"
                         />
                       </label>
                     </div>

@@ -89,6 +89,16 @@ export const TAHAPAN_TRANSPARANSI: TahapLaporan[] = [
   'Selesai',
 ];
 
+export function getTahapOrder(tahap: TahapLaporan): number {
+  return TAHAPAN_TRANSPARANSI.indexOf(tahap);
+}
+
+export function canTransitionTahap(from: TahapLaporan, to: TahapLaporan): boolean {
+  const fromIdx = getTahapOrder(from);
+  const toIdx = getTahapOrder(to);
+  return fromIdx !== -1 && toIdx !== -1 && toIdx >= fromIdx;
+}
+
 export const JENIS_LAPORAN_LIST: string[] = [
   'Keributan / Perkelahian / Tawuran',
   'Banjir atau Luapan Saluran Air',
@@ -232,6 +242,9 @@ export interface InternalChatMessage {
   senderAvatarUrl?: string;
   text: string;
   imageUrl?: string;
+  isSystem?: boolean;
+  reportTicket?: string;
+  reportId?: string;
   readByIds: string[];
   createdAt: string;
 }
@@ -269,6 +282,8 @@ export interface InternalChatGroupInfo {
   channelKey: string;
   name: string;
   description: string;
+  groupScope?: 'semuanya' | 'kecamatan' | 'kelurahan';
+  kelurahan?: Kelurahan;
   memberCount: number;
   onlineCount: number;
   unreadCount: number;
@@ -311,6 +326,7 @@ export interface PublicUser {
   username: string;
   namaLengkap: string;
   email: string;
+  nik?: string;
   role: UserRole;
   memberCategory?: MemberCategory;
   kelurahan?: Kelurahan;
@@ -824,6 +840,10 @@ export interface SpecialEventAttendance {
   catatan?: string;
   latitude?: number;
   longitude?: number;
+  metodeVerifikasi?: 'face' | 'manual';
+  skorKemiripan?: number;
+  skorLiveness?: number;
+  skorAntispoof?: number;
   status: 'Hadir' | 'Selesai';
 }
 

@@ -73,6 +73,9 @@ export interface InternalChatMessage {
   senderAvatarUrl?: string;
   text: string;
   imageUrl?: string;
+  isSystem?: boolean;
+  reportTicket?: string;
+  reportId?: string;
   readByIds: string[];
   createdAt: string;
 }
@@ -205,6 +208,7 @@ export interface StoredUser {
   username: string;
   namaLengkap: string;
   email: string;
+  nik?: string;
   passwordHash: string;
   role: UserRole;
   memberCategory?: MemberCategory;
@@ -783,6 +787,10 @@ export interface SpecialEventAttendance {
   catatan?: string;
   latitude?: number;
   longitude?: number;
+  metodeVerifikasi?: 'face' | 'manual';
+  skorKemiripan?: number;
+  skorLiveness?: number;
+  skorAntispoof?: number;
   status: 'Hadir' | 'Selesai';
 }
 

@@ -847,7 +847,7 @@ export function AdminEventDutyPanel({
                       required
                       value={tanggal}
                       onChange={(e) => setTanggal(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono text-slate-900 outline-none focus:border-emerald-600"
+                      className="w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-emerald-600 sm:text-xs"
                     />
                   </div>
                   <div>
@@ -859,7 +859,7 @@ export function AdminEventDutyPanel({
                       required
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono text-slate-900 outline-none focus:border-emerald-600"
+                      className="w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-emerald-600 sm:text-xs"
                     />
                   </div>
                   <div>
@@ -871,7 +871,7 @@ export function AdminEventDutyPanel({
                       required
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono text-slate-900 outline-none focus:border-emerald-600"
+                      className="w-full min-w-0 rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-emerald-600 sm:text-xs"
                     />
                   </div>
                 </div>

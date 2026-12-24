@@ -76,6 +76,8 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
   const [lowLightDetected, setLowLightDetected] = useState(false);
   const [lightingInfo, setLightingInfo] = useState<LightingAnalysis | null>(null);
   const [screenFlashOn, setScreenFlashOn] = useState(false);
+  const screenFlashManualOffRef = useRef(false);
+  const veryDarkStreakRef = useRef(0);
   const [challengeSecondsLeft, setChallengeSecondsLeft] = useState<number | null>(null);
   const [liveScores, setLiveScores] = useState<{
     similarity: number;
@@ -245,6 +247,15 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
               const isTooDark = lighting.condition === 'very_dark' || lighting.condition === 'dim';
               setLightingInfo(lighting);
               setLowLightDetected(isTooDark);
+
+              if (lighting.condition === 'very_dark') {
+                veryDarkStreakRef.current += 1;
+                if (veryDarkStreakRef.current >= 2 && !screenFlashManualOffRef.current) {
+                  setScreenFlashOn(true);
+                }
+              } else {
+                veryDarkStreakRef.current = 0;
+              }
 
               const { result } = await detectFaceAdaptive(h, v, lighting);
               if (!activeRef.current || cancelled || capturedOnceRef.current) return;
@@ -451,7 +462,13 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setScreenFlashOn((v) => !v)}
+              onClick={() =>
+                setScreenFlashOn((v) => {
+                  const next = !v;
+                  screenFlashManualOffRef.current = !next;
+                  return next;
+                })
+              }
               title="Nyalakan Lampu Layar putih untuk membantu kamera saat gelap / Piket Malam"
               className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                 screenFlashOn

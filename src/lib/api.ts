@@ -111,11 +111,19 @@ export async function apiFetch<T = unknown>(
     headers.set('x-device-id', getDeviceId());
     headers.set('x-requested-with', 'XMLHttpRequest');
 
-    let res = await fetch(url, {
-      credentials: 'include',
-      ...options,
-      headers,
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        credentials: 'include',
+        ...options,
+        headers,
+      });
+    } catch (netErr) {
+      if (typeof window !== 'undefined' && !(options.signal?.aborted)) {
+        window.dispatchEvent(new CustomEvent('simandja:server-down', { detail: { reason: 'network' } }));
+      }
+      throw netErr;
+    }
     if (res.status === 429 && method === 'GET') {
       await new Promise((resolve) => window.setTimeout(resolve, 1500));
       res = await fetch(url, {
@@ -124,12 +132,19 @@ export async function apiFetch<T = unknown>(
         headers,
       });
     }
+    if ((res.status === 502 || res.status === 503 || res.status === 504) && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('simandja:server-down', { detail: { status: res.status } })
+      );
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const fallbackMsg =
         res.status === 429
           ? 'Server sedang padat sesaat. Silakan tunggu beberapa detik lalu coba lagi.'
-          : 'Terjadi kesalahan pada server.';
+          : res.status >= 502 && res.status <= 504
+            ? 'Server sedang dalam pemeliharaan atau tidak dapat dijangkau sementara.'
+            : 'Terjadi kesalahan pada server.';
       const err = new Error(data.error || fallbackMsg) as Error & {
         status?: number;
         data?: Record<string, unknown>;
@@ -137,6 +152,9 @@ export async function apiFetch<T = unknown>(
       err.status = res.status;
       err.data = data;
       throw err;
+    }
+    if (typeof window !== 'undefined' && url.startsWith('/api/')) {
+      window.dispatchEvent(new CustomEvent('simandja:server-up'));
     }
     if (canUsePublicCache) {
       publicGetCache.set(url, {

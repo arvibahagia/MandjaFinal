@@ -9,6 +9,7 @@ import {
   LogOut,
   MapPin,
   RefreshCw,
+  ScanFace,
   Sparkles,
   SwitchCamera,
   Upload,
@@ -18,7 +19,16 @@ import { apiFetch, compressImageFile } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { ModalPortal } from './ModalPortal';
 import { DutyStatusBadge } from './DutyStatusBadge';
-import type { AnggotaDutyStatus, SpecialEventWithStats } from '../types';
+import {
+  FaceAttendanceModal,
+  type FaceVerificationResultPayload,
+} from './FaceAttendanceModal';
+import { DEFAULT_FACE_SETTINGS } from '../lib/faceVerification';
+import type {
+  AnggotaDutyStatus,
+  FaceVerificationSettings,
+  SpecialEventWithStats,
+} from '../types';
 
 interface AnggotaEventDutyCardProps {
   onAttendanceChanged?: (nextDutyStatus?: AnggotaDutyStatus) => void;
@@ -63,13 +73,22 @@ export function AnggotaEventDutyCard({
   onAttendanceChanged,
   compact = false,
 }: AnggotaEventDutyCardProps) {
-  const { subscribeWsEvent, showAuthToast } = useAuth();
+  const { user, subscribeWsEvent, showAuthToast } = useAuth();
 
   const [events, setEvents] = useState<SpecialEventWithStats[]>([]);
   const [todayWib, setTodayWib] = useState<string>(getTodayWibDateStr);
   const [loading, setLoading] = useState(true);
 
-  // Check-in / Check-out Modal state
+  // Face Verification AI state (sama seperti absensi piket biasa)
+  const [faceSettings, setFaceSettings] =
+    useState<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
+  const [faceEmbeddings, setFaceEmbeddings] = useState<number[][]>([]);
+  const [faceScanOpen, setFaceScanOpen] = useState(false);
+  const [faceScanMode, setFaceScanMode] = useState<'clock_in' | 'clock_out'>('clock_in');
+  const [faceTargetEvent, setFaceTargetEvent] = useState<SpecialEventWithStats | null>(null);
+  const [facePreparing, setFacePreparing] = useState(false);
+
+  // Check-in / Check-out Modal state (fallback manual jika diizinkan admin)
   const [modalMode, setModalMode] = useState<'check_in' | 'check_out' | null>(null);
   const [activeEvent, setActiveEvent] = useState<SpecialEventWithStats | null>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
@@ -248,6 +267,111 @@ export function AnggotaEventDutyCard({
     setActiveEvent(null);
   };
 
+  const startEventFaceAttendance = async (
+    ev: SpecialEventWithStats,
+    mode: 'clock_in' | 'clock_out'
+  ) => {
+    if (facePreparing) return;
+    setFacePreparing(true);
+    try {
+      const [settingsRes, profileRes] = await Promise.all([
+        apiFetch<{ settings: FaceVerificationSettings }>('/api/attendance/face-settings', {
+          cache: 'no-store',
+        }),
+        apiFetch<{ embeddings: number[][]; sampleCount: number }>(
+          '/api/attendance/face-profile',
+          { cache: 'no-store' }
+        ),
+      ]);
+      const nextSettings = settingsRes.settings || DEFAULT_FACE_SETTINGS;
+      setFaceSettings(nextSettings);
+      const embList = Array.isArray(profileRes.embeddings) ? profileRes.embeddings : [];
+      setFaceEmbeddings(embList);
+
+      if (embList.length === 0) {
+        showAuthToast({
+          type: 'error',
+          title: 'Wajah Belum Terdaftar',
+          message:
+            'Data wajah Anda belum terdaftar. Silakan buka tab Absensi lalu tekan "Daftar Wajah" terlebih dahulu.',
+        });
+        return;
+      }
+
+      if (mode === 'clock_in') {
+        requestGps();
+      }
+      setFaceTargetEvent(ev);
+      setFaceScanMode(mode);
+      setFaceScanOpen(true);
+    } catch (err) {
+      showAuthToast({
+        type: 'error',
+        title: 'Gagal Memuat Data Wajah',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Tidak dapat memuat profil wajah dari server. Silakan coba lagi.',
+      });
+    } finally {
+      setFacePreparing(false);
+    }
+  };
+
+  const handleEventFaceVerified = async (result: FaceVerificationResultPayload) => {
+    const ev = faceTargetEvent;
+    if (!ev) return;
+    const encodedEventId = encodeURIComponent(ev.id);
+    const endpoint =
+      faceScanMode === 'clock_in'
+        ? `/api/events/${encodedEventId}/check-in`
+        : `/api/events/${encodedEventId}/check-out`;
+
+    const payload =
+      faceScanMode === 'clock_in'
+        ? {
+            fotoUrl: result.foto_bukti,
+            latitude: coords?.lat,
+            longitude: coords?.lng,
+            metodeVerifikasi: 'face',
+            skor_kemiripan: result.skor_kemiripan,
+            skor_liveness: result.skor_liveness,
+            skor_antispoof: result.skor_antispoof,
+            liveEmbedding: result.liveEmbedding,
+            faceChallengeToken: result.faceChallengeToken,
+          }
+        : {
+            fotoPulangUrl: result.foto_bukti,
+            metodeVerifikasi: 'face',
+            skor_kemiripan: result.skor_kemiripan,
+            skor_liveness: result.skor_liveness,
+            skor_antispoof: result.skor_antispoof,
+            liveEmbedding: result.liveEmbedding,
+            faceChallengeToken: result.faceChallengeToken,
+          };
+
+    const res = await apiFetch<{ dutyStatus?: AnggotaDutyStatus }>(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    setFaceScanOpen(false);
+    setFaceTargetEvent(null);
+    showAuthToast({
+      type: 'success',
+      title:
+        faceScanMode === 'clock_in'
+          ? `Absen Wajah ${ev.eventType} Berhasil`
+          : `Selesai ${ev.eventType} (Wajah)`,
+      message:
+        faceScanMode === 'clock_in'
+          ? `Kehadiran ${ev.title} terverifikasi wajah (${Math.round(result.skor_kemiripan)}%).`
+          : `Absen selesai ${ev.title} terverifikasi wajah.`,
+    });
+    await fetchEvents();
+    onAttendanceChanged?.(res.dutyStatus);
+  };
+
   const handleSubmitAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeEvent || !modalMode || submitting) return;
@@ -391,15 +515,16 @@ export function AnggotaEventDutyCard({
                 {!myAtt ? (
                   <button
                     type="button"
-                    onClick={() => openAttendanceModal(ev, 'check_in')}
-                    className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold shadow-lg transition-transform active:scale-95 ${
+                    disabled={facePreparing}
+                    onClick={() => void startEventFaceAttendance(ev, 'clock_in')}
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold shadow-lg transition-transform active:scale-95 disabled:opacity-60 ${
                       isBig
                         ? 'bg-rose-400 text-rose-950 hover:bg-rose-300'
                         : 'bg-sky-400 text-sky-950 hover:bg-sky-300'
                     }`}
                   >
-                    <Camera className="h-4 w-4" />
-                    Absen Hadir + Foto
+                    <ScanFace className="h-4 w-4" />
+                    {facePreparing ? 'Menyiapkan...' : 'Absen Wajah'}
                   </button>
                 ) : myAtt.status === 'Hadir' ? (
                   <div className="flex flex-wrap items-center gap-2">
@@ -415,11 +540,12 @@ export function AnggotaEventDutyCard({
                     )}
                     <button
                       type="button"
-                      onClick={() => openAttendanceModal(ev, 'check_out')}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-extrabold text-emerald-950 hover:bg-emerald-300"
+                      disabled={facePreparing}
+                      onClick={() => void startEventFaceAttendance(ev, 'clock_out')}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-extrabold text-emerald-950 hover:bg-emerald-300 disabled:opacity-60"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      Selesai Acara
+                      {facePreparing ? 'Menyiapkan...' : 'Selesai (Wajah)'}
                     </button>
                   </div>
                 ) : (
@@ -730,6 +856,18 @@ export function AnggotaEventDutyCard({
           </div>
         </ModalPortal>
       )}
+      <FaceAttendanceModal
+        open={faceScanOpen}
+        onClose={() => {
+          setFaceScanOpen(false);
+          setFaceTargetEvent(null);
+        }}
+        onVerified={handleEventFaceVerified}
+        storedEmbeddings={faceEmbeddings}
+        settings={faceSettings}
+        employeeName={user?.namaLengkap || 'Anggota'}
+        mode={faceScanMode}
+      />
     </section>
   );
 }

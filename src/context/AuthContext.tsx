@@ -104,6 +104,7 @@ interface AuthContextValue {
   wsRef: React.MutableRefObject<WebSocket | null>;
   subscribeWsEvent: (handler: (event: { type: string; payload: unknown }) => void) => () => void;
   maintenance: MaintenanceConfig;
+  serverDown: boolean;
   refreshMaintenance: () => Promise<void>;
   tteSettings: TteSettings;
   refreshTteSettings: () => Promise<void>;
@@ -200,6 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authToast, setAuthToast] = useState<AuthToast | null>(null);
   const authToastTimerRef = useRef<number | undefined>(undefined);
   const [maintenance, setMaintenance] = useState<MaintenanceConfig>(DEFAULT_MAINTENANCE);
+  const [serverDown, setServerDown] = useState(false);
   const [tteSettings, setTteSettings] = useState<TteSettings>(DEFAULT_TTE_SETTINGS);
   const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlert[]>([]);
   const [activeEmergencyBanner, setActiveEmergencyBanner] = useState<EmergencyAlert | null>(null);
@@ -239,6 +241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await apiFetch<{ maintenance: MaintenanceConfig }>('/api/maintenance', {
         cache: 'no-store',
       });
+      setServerDown(false);
       if (res.maintenance) {
         setMaintenance(res.maintenance);
       }
@@ -246,6 +249,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // ignore transient maintenance check error
     }
   }, []);
+
+  useEffect(() => {
+    const onDown = () => setServerDown(true);
+    const onUp = () => setServerDown(false);
+    window.addEventListener('simandja:server-down', onDown);
+    window.addEventListener('simandja:server-up', onUp);
+    return () => {
+      window.removeEventListener('simandja:server-down', onDown);
+      window.removeEventListener('simandja:server-up', onUp);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!serverDown) return;
+    const timer = window.setInterval(() => {
+      void refreshMaintenance();
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [serverDown, refreshMaintenance]);
 
   const refreshTteSettings = useCallback(async () => {
     try {
@@ -1113,6 +1135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         wsRef,
         subscribeWsEvent,
         maintenance,
+        serverDown,
         refreshMaintenance,
         tteSettings,
         refreshTteSettings,

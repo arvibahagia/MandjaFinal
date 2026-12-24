@@ -402,6 +402,30 @@
     color: #475569;
   }
 
+  input[type='time'],
+  input[type='date'] {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.625rem;
+    line-height: 1.25;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type='time']::-webkit-calendar-picker-indicator,
+  input[type='date']::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.7;
+    padding: 0.125rem;
+  }
+
+  @media (min-width: 640px) {
+    input[type='time'],
+    input[type='date'] {
+      min-height: 2.75rem;
+    }
+  }
+
   .auth-input {
     width: 100%;
     border-radius: 0.9rem;

@@ -471,14 +471,58 @@ export function measureVideoFrameBrightness(video: HTMLVideoElement): number {
   return analyzeFrameLighting(video).luma;
 }
 
+function buildAutoLevelsLut(data: Uint8ClampedArray): Uint8ClampedArray | null {
+  const hist = new Uint32Array(256);
+  let total = 0;
+  // Subsample pixels by 4 for sub-millisecond performance on mobile
+  for (let i = 0; i < data.length; i += 16) {
+    const y = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+    hist[y < 0 ? 0 : y > 255 ? 255 : y] += 1;
+    total += 1;
+  }
+  if (total < 64) return null;
+
+  const pLowTarget = Math.floor(total * 0.02);
+  const pHighTarget = Math.floor(total * 0.98);
+  let cum = 0;
+  let pLow = 0;
+  let pHigh = 255;
+  for (let i = 0; i < 256; i += 1) {
+    cum += hist[i];
+    if (cum >= pLowTarget) {
+      pLow = i;
+      break;
+    }
+  }
+  cum = 0;
+  for (let i = 255; i >= 0; i -= 1) {
+    cum += hist[i];
+    if (total - cum <= pHighTarget) {
+      pHigh = i;
+      break;
+    }
+  }
+  if (pHigh - pLow < 20) return null;
+
+  const lut = new Uint8ClampedArray(256);
+  const span = Math.max(1, pHigh - pLow);
+  // Target balanced mid-range brightness (20..240) to preserve skin detail without clipping
+  for (let i = 0; i < 256; i += 1) {
+    const norm = Math.max(0, Math.min(1, (i - pLow) / span));
+    const gammaAdjusted = Math.pow(norm, 0.92);
+    lut[i] = Math.max(0, Math.min(255, Math.round(14 + gammaAdjusted * 228)));
+  }
+  return lut;
+}
+
 /**
- * Builds an exposure-normalized offscreen canvas using a 256-entry RGB lookup table.
- * 100% free, zero external APIs, runs in ~1-3ms per frame on mobile devices.
+ * Builds an exposure-normalized offscreen canvas using a 256-entry RGB lookup table
+ * or percentile auto-levels (p2..p98). 100% free, zero external APIs, ~1-3ms per frame.
  */
 export function buildEnhancedFrameCanvas(
   video: HTMLVideoElement,
   lighting: LightingAnalysis,
-  mode: 'auto' | 'boost' | 'darken' = 'auto'
+  mode: 'auto' | 'boost' | 'darken' | 'autolevels' = 'auto'
 ): HTMLCanvasElement | null {
   const vw = video.videoWidth || 0;
   const vh = video.videoHeight || 0;
@@ -502,8 +546,13 @@ export function buildEnhancedFrameCanvas(
 
     ctx.drawImage(video, 0, 0, vw, vh, 0, 0, width, height);
 
-    let lut: Uint8ClampedArray;
-    if (mode === 'boost' || (mode === 'auto' && lighting.condition === 'very_dark')) {
+    const img = ctx.getImageData(0, 0, width, height);
+    const data = img.data;
+
+    let lut: Uint8ClampedArray | null = null;
+    if (mode === 'autolevels') {
+      lut = buildAutoLevelsLut(data);
+    } else if (mode === 'boost' || (mode === 'auto' && lighting.condition === 'very_dark')) {
       lut = getOrBuildLut('boost', 0.52, 1.18, 22, 1.12);
     } else if (mode === 'auto' && lighting.condition === 'backlit') {
       lut = getOrBuildLut('backlit', 0.6, 1.08, 18, 1.08);
@@ -517,8 +566,7 @@ export function buildEnhancedFrameCanvas(
       return enhanceCanvas;
     }
 
-    const img = ctx.getImageData(0, 0, width, height);
-    const data = img.data;
+    if (!lut) return enhanceCanvas;
     for (let i = 0; i < data.length; i += 4) {
       data[i] = lut[data[i]];
       data[i + 1] = lut[data[i + 1]];
@@ -532,9 +580,10 @@ export function buildEnhancedFrameCanvas(
 }
 
 /**
- * Runs @vladmandic/human face detection with adaptive lighting preprocessing
- * and a single automatic fallback pass so faces stay readable across dark, dim,
- * backlit, bright, and overexposed conditions — 100% free & client-side.
+ * Runs @vladmandic/human face detection with 3-tier adaptive lighting preprocessing
+ * (adaptive LUT -> alternate exposure/raw -> p2..p98 auto-levels stretch) so faces
+ * stay readable across dark, dim, backlit, bright, and overexposed conditions —
+ * 100% free & client-side with zero paid APIs.
  */
 export async function detectFaceAdaptive(
   human: Human,
@@ -542,6 +591,7 @@ export async function detectFaceAdaptive(
   lighting: LightingAnalysis
 ): Promise<{ result: Result; usedEnhanced: boolean }> {
   if (lighting.needsEnhance) {
+    // Tier 1: lighting-matched LUT
     const enhanced = buildEnhancedFrameCanvas(video, lighting, 'auto');
     if (enhanced) {
       const enhancedResult = await human.detect(enhanced);
@@ -549,23 +599,44 @@ export async function detectFaceAdaptive(
         return { result: enhancedResult, usedEnhanced: true };
       }
     }
-    // Fallback to raw frame in case camera auto-exposure is already sufficient
+    // Tier 2: raw frame fallback
     const rawResult = await human.detect(video);
+    if ((rawResult.face?.length || 0) > 0) {
+      return { result: rawResult, usedEnhanced: false };
+    }
+    // Tier 3: percentile auto-levels recovery
+    const autoCanvas = buildEnhancedFrameCanvas(video, lighting, 'autolevels');
+    if (autoCanvas) {
+      const autoResult = await human.detect(autoCanvas);
+      if ((autoResult.face?.length || 0) > 0) {
+        return { result: autoResult, usedEnhanced: true };
+      }
+    }
     return { result: rawResult, usedEnhanced: false };
   }
 
+  // Tier 1: raw frame
   const rawResult = await human.detect(video);
   if ((rawResult.face?.length || 0) > 0) {
     return { result: rawResult, usedEnhanced: false };
   }
 
-  // Fallback pass when optimal luma still fails to detect (e.g. harsh side shadow or glare)
+  // Tier 2: directional boost/darken pass
   const fallbackMode = lighting.luma >= 150 ? 'darken' : 'boost';
   const fallbackCanvas = buildEnhancedFrameCanvas(video, lighting, fallbackMode);
   if (fallbackCanvas) {
     const fallbackResult = await human.detect(fallbackCanvas);
     if ((fallbackResult.face?.length || 0) > 0) {
       return { result: fallbackResult, usedEnhanced: true };
+    }
+  }
+
+  // Tier 3: percentile auto-levels recovery
+  const autoCanvas = buildEnhancedFrameCanvas(video, lighting, 'autolevels');
+  if (autoCanvas) {
+    const autoResult = await human.detect(autoCanvas);
+    if ((autoResult.face?.length || 0) > 0) {
+      return { result: autoResult, usedEnhanced: true };
     }
   }
   return { result: rawResult, usedEnhanced: false };

@@ -36,12 +36,13 @@ import { ModalPortal } from './ModalPortal';
 interface BootstrapResponse {
   canUseGroup: boolean;
   group: InternalChatGroupInfo | null;
+  groups?: InternalChatGroupInfo[];
   contacts: InternalChatParticipant[];
   totalUnread: number;
 }
 
 type SelectedConversation =
-  | { type: 'group'; key: 'group:koordinasi' }
+  | { type: 'group'; key: string }
   | { type: 'direct'; peerId: string };
 
 interface InternalChatPanelProps {
@@ -140,6 +141,7 @@ export function InternalChatPanel({
 
   const [canUseGroup, setCanUseGroup] = useState(false);
   const [group, setGroup] = useState<InternalChatGroupInfo | null>(null);
+  const [groups, setGroups] = useState<InternalChatGroupInfo[]>([]);
   const [contacts, setContacts] = useState<InternalChatParticipant[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -254,20 +256,26 @@ export function InternalChatPanel({
         const res = await apiFetch<BootstrapResponse>('/api/internal-chat/bootstrap', {
           cache: 'no-store',
         });
-        setCanUseGroup(Boolean(res.canUseGroup));
-        setGroup(res.group || null);
+        const nextGroups = Array.isArray(res.groups)
+          ? res.groups
+          : res.group
+            ? [res.group]
+            : [];
+        setCanUseGroup(Boolean(res.canUseGroup) && nextGroups.length > 0);
+        setGroups(nextGroups);
+        setGroup(nextGroups[0] || res.group || null);
         setContacts(Array.isArray(res.contacts) ? res.contacts : []);
         onUnreadChange?.(Number(res.totalUnread) || 0);
 
-        // Auto-select group on desktop when nothing selected yet
+        // Auto-select first group on desktop when nothing selected yet
         if (
           !silent &&
           !selectedRef.current &&
           typeof window !== 'undefined' &&
           window.innerWidth >= 1024
         ) {
-          if (res.canUseGroup && res.group) {
-            setSelected({ type: 'group', key: 'group:koordinasi' });
+          if (nextGroups.length > 0) {
+            setSelected({ type: 'group', key: nextGroups[0].channelKey });
           } else if (res.contacts && res.contacts.length > 0) {
             setSelected({ type: 'direct', peerId: res.contacts[0].id });
           }
@@ -288,7 +296,7 @@ export function InternalChatPanel({
       try {
         const qs =
           conv.type === 'group'
-            ? 'type=group'
+            ? `type=group&channelKey=${encodeURIComponent(conv.key)}`
             : `type=direct&peerId=${encodeURIComponent(conv.peerId)}`;
         const res = await apiFetch<{
           messages: InternalChatMessage[];
@@ -366,14 +374,17 @@ export function InternalChatPanel({
         return;
       }
       if (evt.type === 'internal_chat:message') {
-        const payload = evt.payload as { message?: InternalChatMessage; peerId?: string };
-        const incoming = payload?.message;
+        const payload = evt.payload as { message?: InternalChatMessage; peerId?: string } & Partial<InternalChatMessage>;
+        const incoming = payload?.message || (payload?.channelKey ? (payload as InternalChatMessage) : undefined);
         if (!incoming) return;
 
         const curr = selectedRef.current;
         const matchesCurrent =
           curr &&
-          ((curr.type === 'group' && incoming.channelType === 'group') ||
+          ((curr.type === 'group' &&
+            incoming.channelType === 'group' &&
+            (incoming.channelKey === curr.key ||
+              (curr.key === 'group:semuanya' && incoming.channelKey === 'group:koordinasi'))) ||
             (curr.type === 'direct' &&
               incoming.channelType === 'direct' &&
               incoming.channelKey ===
@@ -509,6 +520,7 @@ export function InternalChatPanel({
         method: 'POST',
         body: JSON.stringify({
           type: selected.type,
+          channelKey: selected.type === 'group' ? selected.key : undefined,
           peerId: selected.type === 'direct' ? selected.peerId : undefined,
           text,
           imageUrl: draftImage || undefined,
@@ -831,74 +843,86 @@ export function InternalChatPanel({
                 : 'overflow-y-hidden touch-pan-y'
             }`}
           >
-            {/* Pinned Coordination Group (Super Admin + 4 Kelurahan Admins) */}
-            {canUseGroup && group && (
+            {/* Coordination Groups (Semuanya, Kecamatan, Kelurahan) */}
+            {canUseGroup && groups.length > 0 && (
               <div className="space-y-1.5">
                 <p className="px-2 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                  Chat Grup Koordinasi
+                  Grup Koordinasi ({groups.length})
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSelected({ type: 'group', key: 'group:koordinasi' })}
-                  className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-                    selected?.type === 'group'
-                      ? 'border-emerald-700 bg-emerald-800 text-white shadow-lg shadow-emerald-950/20'
-                      : 'border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 to-white text-ink-950 hover:border-emerald-400'
-                  }`}
-                >
-                  <div className="relative shrink-0">
-                    <span
-                      className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
-                        selected?.type === 'group'
-                          ? 'bg-mint-400/20 text-mint-300 border border-mint-300/30'
-                          : 'bg-emerald-800 text-mint-300'
+                {groups.map((g) => {
+                  const isActiveGroup =
+                    selected?.type === 'group' && selected.key === g.channelKey;
+                  return (
+                    <button
+                      key={g.channelKey}
+                      type="button"
+                      onClick={() => {
+                        setGroup(g);
+                        setSelected({ type: 'group', key: g.channelKey });
+                      }}
+                      className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
+                        isActiveGroup
+                          ? 'border-emerald-700 bg-emerald-800 text-white shadow-lg shadow-emerald-950/20'
+                          : 'border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 to-white text-ink-950 hover:border-emerald-400'
                       }`}
                     >
-                      <Users className="h-5 w-5" />
-                    </span>
-                    <span
-                      className={`absolute -right-0.5 -bottom-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 px-1 text-[10px] font-extrabold leading-none ${
-                        selected?.type === 'group'
-                          ? 'border-emerald-800 bg-mint-400 text-ink-950'
-                          : 'border-white bg-emerald-600 text-white'
-                      }`}
-                    >
-                      {group.onlineCount}
-                    </span>
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate text-xs font-extrabold">
-                        Grup 4 Kelurahan
-                      </span>
-                      {group.lastMessageAt && (
+                      <div className="relative shrink-0">
                         <span
-                          className={`shrink-0 font-mono text-[10px] ${
-                            selected?.type === 'group' ? 'text-mint-200' : 'text-slate-400'
+                          className={`flex h-10 w-10 items-center justify-center rounded-2xl ${
+                            isActiveGroup
+                              ? 'border border-mint-300/30 bg-mint-400/20 text-mint-300'
+                              : g.groupScope === 'kecamatan'
+                                ? 'bg-slate-800 text-mint-300'
+                                : g.groupScope === 'kelurahan'
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-emerald-900 text-lime-glow'
                           }`}
                         >
-                          {formatClock(group.lastMessageAt)}
+                          <Users className="h-4.5 w-4.5" />
+                        </span>
+                        <span
+                          className={`absolute -right-0.5 -bottom-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 px-1 text-[10px] leading-none font-extrabold ${
+                            isActiveGroup
+                              ? 'border-emerald-800 bg-mint-400 text-ink-950'
+                              : 'border-white bg-emerald-600 text-white'
+                          }`}
+                        >
+                          {g.onlineCount}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="truncate text-xs font-extrabold">{g.name}</span>
+                          {g.lastMessageAt && (
+                            <span
+                              className={`shrink-0 font-mono text-[10px] ${
+                                isActiveGroup ? 'text-mint-200' : 'text-slate-400'
+                              }`}
+                            >
+                              {formatClock(g.lastMessageAt)}
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`mt-0.5 truncate text-[11px] ${
+                            isActiveGroup ? 'text-emerald-100' : 'text-slate-500'
+                          }`}
+                        >
+                          {g.lastMessagePreview
+                            ? `${g.lastSenderName?.split(' ')[0] || ''}: ${g.lastMessagePreview}`
+                            : `${g.memberCount} anggota`}
+                        </p>
+                      </div>
+
+                      {g.unreadCount > 0 && (
+                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-extrabold text-ink-950">
+                          {g.unreadCount}
                         </span>
                       )}
-                    </div>
-                    <p
-                      className={`mt-0.5 truncate text-[11px] ${
-                        selected?.type === 'group' ? 'text-emerald-100' : 'text-slate-500'
-                      }`}
-                    >
-                      {group.lastMessagePreview
-                        ? `${group.lastSenderName?.split(' ')[0] || ''}: ${group.lastMessagePreview}`
-                        : `${group.memberCount} anggota grup koordinasi`}
-                    </p>
-                  </div>
-
-                  {group.unreadCount > 0 && (
-                    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-extrabold text-ink-950">
-                      {group.unreadCount}
-                    </span>
-                  )}
-                </button>
+                    </button>
+                  );
+                })}
               </div>
             )}
 

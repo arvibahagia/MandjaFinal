@@ -178,7 +178,7 @@ class AppErrorBoundary extends React.Component<
 }
 
 function AppRoutes() {
-  const { user, maintenance } = useAuth();
+  const { user, maintenance, serverDown } = useAuth();
   const location = useLocation();
 
   // Warm up key citizen page chunks during idle time (skip on Save-Data / slow 2G connections)
@@ -210,7 +210,8 @@ function AppRoutes() {
   }, []);
 
   const isMaintenanceBlocked =
-    maintenance.enabled && user?.role !== 'super_admin' && location.pathname !== '/masuk';
+    serverDown ||
+    (maintenance.enabled && user?.role !== 'super_admin' && location.pathname !== '/masuk');
 
   if (isMaintenanceBlocked) {
     return (

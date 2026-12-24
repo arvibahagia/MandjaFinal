@@ -35,6 +35,7 @@ export function SettingsPage() {
   const [rw, setRw] = useState('');
   const [tahunPengangkatan, setTahunPengangkatan] = useState('');
   const [nomorKta, setNomorKta] = useState('');
+  const [nik, setNik] = useState('');
   const [hasKta, setHasKta] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -52,6 +53,7 @@ export function SettingsPage() {
       setKelurahan(user.kelurahan || '');
       setRw(user.rw || '');
       setTahunPengangkatan(user.tahunPengangkatan || '');
+      setNik((user.nik || '').replace(/\D/g, '').slice(0, 16));
       setAvatarUrl(user.avatarUrl || '');
       if (user.role === 'anggota') {
         apiFetch<{ kta: KtaCard | null }>('/api/kta/me')
@@ -59,6 +61,9 @@ export function SettingsPage() {
             if (res.kta) {
               setHasKta(true);
               setNomorKta(res.kta.nomorKta || '');
+              if (res.kta.nik && !user.nik) {
+                setNik(res.kta.nik.replace(/\D/g, '').slice(0, 16));
+              }
               if (res.kta.tahunPengangkatan) {
                 setTahunPengangkatan(res.kta.tahunPengangkatan);
               }
@@ -143,6 +148,13 @@ export function SettingsPage() {
       return;
     }
 
+    const cleanNik = nik.replace(/\D/g, '');
+    const canEditNik = user?.role === 'anggota' || user?.role === 'admin_kelurahan';
+    if (canEditNik && cleanNik && cleanNik.length !== 16) {
+      setErrorMsg('NIK harus terdiri dari tepat 16 digit angka (atau kosongkan jika belum ada).');
+      return;
+    }
+
     setSaving(true);
     try {
       await apiFetch<{ user: PublicUser }>('/api/auth/profile', {
@@ -152,6 +164,7 @@ export function SettingsPage() {
           kelurahan: isKelurahanLocked ? undefined : kelurahan || undefined,
           rw: isLinmasRw ? rw.trim() : undefined,
           tahunPengangkatan: isAnggota ? tahunPengangkatan.trim() : undefined,
+          nik: canEditNik ? cleanNik : undefined,
           avatarUrl,
           currentPassword: newPassword ? currentPassword : undefined,
           newPassword: newPassword || undefined,
@@ -164,6 +177,7 @@ export function SettingsPage() {
             method: 'PATCH',
             body: JSON.stringify({
               nomorKta: nomorKta.trim() || undefined,
+              nik: cleanNik,
               tahunPengangkatan: tahunPengangkatan.trim() || undefined,
             }),
           });
@@ -372,6 +386,36 @@ export function SettingsPage() {
               </div>
             )}
           </div>
+
+          {(user.role === 'anggota' || user.role === 'admin_kelurahan') && (
+            <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <BadgeCheck className="w-4 h-4 text-emerald-800" />
+                <h2 className="font-display text-sm font-bold text-slate-900">
+                  Nomor Induk Kependudukan (NIK)
+                </h2>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  NIK (16 Digit)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={16}
+                  value={nik}
+                  onChange={(e) => setNik(e.target.value.replace(/\D/g, '').slice(0, 16))}
+                  placeholder="Contoh: 3273300101900001"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-emerald-700"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {user.role === 'anggota'
+                    ? 'Tersinkron otomatis dengan data NIK pada Kartu Tanda Anggota (KTA) Anda.'
+                    : 'NIK akun Admin Kelurahan tersimpan permanen pada profil Anda.'}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* KTA Settings for Anggota / Linmas RW */}
           {isAnggota && (
