@@ -177,8 +177,15 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const [isDinasLuar, setIsDinasLuar] = useState(false);
   const [dinasLuarLokasi, setDinasLuarLokasi] = useState('');
   const [dinasLuarKeterangan, setDinasLuarKeterangan] = useState('');
+  const [dinasLuarTanggalMulai, setDinasLuarTanggalMulai] = useState('');
+  const [dinasLuarTanggalSelesai, setDinasLuarTanggalSelesai] = useState('');
+  const [dinasLuarJamMulai, setDinasLuarJamMulai] = useState('');
+  const [dinasLuarJamSelesai, setDinasLuarJamSelesai] = useState('');
   const [isWfh, setIsWfh] = useState(false);
   const [wfhKeterangan, setWfhKeterangan] = useState('');
+  const [wfhDateMode, setWfhDateMode] = useState<'single' | 'multi'>('single');
+  const [wfhDateDraft, setWfhDateDraft] = useState('');
+  const [wfhTanggalList, setWfhTanggalList] = useState<string[]>([]);
   const [isP3kEligible, setIsP3kEligible] = useState(() => Boolean(user?.isP3k));
   const geoWatchIdRef = useRef<number | null>(null);
   const geoSettleTimerRef = useRef<number | null>(null);
@@ -937,9 +944,21 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         setError('Untuk Mode WFH P3K, isi uraian rencana kerja / tugas WFH minimal 5 karakter.');
         return false;
       }
+      if (wfhDateMode === 'multi' && wfhTanggalList.length === 0) {
+        setError('Pilih minimal 1 tanggal WFH atau beralih ke mode Satu Hari.');
+        return false;
+      }
     } else if (isDinasLuar) {
       if (dinasLuarLokasi.trim().length < 3 || dinasLuarKeterangan.trim().length < 5) {
         setError('Untuk Mode Dinas Luar, isi lokasi tugas luar dan keterangan surat tugas/kegiatan.');
+        return false;
+      }
+      if (
+        dinasLuarTanggalMulai &&
+        dinasLuarTanggalSelesai &&
+        dinasLuarTanggalSelesai < dinasLuarTanggalMulai
+      ) {
+        setError('Tanggal selesai Dinas Luar tidak boleh lebih awal dari tanggal mulai.');
         return false;
       }
     } else {
@@ -1214,8 +1233,22 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
           isDinasLuar: !isWfh && isDinasLuar,
           dinasLuarLokasi: !isWfh && isDinasLuar ? dinasLuarLokasi.trim() : undefined,
           dinasLuarKeterangan: !isWfh && isDinasLuar ? dinasLuarKeterangan.trim() : undefined,
+          dinasLuarTanggalMulai:
+            !isWfh && isDinasLuar && dinasLuarTanggalMulai ? dinasLuarTanggalMulai : undefined,
+          dinasLuarTanggalSelesai:
+            !isWfh && isDinasLuar && dinasLuarTanggalSelesai ? dinasLuarTanggalSelesai : undefined,
+          dinasLuarJamMulai:
+            !isWfh && isDinasLuar && dinasLuarJamMulai ? dinasLuarJamMulai : undefined,
+          dinasLuarJamSelesai:
+            !isWfh && isDinasLuar && dinasLuarJamSelesai ? dinasLuarJamSelesai : undefined,
           isWfh,
           wfhKeterangan: isWfh ? wfhKeterangan.trim() : undefined,
+          wfhTanggalList:
+            isWfh
+              ? wfhDateMode === 'multi' && wfhTanggalList.length > 0
+                ? wfhTanggalList
+                : [todayWibIso]
+              : undefined,
         }),
       });
       setRecords((prev) => [res.record, ...prev]);
@@ -1841,17 +1874,106 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               )}
 
               {isWfh && isP3kEligible && (
-                <div className="space-y-2 rounded-xl border border-indigo-200 bg-white p-3">
-                  <label className="block text-[11px] font-bold text-indigo-950">
-                    Uraian Tugas / Rencana Kerja WFH (Khusus P3K) *
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={wfhKeterangan}
-                    onChange={(e) => setWfhKeterangan(e.target.value)}
-                    placeholder="Contoh: Penyusunan rekap laporan bulanan trantibum & koordinasi daring wilayah."
-                    className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
-                  />
+                <div className="space-y-3 rounded-xl border border-indigo-200 bg-white p-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-indigo-950 mb-1">
+                      Uraian Tugas / Rencana Kerja WFH (Khusus P3K) *
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={wfhKeterangan}
+                      onChange={(e) => setWfhKeterangan(e.target.value)}
+                      placeholder="Contoh: Penyusunan rekap laporan bulanan trantibum & koordinasi daring wilayah."
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Pilihan Tanggal WFH: Satu Hari atau Beberapa Tanggal */}
+                  <div className="space-y-2 border-t border-indigo-100 pt-2.5">
+                    <span className="block text-[11px] font-bold text-indigo-950">
+                      Pilih Tanggal WFH
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-indigo-50 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setWfhDateMode('single')}
+                        className={`cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                          wfhDateMode === 'single'
+                            ? 'bg-indigo-700 text-white shadow-xs'
+                            : 'text-indigo-800 hover:bg-indigo-100'
+                        }`}
+                      >
+                        Satu Hari ({todayWibIso})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWfhDateMode('multi');
+                          if (wfhTanggalList.length === 0) {
+                            setWfhTanggalList([todayWibIso]);
+                          }
+                        }}
+                        className={`cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                          wfhDateMode === 'multi'
+                            ? 'bg-indigo-700 text-white shadow-xs'
+                            : 'text-indigo-800 hover:bg-indigo-100'
+                        }`}
+                      >
+                        Pilih Tanggal ({wfhTanggalList.length})
+                      </button>
+                    </div>
+
+                    {wfhDateMode === 'multi' && (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="date"
+                            value={wfhDateDraft}
+                            onChange={(e) => setWfhDateDraft(e.target.value)}
+                            className="min-w-0 flex-1 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-indigo-600 focus:outline-none sm:text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!wfhDateDraft) return;
+                              setWfhTanggalList((prev) =>
+                                prev.includes(wfhDateDraft)
+                                  ? prev
+                                  : [...prev, wfhDateDraft].sort().slice(0, 31)
+                              );
+                              setWfhDateDraft('');
+                            }}
+                            className="shrink-0 cursor-pointer rounded-xl bg-indigo-700 px-3 py-2 text-[11px] font-bold text-white hover:bg-indigo-800"
+                          >
+                            + Tambah
+                          </button>
+                        </div>
+                        {wfhTanggalList.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {wfhTanggalList.map((tgl) => (
+                              <span
+                                key={tgl}
+                                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-bold text-indigo-900"
+                              >
+                                {formatDateIndo(tgl)}
+                                <button
+                                  type="button"
+                                  aria-label={`Hapus tanggal ${tgl}`}
+                                  onClick={() =>
+                                    setWfhTanggalList((prev) => prev.filter((d) => d !== tgl))
+                                  }
+                                  className="cursor-pointer rounded-full p-0.5 text-indigo-600 hover:bg-indigo-200 hover:text-indigo-950"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <p className="text-[10px] text-indigo-700">
                     Mode WFH khusus P3K tidak memerlukan jarak kantor ≤ {OFFICE_GEOFENCE_RADIUS_METERS} m untuk absen masuk maupun selesai tugas.
                   </p>
@@ -1876,7 +1998,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               </label>
 
               {isDinasLuar && (
-                <div className="space-y-2.5 pt-1">
+                <div className="space-y-2.5 rounded-xl border border-sky-200 bg-white p-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       Lokasi Dinas Luar *
@@ -1901,6 +2023,73 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-sky-600 focus:outline-none"
                     />
                   </div>
+
+                  {/* Rentang Tanggal Dinas Luar */}
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                        Tanggal Mulai
+                      </label>
+                      <input
+                        type="date"
+                        value={dinasLuarTanggalMulai}
+                        onChange={(e) => setDinasLuarTanggalMulai(e.target.value)}
+                        className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-sky-600 focus:outline-none sm:text-xs"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                        Tanggal Selesai
+                      </label>
+                      <input
+                        type="date"
+                        value={dinasLuarTanggalSelesai}
+                        min={dinasLuarTanggalMulai || undefined}
+                        onChange={(e) => setDinasLuarTanggalSelesai(e.target.value)}
+                        className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-sky-600 focus:outline-none sm:text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Rentang Jam Dinas Luar */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="min-w-0">
+                      <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                        Jam Mulai (WIB)
+                      </label>
+                      <input
+                        type="time"
+                        value={dinasLuarJamMulai}
+                        onChange={(e) => setDinasLuarJamMulai(e.target.value)}
+                        className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-sky-600 focus:outline-none sm:text-xs"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <label className="mb-1 block text-[11px] font-bold text-slate-700">
+                        Jam Selesai (WIB)
+                      </label>
+                      <input
+                        type="time"
+                        value={dinasLuarJamSelesai}
+                        onChange={(e) => setDinasLuarJamSelesai(e.target.value)}
+                        className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-sky-600 focus:outline-none sm:text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {(dinasLuarTanggalMulai || dinasLuarJamMulai) && (
+                    <p className="rounded-lg bg-sky-50 px-2.5 py-1.5 font-mono text-[10.5px] font-semibold text-sky-900">
+                      Jadwal Dinas Luar:{' '}
+                      {dinasLuarTanggalMulai
+                        ? dinasLuarTanggalSelesai
+                          ? `${formatDateIndo(dinasLuarTanggalMulai)} – ${formatDateIndo(dinasLuarTanggalSelesai)}`
+                          : formatDateIndo(dinasLuarTanggalMulai)
+                        : 'Hari ini'}
+                      {dinasLuarJamMulai
+                        ? ` · ${dinasLuarJamMulai}${dinasLuarJamSelesai ? `–${dinasLuarJamSelesai}` : ''} WIB`
+                        : ''}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -2561,11 +2750,33 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             Tugas WFH: {rec.wfhKeterangan}
                           </p>
                         )}
+                        {rec.isWfh && Array.isArray(rec.wfhTanggalList) && rec.wfhTanggalList.length > 0 && (
+                          <p className="font-mono text-[10.5px] font-semibold text-indigo-700">
+                            Tanggal WFH: {rec.wfhTanggalList.map((d) => formatDateIndo(d)).join(', ')}
+                          </p>
+                        )}
                         {rec.isDinasLuar && rec.dinasLuarKeterangan && (
                           <p className="text-[11px] text-sky-900">
                             Tugas: {rec.dinasLuarKeterangan}
                           </p>
                         )}
+                        {rec.isDinasLuar &&
+                          (rec.dinasLuarTanggalMulai ||
+                            rec.dinasLuarTanggalSelesai ||
+                            rec.dinasLuarJamMulai ||
+                            rec.dinasLuarJamSelesai) && (
+                            <p className="font-mono text-[10.5px] font-semibold text-sky-700">
+                              Jadwal:{' '}
+                              {rec.dinasLuarTanggalMulai
+                                ? rec.dinasLuarTanggalSelesai
+                                  ? `${formatDateIndo(rec.dinasLuarTanggalMulai)} – ${formatDateIndo(rec.dinasLuarTanggalSelesai)}`
+                                  : formatDateIndo(rec.dinasLuarTanggalMulai)
+                                : formatDateIndo(rec.tanggal)}
+                              {rec.dinasLuarJamMulai
+                                ? ` · ${rec.dinasLuarJamMulai}${rec.dinasLuarJamSelesai ? `–${rec.dinasLuarJamSelesai}` : ''} WIB`
+                                : ''}
+                            </p>
+                          )}
                         {rec.catatan && <p className="text-xs text-slate-700">{rec.catatan}</p>}
                       {(rec.metode_absen_pulang === 'wajah' || rec.metode_absen_pulang === 'manual') && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">

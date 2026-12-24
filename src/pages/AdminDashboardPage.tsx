@@ -5720,8 +5720,30 @@ export function AdminDashboardPage() {
                                   {rec.isWfh && rec.wfhKeterangan && (
                                     <p className="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-1 mt-1">
                                       <span className="font-bold">WFH P3K:</span> {rec.wfhKeterangan}
+                                      {Array.isArray(rec.wfhTanggalList) && rec.wfhTanggalList.length > 0 && (
+                                        <span className="mt-0.5 block font-mono text-[10px] font-semibold text-indigo-700">
+                                          Tgl: {rec.wfhTanggalList.map((d) => formatDateIndo(d)).join(', ')}
+                                        </span>
+                                      )}
                                     </p>
                                   )}
+                                  {rec.isDinasLuar &&
+                                    (rec.dinasLuarTanggalMulai ||
+                                      rec.dinasLuarTanggalSelesai ||
+                                      rec.dinasLuarJamMulai ||
+                                      rec.dinasLuarJamSelesai) && (
+                                      <p className="text-[10.5px] font-mono font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1 mt-1">
+                                        Dinas Luar:{' '}
+                                        {rec.dinasLuarTanggalMulai
+                                          ? rec.dinasLuarTanggalSelesai
+                                            ? `${formatDateIndo(rec.dinasLuarTanggalMulai)} – ${formatDateIndo(rec.dinasLuarTanggalSelesai)}`
+                                            : formatDateIndo(rec.dinasLuarTanggalMulai)
+                                          : formatDateIndo(rec.tanggal)}
+                                        {rec.dinasLuarJamMulai
+                                          ? ` · ${rec.dinasLuarJamMulai}${rec.dinasLuarJamSelesai ? `–${rec.dinasLuarJamSelesai}` : ''} WIB`
+                                          : ''}
+                                      </p>
+                                    )}
                                   {rec.catatan && (
                                     <p className="text-[11px] text-slate-600">{rec.catatan}</p>
                                   )}

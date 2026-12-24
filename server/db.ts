@@ -486,8 +486,13 @@ export interface AttendanceRecord {
   isDinasLuar?: boolean;
   dinasLuarLokasi?: string;
   dinasLuarKeterangan?: string;
+  dinasLuarTanggalMulai?: string;
+  dinasLuarTanggalSelesai?: string;
+  dinasLuarJamMulai?: string;
+  dinasLuarJamSelesai?: string;
   isWfh?: boolean;
   wfhKeterangan?: string;
+  wfhTanggalList?: string[];
   faceVerified?: boolean;
   metode_absen?: 'wajah' | 'manual';
   foto_bukti?: string;

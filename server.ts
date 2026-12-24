@@ -9797,8 +9797,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       isDinasLuar,
       dinasLuarLokasi,
       dinasLuarKeterangan,
+      dinasLuarTanggalMulai,
+      dinasLuarTanggalSelesai,
+      dinasLuarJamMulai,
+      dinasLuarJamSelesai,
       isWfh,
       wfhKeterangan,
+      wfhTanggalList,
       metode_absen,
       skor_kemiripan,
       skor_liveness,
@@ -10049,6 +10054,39 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
+    const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const hmTimeRe = /^\d{2}:\d{2}$/;
+    const cleanDinasTglMulai = dinasLuarMode && isoDateRe.test(String(dinasLuarTanggalMulai ?? '').trim())
+      ? String(dinasLuarTanggalMulai).trim()
+      : undefined;
+    const cleanDinasTglSelesai = dinasLuarMode && isoDateRe.test(String(dinasLuarTanggalSelesai ?? '').trim())
+      ? String(dinasLuarTanggalSelesai).trim()
+      : undefined;
+    if (cleanDinasTglMulai && cleanDinasTglSelesai && cleanDinasTglSelesai < cleanDinasTglMulai) {
+      res.status(400).json({
+        error: 'Tanggal selesai Dinas Luar tidak boleh lebih awal dari tanggal mulai.',
+      });
+      return;
+    }
+    const cleanDinasJamMulai = dinasLuarMode && hmTimeRe.test(String(dinasLuarJamMulai ?? '').trim())
+      ? String(dinasLuarJamMulai).trim()
+      : undefined;
+    const cleanDinasJamSelesai = dinasLuarMode && hmTimeRe.test(String(dinasLuarJamSelesai ?? '').trim())
+      ? String(dinasLuarJamSelesai).trim()
+      : undefined;
+
+    const cleanWfhTanggalList: string[] | undefined = wfhMode
+      ? Array.from(
+          new Set(
+            (Array.isArray(wfhTanggalList) ? wfhTanggalList : [])
+              .map((d) => String(d ?? '').trim())
+              .filter((d) => isoDateRe.test(d))
+          )
+        )
+          .sort()
+          .slice(0, 31)
+      : undefined;
+
     const validShift: 'Pagi' | 'Malam' | 'Non Shift' = wfhMode
       ? 'Non Shift'
       : shift === 'Malam'
@@ -10259,8 +10297,18 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       isDinasLuar: dinasLuarMode,
       dinasLuarLokasi: dinasLuarMode ? cleanDinasLokasi : undefined,
       dinasLuarKeterangan: dinasLuarMode ? cleanDinasKet : undefined,
+      dinasLuarTanggalMulai: dinasLuarMode ? cleanDinasTglMulai : undefined,
+      dinasLuarTanggalSelesai: dinasLuarMode ? cleanDinasTglSelesai : undefined,
+      dinasLuarJamMulai: dinasLuarMode ? cleanDinasJamMulai : undefined,
+      dinasLuarJamSelesai: dinasLuarMode ? cleanDinasJamSelesai : undefined,
       isWfh: wfhMode,
       wfhKeterangan: wfhMode ? cleanWfhKet : undefined,
+      wfhTanggalList:
+        wfhMode && cleanWfhTanggalList && cleanWfhTanggalList.length > 0
+          ? cleanWfhTanggalList
+          : wfhMode
+            ? [tanggalWib]
+            : undefined,
       faceVerified: metodeAbsen === 'wajah',
       metode_absen: metodeAbsen,
       skor_kemiripan: metodeAbsen === 'wajah' ? parsedSimilarity : undefined,
