@@ -629,6 +629,24 @@ export interface ReportStats {
   byJenis: { jenis: string; count: number; percentage: number }[];
   byTahap: { tahap: TahapLaporan; count: number }[];
   byUrgensi: { urgensi: Urgensi; count: number }[];
+  satisfaction?: {
+    avgRating: number;
+    totalReviews: number;
+    distribution: { star: number; count: number; percentage: number }[];
+  };
+}
+
+export interface TelegramNotificationSettings {
+  enabled: boolean;
+  chatId: string;
+  notifyAllReports: boolean;
+  notifyDisposisi: boolean;
+  notifySlaEscalation: boolean;
+  hasBotToken?: boolean;
+  tokenLast4?: string;
+  source?: 'vault' | 'env' | 'none';
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export interface MaintenanceConfig {

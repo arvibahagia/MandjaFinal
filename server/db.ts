@@ -824,6 +824,15 @@ export interface DatabaseSchema {
   siteConfig?: SiteConfig;
   customPages?: CustomPageItem[];
   apiKeyVault?: EncryptedApiKeyRecord[];
+  telegramSettings?: {
+    enabled: boolean;
+    chatId: string;
+    notifyAllReports: boolean;
+    notifyDisposisi: boolean;
+    notifySlaEscalation: boolean;
+    updatedAt?: string;
+    updatedBy?: string;
+  };
   pushSubscriptions?: StoredPushSubscription[];
   vapidKeys?: StoredVapidKeys;
   auditLogs?: AdminAuditLog[];
@@ -1923,6 +1932,27 @@ function hydrateFromRows(rows: {
   const slaAlertedMeta = rows.meta.find((m) => String(m.meta_key) === 'slaAlertedKeys');
   const slaAlertedKeys = parseJsonArray(slaAlertedMeta?.meta_value) || [];
 
+  let telegramSettings: DatabaseSchema['telegramSettings'] = undefined;
+  const telegramSettingsMeta = rows.meta.find((m) => String(m.meta_key) === 'telegramSettings');
+  if (telegramSettingsMeta && typeof telegramSettingsMeta.meta_value === 'string') {
+    try {
+      const parsedTg = JSON.parse(telegramSettingsMeta.meta_value);
+      if (parsedTg && typeof parsedTg === 'object') {
+        telegramSettings = {
+          enabled: Boolean(parsedTg.enabled),
+          chatId: String(parsedTg.chatId || ''),
+          notifyAllReports: Boolean(parsedTg.notifyAllReports),
+          notifyDisposisi: parsedTg.notifyDisposisi !== false,
+          notifySlaEscalation: parsedTg.notifySlaEscalation !== false,
+          updatedAt: parsedTg.updatedAt ? String(parsedTg.updatedAt) : undefined,
+          updatedBy: parsedTg.updatedBy ? String(parsedTg.updatedBy) : undefined,
+        };
+      }
+    } catch {
+      telegramSettings = undefined;
+    }
+  }
+
   let specialEvents: SpecialEventAssignment[] = [];
   const specialEventsMeta = rows.meta.find((m) => String(m.meta_key) === 'specialEvents');
   if (specialEventsMeta && typeof specialEventsMeta.meta_value === 'string') {
@@ -2453,6 +2483,7 @@ function hydrateFromRows(rows: {
     vapidKeys,
     auditLogs,
     slaAlertedKeys,
+    telegramSettings,
     specialEvents,
     eventAttendances,
     ticketCounter,
@@ -2499,6 +2530,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       vapidKeys: data.vapidKeys ?? null,
       auditLogs: data.auditLogs ?? [],
       slaAlertedKeys: data.slaAlertedKeys ?? [],
+      telegramSettings: data.telegramSettings ?? null,
       specialEvents: data.specialEvents ?? [],
       eventAttendances: data.eventAttendances ?? [],
     }),
@@ -3070,6 +3102,11 @@ function writeSqliteSchemaData(
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run('slaAlertedKeys', JSON.stringify(data.slaAlertedKeys ?? []));
+      if (data.telegramSettings) {
+        sqliteDb
+          .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+          .run('telegramSettings', JSON.stringify(data.telegramSettings));
+      }
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run('specialEvents', JSON.stringify(data.specialEvents ?? []));
@@ -3669,6 +3706,12 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
       ['slaAlertedKeys', JSON.stringify(data.slaAlertedKeys ?? [])]
     );
+    if (data.telegramSettings) {
+      await conn.execute(
+        `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
+        ['telegramSettings', JSON.stringify(data.telegramSettings)]
+      );
+    }
     await conn.execute(
       `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
       ['specialEvents', JSON.stringify(data.specialEvents ?? [])]
@@ -3918,6 +3961,11 @@ export function generateMysqlDumpSql(
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('pushSubscriptions', '[]');`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('auditLogs', ${sqlVal(JSON.stringify(data.auditLogs ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('slaAlertedKeys', ${sqlVal(JSON.stringify(data.slaAlertedKeys ?? []))});`,
+    ...(data.telegramSettings
+      ? [
+          `INSERT INTO app_meta (meta_key, meta_value) VALUES ('telegramSettings', ${sqlVal(JSON.stringify(data.telegramSettings))});`,
+        ]
+      : []),
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('specialEvents', ${sqlVal(JSON.stringify(data.specialEvents ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('eventAttendances', ${sqlVal(JSON.stringify(data.eventAttendances ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('faceVerificationSettings', ${sqlVal(JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)))});`,

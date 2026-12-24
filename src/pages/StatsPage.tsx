@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -14,6 +14,7 @@ import {
   MapPin,
   RefreshCw,
   ShieldCheck,
+  Star,
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -106,8 +107,11 @@ export function StatsPage() {
     return params.toString();
   }, [selectedKelurahan, periodPreset, statusFilter, dateFrom, dateTo]);
 
+  const requestIdRef = useRef(0);
+
   const fetchStatsAndMap = useCallback(
     (isManual = false) => {
+      const reqId = ++requestIdRef.current;
       if (isManual) setRefreshing(true);
       setLoadError('');
       const statsUrl = statsQueryString
@@ -118,16 +122,19 @@ export function StatsPage() {
         apiFetch<{ reports: Report[] }>('/api/reports/public-map').catch(() => ({ reports: [] })),
       ])
         .then(([statsRes, mapRes]) => {
+          if (reqId !== requestIdRef.current) return;
           setStats(statsRes);
           setMapReports(mapRes.reports || []);
           setLastUpdated(new Date());
         })
         .catch((err) => {
+          if (reqId !== requestIdRef.current) return;
           setLoadError(
             (err as Error)?.message || 'Gagal memuat statistik publik. Periksa koneksi internet Anda.'
           );
         })
         .finally(() => {
+          if (reqId !== requestIdRef.current) return;
           setLoading(false);
           setRefreshing(false);
         });
@@ -136,7 +143,10 @@ export function StatsPage() {
   );
 
   useEffect(() => {
-    fetchStatsAndMap();
+    const timer = window.setTimeout(() => {
+      fetchStatsAndMap();
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [fetchStatsAndMap]);
 
   useEffect(() => {
@@ -1041,6 +1051,86 @@ export function StatsPage() {
             </section>
           </Reveal>
         </div>
+
+        {/* Indeks Kepuasan / Rating Warga */}
+        <Reveal delay={0.06}>
+          <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <p className="eyebrow text-amber-600">Transparansi Mutu Layanan</p>
+                <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
+                  Indeks Kepuasan Warga
+                  {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Rekapitulasi rating bintang yang diberikan pelapor setelah tiket selesai ditangani.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 font-mono text-xs font-bold text-amber-900 tabular-nums">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                {stats.satisfaction && stats.satisfaction.totalReviews > 0
+                  ? `${stats.satisfaction.avgRating.toFixed(1)} / 5.0`
+                  : 'Belum ada rating'}
+              </span>
+            </div>
+
+            {stats.satisfaction && stats.satisfaction.totalReviews > 0 ? (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-12 sm:items-center">
+                <div className="flex flex-col items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50/60 p-5 text-center sm:col-span-4">
+                  <p className="font-mono text-4xl font-extrabold text-ink-950 tabular-nums">
+                    {stats.satisfaction.avgRating.toFixed(1)}
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-1">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-4 w-4 ${
+                          i < Math.round(stats.satisfaction!.avgRating)
+                            ? 'fill-amber-400 text-amber-500'
+                            : 'text-slate-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs font-semibold text-slate-600">
+                    Dari {stats.satisfaction.totalReviews} ulasan warga
+                  </p>
+                </div>
+
+                <div className="space-y-2 sm:col-span-8">
+                  {stats.satisfaction.distribution.map((row) => (
+                    <div key={row.star} className="flex items-center gap-2.5 text-xs">
+                      <span className="inline-flex w-10 shrink-0 items-center justify-end gap-1 font-mono font-bold text-slate-700">
+                        {row.star}
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                      </span>
+                      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-amber-400 transition-all duration-500"
+                          style={{ width: `${row.percentage}%` }}
+                        />
+                      </div>
+                      <span className="w-20 shrink-0 text-right font-mono text-[11px] text-slate-600 tabular-nums">
+                        {row.count} ({row.percentage}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center">
+                <Star className="mx-auto h-7 w-7 text-slate-300" />
+                <p className="mt-2 text-xs font-semibold text-slate-600">
+                  Belum ada ulasan kepuasan pada filter ini.
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Rating warga akan otomatis terakumulasi setelah pelapor menilai laporan yang sudah
+                  selesai.
+                </p>
+              </div>
+            )}
+          </section>
+        </Reveal>
 
         {/* Peta Daerah Rawan & Sebaran Kejadian */}
         <Reveal delay={0.08}>

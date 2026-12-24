@@ -1796,7 +1796,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/[0.07] pt-6 text-center text-[11px] text-slate-500 sm:flex-row sm:text-left">
+            <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/[0.07] pt-6 pb-24 text-center text-[11px] text-slate-500 sm:flex-row sm:pb-20 sm:text-left">
               <div className="space-y-1">
                 <p>
                   &copy; {new Date().getFullYear()} Satgas Linmas Kecamatan Mandalajati. Seluruh hak

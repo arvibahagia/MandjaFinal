@@ -3227,12 +3227,91 @@ const SLA_MINUTES_BY_URGENCY: Record<Urgensi, number> = {
   Rendah: 1440,
 };
 
+let telegramTokenResolver: (() => { token: string; source: 'vault' | 'env' | 'none'; last4: string }) | null = null;
+
+function registerTelegramTokenResolver(
+  fn: () => { token: string; source: 'vault' | 'env' | 'none'; last4: string }
+) {
+  telegramTokenResolver = fn;
+}
+
+function getEffectiveTelegramConfig() {
+  const saved = db?.telegramSettings;
+  const resolved = telegramTokenResolver
+    ? telegramTokenResolver()
+    : (() => {
+        const envTok = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+        return {
+          token: envTok,
+          source: (envTok ? 'env' : 'none') as 'vault' | 'env' | 'none',
+          last4: envTok.length >= 4 ? envTok.slice(-4) : '',
+        };
+      })();
+  const chatId = (saved?.chatId || process.env.TELEGRAM_CHAT_ID || '').trim();
+  const enabled = saved ? Boolean(saved.enabled) : Boolean(resolved.token && chatId);
+  return {
+    enabled,
+    chatId,
+    token: resolved.token,
+    tokenSource: resolved.source,
+    tokenLast4: resolved.last4,
+    notifyAllReports: Boolean(saved?.notifyAllReports),
+    notifyDisposisi: saved?.notifyDisposisi !== false,
+    notifySlaEscalation: saved?.notifySlaEscalation !== false,
+    updatedAt: saved?.updatedAt,
+    updatedBy: saved?.updatedBy,
+  };
+}
+
+async function sendTelegramAlert(
+  message: string,
+  override?: { token?: string; chatId?: string; force?: boolean }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const cfg = getEffectiveTelegramConfig();
+    const token = (override?.token ?? cfg.token).trim();
+    const chatId = (override?.chatId ?? cfg.chatId).trim();
+    if (!override?.force && !cfg.enabled) {
+      return { ok: false, error: 'Notifikasi Telegram belum diaktifkan.' };
+    }
+    if (!token || !chatId) {
+      return { ok: false, error: 'Bot Token atau Chat ID Telegram belum diisi.' };
+    }
+    const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: message.slice(0, 3900),
+        disable_web_page_preview: true,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => ({} as { description?: string }));
+      return {
+        ok: false,
+        error: body.description || `Telegram API merespons HTTP ${resp.status}.`,
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: (err as Error)?.name === 'TimeoutError'
+        ? 'Koneksi ke Telegram API timeout.'
+        : 'Gagal menghubungi Telegram API.',
+    };
+  }
+}
+
 function runSlaEscalationSweep() {
   try {
     if (!Array.isArray(db.slaAlertedKeys)) db.slaAlertedKeys = [];
     const nowMs = Date.now();
     let changed = false;
     const pushedNotifs: ReportNotification[] = [];
+    const tgCfg = getEffectiveTelegramConfig();
 
     for (const report of db.reports) {
       if (report.isSpam || report.kasusDitutup || report.tahap === 'Selesai') continue;
@@ -3272,6 +3351,20 @@ function runSlaEscalationSweep() {
           type: report.urgensi === 'Darurat' || report.urgensi === 'Tinggi' ? 'emergency' : 'progress',
         });
         pushedNotifs.push(notif);
+      }
+
+      if (tgCfg.enabled && tgCfg.notifySlaEscalation) {
+        void sendTelegramAlert(
+          [
+            `⏰ ESKALASI SLA — LAPOR SiMandja`,
+            `Tiket: ${report.ticketNumber}`,
+            `Urgensi: ${report.urgensi}`,
+            `Wilayah: Kel. ${report.kelurahan}`,
+            `Tahap: ${report.tahap}`,
+            `Melewati target: +${overdueStr}`,
+            `Jenis: ${report.jenisLaporan}`,
+          ].join('\n')
+        );
       }
 
       recordAuditLog(null, {
@@ -5720,6 +5813,36 @@ async function startServer() {
         count: subset.filter((r) => r.urgensi === urgensi).length,
       }));
 
+      const starCounts = new Map<number, number>([
+        [5, 0],
+        [4, 0],
+        [3, 0],
+        [2, 0],
+        [1, 0],
+      ]);
+      let ratingSum = 0;
+      let totalReviews = 0;
+      for (const r of subset) {
+        if (!Array.isArray(r.reviews)) continue;
+        for (const rev of r.reviews) {
+          const rating = typeof rev.rating === 'number' ? Math.round(rev.rating) : 0;
+          if (rating >= 1 && rating <= 5) {
+            starCounts.set(rating, (starCounts.get(rating) ?? 0) + 1);
+            ratingSum += rating;
+            totalReviews += 1;
+          }
+        }
+      }
+      const avgRating = totalReviews > 0 ? Math.round((ratingSum / totalReviews) * 10) / 10 : 0;
+      const distribution = [5, 4, 3, 2, 1].map((star) => {
+        const count = starCounts.get(star) ?? 0;
+        return {
+          star,
+          count,
+          percentage: totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0,
+        };
+      });
+
       return {
         total,
         selesai,
@@ -5729,6 +5852,11 @@ async function startServer() {
         byJenis,
         byTahap,
         byUrgensi,
+        satisfaction: {
+          avgRating,
+          totalReviews,
+          distribution,
+        },
       };
     };
 
@@ -6150,6 +6278,24 @@ async function startServer() {
     saveDatabase();
 
     broadcastReportCreatedScoped(newReport);
+
+    const tgCfg = getEffectiveTelegramConfig();
+    if (
+      tgCfg.enabled &&
+      (tgCfg.notifyAllReports || newReport.urgensi === 'Darurat' || newReport.urgensi === 'Tinggi')
+    ) {
+      const icon = newReport.urgensi === 'Darurat' ? '🚨' : '🆕';
+      void sendTelegramAlert(
+        [
+          `${icon} LAPORAN BARU (${newReport.urgensi.toUpperCase()}) — LAPOR SiMandja`,
+          `Tiket: ${newReport.ticketNumber}`,
+          `Wilayah: Kel. ${newReport.kelurahan}`,
+          `Jenis: ${newReport.jenisLaporan}`,
+          `Lokasi: ${newReport.lokasi || '-'}`,
+          `Pelapor: ${newReport.namaPelapor || 'Warga'}`,
+        ].join('\n')
+      );
+    }
     for (const n of staffNotifs) {
       broadcastToUser(n.userId, { type: 'notification:created', payload: n });
     }
@@ -6310,6 +6456,23 @@ async function startServer() {
     }
     for (const agNotif of anggotaNotifs) {
       broadcastToUser(agNotif.userId, { type: 'notification:created', payload: agNotif });
+    }
+
+    if (validAnggota.length > 0) {
+      const tgCfg = getEffectiveTelegramConfig();
+      if (tgCfg.enabled && tgCfg.notifyDisposisi) {
+        void sendTelegramAlert(
+          [
+            `📋 DISPOSISI LAPORAN — LAPOR SiMandja`,
+            `Tiket: ${report.ticketNumber}`,
+            `Urgensi: ${report.urgensi}`,
+            `Wilayah: Kel. ${report.kelurahan}`,
+            `Petugas: ${report.assignedNames?.join(', ') || '-'}`,
+            `Oleh: ${user.namaLengkap}`,
+            `Status: ${report.tahap}`,
+          ].join('\n')
+        );
+      }
     }
 
     res.json({ report });
@@ -12064,6 +12227,158 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
     return process.env[keyName]?.trim() || '';
   }
+
+  registerTelegramTokenResolver(() => {
+    const stored = (db.apiKeyVault || []).find((k) => k.name === 'TELEGRAM_BOT_TOKEN');
+    if (stored) {
+      const decrypted = decryptSecretValue(stored);
+      if (decrypted && decrypted.trim()) {
+        const clean = decrypted.trim();
+        return {
+          token: clean,
+          source: 'vault',
+          last4: clean.length >= 4 ? clean.slice(-4) : '',
+        };
+      }
+    }
+    const envTok = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+    return {
+      token: envTok,
+      source: envTok ? 'env' : 'none',
+      last4: envTok.length >= 4 ? envTok.slice(-4) : '',
+    };
+  });
+
+  app.get('/api/admin/telegram-settings', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses pengaturan Telegram.' });
+      return;
+    }
+    const cfg = getEffectiveTelegramConfig();
+    res.json({
+      settings: {
+        enabled: cfg.enabled,
+        chatId: cfg.chatId,
+        notifyAllReports: cfg.notifyAllReports,
+        notifyDisposisi: cfg.notifyDisposisi,
+        notifySlaEscalation: cfg.notifySlaEscalation,
+        hasBotToken: Boolean(cfg.token),
+        tokenLast4: cfg.tokenLast4,
+        source: cfg.tokenSource,
+        updatedAt: cfg.updatedAt,
+        updatedBy: cfg.updatedBy,
+      },
+    });
+  });
+
+  app.put('/api/admin/telegram-settings', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan Telegram.' });
+      return;
+    }
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const nextEnabled = Boolean(body.enabled);
+    const nextChatId = String(body.chatId ?? '').trim().slice(0, 64);
+    const nextNotifyAll = Boolean(body.notifyAllReports);
+    const nextNotifyDisposisi = body.notifyDisposisi !== false;
+    const nextNotifySla = body.notifySlaEscalation !== false;
+    const rawToken = typeof body.botToken === 'string' ? body.botToken.trim() : '';
+
+    if (rawToken) {
+      if (rawToken.length < 15 || !rawToken.includes(':')) {
+        res.status(400).json({ error: 'Format Bot Token Telegram tidak valid.' });
+        return;
+      }
+      const enc = encryptSecretValue(rawToken);
+      if (!Array.isArray(db.apiKeyVault)) db.apiKeyVault = [];
+      const existingIdx = db.apiKeyVault.findIndex((k) => k.name === 'TELEGRAM_BOT_TOKEN');
+      const vaultEntry: EncryptedApiKeyRecord = {
+        name: 'TELEGRAM_BOT_TOKEN',
+        label: 'Telegram Bot Token',
+        description: 'Token Bot Telegram untuk notifikasi laporan, disposisi, dan eskalasi SLA.',
+        ciphertext: enc.ciphertext,
+        iv: enc.iv,
+        authTag: enc.authTag,
+        last4: enc.last4,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor.namaLengkap,
+      };
+      if (existingIdx >= 0) {
+        db.apiKeyVault[existingIdx] = vaultEntry;
+      } else {
+        db.apiKeyVault.push(vaultEntry);
+      }
+    }
+
+    if (body.clearBotToken === true && Array.isArray(db.apiKeyVault)) {
+      db.apiKeyVault = db.apiKeyVault.filter((k) => k.name !== 'TELEGRAM_BOT_TOKEN');
+    }
+
+    db.telegramSettings = {
+      enabled: nextEnabled,
+      chatId: nextChatId,
+      notifyAllReports: nextNotifyAll,
+      notifyDisposisi: nextNotifyDisposisi,
+      notifySlaEscalation: nextNotifySla,
+      updatedAt: new Date().toISOString(),
+      updatedBy: actor.namaLengkap,
+    };
+
+    recordAuditLog(actor, {
+      action: 'Ubah Pengaturan Telegram Bot',
+      category: 'sistem',
+      targetLabel: 'Telegram Bot Notifikasi',
+      details: `Notifikasi Telegram ${nextEnabled ? 'diaktifkan' : 'dinonaktifkan'} (Chat ID: ${nextChatId || '-'}).`,
+    });
+    saveDatabase();
+
+    const cfg = getEffectiveTelegramConfig();
+    res.json({
+      settings: {
+        enabled: cfg.enabled,
+        chatId: cfg.chatId,
+        notifyAllReports: cfg.notifyAllReports,
+        notifyDisposisi: cfg.notifyDisposisi,
+        notifySlaEscalation: cfg.notifySlaEscalation,
+        hasBotToken: Boolean(cfg.token),
+        tokenLast4: cfg.tokenLast4,
+        source: cfg.tokenSource,
+        updatedAt: cfg.updatedAt,
+        updatedBy: cfg.updatedBy,
+      },
+    });
+  });
+
+  app.post('/api/admin/telegram-test', requireAuth, async (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat menguji notifikasi Telegram.' });
+      return;
+    }
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const overrideToken = typeof body.botToken === 'string' && body.botToken.trim()
+      ? body.botToken.trim()
+      : undefined;
+    const overrideChatId = typeof body.chatId === 'string' && body.chatId.trim()
+      ? body.chatId.trim()
+      : undefined;
+    const result = await sendTelegramAlert(
+      [
+        `✅ TES NOTIFIKASI — LAPOR SiMandja`,
+        `Koneksi Bot Telegram berhasil!`,
+        `Diuji oleh: ${actor.namaLengkap}`,
+        `Waktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`,
+      ].join('\n'),
+      { token: overrideToken, chatId: overrideChatId, force: true }
+    );
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || 'Gagal mengirim pesan tes Telegram.' });
+      return;
+    }
+    res.json({ ok: true, message: 'Pesan tes berhasil dikirim ke grup Telegram!' });
+  });
 
   const sanitizeSafeHref = (raw: unknown): string => {
     const val = String(raw ?? '').trim().slice(0, 500);

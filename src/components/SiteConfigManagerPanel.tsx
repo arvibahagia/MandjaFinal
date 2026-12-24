@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useConfirm } from './ConfirmProvider';
+import { TelegramBotSettingsCard } from './TelegramBotSettingsCard';
 import {
   DEFAULT_SITE_CONFIG,
   notifySiteConfigUpdated,
@@ -1478,6 +1479,8 @@ export function SiteConfigManagerPanel() {
               {savingKey ? 'Menyimpan...' : 'Tambahkan API Key'}
             </button>
           </form>
+
+          <TelegramBotSettingsCard />
         </div>
       )}
     </div>
