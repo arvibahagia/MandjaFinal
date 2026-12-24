@@ -3272,7 +3272,24 @@ type TelegramInlineButton = { text: string; url: string };
 
 function getTelegramAppBaseUrl(): string {
   const raw = (process.env.APP_URL || process.env.SHARED_APP_URL || '').trim().replace(/\/+$/, '');
-  return /^https?:\/\//i.test(raw) ? raw : '';
+  if (!/^https?:\/\//i.test(raw)) return '';
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    // Telegram Bot API strictly rejects inline keyboard URLs pointing to loopback/local addresses
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.endsWith('.local')
+    ) {
+      return '';
+    }
+    return raw;
+  } catch {
+    return '';
+  }
 }
 
 function buildTelegramReportButtons(report: Pick<Report, 'ticketNumber' | 'latitude' | 'longitude'>): TelegramInlineButton[][] {
@@ -3325,14 +3342,15 @@ async function sendTelegramAlert(
     if (!token || !chatId) {
       return { ok: false, error: 'Bot Token atau Chat ID Telegram belum diisi.' };
     }
-    const payload: Record<string, unknown> = {
+    const basePayload: Record<string, unknown> = {
       chat_id: chatId,
       text: message.slice(0, 3900),
       disable_web_page_preview: true,
     };
-    if (override?.buttons && override.buttons.length > 0) {
-      payload.reply_markup = { inline_keyboard: override.buttons };
-    }
+    const hasButtons = Boolean(override?.buttons && override.buttons.length > 0);
+    const payload = hasButtons
+      ? { ...basePayload, reply_markup: { inline_keyboard: override!.buttons } }
+      : basePayload;
     const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -3341,6 +3359,16 @@ async function sendTelegramAlert(
     });
     if (!resp.ok) {
       const body = await resp.json().catch(() => ({} as { description?: string }));
+      // If Telegram rejected inline_keyboard button URL (e.g., private/invalid URL), retry without buttons
+      if (hasButtons && resp.status === 400 && /button|reply_markup|url/i.test(body.description || '')) {
+        const retryResp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(basePayload),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (retryResp.ok) return { ok: true };
+      }
       return {
         ok: false,
         error: body.description || `Telegram API merespons HTTP ${resp.status}.`,
@@ -3640,8 +3668,20 @@ async function pollTelegramUpdatesOnce(): Promise<void> {
       (telegramPollingOffset > 0 ? `&offset=${telegramPollingOffset}` : '');
     const resp = await fetch(url, { signal: ac.signal });
     if (!resp.ok) {
-      // HTTP 409 usually means a webhook is active on Telegram side; back off gracefully
-      scheduleNextTelegramPoll(resp.status === 409 ? 30_000 : 10_000);
+      const errBody = await resp.json().catch(() => ({} as { description?: string }));
+      if (resp.status === 409 && !cfg.webhookEnabled) {
+        console.warn('[Telegram Bot] Terdeteksi webhook lama (HTTP 409). Menghapus webhook agar polling lokal berjalan...');
+        await fetch(`https://api.telegram.org/bot${cfg.token}/deleteWebhook`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(5000),
+        }).catch(() => null);
+        scheduleNextTelegramPoll(2_000);
+        return;
+      }
+      console.warn(
+        `[Telegram Bot] getUpdates HTTP ${resp.status}: ${errBody.description || 'Gagal terhubung ke Telegram.'}`
+      );
+      scheduleNextTelegramPoll(resp.status === 401 ? 30_000 : 10_000);
       return;
     }
     const data = (await resp.json()) as {
