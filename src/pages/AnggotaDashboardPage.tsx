@@ -807,41 +807,115 @@ export function AnggotaDashboardPage() {
       prevDate.getUTCDate()
     );
 
-    const isNightShiftActive =
-      (!todayCode || todayCode === 'L') &&
-      prevCode === 'M' &&
-      (wibClock.hour < 7 || (wibClock.hour === 7 && wibClock.minute === 0));
+    const nowMinutes = wibClock.hour * 60 + wibClock.minute;
+    const isMorningWindow = nowMinutes >= 7 * 60 && nowMinutes < 19 * 60; // 07:00–18:59 WIB
+    const isContinuingPrevNight = prevCode === 'M' && nowMinutes < 7 * 60; // 00:00–06:59 WIB lanjutan shift malam kemarin
+
     const hasActiveDisposisi = activeReports.some(
       (r) => Array.isArray(r.assignedUserIds) && r.assignedUserIds.includes(user.id)
     );
     const isDisposisiOnly =
       Boolean(dutyStatus?.isOnDuty && dutyStatus.label.toLowerCase().includes('disposisi'));
 
-    if (todayCode === 'P' || dutyStatus?.dutyType === 'Piket Pagi') {
-      return {
-        variant: 'piket_pagi',
-        label: 'Piket Pagi',
-        sublabel: '07:00–19:00 WIB',
-        code: 'SHIFT P',
-        title:
-          dutyStatus?.isOnDuty && dutyStatus.label
-            ? dutyStatus.label
-            : 'Jadwal hari ini: Piket Pagi (07:00–19:00 WIB)',
-        isLive: true,
-      };
-    }
-
-    if (todayCode === 'M' || isNightShiftActive || dutyStatus?.dutyType === 'Piket Malam') {
+    // 1. Lanjutan Piket Malam kemarin (00:00–06:59 WIB)
+    if (isContinuingPrevNight) {
       return {
         variant: 'piket_malam',
         label: 'Piket Malam',
         sublabel: '19:00–07:00 WIB',
         code: 'SHIFT M',
-        title:
-          dutyStatus?.isOnDuty && dutyStatus.label
-            ? dutyStatus.label
-            : 'Jadwal hari ini: Piket Malam (19:00–07:00 WIB)',
+        title: 'Lanjutan jadwal Piket Malam kemarin (berakhir pukul 07:00 WIB)',
         isLive: true,
+      };
+    }
+
+    // 2. Hari ini jadwal Piket Pagi (P): aktif 07:00–18:59 WIB, selain itu Lepas Piket
+    if (todayCode === 'P') {
+      if (isMorningWindow) {
+        return {
+          variant: 'piket_pagi',
+          label: 'Piket Pagi',
+          sublabel: '07:00–19:00 WIB',
+          code: 'SHIFT P',
+          title: 'Jadwal hari ini: Piket Pagi (07:00–19:00 WIB)',
+          isLive: true,
+        };
+      }
+      return {
+        variant: 'lepas_piket',
+        label: 'Lepas Piket',
+        sublabel: nowMinutes >= 19 * 60 ? 'Selesai · 19:00–07:00 WIB' : 'Piket Pagi mulai 07:00 WIB',
+        code: 'LP',
+        title:
+          nowMinutes >= 19 * 60
+            ? 'Lepas Piket setelah Piket Pagi (19:00–07:00 WIB)'
+            : 'Lepas Piket hingga Piket Pagi dimulai pukul 07:00 WIB',
+        isLive: false,
+      };
+    }
+
+    // 3. Hari ini jadwal Piket Malam (M): aktif mulai 19:00 WIB hingga 06:59 WIB besok, selain itu Lepas Piket
+    if (todayCode === 'M') {
+      if (nowMinutes >= 19 * 60) {
+        return {
+          variant: 'piket_malam',
+          label: 'Piket Malam',
+          sublabel: '19:00–07:00 WIB',
+          code: 'SHIFT M',
+          title: 'Jadwal hari ini: Piket Malam (19:00–07:00 WIB)',
+          isLive: true,
+        };
+      }
+      return {
+        variant: 'lepas_piket',
+        label: 'Lepas Piket',
+        sublabel: 'Piket Malam mulai 19:00 WIB',
+        code: 'LP',
+        title: 'Lepas Piket hingga Piket Malam dimulai pukul 19:00 WIB',
+        isLive: false,
+      };
+    }
+
+    // Fallback bila belum ada kode jadwal harian di client tetapi server menyatakan Piket Pagi / Malam
+    if (!todayCode && dutyStatus?.dutyType === 'Piket Pagi') {
+      if (isMorningWindow) {
+        return {
+          variant: 'piket_pagi',
+          label: 'Piket Pagi',
+          sublabel: '07:00–19:00 WIB',
+          code: 'SHIFT P',
+          title: dutyStatus.label || 'Jadwal hari ini: Piket Pagi (07:00–19:00 WIB)',
+          isLive: true,
+        };
+      }
+      return {
+        variant: 'lepas_piket',
+        label: 'Lepas Piket',
+        sublabel: nowMinutes >= 19 * 60 ? 'Selesai · 19:00–07:00 WIB' : 'Piket Pagi mulai 07:00 WIB',
+        code: 'LP',
+        title: 'Lepas Piket di luar jam Piket Pagi (07:00–19:00 WIB)',
+        isLive: false,
+      };
+    }
+
+    if (!todayCode && dutyStatus?.dutyType === 'Piket Malam') {
+      if (nowMinutes >= 19 * 60) {
+        return {
+          variant: 'piket_malam',
+          label: 'Piket Malam',
+          sublabel: '19:00–07:00 WIB',
+          code: 'SHIFT M',
+          title: dutyStatus.label || 'Jadwal hari ini: Piket Malam (19:00–07:00 WIB)',
+          isLive: true,
+        };
+      }
+      return {
+        variant: 'lepas_piket',
+        label: 'Lepas Piket',
+        sublabel: 'Piket Malam mulai 19:00 WIB',
+        code: 'LP',
+        title: 'Lepas Piket hingga Piket Malam dimulai pukul 19:00 WIB',
+        isLive: false,
       };
     }
 
@@ -919,6 +993,7 @@ export function AnggotaDashboardPage() {
     wibClock.month,
     wibClock.day,
     wibClock.hour,
+    wibClock.minute,
   ]);
 
   if (loading) {
