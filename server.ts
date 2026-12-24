@@ -3561,6 +3561,127 @@ function handleTelegramBotCommand(rawText: string): string | null {
   return null;
 }
 
+const TELEGRAM_BOT_COMMANDS = [
+  { command: 'rekap', description: 'Ringkasan laporan & absensi hari ini' },
+  { command: 'darurat', description: 'Daftar tiket Darurat yang belum selesai' },
+  { command: 'status', description: 'Cek status tiket (/status NOMOR-TIKET)' },
+  { command: 'piket', description: 'Anggota yang sedang bertugas aktif' },
+  { command: 'absen', description: 'Ringkasan kehadiran hari ini' },
+  { command: 'help', description: 'Tampilkan daftar perintah bot' },
+];
+
+let lastRegisteredCommandsToken = '';
+async function registerTelegramBotCommands(token: string, force = false): Promise<void> {
+  const clean = token.trim();
+  if (!clean) return;
+  if (!force && lastRegisteredCommandsToken === clean) return;
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${clean}/setMyCommands`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commands: TELEGRAM_BOT_COMMANDS }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (resp.ok) {
+      lastRegisteredCommandsToken = clean;
+    }
+  } catch {
+    // Non-fatal; commands can still be typed manually
+  }
+}
+
+let telegramPollingActive = false;
+let telegramPollingOffset = 0;
+let telegramPollingAbort: AbortController | null = null;
+let telegramPollingTimer: NodeJS.Timeout | null = null;
+
+function stopTelegramPollingLoop() {
+  telegramPollingActive = false;
+  if (telegramPollingTimer) {
+    clearTimeout(telegramPollingTimer);
+    telegramPollingTimer = null;
+  }
+  if (telegramPollingAbort) {
+    try {
+      telegramPollingAbort.abort();
+    } catch {
+      // ignore
+    }
+    telegramPollingAbort = null;
+  }
+}
+
+function scheduleNextTelegramPoll(delayMs: number) {
+  if (!telegramPollingActive) return;
+  if (telegramPollingTimer) clearTimeout(telegramPollingTimer);
+  telegramPollingTimer = setTimeout(() => {
+    void pollTelegramUpdatesOnce();
+  }, delayMs);
+}
+
+async function pollTelegramUpdatesOnce(): Promise<void> {
+  if (!telegramPollingActive) return;
+  const cfg = getEffectiveTelegramConfig();
+  // When disabled, unconfigured, or HTTPS webhook is explicitly active, stay idle and re-check later
+  if (!cfg.enabled || !cfg.token || !cfg.chatId || cfg.webhookEnabled) {
+    scheduleNextTelegramPoll(10_000);
+    return;
+  }
+
+  void registerTelegramBotCommands(cfg.token);
+
+  const ac = new AbortController();
+  telegramPollingAbort = ac;
+  const timeoutHandle = setTimeout(() => ac.abort(), 30_000);
+  try {
+    const url =
+      `https://api.telegram.org/bot${cfg.token}/getUpdates` +
+      `?timeout=20&allowed_updates=${encodeURIComponent(JSON.stringify(['message']))}` +
+      (telegramPollingOffset > 0 ? `&offset=${telegramPollingOffset}` : '');
+    const resp = await fetch(url, { signal: ac.signal });
+    if (!resp.ok) {
+      // HTTP 409 usually means a webhook is active on Telegram side; back off gracefully
+      scheduleNextTelegramPoll(resp.status === 409 ? 30_000 : 10_000);
+      return;
+    }
+    const data = (await resp.json()) as {
+      ok?: boolean;
+      result?: Array<{
+        update_id: number;
+        message?: { chat?: { id?: string | number }; text?: string };
+      }>;
+    };
+    if (data.ok && Array.isArray(data.result)) {
+      for (const upd of data.result) {
+        if (typeof upd.update_id === 'number' && upd.update_id >= telegramPollingOffset) {
+          telegramPollingOffset = upd.update_id + 1;
+        }
+        const incomingChatId =
+          upd.message?.chat?.id !== undefined ? String(upd.message.chat.id).trim() : '';
+        const text = typeof upd.message?.text === 'string' ? upd.message.text : '';
+        if (!incomingChatId || !text || incomingChatId !== cfg.chatId) continue;
+        const reply = handleTelegramBotCommand(text);
+        if (reply) {
+          void sendTelegramAlert(reply, { chatId: incomingChatId, force: true });
+        }
+      }
+    }
+    scheduleNextTelegramPoll(500);
+  } catch {
+    // Network blip or abort on shutdown -> retry gently if still active
+    scheduleNextTelegramPoll(5_000);
+  } finally {
+    clearTimeout(timeoutHandle);
+    if (telegramPollingAbort === ac) telegramPollingAbort = null;
+  }
+}
+
+function startTelegramPollingLoop() {
+  if (telegramPollingActive) return;
+  telegramPollingActive = true;
+  scheduleNextTelegramPoll(2_000);
+}
+
 const sentDailyRecapSlots = new Set<string>();
 function runTelegramDailyRecapSweep() {
   try {
@@ -12708,6 +12829,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     saveDatabase();
 
     const cfg = getEffectiveTelegramConfig();
+    if (cfg.enabled && cfg.token) {
+      void registerTelegramBotCommands(cfg.token, true);
+    }
     res.json({
       settings: {
         enabled: cfg.enabled,
@@ -15555,6 +15679,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     runShiftReminderSweep();
     runTelegramDailyRecapSweep();
   }, 5 * 60 * 1000);
+  startTelegramPollingLoop();
 
   app.get('/api/push/vapid-public-key', (_req, res) => {
     const cfg = ensureVapidConfigured();
@@ -17503,6 +17628,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     clearInterval(sweepIntervalTimer);
     clearInterval(presenceIntervalTimer);
     clearInterval(walCheckpointTimer);
+    stopTelegramPollingLoop();
     try {
       wss.close();
     } catch {
