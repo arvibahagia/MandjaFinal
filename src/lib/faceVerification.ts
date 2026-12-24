@@ -37,13 +37,13 @@ function buildHumanConfig(backend: 'webgl' | 'wasm' | 'cpu'): Partial<Config> {
       enabled: true,
       detector: {
         enabled: true,
-        rotation: true,
+        rotation: false,
         maxDetected: 3,
         minConfidence: 0.5,
         return: false,
       },
       mesh: { enabled: true },
-      iris: { enabled: true },
+      iris: { enabled: false },
       emotion: { enabled: false },
       description: {
         enabled: true,
@@ -644,8 +644,9 @@ export async function detectFaceAdaptive(
 
 /**
  * Fuses multiple live face embedding vectors (2–5 consecutive frames) via
- * element-wise mean + L2 normalization. Dramatically reduces lighting/noise
- * variance without requiring paid cloud APIs or re-enrollment.
+ * pure element-wise mean WITHOUT L2 re-normalization, preserving the exact
+ * vector magnitude expected by @vladmandic/human's Euclidean/Minkowski
+ * similarity() metric (and server-side verification).
  */
 export function averageAndNormalizeEmbeddings(samples: Array<number[] | Float32Array>): number[] {
   const valid = samples
@@ -655,6 +656,7 @@ export function averageAndNormalizeEmbeddings(samples: Array<number[] | Float32A
   const dim = valid[0].length;
   const aligned = valid.filter((v) => v.length === dim);
   if (aligned.length === 0) return [];
+  if (aligned.length === 1) return aligned[0];
 
   const sum = new Array<number>(dim).fill(0);
   for (const vec of aligned) {
@@ -662,14 +664,7 @@ export function averageAndNormalizeEmbeddings(samples: Array<number[] | Float32A
       sum[i] += vec[i];
     }
   }
-  const mean = sum.map((v) => v / aligned.length);
-  let normSq = 0;
-  for (let i = 0; i < dim; i += 1) {
-    normSq += mean[i] * mean[i];
-  }
-  const norm = Math.sqrt(normSq);
-  if (!Number.isFinite(norm) || norm <= 1e-8) return mean;
-  return mean.map((v) => v / norm);
+  return sum.map((v) => v / aligned.length);
 }
 
 /**
@@ -797,7 +792,7 @@ export function analyzeFaceCropTexture(
     return {
       sharpness,
       glareRatio,
-      likelyFlatOrBlurred: sharpness < 4.5 || glareRatio > 0.22,
+      likelyFlatOrBlurred: sharpness < 1.8 || glareRatio > 0.45,
     };
   } catch {
     return { sharpness: 50, glareRatio: 0, likelyFlatOrBlurred: false };

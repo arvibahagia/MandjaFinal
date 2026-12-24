@@ -337,11 +337,18 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                     embeddingBufferRef.current.length > 0 && liveArr.length >= 64
                       ? averageAndNormalizeEmbeddings([...embeddingBufferRef.current, liveArr])
                       : liveArr;
-                  const sim = computeBestSimilarity(
+                  const simRaw = computeBestSimilarity(
                     h,
-                    fusedCandidate,
+                    liveArr,
                     storedEmbeddingsRef.current
                   );
+                  const simFused =
+                    embeddingBufferRef.current.length > 0 && liveArr.length >= 64
+                      ? computeBestSimilarity(h, fusedCandidate, storedEmbeddingsRef.current)
+                      : 0;
+                  const useFused = simFused >= simRaw && embeddingBufferRef.current.length > 0;
+                  const sim = useFused ? simFused : simRaw;
+                  const bestFrameEmbedding = useFused ? fusedCandidate : liveArr;
                   const { liveness, antispoof } = extractAntiSpoofScores(face);
                   const simPct = Math.round(sim * 1000) / 10;
                   const livePct = Math.round(liveness * 1000) / 10;
@@ -365,9 +372,9 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                     setOvalState('red');
                     setSpoofWarning(
                       texture.likelyFlatOrBlurred
-                        ? texture.glareRatio > 0.22
+                        ? texture.glareRatio > 0.45
                           ? 'Pantulan layar/silau terlalu tinggi terdeteksi. Hindari foto layar dan cahaya langsung.'
-                          : 'Gambar wajah kurang tajam atau datar (mirip foto). Dekatkan & fokuskan kamera.'
+                          : 'Gambar wajah terlalu buram atau datar (mirip foto). Dekatkan & fokuskan kamera.'
                         : 'Wajah tidak terdeteksi asli, pastikan pencahayaan cukup dan tidak menggunakan foto'
                     );
                     setStatusText('Verifikasi keaslian wajah gagal');
@@ -388,7 +395,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       )}%)...`
                     );
                   } else {
-                    // Verified real + matching! Collect 3 consecutive frames & fuse via L2-normalized mean
+                    // Verified real + matching! Collect 3 consecutive frames & use best-scoring mean/frame
                     stableGreenCountRef.current += 1;
                     if (liveArr.length >= 64) {
                       embeddingBufferRef.current = [
@@ -416,10 +423,19 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       );
 
                       const snapshot = captureMirroredVideoFrame(v, 720, 0.82);
-                      const fusedEmbedding =
+                      const meanEmbedding =
                         embeddingBufferRef.current.length > 0
                           ? averageAndNormalizeEmbeddings(embeddingBufferRef.current)
                           : liveArr;
+                      const meanSim = computeBestSimilarity(
+                        h,
+                        meanEmbedding,
+                        storedEmbeddingsRef.current
+                      );
+                      const finalEmbedding =
+                        meanSim >= sim ? meanEmbedding : bestFrameEmbedding;
+                      const finalSimPct =
+                        Math.round(Math.max(meanSim, sim) * 1000) / 10;
                       let activeChallenge = challengeTokenRef.current;
                       if (!activeChallenge || challengeExpiresAtRef.current < Date.now() + 2000) {
                         try {
@@ -434,10 +450,10 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       try {
                         await onVerifiedRef.current({
                           foto_bukti: snapshot,
-                          skor_kemiripan: simPct,
+                          skor_kemiripan: finalSimPct,
                           skor_liveness: livePct,
                           skor_antispoof: antiPct,
-                          liveEmbedding: fusedEmbedding,
+                          liveEmbedding: finalEmbedding,
                           faceChallengeToken: activeChallenge,
                         });
                       } catch (verifyErr) {
