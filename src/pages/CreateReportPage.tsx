@@ -22,6 +22,7 @@ import {
 import { markSessionCamGranted, markSessionGeoGranted } from '../components/DevicePermissionsCard';
 import { LocationPickerMap } from '../components/LocationPickerMap';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../components/ConfirmProvider';
 import { apiFetch, compressImageFile, getDashboardRouteForRole } from '../lib/api';
 import { isRunningInIframe } from '../lib/notifications';
 import {
@@ -130,6 +131,7 @@ function FormSection({
 
 export function CreateReportPage() {
   const { user, loading } = useAuth();
+  const confirmAction = useConfirm();
   const navigate = useNavigate();
 
   const [namaPelapor, setNamaPelapor] = useState(user?.namaLengkap || '');
@@ -448,6 +450,15 @@ export function CreateReportPage() {
     const resolvedLokasi =
       lokasi.trim() ||
       (hasCoords ? `Titik Koordinat: ${latitude}, ${longitude} (Kel. ${kelurahan})` : '');
+
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Kirim Laporan',
+      message: 'Apakah Anda yakin seluruh data laporan pengaduan masyarakat sudah benar dan lengkap?',
+      confirmLabel: 'Ya, Kirim Laporan',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setError('');
     setSubmitting(true);
     try {

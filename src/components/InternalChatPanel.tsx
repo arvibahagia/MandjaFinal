@@ -32,6 +32,7 @@ import type {
   UserRole,
 } from '../types';
 import { ModalPortal } from './ModalPortal';
+import { useConfirm } from './ConfirmProvider';
 
 interface BootstrapResponse {
   canUseGroup: boolean;

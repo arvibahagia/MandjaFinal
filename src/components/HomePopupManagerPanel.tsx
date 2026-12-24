@@ -16,6 +16,7 @@ import { apiFetch, formatDateIndo } from '../lib/api';
 import type { HomePopupAnnouncement, HomePopupFrequency, HomePopupTheme } from '../types';
 import { HomePopupModal } from './HomePopupModal';
 import { ModalPortal } from './ModalPortal';
+import { useConfirm } from './ConfirmProvider';
 
 const THEME_OPTIONS: Array<{
   value: HomePopupTheme;
@@ -108,6 +109,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
   const [error, setError] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formModalOpen, setFormModalOpen] = useState(false);
+  const confirmAction = useConfirm();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [previewList, setPreviewList] = useState<HomePopupAnnouncement[] | null>(null);
 
@@ -211,6 +213,16 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
       setError('Tanggal mulai tayang tidak boleh lebih lambat dari tanggal selesai tayang.');
       return;
     }
+    const confirmed = await confirmAction({
+      title: editingId ? 'Konfirmasi Edit Pop-up' : 'Konfirmasi Publikasi Pop-up',
+      message: editingId
+        ? 'Apakah Anda yakin perubahan pop-up beranda ini sudah benar?'
+        : 'Apakah Anda yakin ingin mempublikasikan pop-up beranda ini?',
+      confirmLabel: editingId ? 'Ya, Sudah Benar' : 'Ya, Publikasikan',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setSaving(true);
     try {
       const payload = {

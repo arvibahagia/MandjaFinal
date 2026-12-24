@@ -52,6 +52,7 @@ import {
 } from '../components/DutyStatusBadge';
 import { InternalChatPanel } from '../components/InternalChatPanel';
 import { KtaCardModal } from '../components/KtaCardModal';
+import { useConfirm } from '../components/ConfirmProvider';
 import { ModalPortal } from '../components/ModalPortal';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, compressImageFile, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
@@ -204,6 +205,7 @@ export function AnggotaDashboardPage() {
   );
 
   const isOnline = useOnlineStatus();
+  const confirmAction = useConfirm();
   const [offlineDrafts, setOfflineDrafts] = useState<OfflineDraftItem[]>([]);
   const [syncingDrafts, setSyncingDrafts] = useState(false);
   const [syncNotice, setSyncNotice] = useState('');
@@ -1075,6 +1077,14 @@ export function AnggotaDashboardPage() {
       setKtaEditErr('Tahun pengangkatan harus 4 digit angka yang valid (contoh: 2024).');
       return;
     }
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Perubahan KTA',
+      message: 'Apakah Anda yakin perubahan Nomor KTA, NIK, dan Tahun Pengangkatan sudah benar?',
+      confirmLabel: 'Ya, Sudah Benar',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setKtaEditSaving(true);
     try {
       const res = await apiFetch<{ kta: KtaCard }>('/api/kta/me', {

@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../components/ConfirmProvider';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { PublicPost } from '../types';
 

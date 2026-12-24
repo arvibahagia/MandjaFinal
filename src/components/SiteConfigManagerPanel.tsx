@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { useConfirm } from './ConfirmProvider';
 import {
   DEFAULT_SITE_CONFIG,
   notifySiteConfigUpdated,
@@ -58,6 +59,7 @@ const EMERGENCY_CATEGORIES: Array<{ value: EmergencyPhoneCategory; label: string
 ];
 
 export function SiteConfigManagerPanel() {
+  const confirmAction = useConfirm();
   const [subTab, setSubTab] = useState<SubTab>('kontak');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -136,6 +138,13 @@ export function SiteConfigManagerPanel() {
   }, []);
 
   const handleSaveSiteConfig = async () => {
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Simpan Konfigurasi',
+      message: 'Apakah Anda yakin perubahan pengaturan website & jam layanan ini sudah benar?',
+      confirmLabel: 'Ya, Simpan',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     setSaving(true);
     try {
       const res = await apiFetch<{ siteConfig: SiteConfig }>('/api/admin/site-config', {
@@ -325,6 +334,13 @@ export function SiteConfigManagerPanel() {
   };
 
   const handleDeletePage = async (page: CustomPageItem) => {
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Hapus Halaman',
+      message: `Apakah Anda yakin ingin menghapus halaman "${page.title}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await apiFetch(`/api/admin/custom-pages/${encodeURIComponent(page.id)}`, {
         method: 'DELETE',
@@ -407,6 +423,13 @@ export function SiteConfigManagerPanel() {
   };
 
   const handleDeleteKey = async (name: string) => {
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Hapus API Key',
+      message: `Apakah Anda yakin ingin menghapus konfigurasi "${name}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setSavingKey(true);
     try {
       await apiFetch(`/api/admin/api-keys/${encodeURIComponent(name)}`, {

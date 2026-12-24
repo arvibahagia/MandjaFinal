@@ -73,6 +73,7 @@ import {
 } from '../components/DashboardMenuDropdown';
 import { DutyStatusBadge, resolveDutyBadgeFromStatus } from '../components/DutyStatusBadge';
 import { ModalPortal } from '../components/ModalPortal';
+import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import {
   apiFetch,
@@ -198,6 +199,7 @@ export function AdminDashboardPage() {
     notifications,
     markNotificationsReadBy,
   } = useAuth();
+  const confirmAction = useConfirm();
   const navigate = useNavigate();
   const location = useLocation();
   const navState = location.state as {
@@ -1921,6 +1923,14 @@ export function AdminDashboardPage() {
 
   const handleSaveAssignment = async () => {
     if (!selectedReport) return;
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Disposisi Laporan',
+      message:
+        'Apakah Anda yakin ingin mendisposisikan laporan ini kepada anggota terpilih? Status tiket otomatis berubah ke Proses Verifikasi.',
+      confirmLabel: 'Ya, Disposisikan',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     setAssignSaving(true);
     setStatusMsg('');
     setErrorMsg('');
@@ -2208,6 +2218,13 @@ export function AdminDashboardPage() {
   };
 
   const handleDeleteLiveChatMessage = async (msgId: string) => {
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Hapus Pesan',
+      message: 'Apakah Anda yakin ingin menghapus pesan live chat ini?',
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     if (deletingChatMsgId) return;
     setDeletingChatMsgId(msgId);
     setChatError('');
@@ -2282,6 +2299,16 @@ export function AdminDashboardPage() {
 
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    const confirmed = await confirmAction({
+      title: userMode === 'create' ? 'Konfirmasi Buat Akun' : 'Konfirmasi Edit Akun',
+      message:
+        userMode === 'create'
+          ? 'Apakah Anda yakin data akun personel baru ini sudah benar?'
+          : `Apakah Anda yakin perubahan akun @${editingUser?.username || ''} sudah benar?`,
+      confirmLabel: userMode === 'create' ? 'Ya, Buat Akun' : 'Ya, Sudah Benar',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     if (savingUser) return;
     setUserSaveMsg('');
     setUserErrorMsg('');
@@ -2722,6 +2749,16 @@ export function AdminDashboardPage() {
 
   const handleSaveKta = async (e: React.FormEvent) => {
     e.preventDefault();
+    const confirmed = await confirmAction({
+      title: ktaMode === 'create' ? 'Konfirmasi Terbitkan KTA' : 'Konfirmasi Edit KTA',
+      message:
+        ktaMode === 'create'
+          ? 'Apakah Anda yakin data Kartu Tanda Anggota baru ini sudah benar?'
+          : `Apakah Anda yakin perubahan KTA ${editingKta?.nomorKta || ''} sudah benar?`,
+      confirmLabel: ktaMode === 'create' ? 'Ya, Terbitkan' : 'Ya, Sudah Benar',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     if (ktaTahunPengangkatan.trim() && !/^\d{4}$/.test(ktaTahunPengangkatan.trim())) {
       setKtaError('Tahun pengangkatan harus berupa 4 digit angka (contoh: 2024).');
       return;
@@ -2992,6 +3029,13 @@ export function AdminDashboardPage() {
   };
 
   const handleDeleteSpecialAnnouncement = async (id: string) => {
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Hapus Pengumuman',
+      message: 'Apakah Anda yakin ingin menghapus pengumuman / arahan khusus ini?',
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setAnnNotice('');
     setAnnError('');
     try {
@@ -3059,6 +3103,13 @@ export function AdminDashboardPage() {
 
   const handleSaveEditActivity = async (e: React.FormEvent) => {
     e.preventDefault();
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Edit Kegiatan',
+      message: 'Apakah Anda yakin perubahan laporan kegiatan ini sudah benar?',
+      confirmLabel: 'Ya, Sudah Benar',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     if (!editingActivity) return;
     setEditActSaving(true);
     try {
@@ -3181,6 +3232,15 @@ export function AdminDashboardPage() {
   };
 
   const handleSaveMaintenance = async (nextEnabled: boolean) => {
+    const confirmed = await confirmAction({
+      title: nextEnabled ? 'Aktifkan Mode Maintenance?' : 'Nonaktifkan Mode Maintenance?',
+      message: nextEnabled
+        ? 'Apakah Anda yakin ingin mengaktifkan mode Maintenance? Pengguna non-admin akan diarahkan ke halaman pemeliharaan.'
+        : 'Apakah Anda yakin ingin menonaktifkan mode Maintenance dan membuka kembali akses situs?',
+      confirmLabel: nextEnabled ? 'Ya, Aktifkan' : 'Ya, Nonaktifkan',
+      variant: nextEnabled ? 'warning' : 'primary',
+    });
+    if (!confirmed) return;
     setMaintSaving(true);
     setMaintNotice('');
     setMaintError('');

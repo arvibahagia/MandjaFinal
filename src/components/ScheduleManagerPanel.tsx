@@ -23,6 +23,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from './ConfirmProvider';
 import { apiFetch } from '../lib/api';
 import {
   daysInMonth,
@@ -220,6 +221,7 @@ function getWibYearMonth(): { year: number; month: number } {
 
 export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   const { tteSettings, showAuthToast } = useAuth();
+  const confirmAction = useConfirm();
   const isSuperAdmin = user.role === 'super_admin';
   const missingKelurahan = !isSuperAdmin && !user.kelurahan;
   const lockedKelurahan: UnitAbsensi = user.kelurahan || 'Jatihandap';
@@ -857,6 +859,17 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
 
   const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Simpan Jadwal',
+      message: `Apakah Anda yakin jadwal piket ${selectedUnit} bulan ${formatMonthYearIndo(
+        draft.year,
+        draft.month
+      )} sudah benar?`,
+      confirmLabel: 'Ya, Simpan Jadwal',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
+
     setSaving(true);
     setErrorMsg('');
     setStatusMsg('');

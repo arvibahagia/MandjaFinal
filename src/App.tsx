@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { GlobalLayout } from './components/GlobalLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ConfirmProvider } from './components/ConfirmProvider';
 import { HomePage } from './pages/HomePage';
 
 const CHUNK_RELOAD_KEY = 'simandja_chunk_reload_ts';
@@ -265,9 +266,11 @@ export default function App() {
     <AppErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <GlobalLayout>
-            <AppRoutes />
-          </GlobalLayout>
+          <ConfirmProvider>
+            <GlobalLayout>
+              <AppRoutes />
+            </GlobalLayout>
+          </ConfirmProvider>
         </AuthProvider>
       </BrowserRouter>
     </AppErrorBoundary>

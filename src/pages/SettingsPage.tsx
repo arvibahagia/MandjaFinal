@@ -15,6 +15,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../components/ConfirmProvider';
 import { apiFetch, compressImageFile, getDashboardRouteForRole } from '../lib/api';
 import {
   getKodeWilayah,
@@ -28,6 +29,7 @@ import {
 
 export function SettingsPage() {
   const { user, loading, refreshUser, logout } = useAuth();
+  const confirmAction = useConfirm();
   const navigate = useNavigate();
 
   const [namaLengkap, setNamaLengkap] = useState('');
@@ -154,6 +156,14 @@ export function SettingsPage() {
       setErrorMsg('NIK harus terdiri dari tepat 16 digit angka (atau kosongkan jika belum ada).');
       return;
     }
+
+    const confirmed = await confirmAction({
+      title: 'Konfirmasi Simpan Profil',
+      message: 'Apakah Anda yakin perubahan data profil dan NIK Anda sudah benar?',
+      confirmLabel: 'Ya, Simpan',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
 
     setSaving(true);
     try {

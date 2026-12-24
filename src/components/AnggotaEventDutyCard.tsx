@@ -289,14 +289,23 @@ export function AnggotaEventDutyCard({
         apiFetch<{ settings: FaceVerificationSettings }>('/api/attendance/face-settings', {
           cache: 'no-store',
         }),
-        apiFetch<{ embeddings: number[][]; sampleCount: number }>(
+        apiFetch<{
+          faceEmbeddings?: number[][];
+          faceSampleCount?: number;
+          faceRegistered?: boolean;
+          embeddings?: number[][];
+        }>(
           '/api/attendance/face-profile',
           { cache: 'no-store' }
         ),
       ]);
       const nextSettings = settingsRes.settings || DEFAULT_FACE_SETTINGS;
       setFaceSettings(nextSettings);
-      const embList = Array.isArray(profileRes.embeddings) ? profileRes.embeddings : [];
+      const embList = Array.isArray(profileRes.faceEmbeddings)
+        ? profileRes.faceEmbeddings
+        : Array.isArray(profileRes.embeddings)
+          ? profileRes.embeddings
+          : [];
       setFaceEmbeddings(embList);
 
       if (embList.length === 0) {
