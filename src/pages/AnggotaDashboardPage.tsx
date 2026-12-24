@@ -2568,7 +2568,7 @@ export function AnggotaDashboardPage() {
                         <a
                           href={`https://www.google.com/maps?q=${selectedReport.latitude},${selectedReport.longitude}`}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-100"
                         >
                           <Navigation className="h-3 w-3" />
@@ -3550,7 +3550,7 @@ export function AnggotaDashboardPage() {
                           <a
                             href={`https://www.google.com/maps?q=${item.latitude},${item.longitude}`}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-800 hover:underline"
                           >
                             <Navigation className="w-3 h-3" />

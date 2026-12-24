@@ -469,14 +469,14 @@ export interface AttendanceRecord {
   unitTugas: UnitAbsensi;
   kelurahan?: Kelurahan;
   shift: 'Pagi' | 'Malam' | 'Non Shift';
-  jamShift: '07:00–19:00' | '19:00–07:00' | '08:00–16:00 (Fleksibel)';
+  jamShift: '07:00–19:00' | '19:00–07:00' | '08:00–16:00 (Fleksibel)' | (string & {});
   tanggal: string;
   waktuMasuk: string;
   waktuKeluar?: string;
   fotoUrl?: string;
   catatan?: string;
   kegiatanFleksibel?: boolean;
-  ketepatan?: 'Tepat Waktu' | 'Telat';
+  ketepatan?: 'Tepat Waktu' | 'Telat' | 'Mandiri';
   telatMenit?: number;
   jamMasukWib?: string;
   latitude?: number;
@@ -785,7 +785,7 @@ export interface SpecialEventAttendance {
   waktuKeluar?: string;
   jamMasukWib: string;
   jamKeluarWib?: string;
-  ketepatan: 'Tepat Waktu' | 'Telat';
+  ketepatan: 'Tepat Waktu' | 'Telat' | 'Mandiri';
   telatMenit: number;
   fotoUrl: string;
   fotoPulangUrl?: string;
@@ -1986,7 +1986,11 @@ function hydrateFromRows(rows: {
             waktuKeluar: a.waktuKeluar ? String(a.waktuKeluar) : undefined,
             jamMasukWib: String(a.jamMasukWib || ''),
             jamKeluarWib: a.jamKeluarWib ? String(a.jamKeluarWib) : undefined,
-            ketepatan: (a.ketepatan === 'Telat' ? 'Telat' : 'Tepat Waktu') as 'Tepat Waktu' | 'Telat',
+            ketepatan: (a.ketepatan === 'Telat'
+              ? 'Telat'
+              : a.ketepatan === 'Mandiri'
+                ? 'Mandiri'
+                : 'Tepat Waktu') as 'Tepat Waktu' | 'Telat' | 'Mandiri',
             telatMenit: typeof a.telatMenit === 'number' && Number.isFinite(a.telatMenit) ? a.telatMenit : 0,
             fotoUrl: String(a.fotoUrl || ''),
             fotoPulangUrl: a.fotoPulangUrl ? String(a.fotoPulangUrl) : undefined,
@@ -2186,7 +2190,7 @@ function hydrateFromRows(rows: {
       fotoUrl: a.foto_url ? String(a.foto_url) : undefined,
       catatan: a.catatan ? String(a.catatan) : undefined,
       kegiatanFleksibel: Boolean(a.kegiatan_fleksibel),
-      ketepatan: a.ketepatan ? (String(a.ketepatan) as 'Tepat Waktu' | 'Telat') : undefined,
+      ketepatan: a.ketepatan ? (String(a.ketepatan) as 'Tepat Waktu' | 'Telat' | 'Mandiri') : undefined,
       telatMenit: typeof a.telat_menit === 'number' ? a.telat_menit : undefined,
       jamMasukWib: a.jam_masuk_wib ? String(a.jam_masuk_wib) : undefined,
       latitude: typeof a.latitude === 'number' ? a.latitude : undefined,

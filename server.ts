@@ -1236,7 +1236,11 @@ function formatCookieHeader(
     'HttpOnly',
   ];
   if (secure) {
-    parts.push('Secure', 'SameSite=None', 'Partitioned');
+    if (process.env.ALLOW_CROSS_SITE_COOKIE === 'true') {
+      parts.push('Secure', 'SameSite=None', 'Partitioned');
+    } else {
+      parts.push('Secure', 'SameSite=Lax');
+    }
   } else {
     parts.push('SameSite=Lax');
   }
@@ -1358,9 +1362,13 @@ function getServerClockOutLock(
   options?: {
     kegiatanFleksibel?: boolean;
     isWfh?: boolean;
+    isDinasLuar?: boolean;
     alasanPulangFleksibel?: string;
   }
 ): { allowed: boolean; reason?: string; usedFlexibleExit?: boolean } {
+  if (options?.isWfh || options?.isDinasLuar) {
+    return { allowed: true };
+  }
   const inMs = new Date(waktuMasukIso).getTime();
   if (Number.isNaN(inMs)) return { allowed: true };
 
@@ -3779,23 +3787,29 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store, private');
       res.setHeader('Pragma', 'no-cache');
     }
-    res.setHeader(
-      'Content-Security-Policy',
-      [
-        "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' https://fonts.gstatic.com data:",
-        "img-src 'self' data: blob: https: https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.openstreetmap.org",
-        "media-src 'self' blob: mediastream:",
-        "worker-src 'self' blob:",
-        "connect-src 'self' ws: wss: https://cdn.jsdelivr.net data: blob:",
-        "frame-src 'self'",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-      ].join('; ')
-    );
+    const blockClickjacking =
+      process.env.NODE_ENV === 'production' && process.env.ALLOW_IFRAME_EMBED !== 'true';
+    if (blockClickjacking) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+    const cspDirectives = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' data: blob: https: https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.openstreetmap.org",
+      "media-src 'self' blob: mediastream:",
+      "worker-src 'self' blob:",
+      "connect-src 'self' ws: wss: https://cdn.jsdelivr.net data: blob:",
+      "frame-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ];
+    if (blockClickjacking) {
+      cspDirectives.push("frame-ancestors 'self'");
+    }
+    res.setHeader('Content-Security-Policy', cspDirectives.join('; '));
     const xfProto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
     if (process.env.NODE_ENV === 'production' && (req.secure || xfProto.includes('https'))) {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -10087,19 +10101,26 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
           .slice(0, 31)
       : undefined;
 
-    const validShift: 'Pagi' | 'Malam' | 'Non Shift' = wfhMode
+    const validShift: 'Pagi' | 'Malam' | 'Non Shift' = wfhMode || dinasLuarMode
       ? 'Non Shift'
       : shift === 'Malam'
         ? 'Malam'
         : shift === 'Non Shift'
           ? 'Non Shift'
           : 'Pagi';
-    const jamShift: AttendanceRecord['jamShift'] =
-      validShift === 'Pagi'
-        ? '07:00–19:00'
-        : validShift === 'Malam'
-          ? '19:00–07:00'
-          : '08:00–16:00 (Fleksibel)';
+    const jamShift: AttendanceRecord['jamShift'] = dinasLuarMode
+      ? cleanDinasJamMulai && cleanDinasJamSelesai
+        ? `${cleanDinasJamMulai}–${cleanDinasJamSelesai} (Dinas Luar)`
+        : cleanDinasJamMulai
+          ? `Mulai ${cleanDinasJamMulai} (Dinas Luar)`
+          : 'Dinas Luar (Mandiri)'
+      : wfhMode
+        ? 'WFH (Jadwal Sendiri)'
+        : validShift === 'Pagi'
+          ? '07:00–19:00'
+          : validShift === 'Malam'
+            ? '19:00–07:00'
+            : '08:00–16:00 (Fleksibel)';
 
     // Unit tugas dan nama anggota otomatis dikunci sesuai akun yang masuk
     const targetUnit: UnitAbsensi = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
@@ -10177,37 +10198,39 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
     }
 
-    // Aturan jam buka absen masuk:
+    // Aturan jam buka absen masuk (khusus jadwal piket reguler; Dinas Luar & WFH memakai jadwal mandiri):
     // - Shift Pagi (12 jam: 07:00–19:00 WIB): dibuka 06:00–18:59 WIB
     // - Shift Malam (12 jam: 19:00–07:00 WIB): dibuka 18:00–23:59 WIB & lanjutan telat 00:00–06:59 WIB (blokir 07:00–17:59 WIB)
-    // - Non Shift (8 jam: 08:00–16:00 WIB atau fleksibel): dibuka >= 07:00 WIB kecuali kegiatanFleksibel / WFH P3K
-    if (validShift === 'Pagi') {
-      if (totalMins < 6 * 60) {
-        res.status(403).json({
-          error: 'Absensi Shift Pagi (07:00–19:00 WIB · 12 jam) baru dibuka mulai pukul 06:00 WIB.',
-        });
-        return;
-      }
-      if (totalMins >= 19 * 60) {
-        res.status(403).json({
-          error: 'Waktu Shift Pagi (07:00–19:00 WIB) telah berakhir pada pukul 19:00 WIB.',
-        });
-        return;
-      }
-    } else if (validShift === 'Malam') {
-      if (totalMins >= 7 * 60 && totalMins < 18 * 60) {
+    // - Non Shift (8 jam: 08:00–16:00 WIB atau fleksibel): dibuka >= 07:00 WIB kecuali kegiatanFleksibel
+    if (!dinasLuarMode && !wfhMode) {
+      if (validShift === 'Pagi') {
+        if (totalMins < 6 * 60) {
+          res.status(403).json({
+            error: 'Absensi Shift Pagi (07:00–19:00 WIB · 12 jam) baru dibuka mulai pukul 06:00 WIB.',
+          });
+          return;
+        }
+        if (totalMins >= 19 * 60) {
+          res.status(403).json({
+            error: 'Waktu Shift Pagi (07:00–19:00 WIB) telah berakhir pada pukul 19:00 WIB.',
+          });
+          return;
+        }
+      } else if (validShift === 'Malam') {
+        if (totalMins >= 7 * 60 && totalMins < 18 * 60) {
+          res.status(403).json({
+            error:
+              'Absensi Shift Malam (19:00–07:00 WIB · 12 jam) baru dibuka mulai pukul 18:00 WIB.',
+          });
+          return;
+        }
+      } else if (!kegiatanFleksibel && totalMins < 7 * 60) {
         res.status(403).json({
           error:
-            'Absensi Shift Malam (19:00–07:00 WIB · 12 jam) baru dibuka mulai pukul 18:00 WIB.',
+            'Absensi Non Shift (08:00–16:00 WIB · 8 jam) dibuka mulai pukul 07:00 WIB (atau aktifkan Mode Kegiatan/Pulang Fleksibel).',
         });
         return;
       }
-    } else if (!kegiatanFleksibel && !wfhMode && totalMins < 7 * 60) {
-      res.status(403).json({
-        error:
-          'Absensi Non Shift (08:00–16:00 WIB · 8 jam) dibuka mulai pukul 07:00 WIB (atau aktifkan Mode Kegiatan/Pulang Fleksibel).',
-      });
-      return;
     }
 
     // Anti-curang #3 (Otoritatif): Cegah absensi ganda pada tanggal WIB yang sama
@@ -10238,10 +10261,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
     }
 
-    let ketepatan: 'Tepat Waktu' | 'Telat' = 'Tepat Waktu';
+    let ketepatan: 'Tepat Waktu' | 'Telat' | 'Mandiri' = 'Tepat Waktu';
     let telatMenit = 0;
 
-    if (validShift === 'Pagi') {
+    if (dinasLuarMode || wfhMode) {
+      ketepatan = 'Mandiri';
+      telatMenit = 0;
+    } else if (validShift === 'Pagi') {
       const cutoff = 7 * 60;
       if (totalMins > cutoff) {
         ketepatan = 'Telat';
@@ -10257,7 +10283,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         telatMenit = 24 * 60 - cutoff + totalMins;
       }
     } else {
-      if (!kegiatanFleksibel && !wfhMode) {
+      if (!kegiatanFleksibel) {
         const cutoff = 8 * 60;
         if (totalMins > cutoff) {
           ketepatan = 'Telat';
@@ -10436,6 +10462,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const lock = getServerClockOutLock(record.shift, record.waktuMasuk, new Date(), {
       kegiatanFleksibel: record.kegiatanFleksibel,
       isWfh: record.isWfh,
+      isDinasLuar: record.isDinasLuar,
       alasanPulangFleksibel: cleanFlexExitReason,
     });
     if (!lock.allowed) {

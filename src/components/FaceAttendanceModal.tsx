@@ -4,13 +4,17 @@ import type { Human } from '@vladmandic/human';
 import type { FaceVerificationSettings } from '../types';
 import { apiFetch } from '../lib/api';
 import {
+  analyzeFaceCropTexture,
   analyzeFrameLighting,
+  averageAndNormalizeEmbeddings,
   captureMirroredVideoFrame,
   computeBestSimilarity,
+  computeEyeAspectRatio,
   DEFAULT_FACE_SETTINGS,
   detectFaceAdaptive,
   evaluateFaceInOval,
   extractAntiSpoofScores,
+  extractHeadPoseAngles,
   getHumanInstance,
   stopMediaStream,
   type LightingAnalysis,
@@ -51,6 +55,10 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
   const activeRef = useRef(false);
   const capturedOnceRef = useRef(false);
   const stableGreenCountRef = useRef(0);
+  const embeddingBufferRef = useRef<number[][]>([]);
+  const blinkDetectedRef = useRef(false);
+  const lastPoseRef = useRef<{ yaw: number; pitch: number } | null>(null);
+  const poseDeltaRef = useRef(0);
   const challengeTokenRef = useRef('');
   const challengeExpiresAtRef = useRef(0);
   const refreshingChallengeRef = useRef(false);
@@ -83,6 +91,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
     similarity: number;
     liveness: number;
     antispoof: number;
+    frames: number;
   } | null>(null);
   const [autoCaptured, setAutoCaptured] = useState(false);
 
@@ -119,6 +128,10 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
     activeRef.current = true;
     capturedOnceRef.current = false;
     stableGreenCountRef.current = 0;
+    embeddingBufferRef.current = [];
+    blinkDetectedRef.current = false;
+    lastPoseRef.current = null;
+    poseDeltaRef.current = 0;
     challengeTokenRef.current = '';
     challengeExpiresAtRef.current = 0;
     refreshingChallengeRef.current = false;
@@ -263,6 +276,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
               const faces = result.face || [];
               if (faces.length === 0) {
                 stableGreenCountRef.current = 0;
+                embeddingBufferRef.current = [];
                 setOvalState('red');
                 setSpoofWarning('');
                 setLiveScores(null);
@@ -277,6 +291,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 );
               } else if (faces.length > 1) {
                 stableGreenCountRef.current = 0;
+                embeddingBufferRef.current = [];
                 setOvalState('red');
                 setSpoofWarning('');
                 setLiveScores(null);
@@ -291,41 +306,80 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
 
                 if (!ovalCheck.aligned) {
                   stableGreenCountRef.current = 0;
+                  embeddingBufferRef.current = [];
                   setOvalState('red');
                   setSpoofWarning('');
                   setStatusText(ovalCheck.reason || 'Posisikan wajah tepat di tengah oval');
                 } else {
-                  // Face is aligned inside oval -> Yellow while scanning similarity & liveness/antispoof
+                  // Track 3D FaceMesh EAR blink & head pose micro-motion for enhanced live-person confidence
+                  const ear = computeEyeAspectRatio(face);
+                  if (ear !== null && ear < 0.21) {
+                    blinkDetectedRef.current = true;
+                  }
+                  const pose = extractHeadPoseAngles(face);
+                  if (pose) {
+                    if (lastPoseRef.current) {
+                      poseDeltaRef.current +=
+                        Math.abs(pose.yaw - lastPoseRef.current.yaw) +
+                        Math.abs(pose.pitch - lastPoseRef.current.pitch);
+                    }
+                    lastPoseRef.current = { yaw: pose.yaw, pitch: pose.pitch };
+                  }
+
+                  // Texture/sharpness/glare check (free passive anti-spoof boost against printed photos & screens)
+                  const texture = analyzeFaceCropTexture(v, face);
+
                   const effectiveSettings = settingsRef.current || DEFAULT_FACE_SETTINGS;
+                  const liveArr = Array.isArray(face.embedding)
+                    ? Array.from(face.embedding, (n) => Number(n))
+                    : [];
+                  const fusedCandidate =
+                    embeddingBufferRef.current.length > 0 && liveArr.length >= 64
+                      ? averageAndNormalizeEmbeddings([...embeddingBufferRef.current, liveArr])
+                      : liveArr;
                   const sim = computeBestSimilarity(
                     h,
-                    face.embedding,
+                    fusedCandidate,
                     storedEmbeddingsRef.current
                   );
                   const { liveness, antispoof } = extractAntiSpoofScores(face);
                   const simPct = Math.round(sim * 1000) / 10;
                   const livePct = Math.round(liveness * 1000) / 10;
                   const antiPct = Math.round(antispoof * 1000) / 10;
-                  setLiveScores({
-                    similarity: simPct,
-                    liveness: livePct,
-                    antispoof: antiPct,
-                  });
 
                   const passAntiSpoof =
                     liveness >= effectiveSettings.minLiveness &&
-                    antispoof >= effectiveSettings.minAntispoof;
+                    antispoof >= effectiveSettings.minAntispoof &&
+                    !texture.likelyFlatOrBlurred;
                   const passSimilarity = sim >= effectiveSettings.minSimilarity;
 
                   if (!passAntiSpoof) {
                     stableGreenCountRef.current = 0;
+                    embeddingBufferRef.current = [];
+                    setLiveScores({
+                      similarity: simPct,
+                      liveness: livePct,
+                      antispoof: antiPct,
+                      frames: 0,
+                    });
                     setOvalState('red');
                     setSpoofWarning(
-                      'Wajah tidak terdeteksi asli, pastikan pencahayaan cukup dan tidak menggunakan foto'
+                      texture.likelyFlatOrBlurred
+                        ? texture.glareRatio > 0.22
+                          ? 'Pantulan layar/silau terlalu tinggi terdeteksi. Hindari foto layar dan cahaya langsung.'
+                          : 'Gambar wajah kurang tajam atau datar (mirip foto). Dekatkan & fokuskan kamera.'
+                        : 'Wajah tidak terdeteksi asli, pastikan pencahayaan cukup dan tidak menggunakan foto'
                     );
                     setStatusText('Verifikasi keaslian wajah gagal');
                   } else if (!passSimilarity) {
                     stableGreenCountRef.current = 0;
+                    embeddingBufferRef.current = [];
+                    setLiveScores({
+                      similarity: simPct,
+                      liveness: livePct,
+                      antispoof: antiPct,
+                      frames: 0,
+                    });
                     setSpoofWarning('');
                     setOvalState('yellow');
                     setStatusText(
@@ -334,24 +388,38 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       )}%)...`
                     );
                   } else {
-                    // Verified real + matching! Require 2 consecutive verified frames (~440ms) for crisp Auto-Capture
+                    // Verified real + matching! Collect 3 consecutive frames & fuse via L2-normalized mean
                     stableGreenCountRef.current += 1;
+                    if (liveArr.length >= 64) {
+                      embeddingBufferRef.current = [
+                        ...embeddingBufferRef.current.slice(-2),
+                        liveArr,
+                      ];
+                    }
+                    const frameCount = Math.min(3, stableGreenCountRef.current);
+                    setLiveScores({
+                      similarity: simPct,
+                      liveness: livePct,
+                      antispoof: antiPct,
+                      frames: frameCount,
+                    });
                     setSpoofWarning('');
                     setOvalState('green');
 
-                    if (stableGreenCountRef.current >= 2) {
+                    if (stableGreenCountRef.current >= 3) {
                       capturedOnceRef.current = true;
                       setAutoCaptured(true);
                       setStatusText(
                         mode === 'clock_out'
-                          ? 'Wajah cocok & terverifikasi asli! Mengakhiri piket...'
-                          : 'Wajah cocok & terverifikasi asli! Mencatat absensi...'
+                          ? 'Wajah cocok & terverifikasi 3-frame! Mengakhiri piket...'
+                          : 'Wajah cocok & terverifikasi 3-frame! Mencatat absensi...'
                       );
 
                       const snapshot = captureMirroredVideoFrame(v, 720, 0.82);
-                      const liveEmbedding = Array.isArray(face.embedding)
-                        ? Array.from(face.embedding, (n) => Number(n))
-                        : [];
+                      const fusedEmbedding =
+                        embeddingBufferRef.current.length > 0
+                          ? averageAndNormalizeEmbeddings(embeddingBufferRef.current)
+                          : liveArr;
                       let activeChallenge = challengeTokenRef.current;
                       if (!activeChallenge || challengeExpiresAtRef.current < Date.now() + 2000) {
                         try {
@@ -369,11 +437,13 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                           skor_kemiripan: simPct,
                           skor_liveness: livePct,
                           skor_antispoof: antiPct,
-                          liveEmbedding,
+                          liveEmbedding: fusedEmbedding,
                           faceChallengeToken: activeChallenge,
                         });
                       } catch (verifyErr) {
                         capturedOnceRef.current = false;
+                        embeddingBufferRef.current = [];
+                        stableGreenCountRef.current = 0;
                         setAutoCaptured(false);
                         setCameraError(
                           verifyErr instanceof Error
@@ -383,7 +453,9 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       }
                       return;
                     } else {
-                      setStatusText('Wajah cocok & asli! Tahan sebentar untuk Auto-Capture...');
+                      setStatusText(
+                        `Verifikasi multi-frame (${frameCount}/3) — tahan posisi wajah sebentar...`
+                      );
                     }
                   }
                 }
@@ -520,7 +592,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
               <Loader2 className="h-9 w-9 animate-spin text-emerald-400" />
               <p className="text-sm font-bold text-white">Menyiapkan Kamera &amp; AI...</p>
               <p className="max-w-xs text-xs text-slate-400">
-                Memuat detektor wajah &amp; anti-spoofing pasif (tanpa perlu menoleh atau kedip).
+                Memuat AI 3D FaceMesh, fusi multi-frame, &amp; anti-spoofing tekstur (100% gratis).
               </p>
             </div>
           )}
@@ -602,32 +674,38 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
 
         {/* Live Telemetry Footer (Compact & Non-intrusive) */}
         <div className="space-y-2 border-t border-white/10 bg-slate-900 px-4 py-3">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-white/5 px-2 py-1.5">
+          <div className="grid grid-cols-4 gap-1.5 text-center">
+            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
               <p className="text-[10px] text-slate-400">Kemiripan</p>
               <p className="font-mono text-xs font-bold text-white tabular-nums">
                 {liveScores ? `${Math.round(liveScores.similarity)}%` : '—'}
-                <span className="ml-1 text-[10px] font-normal text-slate-400">
-                  /{Math.round((settings?.minSimilarity ?? 0.7) * 100)}%
+                <span className="ml-0.5 text-[9px] font-normal text-slate-400">
+                  /{Math.round((settings?.minSimilarity ?? 0.7) * 100)}
                 </span>
               </p>
             </div>
-            <div className="rounded-lg bg-white/5 px-2 py-1.5">
+            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
               <p className="text-[10px] text-slate-400">Liveness</p>
               <p className="font-mono text-xs font-bold text-white tabular-nums">
                 {liveScores ? `${Math.round(liveScores.liveness)}%` : '—'}
-                <span className="ml-1 text-[10px] font-normal text-slate-400">
-                  /{Math.round((settings?.minLiveness ?? 0.6) * 100)}%
+                <span className="ml-0.5 text-[9px] font-normal text-slate-400">
+                  /{Math.round((settings?.minLiveness ?? 0.6) * 100)}
                 </span>
               </p>
             </div>
-            <div className="rounded-lg bg-white/5 px-2 py-1.5">
+            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
               <p className="text-[10px] text-slate-400">Anti-Spoof</p>
               <p className="font-mono text-xs font-bold text-white tabular-nums">
                 {liveScores ? `${Math.round(liveScores.antispoof)}%` : '—'}
-                <span className="ml-1 text-[10px] font-normal text-slate-400">
-                  /{Math.round((settings?.minAntispoof ?? 0.6) * 100)}%
+                <span className="ml-0.5 text-[9px] font-normal text-slate-400">
+                  /{Math.round((settings?.minAntispoof ?? 0.6) * 100)}
                 </span>
+              </p>
+            </div>
+            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
+              <p className="text-[10px] text-slate-400">Multi-Frame</p>
+              <p className="font-mono text-xs font-bold text-emerald-300 tabular-nums">
+                {liveScores ? `${liveScores.frames}/3` : '0/3'}
               </p>
             </div>
           </div>

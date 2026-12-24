@@ -530,14 +530,14 @@ export interface AttendanceRecord {
   unitTugas: UnitAbsensi;
   kelurahan?: Kelurahan;
   shift: 'Pagi' | 'Malam' | 'Non Shift';
-  jamShift: '07:00–19:00' | '19:00–07:00' | '08:00–16:00 (Fleksibel)';
+  jamShift: '07:00–19:00' | '19:00–07:00' | '08:00–16:00 (Fleksibel)' | (string & {});
   tanggal: string;
   waktuMasuk: string;
   waktuKeluar?: string;
   fotoUrl?: string;
   catatan?: string;
   kegiatanFleksibel?: boolean;
-  ketepatan?: 'Tepat Waktu' | 'Telat';
+  ketepatan?: 'Tepat Waktu' | 'Telat' | 'Mandiri';
   telatMenit?: number;
   jamMasukWib?: string;
   latitude?: number;

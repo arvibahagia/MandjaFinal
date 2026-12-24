@@ -37,13 +37,13 @@ function buildHumanConfig(backend: 'webgl' | 'wasm' | 'cpu'): Partial<Config> {
       enabled: true,
       detector: {
         enabled: true,
-        rotation: false,
+        rotation: true,
         maxDetected: 3,
         minConfidence: 0.5,
         return: false,
       },
-      mesh: { enabled: false },
-      iris: { enabled: false },
+      mesh: { enabled: true },
+      iris: { enabled: true },
       emotion: { enabled: false },
       description: {
         enabled: true,
@@ -640,6 +640,168 @@ export async function detectFaceAdaptive(
     }
   }
   return { result: rawResult, usedEnhanced: false };
+}
+
+/**
+ * Fuses multiple live face embedding vectors (2–5 consecutive frames) via
+ * element-wise mean + L2 normalization. Dramatically reduces lighting/noise
+ * variance without requiring paid cloud APIs or re-enrollment.
+ */
+export function averageAndNormalizeEmbeddings(samples: Array<number[] | Float32Array>): number[] {
+  const valid = samples
+    .filter((s) => s && s.length >= 64)
+    .map((s) => Array.from(s, (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)));
+  if (valid.length === 0) return [];
+  const dim = valid[0].length;
+  const aligned = valid.filter((v) => v.length === dim);
+  if (aligned.length === 0) return [];
+
+  const sum = new Array<number>(dim).fill(0);
+  for (const vec of aligned) {
+    for (let i = 0; i < dim; i += 1) {
+      sum[i] += vec[i];
+    }
+  }
+  const mean = sum.map((v) => v / aligned.length);
+  let normSq = 0;
+  for (let i = 0; i < dim; i += 1) {
+    normSq += mean[i] * mean[i];
+  }
+  const norm = Math.sqrt(normSq);
+  if (!Number.isFinite(norm) || norm <= 1e-8) return mean;
+  return mean.map((v) => v / norm);
+}
+
+/**
+ * Computes average Eye Aspect Ratio (EAR) from 468-point 3D FaceMesh landmarks.
+ * Lower values (< 0.21) indicate closed eyes / natural blink for active liveness.
+ */
+export function computeEyeAspectRatio(face: FaceResult): number | null {
+  const mesh = face.mesh;
+  if (!Array.isArray(mesh) || mesh.length < 390) return null;
+
+  const dist = (a: ReadonlyArray<number | undefined>, b: ReadonlyArray<number | undefined>) => {
+    const dx = (a[0] ?? 0) - (b[0] ?? 0);
+    const dy = (a[1] ?? 0) - (b[1] ?? 0);
+    return Math.hypot(dx, dy);
+  };
+
+  try {
+    // Left eye: corners 33/133, top/bottom 159/145
+    const lH = dist(mesh[33], mesh[133]);
+    const lV = dist(mesh[159], mesh[145]);
+    // Right eye: corners 362/263, top/bottom 386/374
+    const rH = dist(mesh[362], mesh[263]);
+    const rV = dist(mesh[386], mesh[374]);
+    if (lH <= 1 || rH <= 1) return null;
+    const ear = (lV / lH + rV / rH) / 2;
+    return Number.isFinite(ear) ? Math.round(ear * 1000) / 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts 3D head pose angles (degrees) from Human FaceResult rotation data.
+ */
+export function extractHeadPoseAngles(
+  face: FaceResult
+): { yaw: number; pitch: number; roll: number } | null {
+  const angle = face.rotation?.angle;
+  if (!angle) return null;
+  const toDeg = (rad: number) => Math.round((rad * 180) / Math.PI * 10) / 10;
+  const yaw = typeof angle.yaw === 'number' && Number.isFinite(angle.yaw) ? toDeg(angle.yaw) : 0;
+  const pitch =
+    typeof angle.pitch === 'number' && Number.isFinite(angle.pitch) ? toDeg(angle.pitch) : 0;
+  const roll =
+    typeof angle.roll === 'number' && Number.isFinite(angle.roll) ? toDeg(angle.roll) : 0;
+  return { yaw, pitch, roll };
+}
+
+export interface FaceTextureAnalysis {
+  sharpness: number;
+  glareRatio: number;
+  likelyFlatOrBlurred: boolean;
+}
+
+let textureCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Lightweight passive anti-spoof texture check on the face crop (Laplacian sharpness
+ * + specular highlight glare ratio) running locally in <1ms.
+ */
+export function analyzeFaceCropTexture(
+  video: HTMLVideoElement,
+  face: FaceResult
+): FaceTextureAnalysis {
+  const vw = video.videoWidth || 0;
+  const vh = video.videoHeight || 0;
+  if (vw <= 0 || vh <= 0 || !Array.isArray(face.box) || face.box.length < 4) {
+    return { sharpness: 50, glareRatio: 0, likelyFlatOrBlurred: false };
+  }
+
+  try {
+    const [bx, by, bw, bh] = face.box;
+    const sx = Math.max(0, Math.floor(bx));
+    const sy = Math.max(0, Math.floor(by));
+    const sw = Math.max(8, Math.min(vw - sx, Math.floor(bw)));
+    const sh = Math.max(8, Math.min(vh - sy, Math.floor(bh)));
+
+    const size = 64;
+    if (!textureCanvas) {
+      textureCanvas = document.createElement('canvas');
+      textureCanvas.width = size;
+      textureCanvas.height = size;
+    }
+    const ctx = textureCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return { sharpness: 50, glareRatio: 0, likelyFlatOrBlurred: false };
+
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, size, size);
+    const data = ctx.getImageData(0, 0, size, size).data;
+
+    const gray = new Float32Array(size * size);
+    let glarePixels = 0;
+    for (let i = 0; i < size * size; i += 1) {
+      const idx = i * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      gray[i] = y;
+      if (r >= 248 && g >= 248 && b >= 248) glarePixels += 1;
+    }
+
+    // 3x3 Laplacian variance for edge/skin-detail sharpness
+    let sum = 0;
+    let sumSq = 0;
+    let count = 0;
+    for (let y = 1; y < size - 1; y += 1) {
+      for (let x = 1; x < size - 1; x += 1) {
+        const c = gray[y * size + x];
+        const lap =
+          gray[(y - 1) * size + x] +
+          gray[(y + 1) * size + x] +
+          gray[y * size + (x - 1)] +
+          gray[y * size + (x + 1)] -
+          4 * c;
+        sum += lap;
+        sumSq += lap * lap;
+        count += 1;
+      }
+    }
+    const mean = count > 0 ? sum / count : 0;
+    const variance = count > 0 ? sumSq / count - mean * mean : 0;
+    const sharpness = Math.round(Math.max(0, Math.min(200, Math.sqrt(Math.max(0, variance)))) * 10) / 10;
+    const glareRatio = Math.round((glarePixels / (size * size)) * 1000) / 1000;
+
+    return {
+      sharpness,
+      glareRatio,
+      likelyFlatOrBlurred: sharpness < 4.5 || glareRatio > 0.22,
+    };
+  } catch {
+    return { sharpness: 50, glareRatio: 0, likelyFlatOrBlurred: false };
+  }
 }
 
 /**

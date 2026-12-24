@@ -597,6 +597,7 @@ export interface ClockInWindowStatus {
 export interface ShiftWindowOptions {
   kegiatanFleksibel?: boolean;
   isWfh?: boolean;
+  isDinasLuar?: boolean;
   shiftHours?: import('../types').ShiftHoursConfig;
 }
 
@@ -632,6 +633,9 @@ export function getClockInWindowStatus(
   wibMinute: number,
   options?: ShiftWindowOptions
 ): ClockInWindowStatus {
+  if (options?.isDinasLuar || options?.isWfh) {
+    return { allowed: true, openLabel: 'Jadwal Sendiri' };
+  }
   const cfg = { ...FALLBACK_SHIFT_HOURS, ...(options?.shiftHours || {}) };
   const earlyMins = Math.min(180, Math.max(0, Number(cfg.earlyClockInMinutes ?? 60)));
   const totalMins = wibHour * 60 + wibMinute;
@@ -710,6 +714,13 @@ export function getClockOutLockStatus(
   now: Date = new Date(),
   options?: ShiftWindowOptions
 ): ClockOutLockStatus {
+  if (options?.isDinasLuar || options?.isWfh) {
+    return {
+      canClockOut: true,
+      unlockLabel: options.isDinasLuar ? 'Jadwal Dinas Luar' : 'Jadwal WFH',
+      allowFlexibleExit: true,
+    };
+  }
   const cfg = { ...FALLBACK_SHIFT_HOURS, ...(options?.shiftHours || {}) };
   const pagiStart = parseHmToMinutes(cfg.pagiStart, '07:00');
   const pagiEnd = parseHmToMinutes(cfg.pagiEnd, '19:00');

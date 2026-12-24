@@ -5836,14 +5836,20 @@ export function AdminDashboardPage() {
                                 <div className="flex flex-col items-end gap-1.5">
                                   <span
                                     className={`text-[11px] font-extrabold px-2.5 py-1 rounded-lg border whitespace-nowrap ${
-                                      isLate
-                                        ? 'bg-red-50 text-red-800 border-red-200'
-                                        : 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                                      ketepatan === 'Mandiri'
+                                        ? 'bg-sky-50 text-sky-800 border-sky-200'
+                                        : isLate
+                                          ? 'bg-red-50 text-red-800 border-red-200'
+                                          : 'bg-emerald-50 text-emerald-900 border-emerald-200'
                                     }`}
                                   >
-                                    {isLate && rec.telatMenit
-                                      ? `Telat (${rec.telatMenit} mnt)`
-                                      : ketepatan}
+                                    {ketepatan === 'Mandiri'
+                                      ? rec.isDinasLuar
+                                        ? 'Dinas Luar · Mandiri'
+                                        : 'WFH · Mandiri'
+                                      : isLate && rec.telatMenit
+                                        ? `Telat (${rec.telatMenit} mnt)`
+                                        : ketepatan}
                                   </span>
                                   <button
                                     type="button"

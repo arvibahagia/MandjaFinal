@@ -1522,7 +1522,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 <a
                   href={buildWaUrl(siteConfig.whatsappNumber)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.08]"
                 >
                   <Phone className="h-4 w-4 text-mint-400" />
@@ -1727,7 +1727,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 <a
                   href={buildWaUrl(siteConfig.whatsappNumber)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition-colors hover:border-mint-400/30 hover:bg-white/[0.06]"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-mint-300">
@@ -1780,7 +1780,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           key={soc.id}
                           href={sanitizePublicHref(soc.url)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           title={soc.label}
                           aria-label={`${soc.label} Satgas Linmas Kecamatan Mandalajati`}
                           className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-300 transition-all hover:-translate-y-0.5 hover:border-mint-400/40 hover:bg-mint-400/10 hover:text-mint-300 ${
