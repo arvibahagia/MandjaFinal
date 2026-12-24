@@ -15839,6 +15839,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       lngRaw <= 180 &&
       (latRaw !== 0 || lngRaw !== 0);
 
+    if (!hasValidCoords) {
+      res.status(400).json({
+        error:
+          'Titik koordinat lokasi (GPS) wajib disertakan untuk absensi acara. Aktifkan izin lokasi perangkat Anda lalu coba lagi.',
+      });
+      return;
+    }
+
     const telatMenit = nowMin > startMin ? nowMin - startMin : 0;
     const ketepatan: 'Tepat Waktu' | 'Telat' = telatMenit > 0 ? 'Telat' : 'Tepat Waktu';
     const jamMasukWib = `${String(wib.hour).padStart(2, '0')}:${String(wib.minute).padStart(2, '0')}`;

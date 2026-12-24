@@ -562,6 +562,7 @@ export function AdminDashboardPage() {
   // Attendance Monitoring State (Super Admin Read-Only; Super Admin never submits attendance)
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [attSearch, setAttSearch] = useState('');
+  const [absensiView, setAbsensiView] = useState<'piket' | 'acara'>('piket');
   const [attFilterUnit, setAttFilterUnit] = useState('Semua');
   const [attFilterShift, setAttFilterShift] = useState('Semua');
   const [attFilterKetepatan, setAttFilterKetepatan] = useState('Semua');
@@ -5438,6 +5439,70 @@ export function AdminDashboardPage() {
                 </div>
               </div>
 
+              {/* Navigasi Terpadu Pantauan Semua Absensi & Kegiatan */}
+              <div className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setAbsensiView('piket')}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                    absensiView === 'piket'
+                      ? 'bg-emerald-800 text-white shadow-sm'
+                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>Absensi Piket</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                      absensiView === 'piket'
+                        ? 'bg-white/20 text-mint-200'
+                        : 'bg-emerald-100 text-emerald-900'
+                    }`}
+                  >
+                    {attendanceRecords.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbsensiView('acara')}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                    absensiView === 'acara'
+                      ? 'bg-emerald-800 text-white shadow-sm'
+                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>Acara / Acara Besar</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                      absensiView === 'acara'
+                        ? 'bg-white/20 text-mint-200'
+                        : 'bg-sky-100 text-sky-900'
+                    }`}
+                  >
+                    GPS
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('kegiatan')}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition-all hover:bg-slate-100"
+                >
+                  <span>Kegiatan Anggota</span>
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] text-amber-900">
+                    {activities.length}
+                  </span>
+                </button>
+              </div>
+
+              {absensiView === 'acara' ? (
+                <Suspense fallback={<LazyPanelFallback label="Memuat absensi acara besar..." />}>
+                  <AdminEventDutyPanel
+                    usersList={usersList}
+                    isSuperAdmin={isSuperAdmin}
+                    onEventsChanged={fetchUsers}
+                  />
+                </Suspense>
+              ) : (
+                <>
               {/* Panel Kontrol Kebijakan Metode Absensi (Wajib Wajah / Wajib Manual / Keduanya) & Threshold AI */}
               <AdminFaceSettingsPanel
                 isSuperAdmin={isSuperAdmin}
@@ -5720,6 +5785,8 @@ export function AdminDashboardPage() {
                   </div>
                 )}
               </div>
+                </>
+              )}
             </div>
           )}
 

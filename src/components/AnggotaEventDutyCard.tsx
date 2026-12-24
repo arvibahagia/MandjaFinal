@@ -94,6 +94,7 @@ export function AnggotaEventDutyCard({
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
   const [catatan, setCatatan] = useState('');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const coordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const [gpsStatus, setGpsStatus] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
@@ -225,24 +226,33 @@ export function AnggotaEventDutyCard({
     }
   };
 
-  const requestGps = () => {
-    if (!navigator.geolocation) {
-      setGpsStatus('GPS tidak tersedia di perangkat ini.');
-      return;
-    }
-    setGpsStatus('Mengambil titik lokasi GPS...');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setGpsStatus(
-          `Lokasi terkunci (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`
-        );
-      },
-      () => {
-        setGpsStatus('Lokasi GPS opsional (tidak diizinkan). Absen tetap bisa dilanjutkan.');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+  const requestGps = (): Promise<{ lat: number; lng: number } | null> => {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        setGpsStatus('GPS tidak tersedia di perangkat ini.');
+        resolve(null);
+        return;
+      }
+      setGpsStatus('Mengambil titik lokasi GPS...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          coordsRef.current = next;
+          setCoords(next);
+          setGpsStatus(
+            `Lokasi terkunci (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`
+          );
+          resolve(next);
+        },
+        () => {
+          setGpsStatus(
+            'Izin lokasi GPS wajib diaktifkan untuk absen acara (bisa dari lokasi mana saja).'
+          );
+          resolve(null);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
   };
 
   const openAttendanceModal = (ev: SpecialEventWithStats, mode: 'check_in' | 'check_out') => {
@@ -251,12 +261,13 @@ export function AnggotaEventDutyCard({
     setModalMode(mode);
     setPhotoDataUrl('');
     setCatatan('');
+    coordsRef.current = null;
     setCoords(null);
     setGpsStatus('');
     setModalError('');
     setCameraError('');
     if (mode === 'check_in') {
-      requestGps();
+      void requestGps();
     }
   };
 
@@ -299,7 +310,16 @@ export function AnggotaEventDutyCard({
       }
 
       if (mode === 'clock_in') {
-        requestGps();
+        const gps = await requestGps();
+        if (!gps) {
+          showAuthToast({
+            type: 'error',
+            title: 'Lokasi GPS Wajib Aktif',
+            message:
+              'Absensi acara boleh dilakukan dari lokasi mana saja, namun titik koordinat GPS wajib aktif. Izinkan lokasi di browser Anda lalu coba lagi.',
+          });
+          return;
+        }
       }
       setFaceTargetEvent(ev);
       setFaceScanMode(mode);
@@ -321,6 +341,15 @@ export function AnggotaEventDutyCard({
   const handleEventFaceVerified = async (result: FaceVerificationResultPayload) => {
     const ev = faceTargetEvent;
     if (!ev) return;
+    let activeCoords = coordsRef.current;
+    if (faceScanMode === 'clock_in' && !activeCoords) {
+      activeCoords = await requestGps();
+      if (!activeCoords) {
+        throw new Error(
+          'Titik koordinat lokasi (GPS) wajib disertakan untuk absensi acara. Aktifkan izin lokasi lalu coba lagi.'
+        );
+      }
+    }
     const encodedEventId = encodeURIComponent(ev.id);
     const endpoint =
       faceScanMode === 'clock_in'
@@ -331,8 +360,8 @@ export function AnggotaEventDutyCard({
       faceScanMode === 'clock_in'
         ? {
             fotoUrl: result.foto_bukti,
-            latitude: coords?.lat,
-            longitude: coords?.lng,
+            latitude: activeCoords?.lat,
+            longitude: activeCoords?.lng,
             metodeVerifikasi: 'face',
             skor_kemiripan: result.skor_kemiripan,
             skor_liveness: result.skor_liveness,

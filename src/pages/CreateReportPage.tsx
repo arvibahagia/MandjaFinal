@@ -981,6 +981,9 @@ export function CreateReportPage() {
                               setLongitude(lng);
                               setGpsFeedback('');
                             }}
+                            onAddressSelect={(addr) => {
+                              setLokasi(addr);
+                            }}
                           />
                           <input
                             id="rep-lokasi"

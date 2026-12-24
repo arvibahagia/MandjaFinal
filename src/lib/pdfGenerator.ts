@@ -1264,30 +1264,34 @@ export async function renderKtaSideImages(
   bctx.fillRect(0, 72, W, 4);
 
   bctx.fillStyle = '#ffffff';
-  bctx.font = '800 20px "Plus Jakarta Sans", Arial, sans-serif';
+  bctx.font = '800 18.5px "Plus Jakarta Sans", Arial, sans-serif';
   bctx.textAlign = 'center';
-  bctx.fillText('TATA TERTIB & PENGESAHAN KTA · PERMENDAGRI NO. 26 / 2020', W / 2, 44);
+  bctx.fillText('KETENTUAN PEMEGANG KTA · PERMENDAGRI NO. 26 / 2020', W / 2, 44);
   bctx.textAlign = 'left';
+
+  bctx.fillStyle = '#047857';
+  bctx.font = '700 13px "JetBrains Mono", monospace';
+  bctx.fillText('DASAR: PERMENDAGRI NO. 26 TAHUN 2020 & PERMENDAGRI NO. 11 TAHUN 2023', 38, 102);
 
   const rules = [
     isLinmasRw
-      ? `1. Kartu ini adalah identitas resmi anggota Linmas RW ${kta.rw || '—'} Kelurahan ${kta.kelurahan || kta.unitTugas}, Kecamatan Mandalajati, Kota Bandung sesuai Permendagri No. 26 Tahun 2020.`
-      : '1. Kartu ini adalah identitas resmi personel Satgas Linmas / Satlinmas Kecamatan Mandalajati, Kota Bandung sesuai tata kelola Permendagri No. 26 Tahun 2020.',
-    '2. Wajib dibawa saat melaksanakan tugas piket posko, pengamanan lingkungan, serta penanganan gangguan ketenteraman dan ketertiban masyarakat.',
-    '3. Kartu ini berlaku sesuai masa berlaku yang tertera selama status keanggotaan masih aktif.',
-    '4. Apabila menemukan kartu ini, mohon dikembalikan ke Kantor Kecamatan Mandalajati, Jl. Pasir Impun No. 33, Kota Bandung.',
+      ? `1. Kartu ini adalah identitas resmi anggota Linmas RW ${kta.rw || '—'} Kelurahan ${kta.kelurahan || kta.unitTugas}, Kecamatan Mandalajati, Kota Bandung sesuai ketentuan Permendagri No. 26 Tahun 2020.`
+      : '1. Kartu ini adalah identitas resmi personel Satgas Linmas / Satlinmas Kecamatan Mandalajati, Kota Bandung sesuai ketentuan Permendagri No. 26 Tahun 2020 dan Permendagri No. 11 Tahun 2023.',
+    '2. Wajib dibawa dan ditunjukkan saat melaksanakan tugas pengamanan lingkungan, ketenteraman & ketertiban umum, penanggulangan bencana, serta tugas piket posko.',
+    '3. Dilarang menyalahgunakan, menggandakan tanpa izin, atau memindahtangankan kartu ini. Kartu berlaku selama status keanggotaan aktif dan sesuai masa berlaku yang tertera.',
+    '4. Apabila menemukan kartu ini, mohon dikembalikan ke Kantor Kecamatan Mandalajati, Jl. Pasir Impun No. 33, Kota Bandung · Posko Siaga: 0811 131 025.',
   ];
 
   bctx.fillStyle = '#1e293b';
-  bctx.font = '500 17px "Plus Jakarta Sans", Arial, sans-serif';
-  let ry = 114;
+  bctx.font = '500 16px "Plus Jakarta Sans", Arial, sans-serif';
+  let ry = 132;
   for (const r of rules) {
     const lines = wrapCanvasLines(bctx, r, W - 76, 3);
     for (const line of lines) {
       bctx.fillText(line, 38, ry);
-      ry += 24;
+      ry += 22.5;
     }
-    ry += 10;
+    ry += 9;
   }
 
   // Footer divider
@@ -1298,7 +1302,7 @@ export async function renderKtaSideImages(
   bctx.lineTo(W - 38, 378);
   bctx.stroke();
 
-  // Bottom Left: Compact QR + Kemendagri Info
+  // Bottom Left: Compact QR + Card Validity Info
   if (qrImg) {
     bctx.drawImage(qrImg, 38, 398, 86, 86);
   }
@@ -1306,8 +1310,8 @@ export async function renderKtaSideImages(
   bctx.font = '800 14.5px "JetBrains Mono", monospace';
   bctx.fillText(`NO. KTA: ${kta.nomorKta}`, 138, 418);
   bctx.fillStyle = '#334155';
-  bctx.font = '600 13.5px "Plus Jakarta Sans", Arial, sans-serif';
-  bctx.fillText(`Kode Wilayah: ${kodeWilayah}`, 138, 442);
+  bctx.font = '600 13px "Plus Jakarta Sans", Arial, sans-serif';
+  bctx.fillText(`Unit: ${unitDesc}`, 138, 442);
   bctx.fillStyle = '#64748b';
   bctx.font = '500 13px "Plus Jakarta Sans", Arial, sans-serif';
   bctx.fillText(`Thn. Angkat: ${tahunAngkat} · Berlaku: ${kta.berlakuHingga}`, 138, 464);
