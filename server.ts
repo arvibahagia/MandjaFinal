@@ -16000,6 +16000,145 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     });
   });
 
+  // Free OSM Geocoding Proxy (Nominatim + Photon fallback, 10 min cache)
+  // Proxied server-side to comply with strict connect-src 'self' CSP and Nominatim User-Agent policy.
+  const geocodeCache = new Map<
+    string,
+    { expiresAt: number; results: Array<{ place_id: number; display_name: string; lat: string; lon: string }> }
+  >();
+  app.get('/api/geocode/search', async (req, res) => {
+    const rawQ = String(req.query.q ?? '').trim();
+    if (rawQ.length < 2) {
+      res.status(400).json({ error: 'Ketik minimal 2 karakter nama jalan atau lokasi.', results: [] });
+      return;
+    }
+    const queryText = /bandung|mandalajati/i.test(rawQ) ? rawQ : `${rawQ}, Bandung`;
+    const cacheKey = queryText.toLowerCase();
+    const cached = geocodeCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.json({ results: cached.results, cached: true });
+      return;
+    }
+
+    const saveCache = (
+      results: Array<{ place_id: number; display_name: string; lat: string; lon: string }>
+    ) => {
+      if (geocodeCache.size > 300) {
+        const firstKey = geocodeCache.keys().next().value;
+        if (firstKey) geocodeCache.delete(firstKey);
+      }
+      geocodeCache.set(cacheKey, {
+        expiresAt: Date.now() + 10 * 60 * 1000,
+        results,
+      });
+    };
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 7000);
+      try {
+        const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=${encodeURIComponent(
+          queryText
+        )}`;
+        const nomRes = await fetch(nomUrl, {
+          signal: controller.signal,
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': 'LAPOR-SiMandja-Mandalajati/1.0 (https://github.com/arvibahagia/MandjaFinal)',
+          },
+        });
+        if (nomRes.ok) {
+          const data = (await nomRes.json()) as Array<{
+            place_id?: number;
+            display_name?: string;
+            lat?: string;
+            lon?: string;
+          }>;
+          const mapped = (Array.isArray(data) ? data : [])
+            .filter((item) => item && item.display_name && item.lat && item.lon)
+            .map((item, idx) => ({
+              place_id: Number(item.place_id) || idx + 1,
+              display_name: String(item.display_name),
+              lat: String(item.lat),
+              lon: String(item.lon),
+            }));
+          if (mapped.length > 0) {
+            saveCache(mapped);
+            res.json({ results: mapped, source: 'nominatim' });
+            return;
+          }
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch {
+      // Fallback cleanly to Photon (free OSM-based geocoder)
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 7000);
+      try {
+        const photonUrl = `https://photon.komoot.io/api/?limit=5&q=${encodeURIComponent(queryText)}`;
+        const phRes = await fetch(photonUrl, {
+          signal: controller.signal,
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': 'LAPOR-SiMandja-Mandalajati/1.0',
+          },
+        });
+        if (phRes.ok) {
+          const data = (await phRes.json()) as {
+            features?: Array<{
+              geometry?: { coordinates?: [number, number] };
+              properties?: {
+                osm_id?: number;
+                name?: string;
+                street?: string;
+                city?: string;
+                state?: string;
+                country?: string;
+              };
+            }>;
+          };
+          const mapped = (Array.isArray(data?.features) ? data.features : [])
+            .filter(
+              (f) =>
+                Array.isArray(f?.geometry?.coordinates) &&
+                f.geometry.coordinates.length >= 2
+            )
+            .map((f, idx) => {
+              const [lon, lat] = f.geometry!.coordinates!;
+              const p = f.properties || {};
+              const label = [p.name, p.street, p.city, p.state, p.country]
+                .filter(Boolean)
+                .join(', ');
+              return {
+                place_id: Number(p.osm_id) || idx + 1,
+                display_name: label || `${lat}, ${lon}`,
+                lat: String(lat),
+                lon: String(lon),
+              };
+            });
+          if (mapped.length > 0) {
+            saveCache(mapped);
+          }
+          res.json({ results: mapped, source: 'photon' });
+          return;
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch {
+      // Return graceful empty response (do NOT trigger 502/503 maintenance gate)
+    }
+
+    res.json({
+      results: [],
+      error: 'Layanan pencarian alamat sedang sibuk. Anda tetap dapat mengetuk peta secara langsung.',
+    });
+  });
+
   // Unknown /api/* JSON 404 fallback (must stay after all /api/* routes and before Vite / SPA HTML catch-all)
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });

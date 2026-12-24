@@ -154,21 +154,26 @@ export function LocationPickerMap({
     setSearchError('');
     setResults([]);
     try {
-      const searchText = /bandung|mandalajati/i.test(q) ? q : `${q}, Bandung`;
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=${encodeURIComponent(
-        searchText
-      )}`;
+      const url = `/api/geocode/search?q=${encodeURIComponent(q)}`;
       const res = await fetch(url, {
         headers: {
           Accept: 'application/json',
         },
       });
+      const payload = (await res.json().catch(() => ({}))) as {
+        results?: NominatimResult[];
+        error?: string;
+      };
       if (!res.ok) {
-        throw new Error('Pencarian lokasi sedang sibuk. Silakan coba lagi atau ketuk peta langsung.');
+        throw new Error(
+          payload.error || 'Pencarian lokasi sedang sibuk. Silakan coba lagi atau ketuk peta langsung.'
+        );
       }
-      const data = (await res.json()) as NominatimResult[];
-      if (!Array.isArray(data) || data.length === 0) {
-        setSearchError('Lokasi tidak ditemukan. Coba kata kunci lain atau ketuk langsung di peta.');
+      const data = Array.isArray(payload.results) ? payload.results : [];
+      if (data.length === 0) {
+        setSearchError(
+          payload.error || 'Lokasi tidak ditemukan. Coba kata kunci lain atau ketuk langsung di peta.'
+        );
         return;
       }
       setResults(data);
