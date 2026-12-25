@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   Camera,
   CheckCircle2,
   Loader2,
   RotateCcw,
-  ScanFace,
   ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
 import type { Human } from '@vladmandic/human';
+import { FaceSilhouetteGuide } from './FaceSilhouetteGuide';
 import {
   analyzeFrameLighting,
   captureMirroredVideoFrame,
@@ -335,79 +336,71 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
   if (!open) return null;
 
   const currentStep = ENROLLMENT_STEPS[Math.min(samples.length, ENROLLMENT_STEPS.length - 1)];
-  const borderColor =
+  const circleRingClass =
     frameStatus === 'green'
-      ? 'border-emerald-400 shadow-[0_0_28px_rgba(16,185,129,0.55)]'
+      ? 'ring-emerald-400/40'
       : frameStatus === 'yellow'
-        ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.45)]'
-        : 'border-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.45)]';
+        ? 'ring-amber-400/40'
+        : 'ring-rose-400/30';
 
   return (
     <div
-      className={`fixed inset-0 z-[80] flex items-center justify-center p-3 backdrop-blur-sm transition-colors duration-200 sm:p-4 ${
-        screenFlashOn ? 'bg-white/95' : 'bg-slate-950/80'
-      }`}
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-white sm:bg-slate-900/50 sm:p-4 sm:backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Daftar Wajah Pegawai"
     >
-      <div className="flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-4 py-3 text-white">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300">
-              <ScanFace className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold leading-tight">Daftar Wajah (3–5 Sampel)</h3>
-              <p className="truncate text-[11px] text-slate-300">{employeeName}</p>
-            </div>
+      <div
+        className={`flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[94vh] sm:max-w-md sm:rounded-3xl sm:border sm:border-slate-200/80 sm:shadow-2xl ${
+          screenFlashOn ? 'ring-4 ring-amber-200/60' : ''
+        }`}
+      >
+        {/* Minimal Clean Top Bar */}
+        <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2 sm:px-6 sm:pt-5">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-semibold text-slate-500">
+              Daftar Wajah ({samples.length}/5) · {employeeName}
+            </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => setScreenFlashOn((v) => !v)}
-              title="Nyalakan Lampu Layar putih untuk membantu kamera saat gelap"
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+              title="Nyalakan Lampu Layar putih ekstra terang untuk kondisi gelap"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 screenFlashOn
-                  ? 'border-amber-300 bg-amber-300 text-slate-950'
-                  : 'border-white/15 bg-white/10 text-amber-200 hover:bg-white/20'
+                  ? 'border-amber-300 bg-amber-100 text-amber-900'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Sun className="h-3.5 w-3.5" />
-              <span>{screenFlashOn ? 'Lampu Aktif' : 'Lampu'}</span>
+              <span>{screenFlashOn ? 'Terang' : 'Lampu'}</span>
             </button>
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Tutup modal daftar wajah"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          {/* Step Progress */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-800">
-                {samples.length < 5
-                  ? `Sampel ${samples.length + 1} dari 5 · ${currentStep.title}`
-                  : '5 Sampel Lengkap — Siap Disimpan'}
-              </span>
-              <span className="font-mono text-xs font-bold text-emerald-700 tabular-nums">
-                {samples.length}/5
-              </span>
-            </div>
-            <p className="mt-0.5 text-[11px] text-slate-600">
+        <div className="flex flex-1 flex-col items-center justify-center space-y-4 overflow-y-auto px-5 py-3 sm:px-6">
+          <div className="w-full text-center">
+            <h3 className="text-[20px] font-extrabold tracking-tight text-slate-900 sm:text-[22px]">
+              {samples.length < 5
+                ? currentStep.title
+                : 'Semua sampel siap disimpan'}
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
               {samples.length < 5
                 ? currentStep.guide
-                : 'Semua variasi wajah telah direkam. Klik tombol Simpan Data Wajah.'}
+                : 'Klik tombol Simpan Data Wajah di bawah.'}
             </p>
-            <div className="mt-2 flex gap-1.5">
+            <div className="mx-auto mt-3 flex max-w-[240px] gap-1.5">
               {[0, 1, 2, 3, 4].map((idx) => (
                 <div
                   key={idx}
@@ -423,8 +416,10 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
             </div>
           </div>
 
-          {/* Camera Viewport + Oval Guide */}
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-slate-950">
+          {/* Circular Camera Viewport + Head & Ears SVG Silhouette */}
+          <div
+            className={`relative h-[244px] w-[244px] shrink-0 overflow-hidden rounded-full bg-slate-100 ring-8 transition-all duration-200 sm:h-[268px] sm:w-[268px] ${circleRingClass}`}
+          >
             <video
               ref={videoRef}
               autoPlay
@@ -433,81 +428,50 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
               className="h-full w-full -scale-x-100 object-cover"
             />
 
-            {/* Dark outer overlay (or luminous white screen fill when Lampu Layar ON) with oval cutout */}
-            {!cameraError && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div
-                  className={`h-[76%] w-[52%] rounded-[999px] border-[3px] transition-all duration-200 ${borderColor}`}
-                  style={{
-                    boxShadow: screenFlashOn
-                      ? '0 0 0 9999px rgba(255, 255, 255, 0.88)'
-                      : '0 0 0 9999px rgba(2, 6, 23, 0.52)',
-                  }}
-                />
-              </div>
-            )}
+            {!cameraError && !loadingAi && <FaceSilhouetteGuide state={frameStatus} />}
 
             {/* Loading overlay */}
             {loadingAi && !cameraError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-slate-950/85 px-4 text-center text-white">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/80 px-5 text-center text-white">
                 <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
-                <p className="text-sm font-semibold">Menyiapkan Kamera &amp; AI...</p>
-                <p className="text-[11px] text-slate-300">
-                  Memuat model deteksi wajah ringan di browser Anda
-                </p>
+                <p className="text-xs font-semibold">Menyiapkan Kamera &amp; AI...</p>
               </div>
             )}
 
             {/* Error overlay */}
             {cameraError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/90 px-5 text-center text-white">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/90 px-5 text-center text-white">
                 <AlertTriangle className="h-8 w-8 text-rose-400" />
-                <p className="text-sm font-bold">Kamera Tidak Dapat Diakses</p>
-                <p className="text-xs text-slate-300">{cameraError}</p>
-              </div>
-            )}
-
-            {/* Bottom status caption inside viewport */}
-            {!loadingAi && !cameraError && (
-              <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-1.5">
-                {lightingInfo && (
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur-md ${
-                      lightingInfo.condition === 'optimal'
-                        ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
-                        : lightingInfo.condition === 'overexposed' ||
-                            lightingInfo.condition === 'bright'
-                          ? 'border-sky-400/50 bg-sky-950/85 text-sky-100'
-                          : 'border-amber-400/60 bg-amber-950/85 text-amber-100'
-                    }`}
-                  >
-                    <Sun className="h-3 w-3 shrink-0" />
-                    <span>
-                      Cahaya: {lightingInfo.label}
-                      {lightingInfo.needsEnhance ? ' · Auto-Cahaya' : ''}
-                    </span>
-                  </span>
-                )}
-                {lightingInfo && lightingInfo.hint && !(lowLightDetected && screenFlashOn) && (
-                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-950/90 px-3 py-1 text-[11px] font-semibold text-amber-100 backdrop-blur-md">
-                    <Sun className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <span>{lightingInfo.hint}</span>
-                  </div>
-                )}
-                <div
-                  className={`rounded-xl px-3 py-1.5 text-center text-xs font-semibold backdrop-blur-md ${
-                    frameStatus === 'green'
-                      ? 'bg-emerald-950/85 text-emerald-200 ring-1 ring-emerald-400/50'
-                      : frameStatus === 'yellow'
-                        ? 'bg-amber-950/85 text-amber-200 ring-1 ring-amber-400/50'
-                        : 'bg-rose-950/85 text-rose-200 ring-1 ring-rose-400/50'
-                  }`}
-                >
-                  {guideMessage}
-                </div>
+                <p className="text-xs font-bold">Kamera Tidak Dapat Diakses</p>
+                <p className="text-[10.5px] leading-snug text-slate-300">{cameraError}</p>
               </div>
             )}
           </div>
+
+          {/* Dark Rounded Instruction Banner */}
+          {!loadingAi && !cameraError && (
+            <div className="w-full max-w-[330px] space-y-1.5">
+              <div className="flex items-center gap-3 rounded-2xl bg-[#1f2023] px-4 py-3 text-white shadow-lg">
+                {frameStatus === 'green' ? (
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
+                ) : frameStatus === 'yellow' ? (
+                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-amber-400" />
+                ) : (
+                  <AlertCircle className="h-5 w-5 shrink-0 text-rose-400" />
+                )}
+                <p className="text-[12.5px] font-medium leading-snug text-white">
+                  {guideMessage}
+                </p>
+              </div>
+
+              {lightingInfo && lightingInfo.hint && !(lowLightDetected && screenFlashOn) && (
+                <p className="flex items-center justify-center gap-1.5 pt-0.5 text-center text-[11px] font-medium text-amber-700">
+                  <Sun className="h-3.5 w-3.5 shrink-0" />
+                  <span>{lightingInfo.hint}</span>
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Captured Thumbnails Strip */}
           {thumbnails.length > 0 && (

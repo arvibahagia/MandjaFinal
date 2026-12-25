@@ -1,8 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, ScanFace, ShieldAlert, Sun, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  ShieldAlert,
+  Sun,
+  X,
+} from 'lucide-react';
 import type { Human } from '@vladmandic/human';
 import type { FaceVerificationSettings } from '../types';
 import { apiFetch } from '../lib/api';
+import { FaceSilhouetteGuide } from './FaceSilhouetteGuide';
 import {
   analyzeFaceCropTexture,
   analyzeFrameLighting,
@@ -512,40 +521,32 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
 
   if (!open) return null;
 
-  const ovalClasses =
+  const circleRingClass =
     ovalState === 'green'
-      ? 'border-emerald-400 shadow-[0_0_32px_rgba(16,185,129,0.7)]'
+      ? 'ring-emerald-400/40'
       : ovalState === 'yellow'
-        ? 'border-amber-400 shadow-[0_0_26px_rgba(251,191,36,0.55)]'
-        : 'border-rose-500 shadow-[0_0_26px_rgba(244,63,94,0.55)]';
+        ? 'ring-amber-400/40'
+        : 'ring-rose-400/30';
 
   return (
     <div
-      className={`fixed inset-0 z-[85] flex items-center justify-center p-3 backdrop-blur-sm transition-colors duration-200 sm:p-4 ${
-        screenFlashOn ? 'bg-white/95' : 'bg-slate-950/85'
-      }`}
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-white sm:bg-slate-900/50 sm:p-4 sm:backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Verifikasi Wajah Langsung"
     >
-      <div className="flex max-h-[94vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950 text-white shadow-2xl">
-        {/* Top Bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300">
-              <ScanFace className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold leading-tight">
-                {mode === 'clock_out'
-                  ? 'Verifikasi Wajah — Akhiri Piket'
-                  : 'Verifikasi Wajah Langsung'}
-              </h3>
-              <p className="truncate text-[11px] text-slate-400">
-                Auto-Capture · {employeeName}
-                {challengeSecondsLeft !== null ? ` · Sesi ${challengeSecondsLeft} dtk` : ''}
-              </p>
-            </div>
+      <div
+        className={`flex h-full w-full flex-col justify-between overflow-y-auto px-5 py-4 transition-colors duration-200 sm:h-auto sm:max-h-[94vh] sm:max-w-md sm:rounded-3xl sm:border sm:border-slate-200/80 sm:px-7 sm:py-6 sm:shadow-2xl ${
+          screenFlashOn ? 'bg-[#ffffff] ring-4 ring-amber-200/60' : 'bg-white'
+        }`}
+      >
+        {/* Top Bar (minimal & clean) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-semibold text-slate-500">
+              {mode === 'clock_out' ? 'Akhiri Piket' : 'Absensi Wajah'} · {employeeName}
+              {challengeSecondsLeft !== null ? ` · ${challengeSecondsLeft}d` : ''}
+            </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
@@ -557,179 +558,167 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                   return next;
                 })
               }
-              title="Nyalakan Lampu Layar putih untuk membantu kamera saat gelap / Piket Malam"
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+              title="Nyalakan Lampu Layar putih ekstra terang untuk kondisi gelap"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 screenFlashOn
-                  ? 'border-amber-300 bg-amber-300 text-slate-950 shadow-[0_0_16px_rgba(252,211,77,0.7)]'
-                  : 'border-white/15 bg-white/10 text-amber-200 hover:bg-white/20'
+                  ? 'border-amber-300 bg-amber-100 text-amber-900'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Sun className="h-3.5 w-3.5" />
-              <span>{screenFlashOn ? 'Lampu Aktif' : 'Lampu'}</span>
+              <span>{screenFlashOn ? 'Terang' : 'Lampu'}</span>
             </button>
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Tutup kamera verifikasi"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        {/* Camera + Centered Oval Overlay */}
-        <div className="relative aspect-[3/4] w-full overflow-hidden bg-black sm:aspect-[4/4]">
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="h-full w-full -scale-x-100 object-cover"
-          />
+        {/* Center: Title + Circular Camera + Head Silhouette + Dark Status Toast */}
+        <div className="my-auto flex flex-col items-center py-6">
+          <h3 className="mb-7 text-center text-[21px] font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            Posisikan wajahmu dalam lingkaran
+          </h3>
 
-          {/* Dimmed outer mask (or luminous white fill when Screen Flash is ON for Night Shift) + dynamic oval border */}
-          {!cameraError && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div
-                className={`h-[66%] w-[60%] rounded-[999px] border-[4px] transition-all duration-200 ${ovalClasses}`}
-                style={{
-                  boxShadow: screenFlashOn
-                    ? '0 0 0 9999px rgba(255, 255, 255, 0.9)'
-                    : '0 0 0 9999px rgba(2, 6, 23, 0.62)',
-                }}
-              />
-            </div>
-          )}
+          {/* Circular Camera Frame */}
+          <div
+            className={`relative h-[268px] w-[268px] shrink-0 overflow-hidden rounded-full bg-slate-100 ring-8 transition-all duration-200 sm:h-[296px] sm:w-[296px] ${circleRingClass}`}
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="h-full w-full -scale-x-100 object-cover"
+            />
 
-          {/* Loading AI Overlay */}
-          {loadingAi && !cameraError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/90 px-5 text-center">
-              <Loader2 className="h-9 w-9 animate-spin text-emerald-400" />
-              <p className="text-sm font-bold text-white">Menyiapkan Kamera &amp; AI...</p>
-              <p className="max-w-xs text-xs text-slate-400">
-                Memuat AI 3D FaceMesh, fusi multi-frame, &amp; anti-spoofing tekstur (100% gratis).
-              </p>
-            </div>
-          )}
+            {/* Head & Ears SVG Silhouette Guide */}
+            {!cameraError && !loadingAi && !autoCaptured && (
+              <FaceSilhouetteGuide state={ovalState} />
+            )}
 
-          {/* Camera Error */}
-          {cameraError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-slate-950/95 px-6 text-center">
-              <AlertTriangle className="h-9 w-9 text-rose-400" />
-              <p className="text-sm font-bold text-white">Kamera Tidak Tersedia</p>
-              <p className="text-xs text-slate-300">{cameraError}</p>
-            </div>
-          )}
-
-          {/* Auto-Captured Confirmation Overlay */}
-          {autoCaptured && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-emerald-950/85 px-6 text-center backdrop-blur-sm">
-              <CheckCircle2 className="h-12 w-12 text-emerald-400" />
-              <p className="text-base font-bold text-white">Verifikasi Wajah Berhasil!</p>
-              <p className="text-xs text-emerald-200">
-                {mode === 'clock_out'
-                  ? 'Kamera dimatikan otomatis. Sedang mengakhiri sesi piket Anda...'
-                  : 'Kamera dimatikan otomatis. Sedang mencatat kehadiran Anda...'}
-              </p>
-            </div>
-          )}
-
-          {/* Bottom live status bar */}
-          {!loadingAi && !cameraError && !autoCaptured && (
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 space-y-2">
-              {lightingInfo && (
-                <div className="flex items-center justify-center">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur-md ${
-                      lightingInfo.condition === 'optimal'
-                        ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
-                        : lightingInfo.condition === 'overexposed' ||
-                            lightingInfo.condition === 'bright'
-                          ? 'border-sky-400/50 bg-sky-950/85 text-sky-100'
-                          : 'border-amber-400/60 bg-amber-950/85 text-amber-100'
-                    }`}
-                  >
-                    <Sun className="h-3 w-3 shrink-0" />
-                    <span>
-                      Cahaya: {lightingInfo.label}
-                      {lightingInfo.needsEnhance ? ' · Auto-Cahaya' : ''}
-                    </span>
-                  </span>
-                </div>
-              )}
-
-              {lightingInfo && lightingInfo.hint && !(lowLightDetected && screenFlashOn) && (
-                <div className="flex items-center gap-2 rounded-xl border border-amber-400/60 bg-amber-950/90 px-3 py-2 text-xs font-semibold text-amber-100 backdrop-blur-md">
-                  <Sun className="h-4 w-4 shrink-0 text-amber-300" />
-                  <span>{lightingInfo.hint}</span>
-                </div>
-              )}
-
-              {spoofWarning && (
-                <div className="flex items-start gap-2 rounded-xl border border-rose-400/50 bg-rose-950/90 px-3 py-2 text-xs font-medium text-rose-100 backdrop-blur-md">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
-                  <span>{spoofWarning}</span>
-                </div>
-              )}
-
-              <div
-                className={`rounded-xl px-3 py-2 text-center text-xs font-bold backdrop-blur-md ${
-                  ovalState === 'green'
-                    ? 'bg-emerald-950/90 text-emerald-200 ring-1 ring-emerald-400/60'
-                    : ovalState === 'yellow'
-                      ? 'bg-amber-950/90 text-amber-200 ring-1 ring-amber-400/60'
-                      : 'bg-rose-950/90 text-rose-200 ring-1 ring-rose-400/60'
-                }`}
-              >
-                {statusText}
+            {/* Loading AI Overlay */}
+            {loadingAi && !cameraError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-slate-900/80 px-6 text-center text-white">
+                <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+                <p className="text-xs font-bold">Menyiapkan Kamera &amp; AI...</p>
+                <p className="text-[10.5px] leading-snug text-slate-300">
+                  3D FaceMesh &amp; anti-spoofing aktif
+                </p>
               </div>
+            )}
+
+            {/* Camera Error Overlay */}
+            {cameraError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/90 px-6 text-center text-white">
+                <AlertTriangle className="h-8 w-8 text-rose-400" />
+                <p className="text-xs font-bold">Kamera Tidak Tersedia</p>
+                <p className="text-[10.5px] leading-snug text-slate-300">{cameraError}</p>
+              </div>
+            )}
+
+            {/* Auto-Captured Success Overlay */}
+            {autoCaptured && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-emerald-600/90 px-6 text-center text-white backdrop-blur-xs">
+                <CheckCircle2 className="h-12 w-12 text-white" />
+                <p className="text-sm font-extrabold">Terverifikasi!</p>
+                <p className="text-[11px] text-emerald-50">
+                  {mode === 'clock_out' ? 'Mengakhiri piket...' : 'Mencatat kehadiran...'}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Dark Rounded Instruction Banner (exact reference style) */}
+          <div className="mt-7 w-full max-w-[340px] space-y-2">
+            {spoofWarning && !loadingAi && !cameraError && !autoCaptured && (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <span>{spoofWarning}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 rounded-2xl bg-[#1f2023] px-4 py-3.5 text-white shadow-lg">
+              {autoCaptured ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
+              ) : loadingAi ? (
+                <Loader2 className="h-5 w-5 shrink-0 animate-spin text-emerald-400" />
+              ) : ovalState === 'green' ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
+              ) : ovalState === 'yellow' ? (
+                <Loader2 className="h-5 w-5 shrink-0 animate-spin text-amber-400" />
+              ) : (
+                <AlertCircle className="h-5 w-5 shrink-0 text-rose-400" />
+              )}
+              <p className="text-[13px] font-medium leading-snug text-white">
+                {cameraError
+                  ? cameraError
+                  : autoCaptured
+                    ? mode === 'clock_out'
+                      ? 'Wajah terverifikasi! Mengakhiri sesi piket...'
+                      : 'Wajah terverifikasi! Mencatat kehadiran...'
+                    : statusText}
+              </p>
             </div>
-          )}
+
+            {lightingInfo && lightingInfo.hint && !(lowLightDetected && screenFlashOn) && !loadingAi && !cameraError && !autoCaptured && (
+              <p className="flex items-center justify-center gap-1.5 px-2 pt-1 text-center text-[11px] font-medium text-amber-700">
+                <Sun className="h-3.5 w-3.5 shrink-0" />
+                <span>{lightingInfo.hint}</span>
+              </p>
+            )}
+          </div>
         </div>
 
-        {/* Live Telemetry Footer (Compact & Non-intrusive) */}
-        <div className="space-y-2 border-t border-white/10 bg-slate-900 px-4 py-3">
+        {/* Minimalist Telemetry Strip at Very Bottom */}
+        <div className="space-y-2 border-t border-slate-100 pt-3">
           <div className="grid grid-cols-4 gap-1.5 text-center">
-            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
-              <p className="text-[10px] text-slate-400">Kemiripan</p>
-              <p className="font-mono text-xs font-bold text-white tabular-nums">
+            <div className="rounded-xl bg-slate-50 px-1.5 py-1.5">
+              <p className="text-[9.5px] font-medium text-slate-400">Kemiripan</p>
+              <p className="font-mono text-[11px] font-bold text-slate-800 tabular-nums">
                 {liveScores ? `${Math.round(liveScores.similarity)}%` : '—'}
                 <span className="ml-0.5 text-[9px] font-normal text-slate-400">
                   /{Math.round((settings?.minSimilarity ?? 0.7) * 100)}
                 </span>
               </p>
             </div>
-            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
-              <p className="text-[10px] text-slate-400">Liveness</p>
-              <p className="font-mono text-xs font-bold text-white tabular-nums">
+            <div className="rounded-xl bg-slate-50 px-1.5 py-1.5">
+              <p className="text-[9.5px] font-medium text-slate-400">Liveness</p>
+              <p className="font-mono text-[11px] font-bold text-slate-800 tabular-nums">
                 {liveScores ? `${Math.round(liveScores.liveness)}%` : '—'}
                 <span className="ml-0.5 text-[9px] font-normal text-slate-400">
                   /{Math.round((settings?.minLiveness ?? 0.6) * 100)}
                 </span>
               </p>
             </div>
-            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
-              <p className="text-[10px] text-slate-400">Anti-Spoof</p>
-              <p className="font-mono text-xs font-bold text-white tabular-nums">
+            <div className="rounded-xl bg-slate-50 px-1.5 py-1.5">
+              <p className="text-[9.5px] font-medium text-slate-400">Anti-Spoof</p>
+              <p className="font-mono text-[11px] font-bold text-slate-800 tabular-nums">
                 {liveScores ? `${Math.round(liveScores.antispoof)}%` : '—'}
                 <span className="ml-0.5 text-[9px] font-normal text-slate-400">
                   /{Math.round((settings?.minAntispoof ?? 0.6) * 100)}
                 </span>
               </p>
             </div>
-            <div className="rounded-lg bg-white/5 px-1.5 py-1.5">
-              <p className="text-[10px] text-slate-400">Multi-Frame</p>
-              <p className="font-mono text-xs font-bold text-emerald-300 tabular-nums">
+            <div className="rounded-xl bg-slate-50 px-1.5 py-1.5">
+              <p className="text-[9.5px] font-medium text-slate-400">Frame</p>
+              <p className="font-mono text-[11px] font-bold text-emerald-700 tabular-nums">
                 {liveScores ? `${liveScores.frames}/3` : '0/3'}
               </p>
             </div>
           </div>
-          <p className="text-center text-[11px] text-slate-400">
-            {mode === 'clock_out'
-              ? 'Hadap kamera dengan pencahayaan cukup — absen pulang tercatat otomatis saat bingkai berwarna hijau.'
-              : 'Hadap kamera dengan pencahayaan cukup — absen tercatat otomatis saat bingkai berwarna hijau.'}
-          </p>
+          {lightingInfo && (
+            <p className="text-center text-[10px] text-slate-400">
+              Cahaya: {lightingInfo.label}
+              {lightingInfo.needsEnhance ? ' · Auto-Cahaya aktif' : ''} · Absen otomatis saat
+              lingkaran hijau
+            </p>
+          )}
         </div>
       </div>
     </div>
