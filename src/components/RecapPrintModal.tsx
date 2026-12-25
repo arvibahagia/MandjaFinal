@@ -3,6 +3,7 @@ import { Calendar, Download, Filter, Lock, Printer, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { formatDateIndo } from '../lib/api';
 import { downloadRecapPdf } from '../lib/pdfGenerator';
+import { usePublicSiteConfig } from '../lib/siteConfig';
 import {
   ActivityReport,
   AttendanceRecord,
@@ -90,6 +91,11 @@ export function RecapPrintModal({
   onClose,
 }: RecapPrintModalProps) {
   const { tteSettings, showAuthToast } = useAuth();
+  const { siteConfig } = usePublicSiteConfig();
+  const jenisKegiatanOptions =
+    Array.isArray(siteConfig.jenisKegiatanList) && siteConfig.jenisKegiatanList.length > 0
+      ? siteConfig.jenisKegiatanList
+      : JENIS_KEGIATAN_LIST;
   const isSuperAdmin = user.role === 'super_admin';
   const lockedKelurahan = !isSuperAdmin ? user.kelurahan || '' : '';
   const kelKey = KELURAHAN_LIST.find((k) => k === lockedKelurahan) as Kelurahan | undefined;
@@ -676,7 +682,7 @@ export function RecapPrintModal({
                   className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
                 >
                   <option value="Semua">Semua Jenis Kegiatan</option>
-                  {JENIS_KEGIATAN_LIST.map((j) => (
+                  {jenisKegiatanOptions.map((j) => (
                     <option key={j} value={j}>
                       {j}
                     </option>

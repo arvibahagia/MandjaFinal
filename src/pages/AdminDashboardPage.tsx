@@ -89,6 +89,7 @@ import {
   downloadUsersPdf,
 } from '../lib/pdfGenerator';
 import { computeReportSla, downloadCsvFile } from '../lib/sla';
+import { usePublicSiteConfig } from '../lib/siteConfig';
 import {
   AccountStatus,
   ActivityReport,
@@ -480,7 +481,13 @@ export function AdminDashboardPage() {
     String(new Date().getFullYear())
   );
   const [ktaNik, setKtaNik] = useState('');
-  const [ktaGolDarah, setKtaGolDarah] = useState('');
+  const { siteConfig } = usePublicSiteConfig();
+  const jenisKegiatanOptions =
+    Array.isArray(siteConfig.jenisKegiatanList) && siteConfig.jenisKegiatanList.length > 0
+      ? siteConfig.jenisKegiatanList
+      : JENIS_KEGIATAN_LIST;
+  const [selectedActIds, setSelectedActIds] = useState<string[]>([]);
+  const [actBulkSaving, setActBulkSaving] = useState(false);
   const [ktaAlamat, setKtaAlamat] = useState('');
   const [ktaFoto, setKtaFoto] = useState('');
   const [ktaTerbit, setKtaTerbit] = useState(() => new Date().toISOString().slice(0, 10));
@@ -2628,7 +2635,6 @@ export function AdminDashboardPage() {
     setKtaRw('');
     setKtaTahunPengangkatan(String(new Date().getFullYear()));
     setKtaNik('');
-    setKtaGolDarah('');
     setKtaAlamat('');
     setKtaFoto('');
     setKtaTerbit(today);
@@ -2656,7 +2662,6 @@ export function AdminDashboardPage() {
       card.tahunPengangkatan || card.tanggalTerbit?.slice(0, 4) || String(new Date().getFullYear())
     );
     setKtaNik(card.nik || '');
-    setKtaGolDarah(card.golonganDarah || '');
     setKtaAlamat(card.alamat || '');
     setKtaFoto(card.fotoUrl || '');
     setKtaTerbit(card.tanggalTerbit);
@@ -2787,7 +2792,6 @@ export function AdminDashboardPage() {
             rw: ktaMemberCategory === 'linmas_rw' ? ktaRw.trim() : undefined,
             tahunPengangkatan: ktaTahunPengangkatan.trim() || undefined,
             nik: ktaNik.trim() || undefined,
-            golonganDarah: ktaGolDarah.trim() || undefined,
             alamat: ktaAlamat.trim() || undefined,
             fotoUrl: ktaFoto || undefined,
             tanggalTerbit: ktaTerbit,
@@ -2813,7 +2817,6 @@ export function AdminDashboardPage() {
               rw: ktaMemberCategory === 'linmas_rw' ? ktaRw.trim() : '',
               tahunPengangkatan: ktaTahunPengangkatan.trim() || undefined,
               nik: ktaNik.trim(),
-              golonganDarah: ktaGolDarah.trim(),
               alamat: ktaAlamat.trim(),
               fotoUrl: ktaFoto,
               tanggalTerbit: ktaTerbit,
@@ -3088,6 +3091,60 @@ export function AdminDashboardPage() {
       setActReviewMsg('Status laporan kegiatan ditandai Terpantau.');
     } catch (err) {
       setActReviewMsg((err as Error).message);
+    }
+  };
+
+  const handleBulkReviewActivities = async (markAll: boolean) => {
+    const waitingFiltered = filteredActivities.filter((a) => a.statusPantauan !== 'Terpantau');
+    if (markAll && waitingFiltered.length === 0) {
+      setActReviewMsg('Tidak ada laporan kegiatan yang menunggu pantauan pada filter saat ini.');
+      return;
+    }
+    if (!markAll && selectedActIds.length === 0) return;
+
+    const ok = await confirmAction({
+      title: markAll ? 'Tandai Terpantau Semua?' : `Tandai Terpantau (${selectedActIds.length})?`,
+      message: markAll
+        ? `Tandai ${waitingFiltered.length} laporan kegiatan yang belum terpantau sebagai "Terpantau"?`
+        : `Tandai ${selectedActIds.length} laporan kegiatan terpilih sebagai "Terpantau"?`,
+      confirmLabel: 'Ya, Tandai Terpantau',
+    });
+    if (!ok) return;
+
+    setActBulkSaving(true);
+    setActReviewMsg('');
+    try {
+      const res = await apiFetch<{ updatedCount: number; activities: ActivityReport[] }>(
+        '/api/activities/review-bulk',
+        {
+          method: 'POST',
+          body: JSON.stringify(
+            markAll
+              ? {
+                  markAll: true,
+                  unitTugas: isSuperAdmin ? actFilterUnit : user?.kelurahan,
+                  jenisKegiatan: actFilterJenis,
+                }
+              : { ids: selectedActIds }
+          ),
+        }
+      );
+      const updatedMap = new Map(res.activities.map((a) => [a.id, a]));
+      setActivities((prev) => prev.map((a) => updatedMap.get(a.id) || a));
+      if (selectedActivity && updatedMap.has(selectedActivity.id)) {
+        setSelectedActivity(updatedMap.get(selectedActivity.id)!);
+      }
+      setSelectedActIds([]);
+      setActReviewMsg(`${res.updatedCount} laporan kegiatan berhasil ditandai Terpantau.`);
+      showAuthToast({
+        type: 'success',
+        title: 'Berhasil',
+        message: `${res.updatedCount} laporan kegiatan ditandai Terpantau.`,
+      });
+    } catch (err) {
+      setActReviewMsg((err as Error).message || 'Gagal memproses tandai terpantau massal.');
+    } finally {
+      setActBulkSaving(false);
     }
   };
 
@@ -5181,7 +5238,7 @@ export function AdminDashboardPage() {
                     className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"
                   >
                     <option value="Semua">Semua Jenis Kegiatan</option>
-                    {JENIS_KEGIATAN_LIST.map((j) => (
+                    {jenisKegiatanOptions.map((j) => (
                       <option key={j} value={j}>
                         {j}
                       </option>
@@ -5199,6 +5256,57 @@ export function AdminDashboardPage() {
                 </div>
               </div>
 
+              {filteredActivities.length > 0 && (() => {
+                const waitingList = filteredActivities.filter(
+                  (a) => a.statusPantauan !== 'Terpantau'
+                );
+                const waitingIds = waitingList.map((a) => a.id);
+                const allWaitingSelected =
+                  waitingIds.length > 0 && waitingIds.every((id) => selectedActIds.includes(id));
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-xs">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={allWaitingSelected}
+                        disabled={waitingIds.length === 0 || actBulkSaving}
+                        onChange={() => {
+                          setSelectedActIds(allWaitingSelected ? [] : waitingIds);
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 accent-emerald-700"
+                      />
+                      <span>
+                        Pilih Semua Belum Terpantau ({waitingIds.length})
+                      </span>
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedActIds.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={actBulkSaving}
+                          onClick={() => void handleBulkReviewActivities(false)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Tandai Terpantau ({selectedActIds.length})
+                        </button>
+                      )}
+                      {waitingIds.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={actBulkSaving}
+                          onClick={() => void handleBulkReviewActivities(true)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Tandai Terpantau Semua
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
                 <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-3.5 space-y-2.5 max-h-[720px] overflow-y-auto">
                   {filteredActivities.length === 0 ? (
@@ -5208,49 +5316,68 @@ export function AdminDashboardPage() {
                   ) : (
                     filteredActivities.map((act) => {
                       const active = selectedActivity?.id === act.id;
+                      const isSelected = selectedActIds.includes(act.id);
                       const unitText =
                         act.unitTugas === 'Satgas Linmas Kecamatan'
                           ? 'Satgas Linmas Kec.'
                           : `Satlinmas Kel. ${act.unitTugas}`;
                       return (
-                        <button
+                        <div
                           key={act.id}
-                          type="button"
                           onClick={() => {
                             setSelectedActivity(act);
                             setActAdminNote(act.catatanAdmin || '');
                             setActReviewMsg('');
                           }}
-                          className={`w-full text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                          className={`flex w-full items-start gap-2.5 text-left p-4 rounded-xl border transition-all cursor-pointer ${
                             active
                               ? 'border-emerald-700 bg-emerald-50/70 shadow-xs'
-                              : 'border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-300'
+                              : isSelected
+                                ? 'border-emerald-400 bg-emerald-50/35'
+                                : 'border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-bold text-emerald-900">{unitText}</span>
-                            <span
-                              className={`font-bold ${
-                                act.statusPantauan === 'Terpantau'
-                                  ? 'text-emerald-700'
-                                  : 'text-amber-700'
-                              }`}
-                            >
-                              {act.statusPantauan}
-                            </span>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            disabled={act.statusPantauan === 'Terpantau'}
+                            aria-label={`Pilih laporan ${act.judul}`}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => {
+                              setSelectedActIds((prev) =>
+                                prev.includes(act.id)
+                                  ? prev.filter((id) => id !== act.id)
+                                  : [...prev, act.id]
+                              );
+                            }}
+                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-700"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-bold text-emerald-900">{unitText}</span>
+                              <span
+                                className={`font-bold ${
+                                  act.statusPantauan === 'Terpantau'
+                                    ? 'text-emerald-700'
+                                    : 'text-amber-700'
+                                }`}
+                              >
+                                {act.statusPantauan}
+                              </span>
+                            </div>
+                            <p className="font-display font-bold text-sm text-slate-900 mt-1 line-clamp-2">
+                              {act.judul}
+                            </p>
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1.5">
+                              <span>{act.namaAnggota}</span>
+                              <span className="font-mono tabular-nums">
+                                {act.jenisKegiatan === 'Lainnya' && act.jenisLainnya
+                                  ? act.jenisLainnya
+                                  : act.jenisKegiatan}
+                              </span>
+                            </div>
                           </div>
-                          <p className="font-display font-bold text-sm text-slate-900 mt-1 line-clamp-2">
-                            {act.judul}
-                          </p>
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1.5">
-                            <span>{act.namaAnggota}</span>
-                            <span className="font-mono tabular-nums">
-                              {act.jenisKegiatan === 'Lainnya' && act.jenisLainnya
-                                ? act.jenisLainnya
-                                : act.jenisKegiatan}
-                            </span>
-                          </div>
-                        </button>
+                        </div>
                       );
                     })
                   )}
@@ -6036,35 +6163,49 @@ export function AdminDashboardPage() {
                           </p>
                         )}
 
-                        <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                          <input
-                            type="text"
-                            value={leaveNotes[lv.id] ?? lv.catatanAdmin ?? ''}
-                            onChange={(e) =>
-                              setLeaveNotes((prev) => ({ ...prev, [lv.id]: e.target.value }))
-                            }
-                            placeholder="Catatan keputusan Admin (opsional)..."
-                            className="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:outline-none focus:border-emerald-700"
-                          />
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleLeaveDecision(lv.id, 'Disetujui')}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Setujui
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleLeaveDecision(lv.id, 'Ditolak')}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl transition-colors cursor-pointer"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              Tolak
-                            </button>
+                        {isSuperAdmin &&
+                        lv.unitTugas !== 'Satgas Linmas Kecamatan' &&
+                        KELURAHAN_LIST.includes(lv.unitTugas as Kelurahan) ? (
+                          <div className="pt-1">
+                            <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
+                              <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                              <span>
+                                Mode Pantau (Read-Only) — Keputusan izin diproses oleh Admin
+                                Kelurahan {lv.unitTugas}.
+                              </span>
+                            </div>
                           </div>
-                        </div>
+                        ) : (
+                          <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <input
+                              type="text"
+                              value={leaveNotes[lv.id] ?? lv.catatanAdmin ?? ''}
+                              onChange={(e) =>
+                                setLeaveNotes((prev) => ({ ...prev, [lv.id]: e.target.value }))
+                              }
+                              placeholder="Catatan keputusan Admin (opsional)..."
+                              className="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:outline-none focus:border-emerald-700"
+                            />
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleLeaveDecision(lv.id, 'Disetujui')}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Setujui
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleLeaveDecision(lv.id, 'Ditolak')}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl transition-colors cursor-pointer"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                Tolak
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })
@@ -8006,20 +8147,7 @@ export function AdminDashboardPage() {
                             className="w-full px-3 py-2 border border-sky-300 bg-sky-50/40 rounded-xl text-xs font-mono font-bold"
                           />
                         </div>
-                      ) : (
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Golongan Darah
-                          </label>
-                          <input
-                            type="text"
-                            value={ktaGolDarah}
-                            onChange={(e) => setKtaGolDarah(e.target.value)}
-                            placeholder="O / A / B / AB"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"
-                          />
-                        </div>
-                      )}
+                      ) : null}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -8034,33 +8162,18 @@ export function AdminDashboardPage() {
                           className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono"
                         />
                       </div>
-                      {ktaMemberCategory === 'linmas_rw' ? (
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Golongan Darah
-                          </label>
-                          <input
-                            type="text"
-                            value={ktaGolDarah}
-                            onChange={(e) => setKtaGolDarah(e.target.value)}
-                            placeholder="O / A / B / AB"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"
-                          />
-                        </div>
-                      ) : (
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Alamat Domisili
-                          </label>
-                          <input
-                            type="text"
-                            value={ktaAlamat}
-                            onChange={(e) => setKtaAlamat(e.target.value)}
-                            placeholder="Alamat tempat tinggal anggota..."
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"
-                          />
-                        </div>
-                      )}
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Alamat Domisili
+                        </label>
+                        <input
+                          type="text"
+                          value={ktaAlamat}
+                          onChange={(e) => setKtaAlamat(e.target.value)}
+                          placeholder="Alamat tempat tinggal anggota..."
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"
+                        />
+                      </div>
                     </div>
 
                     {ktaMemberCategory === 'linmas_rw' && (
@@ -8679,17 +8792,24 @@ export function AdminDashboardPage() {
                       </select>
 
                       {annTargetScope === 'kelurahan' && (
-                        <select
-                          value={annTargetKelurahan}
-                          onChange={(e) => setAnnTargetKelurahan(e.target.value as Kelurahan)}
-                          className="field"
-                        >
-                          {KELURAHAN_LIST.map((kel) => (
-                            <option key={kel} value={kel}>
-                              Satlinmas Kelurahan {kel}
-                            </option>
-                          ))}
-                        </select>
+                        <>
+                          <select
+                            value={annTargetKelurahan}
+                            onChange={(e) => setAnnTargetKelurahan(e.target.value as Kelurahan)}
+                            className="field"
+                          >
+                            {KELURAHAN_LIST.map((kel) => (
+                              <option key={kel} value={kel}>
+                                Satlinmas Kelurahan {kel}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[11px] leading-snug text-slate-500">
+                            Hanya tampil di dashboard anggota Satlinmas Kelurahan{' '}
+                            <strong>{annTargetKelurahan}</strong> (tidak terlihat oleh kelurahan
+                            lain maupun Satgas Kecamatan).
+                          </p>
+                        </>
                       )}
                     </div>
                   ) : (
@@ -9243,7 +9363,7 @@ export function AdminDashboardPage() {
                   onChange={(e) => setEditActJenis(e.target.value)}
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm bg-white"
                 >
-                  {JENIS_KEGIATAN_LIST.map((j) => (
+                  {jenisKegiatanOptions.map((j) => (
                     <option key={j} value={j}>
                       {j}
                     </option>

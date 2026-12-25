@@ -24,18 +24,20 @@ import {
   notifySiteConfigUpdated,
   sanitizePublicHref,
 } from '../lib/siteConfig';
-import type {
-  ApiKeyEntryMeta,
-  CustomPageItem,
-  EmergencyPhoneCategory,
-  EmergencyPhoneItem,
-  OfficialChannelItem,
-  OperationalHourItem,
-  SiteConfig,
-  SocialLinkItem,
+import {
+  JENIS_KEGIATAN_LIST,
+  JENIS_LAPORAN_LIST,
+  type ApiKeyEntryMeta,
+  type CustomPageItem,
+  type EmergencyPhoneCategory,
+  type EmergencyPhoneItem,
+  type OfficialChannelItem,
+  type OperationalHourItem,
+  type SiteConfig,
+  type SocialLinkItem,
 } from '../types';
 
-type SubTab = 'kontak' | 'darurat' | 'halaman' | 'apikey';
+type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'apikey';
 
 const SOCIAL_PLATFORMS = [
   'instagram',
@@ -68,6 +70,8 @@ export function SiteConfigManagerPanel() {
 
   // Site Config state
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
+  const [newJenisKegiatan, setNewJenisKegiatan] = useState('');
+  const [newJenisLaporan, setNewJenisLaporan] = useState('');
 
   // Custom Pages state
   const [pages, setPages] = useState<CustomPageItem[]>([]);
@@ -467,7 +471,7 @@ export function SiteConfigManagerPanel() {
               Ubah WhatsApp, kanal resmi, sosmed, nomor darurat, jam operasional, halaman publik, dan API key server dari satu panel.
             </p>
           </div>
-          {(subTab === 'kontak' || subTab === 'darurat') && (
+          {(subTab === 'kontak' || subTab === 'darurat' || subTab === 'kategori') && (
             <button
               type="button"
               onClick={handleSaveSiteConfig}
@@ -484,6 +488,7 @@ export function SiteConfigManagerPanel() {
           {[
             { id: 'kontak' as const, label: 'Kontak & Sosmed', icon: Share2 },
             { id: 'darurat' as const, label: 'Darurat & Jam', icon: Siren },
+            { id: 'kategori' as const, label: 'Jenis Laporan', icon: FileText },
             { id: 'halaman' as const, label: `Halaman (${pages.length})`, icon: FileText },
             { id: 'apikey' as const, label: 'API Key Server', icon: KeyRound },
           ].map(({ id, label, icon: Icon }) => (
@@ -1483,6 +1488,209 @@ export function SiteConfigManagerPanel() {
           <TelegramBotSettingsCard />
         </div>
       )}
+
+      {subTab === 'kategori' && (() => {
+        const kegiatanItems: string[] =
+          Array.isArray(config.jenisKegiatanList) && config.jenisKegiatanList.length > 0
+            ? config.jenisKegiatanList
+            : [...JENIS_KEGIATAN_LIST];
+        const laporanItems: string[] =
+          Array.isArray(config.jenisLaporanList) && config.jenisLaporanList.length > 0
+            ? config.jenisLaporanList
+            : [...JENIS_LAPORAN_LIST];
+
+        const addItem = (
+          field: 'jenisKegiatanList' | 'jenisLaporanList',
+          current: string[],
+          rawValue: string,
+          requiredLast: string,
+          clearInput: () => void
+        ) => {
+          const clean = rawValue.trim().replace(/\s+/g, ' ').slice(0, 100);
+          if (clean.length < 2) {
+            showNotice('err', 'Nama jenis minimal 2 karakter.');
+            return;
+          }
+          if (current.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+            showNotice('err', `"${clean}" sudah ada dalam daftar.`);
+            return;
+          }
+          const withoutLast = current.filter((x) => x.toLowerCase() !== requiredLast.toLowerCase());
+          const next = [...withoutLast, clean, requiredLast];
+          setConfig((prev) => ({ ...prev, [field]: next }));
+          clearInput();
+        };
+
+        const removeItem = (
+          field: 'jenisKegiatanList' | 'jenisLaporanList',
+          current: string[],
+          target: string,
+          requiredLast: string
+        ) => {
+          if (target.toLowerCase() === requiredLast.toLowerCase()) return;
+          const next = current.filter((x) => x !== target);
+          setConfig((prev) => ({ ...prev, [field]: next }));
+        };
+
+        return (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {/* Jenis Laporan Kegiatan Anggota */}
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                  Jenis Laporan Kegiatan Anggota ({kegiatanItems.length})
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Muncul pada form laporan kegiatan anggota, filter admin, dan rekap cetak. Klik{' '}
+                  <strong>Simpan Pengaturan</strong> di atas agar perubahan aktif.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newJenisKegiatan}
+                  onChange={(e) => setNewJenisKegiatan(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addItem('jenisKegiatanList', kegiatanItems, newJenisKegiatan, 'Lainnya', () =>
+                        setNewJenisKegiatan('')
+                      );
+                    }
+                  }}
+                  placeholder="Contoh: Patroli Malam Gabungan"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    addItem('jenisKegiatanList', kegiatanItems, newJenisKegiatan, 'Lainnya', () =>
+                      setNewJenisKegiatan('')
+                    )
+                  }
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                {kegiatanItems.map((item) => {
+                  const locked = item.toLowerCase() === 'lainnya';
+                  return (
+                    <div
+                      key={item}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs"
+                    >
+                      <span className="min-w-0 truncate font-semibold text-slate-800">{item}</span>
+                      {locked ? (
+                        <span className="shrink-0 rounded-md bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          Wajib
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeItem('jenisKegiatanList', kegiatanItems, item, 'Lainnya')
+                          }
+                          className="shrink-0 cursor-pointer rounded-lg p-1 text-red-600 hover:bg-red-50 hover:text-red-800"
+                          title={`Hapus "${item}"`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Jenis Laporan Masyarakat */}
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                  Jenis Laporan Masyarakat ({laporanItems.length})
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Muncul pada form pengaduan warga (`/buat-laporan`) dan statistik laporan. Klik{' '}
+                  <strong>Simpan Pengaturan</strong> di atas agar perubahan aktif.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newJenisLaporan}
+                  onChange={(e) => setNewJenisLaporan(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addItem(
+                        'jenisLaporanList',
+                        laporanItems,
+                        newJenisLaporan,
+                        'Lainnya (Sebutkan)',
+                        () => setNewJenisLaporan('')
+                      );
+                    }
+                  }}
+                  placeholder="Contoh: Gangguan Parkir Liar"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    addItem(
+                      'jenisLaporanList',
+                      laporanItems,
+                      newJenisLaporan,
+                      'Lainnya (Sebutkan)',
+                      () => setNewJenisLaporan('')
+                    )
+                  }
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                {laporanItems.map((item) => {
+                  const locked = item.toLowerCase() === 'lainnya (sebutkan)';
+                  return (
+                    <div
+                      key={item}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs"
+                    >
+                      <span className="min-w-0 truncate font-semibold text-slate-800">{item}</span>
+                      {locked ? (
+                        <span className="shrink-0 rounded-md bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          Wajib
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeItem(
+                              'jenisLaporanList',
+                              laporanItems,
+                              item,
+                              'Lainnya (Sebutkan)'
+                            )
+                          }
+                          className="shrink-0 cursor-pointer rounded-lg p-1 text-red-600 hover:bg-red-50 hover:text-red-800"
+                          title={`Hapus "${item}"`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

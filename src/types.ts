@@ -772,6 +772,8 @@ export interface SiteConfig {
   emergencyPhones: EmergencyPhoneItem[];
   operationalHours: OperationalHourItem[];
   shiftHours?: ShiftHoursConfig;
+  jenisKegiatanList?: string[];
+  jenisLaporanList?: string[];
   updatedAt?: string;
   updatedBy?: string;
 }

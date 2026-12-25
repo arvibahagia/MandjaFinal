@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmProvider';
 import { apiFetch, compressImageFile, getDashboardRouteForRole } from '../lib/api';
 import { isRunningInIframe } from '../lib/notifications';
+import { usePublicSiteConfig } from '../lib/siteConfig';
 import {
   JENIS_LAPORAN_LIST,
   KELURAHAN_LIST,
@@ -140,6 +141,11 @@ export function CreateReportPage() {
   const [kelurahan, setKelurahan] = useState<Kelurahan>(user?.kelurahan || 'Jatihandap');
   const [tanggalKejadian, setTanggalKejadian] = useState(getLocalDateString);
   const [jamKejadian, setJamKejadian] = useState(getLocalTimeString);
+  const { siteConfig } = usePublicSiteConfig();
+  const jenisLaporanOptions =
+    Array.isArray(siteConfig.jenisLaporanList) && siteConfig.jenisLaporanList.length > 0
+      ? siteConfig.jenisLaporanList
+      : JENIS_LAPORAN_LIST;
   const [jenisLaporan, setJenisLaporan] = useState(JENIS_LAPORAN_LIST[0]);
   const [jenisLainnya, setJenisLainnya] = useState('');
   const [isiLaporan, setIsiLaporan] = useState('');
@@ -834,7 +840,7 @@ export function CreateReportPage() {
                         onChange={(e) => setJenisLaporan(e.target.value)}
                         className="field rounded-2xl"
                       >
-                        {JENIS_LAPORAN_LIST.map((j) => (
+                        {jenisLaporanOptions.map((j) => (
                           <option key={j} value={j}>
                             {j}
                           </option>

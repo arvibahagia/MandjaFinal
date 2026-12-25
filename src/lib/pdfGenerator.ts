@@ -1204,7 +1204,6 @@ export async function renderKtaSideImages(
     ['Wilayah', wilayahDesc],
     ['Thn. Angkat', tahunAngkat],
     ['NIK / NRP', kta.nik || '—'],
-    ['Gol. Darah', kta.golonganDarah || '—'],
     ['Berlaku s/d', kta.berlakuHingga],
   ];
 

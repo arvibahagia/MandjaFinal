@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Archive,
@@ -18,6 +18,7 @@ import {
   ImageIcon,
   Layers,
   Lock,
+  LogOut,
   MapPin,
   Megaphone,
   MessageSquare,
@@ -58,6 +59,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, compressImageFile, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { isSameScheduleMemberName } from '../lib/kecamatanSchedule';
 import { isRunningInIframe } from '../lib/notifications';
+import { usePublicSiteConfig } from '../lib/siteConfig';
 import { computeReportSla } from '../lib/sla';
 import {
   OfflineDraftItem,
@@ -158,7 +160,18 @@ export function AnggotaDashboardPage() {
     showAuthToast,
     notifications,
     markNotificationsReadBy,
+    logout,
   } = useAuth();
+  const navigate = useNavigate();
+  const { siteConfig } = usePublicSiteConfig();
+  const jenisKegiatanOptions =
+    Array.isArray(siteConfig.jenisKegiatanList) && siteConfig.jenisKegiatanList.length > 0
+      ? siteConfig.jenisKegiatanList
+      : JENIS_KEGIATAN_LIST;
+  const handleLogoutAnggota = async () => {
+    await logout();
+    navigate('/masuk');
+  };
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navState = location.state as {
@@ -1427,6 +1440,79 @@ export function AnggotaDashboardPage() {
     setActMessage('');
     setActError('');
 
+    if (actBatchQueue.length > 0) {
+      const formHasData = Boolean(
+        actJudul.trim() || actLokasi.trim() || actDeskripsi.trim() || actFotoUrls.length > 0
+      );
+      const batchItems = actBatchQueue.map((item) => ({
+        judul: item.judul,
+        deskripsi: item.deskripsi,
+        lokasi: item.lokasi,
+        jenisKegiatan: item.jenisKegiatan,
+        jenisLainnya: item.jenisLainnya,
+        fotoUrl: item.fotoUrls[0],
+        fotoUrls: item.fotoUrls,
+        unitTugas: actUnit,
+        namaAnggota: actNamaAnggota || user.namaLengkap,
+      }));
+      if (formHasData) {
+        if (actJudul.trim().length < 3 || actLokasi.trim().length < 3) {
+          setActError(
+            'Lengkapi Judul & Lokasi Kegiatan di form aktif (min. 3 huruf), atau kosongkan form untuk langsung mengirim seluruh antrean.'
+          );
+          return;
+        }
+        if (actFotoUrls.length === 0) {
+          setActError(
+            'Tambahkan minimal 1 foto pada form aktif, atau kosongkan form untuk langsung mengirim seluruh antrean.'
+          );
+          return;
+        }
+        if (actJenis === 'Lainnya' && !actJenisLainnya.trim()) {
+          setActError('Sebutkan jenis kegiatan pada kolom Lainnya.');
+          return;
+        }
+        batchItems.push({
+          judul: actJudul.trim(),
+          deskripsi: actDeskripsi.trim() || undefined,
+          lokasi: actLokasi.trim(),
+          jenisKegiatan: actJenis,
+          jenisLainnya: actJenis === 'Lainnya' ? actJenisLainnya.trim() : undefined,
+          fotoUrl: actFotoUrls[0],
+          fotoUrls: [...actFotoUrls],
+          unitTugas: actUnit,
+          namaAnggota: actNamaAnggota || user.namaLengkap,
+        });
+      }
+      setActSubmitting(true);
+      try {
+        const res = await apiFetch<{ activities: ActivityReport[]; count: number }>(
+          '/api/activities/batch',
+          {
+            method: 'POST',
+            body: JSON.stringify({ items: batchItems }),
+          }
+        );
+        setActivities((prev) => [...res.activities, ...prev]);
+        setActBatchQueue([]);
+        if (formHasData) {
+          setActJudul('');
+          setActDeskripsi('');
+          setActLokasi('');
+          setActJenisLainnya('');
+          setActFotoUrls([]);
+        }
+        setActMessage(
+          `${res.count} laporan kegiatan dalam antrean berhasil dikirim sekaligus.`
+        );
+      } catch (err) {
+        setActError((err as Error).message);
+      } finally {
+        setActSubmitting(false);
+      }
+      return;
+    }
+
     if (actFotoUrls.length === 0) {
       setActError('Minimal 1 foto kegiatan wajib dilampirkan sebelum mengirim laporan.');
       return;
@@ -1830,6 +1916,14 @@ export function AnggotaDashboardPage() {
               <Settings className="h-3.5 w-3.5" />
               <span>Profil</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => void handleLogoutAnggota()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-red-400/35 bg-red-500/15 px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-red-200 transition-colors hover:bg-red-500/25"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Logout</span>
+            </button>
           </div>
         </div>
       </header>
@@ -1933,6 +2027,14 @@ export function AnggotaDashboardPage() {
                     <Settings className="h-3.5 w-3.5" />
                     <span>Profil</span>
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogoutAnggota()}
+                    className="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-400/35 bg-red-500/15 px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap text-red-200 transition-colors hover:bg-red-500/25"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Logout Keluar Akun</span>
+                  </button>
                 </div>
               </div>
             }
@@ -2874,7 +2976,11 @@ export function AnggotaDashboardPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmitActivity} className="space-y-4">
+            <form
+              onSubmit={handleSubmitActivity}
+              noValidate={actBatchQueue.length > 0}
+              className="space-y-4"
+            >
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Satuan Pelaksana (Otomatis Sesuai Akun)
@@ -2919,7 +3025,7 @@ export function AnggotaDashboardPage() {
                   onChange={(e) => setActJenis(e.target.value)}
                   className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-medium bg-white focus:outline-none focus:border-emerald-700"
                 >
-                  {JENIS_KEGIATAN_LIST.map((j) => (
+                  {jenisKegiatanOptions.map((j) => (
                     <option key={j} value={j}>
                       {j}
                     </option>
@@ -3040,7 +3146,11 @@ export function AnggotaDashboardPage() {
                   className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  {actSubmitting ? 'Mengirim...' : 'Kirim 1 Laporan'}
+                  {actSubmitting
+                    ? 'Mengirim...'
+                    : actBatchQueue.length > 0
+                      ? `Kirim Semua (${actBatchQueue.length} Antrean)`
+                      : 'Kirim 1 Laporan'}
                 </button>
                 <button
                   type="button"

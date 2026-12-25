@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { HorizontalLogo } from '../components/LinmasLogo';
 import { EASE_OUT } from '../components/ui/motion';
+import { KELURAHAN_LIST, type Kelurahan } from '../types';
 
 interface MathChallenge {
   challengeId: string;
@@ -41,6 +42,7 @@ export function RegisterPage() {
   const [username, setUsername] = useState('');
   const [namaLengkap, setNamaLengkap] = useState('');
   const [email, setEmail] = useState('');
+  const [kelurahan, setKelurahan] = useState<Kelurahan | ''>('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -195,6 +197,10 @@ export function RegisterPage() {
       setError('Format email aktif tidak valid. Contoh: nama@email.com');
       return;
     }
+    if (!kelurahan || !KELURAHAN_LIST.includes(kelurahan)) {
+      setError('Kelurahan wajib dipilih untuk memetakan wilayah laporan Anda.');
+      return;
+    }
     if (!passwordWithinLimit) {
       setError('Kata sandi maksimal 72 karakter agar seluruh sandi terenkripsi penuh.');
       return;
@@ -233,6 +239,7 @@ export function RegisterPage() {
           username: cleanUsername,
           namaLengkap: cleanNamePreview,
           email: cleanEmail,
+          kelurahan,
           password,
           confirmPassword,
           mathChallengeId: mathChallenge.challengeId,
@@ -511,34 +518,59 @@ export function RegisterPage() {
                   </div>
                 </div>
 
-                <div className="min-w-0">
-                  <label htmlFor="reg-email" className="field-label mb-1 text-[11px]">
-                    Email Aktif (Untuk Identitas Akun)
-                  </label>
-                  <input
-                    id="reg-email"
-                    type="email"
-                    required
-                    maxLength={254}
-                    autoComplete="email"
-                    aria-invalid={Boolean(emailWarning)}
-                    value={email}
-                    onChange={(e) => {
-                      setEmailWarning('');
-                      if (!usernameWarning) setAlreadyRegistered(false);
-                      setEmail(e.target.value);
-                    }}
-                    placeholder="nama@email.com"
-                    className={`auth-input min-h-[40px] py-2 text-sm ${
-                      emailWarning ? 'border-red-400 bg-red-50/40' : ''
-                    }`}
-                  />
-                  {emailWarning && (
-                    <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug font-semibold text-red-700">
-                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span className="min-w-0 break-words">{emailWarning}</span>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                  <div className="min-w-0">
+                    <label htmlFor="reg-email" className="field-label mb-1 text-[11px]">
+                      Email Aktif (Untuk Identitas Akun)
+                    </label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      required
+                      maxLength={254}
+                      autoComplete="email"
+                      aria-invalid={Boolean(emailWarning)}
+                      value={email}
+                      onChange={(e) => {
+                        setEmailWarning('');
+                        if (!usernameWarning) setAlreadyRegistered(false);
+                        setEmail(e.target.value);
+                      }}
+                      placeholder="nama@email.com"
+                      className={`auth-input min-h-[40px] py-2 text-sm ${
+                        emailWarning ? 'border-red-400 bg-red-50/40' : ''
+                      }`}
+                    />
+                    {emailWarning && (
+                      <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug font-semibold text-red-700">
+                        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span className="min-w-0 break-words">{emailWarning}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <label htmlFor="reg-kelurahan" className="field-label mb-1 text-[11px]">
+                      Kelurahan Domisili <span className="text-red-600">*</span>
+                    </label>
+                    <select
+                      id="reg-kelurahan"
+                      required
+                      value={kelurahan}
+                      onChange={(e) => setKelurahan(e.target.value as Kelurahan | '')}
+                      className="auth-input min-h-[40px] bg-white py-2 text-sm"
+                    >
+                      <option value="">-- Pilih Kelurahan --</option>
+                      {KELURAHAN_LIST.map((k) => (
+                        <option key={k} value={k}>
+                          Kelurahan {k}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                      Wajib dipilih untuk memetakan wilayah laporan Anda.
                     </p>
-                  )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">

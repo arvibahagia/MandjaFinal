@@ -148,6 +148,50 @@ const JENIS_KEGIATAN_LIST: string[] = [
 
 const JENIS_IZIN_LIST: JenisIzin[] = ['Izin Sakit', 'Izin Cuti', 'Izin Lainnya'];
 
+function normalizeDynamicCategoryList(
+  raw: unknown,
+  defaults: string[],
+  requiredLast: string
+): string[] {
+  const source = Array.isArray(raw) ? raw : defaults;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of source) {
+    const clean = String(item ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (clean.length < 2) continue;
+    const key = clean.toLowerCase();
+    if (key === requiredLast.toLowerCase() || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  if (out.length === 0) {
+    for (const def of defaults) {
+      const key = def.toLowerCase();
+      if (key === requiredLast.toLowerCase() || seen.has(key)) continue;
+      seen.add(key);
+      out.push(def);
+    }
+  }
+  out.push(requiredLast);
+  return out;
+}
+
+function getEffectiveJenisLaporanList(): string[] {
+  return normalizeDynamicCategoryList(
+    db?.siteConfig?.jenisLaporanList,
+    JENIS_LAPORAN_LIST,
+    'Lainnya (Sebutkan)'
+  );
+}
+
+function getEffectiveJenisKegiatanList(): string[] {
+  return normalizeDynamicCategoryList(
+    db?.siteConfig?.jenisKegiatanList,
+    JENIS_KEGIATAN_LIST,
+    'Lainnya'
+  );
+}
+
 const POLA_JADWAL_PIKET: ('PAGI' | 'MALAM' | 'LIBUR')[] = [
   'PAGI',
   'PAGI',
@@ -2308,6 +2352,43 @@ function generatePermendagriKtaNumber(
   return candidate;
 }
 
+function syncKtaNumberWithYear(
+  card: KtaCard,
+  cards: KtaCard[],
+  targetYear: string
+): boolean {
+  const cleanYear = String(targetYear || '').trim();
+  if (!/^(19|20)\d{2}$/.test(cleanYear)) return false;
+  const m = /^(.+)\.(\d{4})\.(\d+)$/.exec((card.nomorKta || '').trim());
+  if (m && m[2] === cleanYear) return false;
+  if (m) {
+    const candidate = `${m[1]}.${cleanYear}.${m[3]}`;
+    const conflict = cards.some(
+      (k) => k.id !== card.id && k.nomorKta.toUpperCase() === candidate.toUpperCase()
+    );
+    card.nomorKta = conflict
+      ? generatePermendagriKtaNumber(
+          card.unitTugas,
+          card.tanggalTerbit,
+          cards,
+          card.id,
+          card.kelurahan,
+          cleanYear
+        )
+      : candidate;
+    return true;
+  }
+  card.nomorKta = generatePermendagriKtaNumber(
+    card.unitTugas,
+    card.tanggalTerbit,
+    cards,
+    card.id,
+    card.kelurahan,
+    cleanYear
+  );
+  return true;
+}
+
 function getDatabaseTteSettings(schema?: DatabaseSchema): TteSettings {
   return normalizeTteSettings(schema?.tteSettings ?? DEFAULT_TTE_SETTINGS);
 }
@@ -2509,6 +2590,9 @@ function syncExistingKtaWithUser(card: KtaCard, user?: StoredUser, schema?: Data
       card.fotoUrl = undefined;
       changed = true;
     }
+  }
+  if (card.tahunPengangkatan && syncKtaNumberWithYear(card, schema?.ktaCards || [], card.tahunPengangkatan)) {
+    changed = true;
   }
   if (ensureKtaAutomaticTte(card, schema)) {
     changed = true;
@@ -3268,7 +3352,7 @@ function getEffectiveTelegramConfig() {
   };
 }
 
-type TelegramInlineButton = { text: string; url: string };
+type TelegramInlineButton = { text: string; url?: string; callback_data?: string };
 
 function getTelegramAppBaseUrl(): string {
   const raw = (process.env.APP_URL || process.env.SHARED_APP_URL || '').trim().replace(/\/+$/, '');
@@ -3505,72 +3589,433 @@ function buildTelegramDailyRecapText(label = 'REKAP HARIAN'): string {
   ].join('\n');
 }
 
-function handleTelegramBotCommand(rawText: string): string | null {
+function buildTelegramMainMenuButtons(): TelegramInlineButton[][] {
+  return [
+    [
+      { text: '📊 Rekap', callback_data: '/rekap' },
+      { text: '🚨 Darurat', callback_data: '/darurat' },
+      { text: '📥 Belum Disposisi', callback_data: '/belum' },
+    ],
+    [
+      { text: '🆕 Terbaru', callback_data: '/terbaru' },
+      { text: '📈 Statistik', callback_data: '/statistik' },
+      { text: '🏃 Kegiatan', callback_data: '/kegiatan' },
+    ],
+    [
+      { text: '🟢 Piket Aktif', callback_data: '/piket' },
+      { text: '📅 Absen', callback_data: '/absen' },
+      { text: '📝 Izin', callback_data: '/izin' },
+    ],
+    [
+      { text: 'Jatihandap', callback_data: '/kelurahan Jatihandap' },
+      { text: 'Pasir Impun', callback_data: '/kelurahan Pasir Impun' },
+    ],
+    [
+      { text: 'Sindangjaya', callback_data: '/kelurahan Sindangjaya' },
+      { text: 'Karangpamulang', callback_data: '/kelurahan Karangpamulang' },
+    ],
+    [
+      { text: '🗓️ Jadwal', callback_data: '/jadwal' },
+      { text: '🎉 Acara', callback_data: '/acara' },
+      { text: '☎️ Kontak', callback_data: '/kontak' },
+    ],
+  ];
+}
+
+function buildTelegramResponse(
+  rawText: string
+): { text: string; buttons?: TelegramInlineButton[][] } | null {
   const clean = rawText.trim();
   if (!clean.startsWith('/')) return null;
   const parts = clean.split(/\s+/);
   const cmd = parts[0].split('@')[0].toLowerCase();
   const arg = parts.slice(1).join(' ').trim();
+  const today = getTodayWibIsoDate();
 
-  if (cmd === '/start' || cmd === '/help') {
-    return [
-      `🤖 Perintah Bot LAPOR SiMandja:`,
-      `/rekap — Ringkasan laporan & absensi hari ini`,
-      `/darurat — Daftar tiket Darurat yang belum selesai`,
-      `/status <NOMOR-TIKET> — Cek status & progres tiket`,
-      `/piket — Anggota yang sedang bertugas aktif`,
-      `/absen — Ringkasan kehadiran hari ini`,
-    ].join('\n');
+  if (cmd === '/start' || cmd === '/help' || cmd === '/menu') {
+    return {
+      text: [
+        `🤖 Menu Bot LAPOR SiMandja (Mandalajati):`,
+        `/rekap — Ringkasan laporan & absensi hari ini`,
+        `/darurat — Daftar tiket Darurat aktif`,
+        `/belum — Tiket aktif belum didisposisikan`,
+        `/terbaru [N] — Laporan terbaru (default 5, maks 10)`,
+        `/status <TIKET> — Cek status & progres tiket`,
+        `/cari <kata> — Cari tiket berdasar judul/lokasi/jenis`,
+        `/kelurahan <nama> — Ringkasan per kelurahan/kecamatan`,
+        `/statistik — Statistik total & tingkat penyelesaian`,
+        `/piket — Anggota yang sedang bertugas aktif`,
+        `/absen — Ringkasan kehadiran hari ini`,
+        `/jadwal — Ringkasan jadwal piket hari ini`,
+        `/kegiatan — Laporan kegiatan anggota hari ini`,
+        `/izin — Pengajuan izin menunggu & izin aktif`,
+        `/acara — Penugasan acara khusus hari ini/aktif`,
+        `/kontak — Kontak darurat & posko resmi`,
+        ``,
+        `Tap tombol di bawah untuk akses cepat:`,
+      ].join('\n'),
+      buttons: buildTelegramMainMenuButtons(),
+    };
   }
   if (cmd === '/rekap') {
-    return buildTelegramDailyRecapText('REKAP POSKO');
+    return {
+      text: buildTelegramDailyRecapText('REKAP POSKO'),
+      buttons: [
+        [
+          { text: '🔄 Refresh Rekap', callback_data: '/rekap' },
+          { text: '📈 Statistik', callback_data: '/statistik' },
+        ],
+        [
+          { text: '🚨 Darurat', callback_data: '/darurat' },
+          { text: '📋 Menu Utama', callback_data: '/menu' },
+        ],
+      ],
+    };
   }
   if (cmd === '/darurat') {
     const list = (db.reports || []).filter(
       (r) => !r.isSpam && !r.kasusDitutup && r.tahap !== 'Selesai' && r.urgensi === 'Darurat'
     );
     if (list.length === 0) {
-      return `✅ Tidak ada tiket DARURAT aktif saat ini.`;
+      return {
+        text: `✅ Tidak ada tiket DARURAT aktif saat ini.`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
     }
     const lines = list.slice(0, 10).map(
-      (r, idx) => `${idx + 1}. ${r.ticketNumber} · Kel. ${r.kelurahan} · ${r.tahap} (${r.jenisLaporan})`
+      (r, idx) =>
+        `${idx + 1}. ${r.ticketNumber} · Kel. ${r.kelurahan} · ${r.tahap} (${r.jenisLaporan})`
     );
-    return [`🚨 TIKET DARURAT AKTIF (${list.length}):`, ...lines].join('\n');
+    return {
+      text: [`🚨 TIKET DARURAT AKTIF (${list.length}):`, ...lines].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/darurat' },
+          { text: '📋 Menu Utama', callback_data: '/menu' },
+        ],
+      ],
+    };
+  }
+  if (cmd === '/belum') {
+    const list = (db.reports || [])
+      .filter(
+        (r) =>
+          !r.isSpam &&
+          !r.kasusDitutup &&
+          r.tahap !== 'Selesai' &&
+          (!Array.isArray(r.assignedUserIds) || r.assignedUserIds.length === 0)
+      )
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    if (list.length === 0) {
+      return {
+        text: `✅ Semua laporan aktif sudah didisposisikan ke petugas.`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
+    }
+    const lines = list.slice(0, 10).map(
+      (r, idx) =>
+        `${idx + 1}. ${r.ticketNumber} [${r.urgensi}] · Kel. ${r.kelurahan} · ${r.jenisLaporan}`
+    );
+    return {
+      text: [`📥 BELUM DIDISPOSISIKAN (${list.length}):`, ...lines].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/belum' },
+          { text: '📋 Menu Utama', callback_data: '/menu' },
+        ],
+      ],
+    };
+  }
+  if (cmd === '/terbaru') {
+    const limit = Math.min(10, Math.max(1, Number.parseInt(arg, 10) || 5));
+    const list = (db.reports || [])
+      .filter((r) => !r.isSpam)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, limit);
+    if (list.length === 0) {
+      return { text: `ℹ️ Belum ada laporan masyarakat yang masuk.` };
+    }
+    const lines = list.map(
+      (r, idx) =>
+        `${idx + 1}. ${r.ticketNumber} · ${r.tahap} [${r.urgensi}]\n   Kel. ${r.kelurahan} — ${r.judul}`
+    );
+    return {
+      text: [`🆕 ${list.length} LAPORAN TERBARU:`, ...lines].join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
+  }
+  if (cmd === '/cari') {
+    if (arg.length < 2) {
+      return { text: `ℹ️ Gunakan format: /cari <kata kunci> (min. 2 huruf)` };
+    }
+    const needle = arg.toLowerCase();
+    const list = (db.reports || [])
+      .filter(
+        (r) =>
+          !r.isSpam &&
+          [r.ticketNumber, r.judul, r.lokasi, r.kelurahan, r.jenisLaporan, r.jenisLainnya]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(needle))
+      )
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 8);
+    if (list.length === 0) {
+      return { text: `🔍 Tidak ditemukan tiket dengan kata kunci "${arg}".` };
+    }
+    const lines = list.map(
+      (r, idx) => `${idx + 1}. ${r.ticketNumber} · ${r.tahap} · Kel. ${r.kelurahan} — ${r.judul}`
+    );
+    return { text: [`🔍 HASIL PENCARIAN "${arg}" (${list.length}):`, ...lines].join('\n') };
+  }
+  if (cmd === '/kelurahan') {
+    if (!arg) {
+      return {
+        text: `Pilih wilayah yang ingin dicek:`,
+        buttons: [
+          [
+            { text: 'Jatihandap', callback_data: '/kelurahan Jatihandap' },
+            { text: 'Pasir Impun', callback_data: '/kelurahan Pasir Impun' },
+          ],
+          [
+            { text: 'Sindangjaya', callback_data: '/kelurahan Sindangjaya' },
+            { text: 'Karangpamulang', callback_data: '/kelurahan Karangpamulang' },
+          ],
+          [{ text: 'Satgas Kecamatan', callback_data: '/kelurahan Kecamatan' }],
+        ],
+      };
+    }
+    const lower = arg.toLowerCase();
+    const isKec = lower.includes('kec');
+    const matchedKel = isKec
+      ? null
+      : KELURAHAN_LIST.find((k) => k.toLowerCase().includes(lower));
+    if (!isKec && !matchedKel) {
+      return {
+        text: `❌ Wilayah "${arg}" tidak dikenal. Pilihan: ${KELURAHAN_LIST.join(', ')}, atau Kecamatan.`,
+      };
+    }
+    const unitName = isKec ? 'Satgas Linmas Kecamatan' : matchedKel!;
+    const activeRep = (db.reports || []).filter(
+      (r) =>
+        !r.isSpam &&
+        !r.kasusDitutup &&
+        r.tahap !== 'Selesai' &&
+        (isKec || r.kelurahan === matchedKel)
+    );
+    const activeDuty = (db.attendance || []).filter(
+      (a) => a.status === 'Bertugas' && a.unitTugas === unitName
+    );
+    const todayActs = (db.activityReports || []).filter(
+      (a) => a.unitTugas === unitName && (a.createdAt || '').slice(0, 10) === today
+    );
+    const waitActs = todayActs.filter((a) => a.statusPantauan === 'Menunggu Pantauan').length;
+    return {
+      text: [
+        `📍 RINGKASAN ${unitName.toUpperCase()}:`,
+        `• Laporan aktif: ${activeRep.length} (Darurat: ${activeRep.filter((r) => r.urgensi === 'Darurat').length})`,
+        `• Anggota piket aktif: ${activeDuty.length}`,
+        `• Kegiatan hari ini: ${todayActs.length} (Menunggu pantauan: ${waitActs})`,
+        activeDuty.length > 0
+          ? `Petugas: ${activeDuty.slice(0, 8).map((a) => a.namaAnggota).join(', ')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
+  }
+  if (cmd === '/statistik') {
+    const valid = (db.reports || []).filter((r) => !r.isSpam);
+    const selesai = valid.filter((r) => r.tahap === 'Selesai' || r.kasusDitutup).length;
+    const darurat = valid.filter(
+      (r) => !r.kasusDitutup && r.tahap !== 'Selesai' && r.urgensi === 'Darurat'
+    ).length;
+    const menunggu = valid.filter((r) => !r.kasusDitutup && r.tahap === 'Proses Verifikasi').length;
+    const proses = Math.max(0, valid.length - selesai - menunggu);
+    const pct = valid.length > 0 ? Math.round((selesai / valid.length) * 100) : 0;
+    const byKel = KELURAHAN_LIST.map(
+      (k) => `  - ${k}: ${valid.filter((r) => r.kelurahan === k).length} tiket`
+    );
+    return {
+      text: [
+        `📈 STATISTIK LAPOR SiMandja:`,
+        `• Total laporan valid: ${valid.length}`,
+        `• Selesai: ${selesai} (${pct}%)`,
+        `• Diproses: ${proses} | Menunggu: ${menunggu}`,
+        `• Darurat aktif: ${darurat}`,
+        `• Sebaran wilayah:`,
+        ...byKel,
+      ].join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
+  }
+  if (cmd === '/kegiatan') {
+    const todayActs = (db.activityReports || []).filter(
+      (a) => (a.createdAt || '').slice(0, 10) === today
+    );
+    const terpantau = todayActs.filter((a) => a.statusPantauan === 'Terpantau').length;
+    const menunggu = todayActs.length - terpantau;
+    if (todayActs.length === 0) {
+      return {
+        text: `ℹ️ Belum ada laporan kegiatan anggota hari ini (${today} WIB).`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
+    }
+    const lines = todayActs.slice(0, 8).map(
+      (a, idx) =>
+        `${idx + 1}. ${a.namaAnggota} (${a.unitTugas}) · ${a.statusPantauan}\n   ${a.judul}`
+    );
+    return {
+      text: [
+        `🏃 KEGIATAN HARI INI (${today} WIB):`,
+        `• Total: ${todayActs.length} | Terpantau: ${terpantau} | Menunggu: ${menunggu}`,
+        ...lines,
+      ].join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
+  }
+  if (cmd === '/izin') {
+    const pending = (db.leaveRequests || []).filter((l) => l.status === 'Menunggu Persetujuan');
+    const activeToday = (db.leaveRequests || []).filter(
+      (l) => l.status === 'Disetujui' && l.tanggalMulai <= today && today <= l.tanggalSelesai
+    );
+    const pLines = pending
+      .slice(0, 8)
+      .map(
+        (l, idx) =>
+          `${idx + 1}. ${l.namaAnggota} (${l.unitTugas}) · ${l.jenisIzin} (${l.tanggalMulai} s/d ${l.tanggalSelesai})`
+      );
+    const aLines = activeToday
+      .slice(0, 8)
+      .map((l, idx) => `${idx + 1}. ${l.namaAnggota} (${l.unitTugas}) · ${l.jenisIzin}`);
+    return {
+      text: [
+        `📝 STATUS IZIN ANGGOTA (${today} WIB):`,
+        `• Menunggu persetujuan: ${pending.length}`,
+        ...(pLines.length > 0 ? pLines : ['  (tidak ada pengajuan menunggu)']),
+        `• Izin disetujui hari ini: ${activeToday.length}`,
+        ...(aLines.length > 0 ? aLines : ['  (tidak ada anggota izin hari ini)']),
+      ].join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
+  }
+  if (cmd === '/acara') {
+    const list = (db.specialEvents || []).filter(
+      (e) => e.status === 'Aktif' || e.tanggal === today
+    );
+    if (list.length === 0) {
+      return {
+        text: `ℹ️ Tidak ada acara/penugasan khusus aktif hari ini.`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
+    }
+    const lines = list.slice(0, 8).map(
+      (e, idx) =>
+        `${idx + 1}. ${e.title} (${e.tanggal})\n   ${e.startTime}–${e.endTime} WIB · ${e.lokasi}`
+    );
+    return {
+      text: [`🎉 PENUGASAN ACARA KHUSUS (${list.length}):`, ...lines].join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
+  }
+  if (cmd === '/jadwal') {
+    const [yStr, mStr, dStr] = today.split('-');
+    const yearNum = Number(yStr);
+    const monthNum = Number(mStr);
+    const dayIdx = Number(dStr) - 1;
+    const monthSchedules = (db.schedules || []).filter(
+      (s) => s.year === yearNum && s.month === monthNum
+    );
+    const pagiNames: string[] = [];
+    const malamNames: string[] = [];
+    for (const sch of monthSchedules) {
+      for (const row of sch.members || []) {
+        const shiftVal = String(row.days?.[dayIdx] ?? '').toUpperCase();
+        if (shiftVal === 'P' || shiftVal === 'PAGI' || shiftVal === 'P1' || shiftVal === 'P2') {
+          pagiNames.push(row.nama);
+        } else if (shiftVal === 'M' || shiftVal === 'MALAM' || shiftVal === 'M1' || shiftVal === 'M2') {
+          malamNames.push(row.nama);
+        }
+      }
+    }
+    if (pagiNames.length === 0 && malamNames.length === 0) {
+      return {
+        text: `ℹ️ Belum ada jadwal piket tercatat untuk tanggal ${today}.`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
+    }
+    return {
+      text: [
+        `🗓️ JADWAL PIKET HARI INI (${today} WIB):`,
+        `• Shift Pagi (${pagiNames.length}): ${pagiNames.slice(0, 12).join(', ') || '-'}`,
+        `• Shift Malam (${malamNames.length}): ${malamNames.slice(0, 12).join(', ') || '-'}`,
+      ].join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
+  }
+  if (cmd === '/kontak') {
+    const cfg = db.siteConfig;
+    const emerg = (cfg?.emergencyPhones || [])
+      .filter((e) => e.active !== false)
+      .slice(0, 6)
+      .map((e) => `• ${e.name}: ${e.primaryNumber}`);
+    return {
+      text: [
+        `☎️ KONTAK RESMI POSKO SiMandja:`,
+        `• WhatsApp Piket: ${cfg?.whatsappDisplay || cfg?.whatsappNumber || '0811131025'}`,
+        `• Email: ${cfg?.officialEmail || 'laporsimandja@gmail.com'}`,
+        ...(emerg.length > 0 ? ['Nomor Darurat:', ...emerg] : []),
+      ].join('\n'),
+      buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+    };
   }
   if (cmd === '/status') {
-    if (!arg) return `ℹ️ Gunakan format: /status <NOMOR-TIKET>`;
+    if (!arg) return { text: `ℹ️ Gunakan format: /status <NOMOR-TIKET>` };
     const needle = arg.toUpperCase();
     const rep = (db.reports || []).find((r) => r.ticketNumber.toUpperCase() === needle);
-    if (!rep) return `❌ Tiket "${arg}" tidak ditemukan.`;
+    if (!rep) return { text: `❌ Tiket "${arg}" tidak ditemukan.` };
     const lastHist =
       Array.isArray(rep.progressHistory) && rep.progressHistory.length > 0
         ? rep.progressHistory[rep.progressHistory.length - 1]
         : null;
-    return [
-      `🔎 STATUS TIKET ${rep.ticketNumber}`,
-      `Tahap: ${rep.tahap}${rep.kasusDitutup ? ' (Ditutup)' : ''}`,
-      `Urgensi: ${rep.urgensi}`,
-      `Wilayah: Kel. ${rep.kelurahan}`,
-      `Jenis: ${rep.jenisLaporan}`,
-      `Petugas: ${rep.assignedNames?.join(', ') || 'Belum didisposisikan'}`,
-      lastHist ? `Update terakhir: ${lastHist.catatan}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+    return {
+      text: [
+        `🔎 STATUS TIKET ${rep.ticketNumber}`,
+        `Tahap: ${rep.tahap}${rep.kasusDitutup ? ' (Ditutup)' : ''}`,
+        `Urgensi: ${rep.urgensi}`,
+        `Wilayah: Kel. ${rep.kelurahan}`,
+        `Jenis: ${rep.jenisLaporan}`,
+        `Petugas: ${rep.assignedNames?.join(', ') || 'Belum didisposisikan'}`,
+        lastHist ? `Update terakhir: ${lastHist.catatan}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      buttons: buildTelegramReportButtons(rep),
+    };
   }
   if (cmd === '/piket') {
     const active = (db.attendance || []).filter((a) => a.status === 'Bertugas');
     if (active.length === 0) {
-      return `ℹ️ Saat ini belum ada anggota dengan status piket aktif.`;
+      return {
+        text: `ℹ️ Saat ini belum ada anggota dengan status piket aktif.`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
     }
     const lines = active.slice(0, 20).map((a, idx) => {
       const modeLabel = a.isDinasLuar ? 'Dinas Luar' : a.isWfh ? 'WFH' : `Shift ${a.shift}`;
       return `${idx + 1}. ${a.namaAnggota} (${a.unitTugas}) · ${modeLabel}`;
     });
-    return [`🟢 ANGGOTA BERTUGAS AKTIF (${active.length}):`, ...lines].join('\n');
+    return {
+      text: [`🟢 ANGGOTA BERTUGAS AKTIF (${active.length}):`, ...lines].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/piket' },
+          { text: '📋 Menu Utama', callback_data: '/menu' },
+        ],
+      ],
+    };
   }
   if (cmd === '/absen') {
-    const today = getTodayWibIsoDate();
     const list = (db.attendance || []).filter((a) => a.tanggal === today);
     const selesai = list.filter((a) => a.status === 'Selesai').length;
     const bertugas = list.filter((a) => a.status === 'Bertugas').length;
@@ -3578,23 +4023,57 @@ function handleTelegramBotCommand(rawText: string): string | null {
     const dl = list.filter((a) => a.isDinasLuar).length;
     const wfh = list.filter((a) => a.isWfh).length;
     const evCount = (db.eventAttendances || []).filter((e) => e.tanggal === today).length;
-    return [
-      `📅 ABSENSI HARI INI (${today} WIB):`,
-      `• Total absen: ${list.length}`,
-      `• Sedang bertugas: ${bertugas} | Selesai: ${selesai}`,
-      `• Telat: ${telat} | Dinas Luar: ${dl} | WFH: ${wfh}`,
-      `• Hadir Acara Besar: ${evCount}`,
-    ].join('\n');
+    return {
+      text: [
+        `📅 ABSENSI HARI INI (${today} WIB):`,
+        `• Total absen: ${list.length}`,
+        `• Sedang bertugas: ${bertugas} | Selesai: ${selesai}`,
+        `• Telat: ${telat} | Dinas Luar: ${dl} | WFH: ${wfh}`,
+        `• Hadir Acara Besar: ${evCount}`,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/absen' },
+          { text: '📋 Menu Utama', callback_data: '/menu' },
+        ],
+      ],
+    };
   }
   return null;
 }
 
+async function answerTelegramCallbackQuery(token: string, callbackQueryId: string): Promise<void> {
+  const clean = token.trim();
+  if (!clean || !callbackQueryId) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${clean}/answerCallbackQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callback_query_id: callbackQueryId }),
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    // Non-fatal
+  }
+}
+
 const TELEGRAM_BOT_COMMANDS = [
+  { command: 'menu', description: 'Menu tombol cepat SiMandja' },
   { command: 'rekap', description: 'Ringkasan laporan & absensi hari ini' },
-  { command: 'darurat', description: 'Daftar tiket Darurat yang belum selesai' },
+  { command: 'darurat', description: 'Daftar tiket Darurat aktif' },
+  { command: 'belum', description: 'Tiket aktif belum didisposisikan' },
+  { command: 'terbaru', description: 'Daftar laporan terbaru (/terbaru N)' },
   { command: 'status', description: 'Cek status tiket (/status NOMOR-TIKET)' },
+  { command: 'cari', description: 'Cari tiket (/cari kata kunci)' },
+  { command: 'kelurahan', description: 'Ringkasan per kelurahan/kecamatan' },
+  { command: 'statistik', description: 'Statistik total laporan & sebaran' },
   { command: 'piket', description: 'Anggota yang sedang bertugas aktif' },
   { command: 'absen', description: 'Ringkasan kehadiran hari ini' },
+  { command: 'jadwal', description: 'Jadwal piket hari ini' },
+  { command: 'kegiatan', description: 'Laporan kegiatan anggota hari ini' },
+  { command: 'izin', description: 'Status pengajuan izin & izin aktif' },
+  { command: 'acara', description: 'Penugasan acara khusus aktif' },
+  { command: 'kontak', description: 'Kontak darurat & posko resmi' },
   { command: 'help', description: 'Tampilkan daftar perintah bot' },
 ];
 
@@ -3689,6 +4168,11 @@ async function pollTelegramUpdatesOnce(): Promise<void> {
       result?: Array<{
         update_id: number;
         message?: { chat?: { id?: string | number }; text?: string };
+        callback_query?: {
+          id?: string;
+          data?: string;
+          message?: { chat?: { id?: string | number } };
+        };
       }>;
     };
     if (data.ok && Array.isArray(data.result)) {
@@ -3696,13 +4180,35 @@ async function pollTelegramUpdatesOnce(): Promise<void> {
         if (typeof upd.update_id === 'number' && upd.update_id >= telegramPollingOffset) {
           telegramPollingOffset = upd.update_id + 1;
         }
+        if (upd.callback_query?.id && upd.callback_query?.data) {
+          const cbChatId =
+            upd.callback_query.message?.chat?.id !== undefined
+              ? String(upd.callback_query.message.chat.id).trim()
+              : '';
+          void answerTelegramCallbackQuery(cfg.token, upd.callback_query.id);
+          if (cbChatId && cbChatId === cfg.chatId) {
+            const reply = buildTelegramResponse(upd.callback_query.data);
+            if (reply) {
+              void sendTelegramAlert(reply.text, {
+                chatId: cbChatId,
+                force: true,
+                buttons: reply.buttons,
+              });
+            }
+          }
+          continue;
+        }
         const incomingChatId =
           upd.message?.chat?.id !== undefined ? String(upd.message.chat.id).trim() : '';
         const text = typeof upd.message?.text === 'string' ? upd.message.text : '';
         if (!incomingChatId || !text || incomingChatId !== cfg.chatId) continue;
-        const reply = handleTelegramBotCommand(text);
+        const reply = buildTelegramResponse(text);
         if (reply) {
-          void sendTelegramAlert(reply, { chatId: incomingChatId, force: true });
+          void sendTelegramAlert(reply.text, {
+            chatId: incomingChatId,
+            force: true,
+            buttons: reply.buttons,
+          });
         }
       }
     }
@@ -5522,6 +6028,7 @@ async function startServer() {
         username,
         namaLengkap,
         email,
+        kelurahan,
         password,
         confirmPassword,
         mathChallengeId,
@@ -5536,6 +6043,14 @@ async function startServer() {
         typeof confirmPassword !== 'string'
       ) {
         res.status(400).json({ error: 'Format data pendaftaran tidak valid.' });
+        return;
+      }
+
+      const cleanKelurahan = String(kelurahan ?? '').trim() as Kelurahan;
+      if (!KELURAHAN_LIST.includes(cleanKelurahan)) {
+        res.status(400).json({
+          error: `Kelurahan wajib dipilih (${KELURAHAN_LIST.join(', ')}).`,
+        });
         return;
       }
 
@@ -5768,6 +6283,7 @@ async function startServer() {
         username: cleanUsername,
         namaLengkap: cleanName,
         email: cleanEmail,
+        kelurahan: cleanKelurahan,
         passwordHash,
         role: 'pelapor',
         status: 'Aktif',
@@ -6170,6 +6686,7 @@ async function startServer() {
         }
         if (tahunPengangkatan !== undefined) {
           ownedKta.tahunPengangkatan = user.tahunPengangkatan || ownedKta.tanggalTerbit.slice(0, 4);
+          syncKtaNumberWithYear(ownedKta, db.ktaCards || [], ownedKta.tahunPengangkatan);
         }
         syncExistingKtaWithUser(ownedKta, user);
         ownedKta.updatedAt = new Date().toISOString();
@@ -6236,10 +6753,11 @@ async function startServer() {
         };
       });
 
+      const activeJenisLaporan = getEffectiveJenisLaporanList();
       const jenisCounts = new Map<string, number>();
-      for (const j of JENIS_LAPORAN_LIST) jenisCounts.set(j, 0);
+      for (const j of activeJenisLaporan) jenisCounts.set(j, 0);
       for (const r of subset) {
-        const key = JENIS_LAPORAN_LIST.includes(r.jenisLaporan) ? r.jenisLaporan : 'Lainnya (Sebutkan)';
+        const key = activeJenisLaporan.includes(r.jenisLaporan) ? r.jenisLaporan : 'Lainnya (Sebutkan)';
         jenisCounts.set(key, (jenisCounts.get(key) ?? 0) + 1);
       }
 
@@ -6802,6 +7320,39 @@ async function startServer() {
   });
 
   // Super Admin & Scoped Admin Kelurahan: Designate (Tunjuk) Anggota + Notify On-Duty / Non-Shift Anggota
+  const notifySuperAdminsKelurahanTakeover = (
+    actor: StoredUser,
+    report: Report,
+    actionLabel: string,
+    detailText: string
+  ): ReportNotification[] => {
+    if (actor.role !== 'admin_kelurahan') return [];
+    const superAdmins = db.users.filter(
+      (u) => u.role === 'super_admin' && (u.status || 'Aktif') === 'Aktif' && u.id !== actor.id
+    );
+    const kelLabel = actor.kelurahan || report.kelurahan;
+    const nowIso = new Date().toISOString();
+    const created: ReportNotification[] = [];
+    for (const sa of superAdmins) {
+      const notif: ReportNotification = {
+        id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+        userId: sa.id,
+        reportId: report.id,
+        ticketNumber: report.ticketNumber,
+        judul: report.judul,
+        tahap: report.tahap,
+        message: `Kel. ${kelLabel} mengambil alih laporan #${report.ticketNumber} (${actionLabel}): ${detailText}`,
+        actorName: actor.namaLengkap,
+        type: 'progress',
+        read: false,
+        createdAt: nowIso,
+      };
+      db.notifications.unshift(notif);
+      created.push(notif);
+    }
+    return created;
+  };
+
   app.patch('/api/reports/:id/assign', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
@@ -6911,6 +7462,15 @@ async function startServer() {
           : `Mengosongkan disposisi petugas pada tiket ${report.ticketNumber}.`,
     });
 
+    const takeoverNotifs = notifySuperAdminsKelurahanTakeover(
+      user,
+      report,
+      'Disposisi Petugas',
+      validAnggota.length > 0
+        ? `Ditugaskan ke ${report.assignedNames?.join(', ') || '-'}.`
+        : 'Mengosongkan disposisi petugas.'
+    );
+
     saveDatabase();
 
     broadcastReportScoped(report);
@@ -6919,6 +7479,9 @@ async function startServer() {
     }
     for (const agNotif of anggotaNotifs) {
       broadcastToUser(agNotif.userId, { type: 'notification:created', payload: agNotif });
+    }
+    for (const tkNotif of takeoverNotifs) {
+      broadcastToUser(tkNotif.userId, { type: 'notification:created', payload: tkNotif });
     }
 
     if (validAnggota.length > 0) {
@@ -7117,12 +7680,22 @@ async function startServer() {
       });
     }
 
+    const takeoverNotifs = notifySuperAdminsKelurahanTakeover(
+      user,
+      report,
+      `Update Status → ${nextTahap}`,
+      progressItem.catatan.slice(0, 180)
+    );
+
     saveDatabase();
 
     broadcastReportScoped(report);
     broadcastToUser(report.userId, { type: 'notification:created', payload: notif });
     for (const agNotif of dispatchAnggotaNotifs) {
       broadcastToUser(agNotif.userId, { type: 'notification:created', payload: agNotif });
+    }
+    for (const tkNotif of takeoverNotifs) {
+      broadcastToUser(tkNotif.userId, { type: 'notification:created', payload: tkNotif });
     }
 
     res.json({
@@ -7135,7 +7708,7 @@ async function startServer() {
     });
   });
 
-  // Notifications (only unseen/unread notifications are returned so seen ones never reappear)
+  // Notifications (only unseen/unread notifications are returned; clicking/reading permanently deletes them)
   app.get('/api/notifications', requireAuth, (req: AuthedRequest, res) => {
     const list = db.notifications
       .filter((n) => n.userId === req.currentUser!.id && !n.read)
@@ -7144,24 +7717,23 @@ async function startServer() {
   });
 
   app.patch('/api/notifications/:id/read', requireAuth, (req: AuthedRequest, res) => {
-    const target = db.notifications.find(
+    const idx = db.notifications.findIndex(
       (n) => n.id === req.params.id && n.userId === req.currentUser!.id
     );
-    if (!target) {
+    if (idx === -1) {
       res.status(404).json({ error: 'Notifikasi tidak ditemukan.' });
       return;
     }
-    target.read = true;
+    const [removed] = db.notifications.splice(idx, 1);
     saveDatabase();
-    res.json({ notification: target });
+    res.json({ notification: removed, deleted: true });
   });
 
   app.post('/api/notifications/read-all', requireAuth, (req: AuthedRequest, res) => {
-    for (const n of db.notifications) {
-      if (n.userId === req.currentUser!.id) n.read = true;
-    }
-    saveDatabase();
-    res.json({ ok: true });
+    const before = db.notifications.length;
+    db.notifications = db.notifications.filter((n) => n.userId !== req.currentUser!.id);
+    if (db.notifications.length !== before) saveDatabase();
+    res.json({ ok: true, deletedCount: before - db.notifications.length });
   });
 
   app.post('/api/notifications/read-batch', requireAuth, (req: AuthedRequest, res) => {
@@ -7173,13 +7745,11 @@ async function startServer() {
       return;
     }
     const idSet = new Set(ids);
-    let count = 0;
-    for (const n of db.notifications) {
-      if (n.userId === req.currentUser!.id && !n.read && idSet.has(n.id)) {
-        n.read = true;
-        count += 1;
-      }
-    }
+    const before = db.notifications.length;
+    db.notifications = db.notifications.filter(
+      (n) => !(n.userId === req.currentUser!.id && idSet.has(n.id))
+    );
+    const count = before - db.notifications.length;
     if (count > 0) saveDatabase();
     res.json({ ok: true, count });
   });
@@ -7453,9 +8023,18 @@ async function startServer() {
         ? `Menandai tiket ${report.ticketNumber} sebagai spam (${report.spamReason}).`
         : `Memulihkan tiket ${report.ticketNumber} sebagai laporan valid.`,
     });
+    const takeoverNotifs = notifySuperAdminsKelurahanTakeover(
+      user,
+      report,
+      nextSpam ? 'Tandai Spam' : 'Pulihkan dari Spam',
+      nextSpam ? report.spamReason || 'Ditandai sebagai spam.' : 'Dipulihkan sebagai laporan valid.'
+    );
     saveDatabase();
 
     broadcastReportScoped(report);
+    for (const tkNotif of takeoverNotifs) {
+      broadcastToUser(tkNotif.userId, { type: 'notification:created', payload: tkNotif });
+    }
     res.json({ report });
   });
 
@@ -8098,6 +8677,7 @@ async function startServer() {
         }
         if (tahunPengangkatan !== undefined && target.tahunPengangkatan) {
           existingKta.tahunPengangkatan = target.tahunPengangkatan;
+          syncKtaNumberWithYear(existingKta, db.ktaCards || [], existingKta.tahunPengangkatan);
         }
         syncExistingKtaWithUser(existingKta, target);
       } else {
@@ -8566,7 +9146,7 @@ async function startServer() {
 
     const jenisCounts = new Map<string, number>();
     for (const r of monthReports) {
-      const key = JENIS_LAPORAN_LIST.includes(r.jenisLaporan)
+      const key = getEffectiveJenisLaporanList().includes(r.jenisLaporan)
         ? r.jenisLaporan
         : 'Lainnya (Sebutkan)';
       jenisCounts.set(key, (jenisCounts.get(key) ?? 0) + 1);
@@ -11466,7 +12046,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       cleanPhotos.push(checked.value);
     }
 
-    const validJenis = JENIS_KEGIATAN_LIST.includes(String(jenisKegiatan ?? '').trim())
+    const validJenis = getEffectiveJenisKegiatanList().includes(String(jenisKegiatan ?? '').trim())
       ? String(jenisKegiatan).trim()
       : 'Lainnya';
 
@@ -11565,6 +12145,62 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.status(201).json({ activities: created, count: created.length });
   });
 
+  app.post('/api/activities/review-bulk', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({
+        error:
+          'Hanya Super Admin atau Admin Kelurahan yang dapat memverifikasi pantauan laporan kegiatan.',
+      });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && !user.kelurahan) {
+      res.status(403).json({
+        error: 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+      });
+      return;
+    }
+
+    const { ids, markAll, catatanAdmin, unitTugas, jenisKegiatan } = req.body ?? {};
+    const cleanNote = catatanAdmin ? String(catatanAdmin).trim().slice(0, 500) : undefined;
+    const nowIso = new Date().toISOString();
+
+    const candidates = db.activityReports.filter((a) => {
+      if (user.role === 'admin_kelurahan' && a.unitTugas !== user.kelurahan) return false;
+      if (markAll) {
+        if (a.statusPantauan === 'Terpantau') return false;
+        if (unitTugas && unitTugas !== 'Semua' && a.unitTugas !== unitTugas) return false;
+        if (jenisKegiatan && jenisKegiatan !== 'Semua' && a.jenisKegiatan !== jenisKegiatan) {
+          return false;
+        }
+        return true;
+      }
+      if (Array.isArray(ids) && ids.length > 0) {
+        return ids.includes(a.id);
+      }
+      return false;
+    });
+
+    if (candidates.length === 0) {
+      res.json({ updatedCount: 0, activities: [] });
+      return;
+    }
+
+    const updated: ActivityReport[] = [];
+    for (const target of candidates) {
+      target.statusPantauan = 'Terpantau';
+      if (cleanNote !== undefined) target.catatanAdmin = cleanNote || undefined;
+      target.dipantauOleh = user.namaLengkap;
+      target.dipantauAt = nowIso;
+      updated.push(target);
+    }
+    saveDatabase();
+    for (const target of updated) {
+      broadcastActivityScoped('activity:updated', target);
+    }
+    res.json({ updatedCount: updated.length, activities: updated });
+  });
+
   app.patch('/api/activities/:id/review', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
@@ -11641,7 +12277,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       target.deskripsi = String(deskripsi).trim() || undefined;
     }
     if (jenisKegiatan !== undefined) {
-      const validJenis = JENIS_KEGIATAN_LIST.includes(String(jenisKegiatan).trim())
+      const validJenis = getEffectiveJenisKegiatanList().includes(String(jenisKegiatan).trim())
         ? String(jenisKegiatan).trim()
         : 'Lainnya';
       target.jenisKegiatan = validJenis;
@@ -11854,12 +12490,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       leave.tanggalMulai === leave.tanggalSelesai
         ? leave.tanggalMulai
         : `${leave.tanggalMulai} s/d ${leave.tanggalSelesai}`;
-    const adminRecipients = db.users.filter(
-      (u) =>
-        (u.status || 'Aktif') === 'Aktif' &&
-        (u.role === 'super_admin' ||
-          (u.role === 'admin_kelurahan' && u.kelurahan && u.kelurahan === leave.unitTugas))
-    );
+    const isKecamatanLeave = (lv: LeaveRequest): boolean =>
+      lv.unitTugas === 'Satgas Linmas Kecamatan' ||
+      !KELURAHAN_LIST.includes(lv.unitTugas as Kelurahan);
+    const adminRecipients = db.users.filter((u) => {
+      if ((u.status || 'Aktif') !== 'Aktif') return false;
+      if (isKecamatanLeave(leave)) return u.role === 'super_admin';
+      return u.role === 'admin_kelurahan' && Boolean(u.kelurahan) && u.kelurahan === leave.unitTugas;
+    });
     const createdLeaveNotifs: ReportNotification[] = [];
     for (const adm of adminRecipients) {
       const nf: ReportNotification = {
@@ -11901,13 +12539,31 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(404).json({ error: 'Data pengajuan izin tidak ditemukan.' });
       return;
     }
-    if (user.role === 'admin_kelurahan' && (!user.kelurahan || leave.unitTugas !== user.kelurahan)) {
-      res.status(403).json({
-        error: user.kelurahan
-          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses izin anggota Kelurahan ${user.kelurahan}.`
-          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
-      });
-      return;
+    const isKecLeave =
+      leave.unitTugas === 'Satgas Linmas Kecamatan' ||
+      !KELURAHAN_LIST.includes(leave.unitTugas as Kelurahan);
+    if (isKecLeave) {
+      if (user.role !== 'super_admin') {
+        res.status(403).json({
+          error: 'Izin anggota Satgas Kecamatan hanya dapat diputuskan oleh Super Admin Kecamatan.',
+        });
+        return;
+      }
+    } else {
+      if (user.role === 'super_admin') {
+        res.status(403).json({
+          error: `Izin anggota Kelurahan ${leave.unitTugas} diputuskan oleh Admin Kelurahan ${leave.unitTugas} (Super Admin mode pantau/read-only).`,
+        });
+        return;
+      }
+      if (!user.kelurahan || leave.unitTugas !== user.kelurahan) {
+        res.status(403).json({
+          error: user.kelurahan
+            ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses izin anggota Kelurahan ${user.kelurahan}.`
+            : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+        });
+        return;
+      }
     }
 
     const { status, catatanAdmin } = req.body ?? {};
@@ -12070,9 +12726,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       if (item.targetScope === 'satgas') return isSatgas;
       if (item.targetScope === 'satlinmas') return !isSatgas && Boolean(unit);
       if (item.targetScope === 'kelurahan') {
+        if (isSatgas) return false;
         return (
           Boolean(item.targetKelurahan) &&
-          (unit === item.targetKelurahan || usr.kelurahan === item.targetKelurahan)
+          (usr.unitTugas === item.targetKelurahan ||
+            (!usr.unitTugas && usr.kelurahan === item.targetKelurahan))
         );
       }
       return false;
@@ -13014,7 +13672,36 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
-    const msg = req.body && typeof req.body === 'object' ? (req.body as { message?: { chat?: { id?: string | number }; text?: string } }).message : undefined;
+    const upd = req.body && typeof req.body === 'object' ? (req.body as {
+      message?: { chat?: { id?: string | number }; text?: string };
+      callback_query?: {
+        id?: string;
+        data?: string;
+        message?: { chat?: { id?: string | number } };
+      };
+    }) : undefined;
+
+    if (upd?.callback_query?.id && upd?.callback_query?.data) {
+      const cbChatId =
+        upd.callback_query.message?.chat?.id !== undefined
+          ? String(upd.callback_query.message.chat.id).trim()
+          : '';
+      void answerTelegramCallbackQuery(cfg.token, upd.callback_query.id);
+      if (cbChatId && cfg.chatId && cbChatId === cfg.chatId) {
+        const reply = buildTelegramResponse(upd.callback_query.data);
+        if (reply) {
+          void sendTelegramAlert(reply.text, {
+            chatId: cbChatId,
+            force: true,
+            buttons: reply.buttons,
+          });
+        }
+      }
+      res.json({ ok: true });
+      return;
+    }
+
+    const msg = upd?.message;
     const incomingChatId = msg?.chat?.id !== undefined ? String(msg.chat.id).trim() : '';
     const text = typeof msg?.text === 'string' ? msg.text : '';
     if (!incomingChatId || !text || !cfg.chatId || incomingChatId !== cfg.chatId) {
@@ -13022,9 +13709,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
-    const reply = handleTelegramBotCommand(text);
+    const reply = buildTelegramResponse(text);
     if (reply) {
-      void sendTelegramAlert(reply, { chatId: incomingChatId, force: true });
+      void sendTelegramAlert(reply.text, {
+        chatId: incomingChatId,
+        force: true,
+        buttons: reply.buttons,
+      });
     }
     res.json({ ok: true });
   });
@@ -13063,6 +13754,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       ...DEFAULT_SHIFT_HOURS,
       ...(db.siteConfig?.shiftHours || {}),
     },
+    jenisKegiatanList: getEffectiveJenisKegiatanList(),
+    jenisLaporanList: getEffectiveJenisLaporanList(),
   });
 
   const slugifyPageSlug = (raw: unknown): string =>
@@ -13262,6 +13955,17 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       ),
     };
 
+    const jenisKegiatanList = Array.isArray(body.jenisKegiatanList)
+      ? normalizeDynamicCategoryList(body.jenisKegiatanList, JENIS_KEGIATAN_LIST, 'Lainnya')
+      : getEffectiveJenisKegiatanList();
+    const jenisLaporanList = Array.isArray(body.jenisLaporanList)
+      ? normalizeDynamicCategoryList(
+          body.jenisLaporanList,
+          JENIS_LAPORAN_LIST,
+          'Lainnya (Sebutkan)'
+        )
+      : getEffectiveJenisLaporanList();
+
     const nextConfig: SiteConfig = {
       whatsappNumber: waDigits || current.whatsappNumber,
       whatsappDisplay: waDisplay || current.whatsappDisplay,
@@ -13273,6 +13977,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       emergencyPhones,
       operationalHours,
       shiftHours,
+      jenisKegiatanList,
+      jenisLaporanList,
       updatedAt: new Date().toISOString(),
       updatedBy: req.currentUser!.namaLengkap,
     };
@@ -15344,6 +16050,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
       card.tahunPengangkatan = cleanYear;
       user.tahunPengangkatan = cleanYear;
+      if (nomorKta === undefined) {
+        syncKtaNumberWithYear(card, db.ktaCards || [], cleanYear);
+      }
     }
     if (nik !== undefined) {
       const cleanNik = String(nik).replace(/\D/g, '');
@@ -15644,6 +16353,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
       card.tahunPengangkatan = cleanYear || card.tanggalTerbit.slice(0, 4);
       if (owner) owner.tahunPengangkatan = card.tahunPengangkatan;
+      if (nomorKta === undefined && card.tahunPengangkatan) {
+        syncKtaNumberWithYear(card, db.ktaCards || [], card.tahunPengangkatan);
+      }
     }
     if (nik !== undefined) {
       const cleanNik = String(nik).replace(/\D/g, '').slice(0, 20);
