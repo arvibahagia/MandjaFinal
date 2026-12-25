@@ -16273,11 +16273,409 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       },
     };
 
+    const useGzip = String(req.query.format || '').toLowerCase() === 'gz';
+    const jsonText = JSON.stringify(sanitizedBackup, null, useGzip ? 0 : 2);
+    if (useGzip) {
+      const gzBuffer = zlib.gzipSync(Buffer.from(jsonText, 'utf8'), { level: 9 });
+      const gzFilename = `simandja-backup-${stamp}.json.gz`;
+      res.setHeader('Content-Type', 'application/gzip');
+      res.setHeader('Content-Disposition', `attachment; filename="${gzFilename}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(gzBuffer);
+      return;
+    }
+
     const filename = `simandja-backup-${stamp}.json`;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Cache-Control', 'no-store');
-    res.send(JSON.stringify(sanitizedBackup, null, 2));
+    res.send(jsonText);
+  });
+
+  // =========================================================================
+  // COMPRESSED BACKUP & OLD PHOTO ARCHIVE (6–12 BULAN / DISK >= 70%)
+  // =========================================================================
+  const archivesDir = path.resolve(__dirname, 'data', 'archives');
+  const SAFE_ARCHIVE_FILENAME_RE = /^simandja-(?:photo-archive-\d+m|backup)-\d+\.json\.gz$/;
+
+  const ensureArchivesDir = () => {
+    if (!fs.existsSync(archivesDir)) {
+      fs.mkdirSync(archivesDir, { recursive: true });
+    }
+  };
+
+  const getDiskUsageSnapshot = (): {
+    totalBytes: number | null;
+    usedBytes: number | null;
+    freeBytes: number | null;
+    usagePercent: number | null;
+  } => {
+    try {
+      const targetPath = path.resolve(__dirname, 'data');
+      const statFsFn = (fs as unknown as { statfsSync?: (p: string) => { blocks: number; bavail: number; bsize: number } }).statfsSync;
+      if (typeof statFsFn !== 'function') {
+        return { totalBytes: null, usedBytes: null, freeBytes: null, usagePercent: null };
+      }
+      const st = statFsFn(fs.existsSync(targetPath) ? targetPath : __dirname);
+      const total = Number(st.blocks) * Number(st.bsize);
+      const free = Number(st.bavail) * Number(st.bsize);
+      const used = Math.max(0, total - free);
+      const pct = total > 0 ? Math.round((used / total) * 1000) / 10 : null;
+      return { totalBytes: total, usedBytes: used, freeBytes: free, usagePercent: pct };
+    } catch {
+      return { totalBytes: null, usedBytes: null, freeBytes: null, usagePercent: null };
+    }
+  };
+
+  const isInlineDataPhoto = (val: unknown): val is string =>
+    typeof val === 'string' && val.startsWith('data:image/');
+
+  const computeOldPhotoCandidates = (months: number) => {
+    const safeMonths = [6, 9, 12].includes(months) ? months : 6;
+    const cutoffDate = new Date();
+    cutoffDate.setMonth(cutoffDate.getMonth() - safeMonths);
+    const cutoffMs = cutoffDate.getTime();
+
+    const attItems: Array<{ id: string; tanggal: string; field: string; value: string }> = [];
+    const evItems: Array<{ id: string; tanggal: string; field: string; value: string }> = [];
+    const repItems: Array<{ id: string; ticketNumber: string; updatedAt: string; value: string }> = [];
+
+    let attRecordCount = 0;
+    let evRecordCount = 0;
+    let repRecordCount = 0;
+    let totalBytes = 0;
+
+    for (const a of db.attendance || []) {
+      const tMs = new Date(a.waktuMasuk || a.tanggal).getTime();
+      if (!Number.isFinite(tMs) || tMs >= cutoffMs) continue;
+      let hit = false;
+      if (isInlineDataPhoto(a.fotoUrl)) {
+        attItems.push({ id: a.id, tanggal: a.tanggal, field: 'fotoUrl', value: a.fotoUrl });
+        totalBytes += Buffer.byteLength(a.fotoUrl, 'utf8');
+        hit = true;
+      }
+      if (isInlineDataPhoto(a.foto_bukti)) {
+        attItems.push({ id: a.id, tanggal: a.tanggal, field: 'foto_bukti', value: a.foto_bukti });
+        totalBytes += Buffer.byteLength(a.foto_bukti, 'utf8');
+        hit = true;
+      }
+      if (isInlineDataPhoto(a.foto_bukti_pulang)) {
+        attItems.push({
+          id: a.id,
+          tanggal: a.tanggal,
+          field: 'foto_bukti_pulang',
+          value: a.foto_bukti_pulang,
+        });
+        totalBytes += Buffer.byteLength(a.foto_bukti_pulang, 'utf8');
+        hit = true;
+      }
+      if (hit) attRecordCount += 1;
+    }
+
+    for (const e of db.eventAttendances || []) {
+      const tMs = new Date(e.waktuMasuk || e.tanggal).getTime();
+      if (!Number.isFinite(tMs) || tMs >= cutoffMs) continue;
+      let hit = false;
+      if (isInlineDataPhoto(e.fotoUrl)) {
+        evItems.push({ id: e.id, tanggal: e.tanggal, field: 'fotoUrl', value: e.fotoUrl });
+        totalBytes += Buffer.byteLength(e.fotoUrl, 'utf8');
+        hit = true;
+      }
+      if (isInlineDataPhoto(e.fotoPulangUrl)) {
+        evItems.push({ id: e.id, tanggal: e.tanggal, field: 'fotoPulangUrl', value: e.fotoPulangUrl });
+        totalBytes += Buffer.byteLength(e.fotoPulangUrl, 'utf8');
+        hit = true;
+      }
+      if (hit) evRecordCount += 1;
+    }
+
+    // Only archive photos from CLOSED/COMPLETED reports — never touch active reports
+    for (const r of db.reports || []) {
+      if (r.tahap !== 'Selesai' && !r.kasusDitutup) continue;
+      const tMs = new Date(r.updatedAt || r.createdAt).getTime();
+      if (!Number.isFinite(tMs) || tMs >= cutoffMs) continue;
+      let hit = false;
+      if (isInlineDataPhoto(r.fotoUrl)) {
+        repItems.push({ id: r.id, ticketNumber: r.ticketNumber, updatedAt: r.updatedAt, value: r.fotoUrl });
+        totalBytes += Buffer.byteLength(r.fotoUrl, 'utf8');
+        hit = true;
+      }
+      if (Array.isArray(r.fotoUrls)) {
+        for (const u of r.fotoUrls) {
+          if (isInlineDataPhoto(u)) {
+            repItems.push({ id: r.id, ticketNumber: r.ticketNumber, updatedAt: r.updatedAt, value: u });
+            totalBytes += Buffer.byteLength(u, 'utf8');
+            hit = true;
+          }
+        }
+      }
+      if (hit) repRecordCount += 1;
+    }
+
+    return {
+      months: safeMonths,
+      cutoffIso: cutoffDate.toISOString().slice(0, 10),
+      attItems,
+      evItems,
+      repItems,
+      counts: {
+        attendanceRecords: attRecordCount,
+        attendancePhotos: attItems.length,
+        eventRecords: evRecordCount,
+        eventPhotos: evItems.length,
+        reportRecords: repRecordCount,
+        reportPhotos: repItems.length,
+        totalPhotos: attItems.length + evItems.length + repItems.length,
+        estimatedBytes: totalBytes,
+      },
+    };
+  };
+
+  const listSavedArchives = () => {
+    try {
+      ensureArchivesDir();
+      return fs
+        .readdirSync(archivesDir)
+        .filter((f) => SAFE_ARCHIVE_FILENAME_RE.test(f))
+        .map((filename) => {
+          const full = path.join(archivesDir, filename);
+          const st = fs.statSync(full);
+          return {
+            filename,
+            sizeBytes: st.size,
+            createdAt: st.mtime.toISOString(),
+          };
+        })
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    } catch {
+      return [];
+    }
+  };
+
+  const formatWibCompactStamp = (d = new Date()) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+      .format(d)
+      .replace(/[^\d]/g, '')
+      .slice(0, 12);
+
+  app.get('/api/admin/storage/archive-preview', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat melihat arsip penyimpanan.' });
+      return;
+    }
+    const months = Number(req.query.months) || 6;
+    const preview = computeOldPhotoCandidates(months);
+    const disk = getDiskUsageSnapshot();
+    res.json({
+      months: preview.months,
+      cutoffIso: preview.cutoffIso,
+      counts: preview.counts,
+      disk: {
+        ...disk,
+        warningThreshold70: disk.usagePercent !== null && disk.usagePercent >= 70,
+      },
+      archives: listSavedArchives(),
+    });
+  });
+
+  app.post('/api/admin/backup/create-gz', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat membuat backup terkompresi.' });
+      return;
+    }
+    try {
+      ensureArchivesDir();
+      const now = new Date();
+      const stamp = formatWibCompactStamp(now);
+      const filename = `simandja-backup-${stamp}.json.gz`;
+      const fullPath = path.join(archivesDir, filename);
+      const payload = {
+        schemaVersion: '1.0',
+        application: 'LAPOR SiMandja - Kecamatan Mandalajati',
+        exportedAt: now.toISOString(),
+        exportedBy: actor.namaLengkap,
+        data: {
+          users: db.users.map((u) => sanitizeUser(u)),
+          reports: db.reports,
+          attendance: db.attendance,
+          activityReports: db.activityReports,
+          schedules: db.schedules || [],
+          eventAttendances: db.eventAttendances || [],
+          specialEvents: db.specialEvents || [],
+          auditLogs: db.auditLogs || [],
+        },
+      };
+      const rawBuf = Buffer.from(JSON.stringify(payload), 'utf8');
+      const gzBuf = zlib.gzipSync(rawBuf, { level: 9 });
+      fs.writeFileSync(fullPath, gzBuf);
+      recordAuditLog(actor, {
+        action: 'Buat Backup Terkompresi',
+        category: 'sistem',
+        targetLabel: filename,
+        details: `Backup terkompresi disimpan (${Math.round(gzBuf.length / 1024)} KB dari ${Math.round(rawBuf.length / 1024)} KB).`,
+      });
+      saveDatabase();
+      res.json({
+        ok: true,
+        filename,
+        originalBytes: rawBuf.length,
+        compressedBytes: gzBuf.length,
+        archives: listSavedArchives(),
+      });
+    } catch {
+      res.status(500).json({ error: 'Gagal membuat file backup terkompresi di server.' });
+    }
+  });
+
+  app.post('/api/admin/storage/archive-photos', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengarsipkan foto lama.' });
+      return;
+    }
+    const rawMonths = Number(req.body?.months) || 6;
+    const scan = computeOldPhotoCandidates(rawMonths);
+    if (scan.counts.totalPhotos === 0) {
+      res.status(400).json({
+        error: `Tidak ada foto lama (lebih dari ${scan.months} bulan) yang perlu diarsipkan.`,
+      });
+      return;
+    }
+
+    try {
+      ensureArchivesDir();
+      const stamp = formatWibCompactStamp(new Date());
+      const filename = `simandja-photo-archive-${scan.months}m-${stamp}.json.gz`;
+      const fullPath = path.join(archivesDir, filename);
+
+      // Step 1: Write compressed archive safely to disk BEFORE mutating live records
+      const archivePayload = {
+        schemaVersion: '1.0',
+        type: 'old_photos_archive',
+        archivedAt: new Date().toISOString(),
+        archivedBy: actor.namaLengkap,
+        olderThanMonths: scan.months,
+        cutoffDate: scan.cutoffIso,
+        counts: scan.counts,
+        attendancePhotos: scan.attItems,
+        eventPhotos: scan.evItems,
+        reportPhotos: scan.repItems,
+      };
+      const rawBuf = Buffer.from(JSON.stringify(archivePayload), 'utf8');
+      const gzBuf = zlib.gzipSync(rawBuf, { level: 9 });
+      fs.writeFileSync(fullPath, gzBuf);
+      const writtenStat = fs.statSync(fullPath);
+      if (!writtenStat.size) {
+        throw new Error('Archive write produced empty file');
+      }
+
+      // Step 2: Strip archived inline base64 photos from live DB (keep all metadata intact)
+      const attIds = new Set(scan.attItems.map((i) => i.id));
+      for (const a of db.attendance || []) {
+        if (!attIds.has(a.id)) continue;
+        if (isInlineDataPhoto(a.fotoUrl)) a.fotoUrl = undefined;
+        if (isInlineDataPhoto(a.foto_bukti)) a.foto_bukti = undefined;
+        if (isInlineDataPhoto(a.foto_bukti_pulang)) a.foto_bukti_pulang = undefined;
+      }
+
+      const evIds = new Set(scan.evItems.map((i) => i.id));
+      for (const e of db.eventAttendances || []) {
+        if (!evIds.has(e.id)) continue;
+        if (isInlineDataPhoto(e.fotoUrl)) e.fotoUrl = '';
+        if (isInlineDataPhoto(e.fotoPulangUrl)) e.fotoPulangUrl = undefined;
+      }
+
+      const repIds = new Set(scan.repItems.map((i) => i.id));
+      for (const r of db.reports || []) {
+        if (!repIds.has(r.id)) continue;
+        if (isInlineDataPhoto(r.fotoUrl)) r.fotoUrl = undefined;
+        if (Array.isArray(r.fotoUrls)) {
+          r.fotoUrls = r.fotoUrls.filter((u) => !isInlineDataPhoto(u));
+        }
+      }
+
+      recordAuditLog(actor, {
+        action: 'Arsip & Bersihkan Foto Lama',
+        category: 'sistem',
+        targetLabel: filename,
+        details: `Mengarsipkan ${scan.counts.totalPhotos} foto (> ${scan.months} bulan) ke ${filename} (${Math.round(gzBuf.length / 1024)} KB terkompresi).`,
+      });
+      saveDatabase();
+
+      res.json({
+        ok: true,
+        filename,
+        archivedPhotos: scan.counts.totalPhotos,
+        originalBytes: scan.counts.estimatedBytes,
+        compressedBytes: gzBuf.length,
+        archives: listSavedArchives(),
+      });
+    } catch {
+      res.status(500).json({ error: 'Gagal mengarsipkan foto lama. Data database tidak diubah.' });
+    }
+  });
+
+  app.get('/api/admin/storage/archives/:filename', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengunduh arsip.' });
+      return;
+    }
+    const fname = String(req.params.filename || '').trim();
+    if (!SAFE_ARCHIVE_FILENAME_RE.test(fname)) {
+      res.status(400).json({ error: 'Nama file arsip tidak valid.' });
+      return;
+    }
+    const full = path.resolve(archivesDir, fname);
+    if (!full.startsWith(archivesDir + path.sep) || !fs.existsSync(full)) {
+      res.status(404).json({ error: 'File arsip tidak ditemukan.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/gzip');
+    res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(full);
+  });
+
+  app.delete('/api/admin/storage/archives/:filename', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus file arsip.' });
+      return;
+    }
+    const fname = String(req.params.filename || '').trim();
+    if (!SAFE_ARCHIVE_FILENAME_RE.test(fname)) {
+      res.status(400).json({ error: 'Nama file arsip tidak valid.' });
+      return;
+    }
+    const full = path.resolve(archivesDir, fname);
+    if (!full.startsWith(archivesDir + path.sep) || !fs.existsSync(full)) {
+      res.status(404).json({ error: 'File arsip tidak ditemukan.' });
+      return;
+    }
+    try {
+      fs.unlinkSync(full);
+      recordAuditLog(actor, {
+        action: 'Hapus File Arsip Lokal',
+        category: 'sistem',
+        targetLabel: fname,
+        details: `Menghapus file arsip terkompresi ${fname}.`,
+      });
+      saveDatabase();
+      res.json({ ok: true, archives: listSavedArchives() });
+    } catch {
+      res.status(500).json({ error: 'Gagal menghapus file arsip.' });
+    }
   });
 
   // =========================================================================

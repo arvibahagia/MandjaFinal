@@ -20,6 +20,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiFetch, formatDateIndo } from '../lib/api';
+import { StorageArchiveCard } from './StorageArchiveCard';
 
 type HealthLevel = 'healthy' | 'warning' | 'critical';
 
@@ -745,6 +746,9 @@ export function SystemHealthPanel() {
           </table>
         </div>
       </div>
+
+      {/* Backup Terkompresi & Arsip Foto Lama (6–12 Bulan) */}
+      <StorageArchiveCard />
     </div>
   );
 }
