@@ -1124,27 +1124,34 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     Baca Detail Pengumuman
                   </Link>
                 ) : user?.role === 'anggota' ? (
-                  <Link
-                    to="/anggota?tab=info_khusus"
+                  <button
+                    type="button"
                     onClick={() => {
                       setSelectedFeedId(null);
                       dismissLoginPopup();
+                      navigate('/anggota?tab=info_khusus', {
+                        state: { focusTab: 'info_khusus', navNonce: Date.now() },
+                      });
                     }}
-                    className="text-xs font-bold text-emerald-800 hover:underline"
+                    className="cursor-pointer text-xs font-bold text-emerald-800 hover:underline"
                   >
                     Buka Menu Info Khusus
-                  </Link>
+                  </button>
                 ) : user?.role === 'super_admin' || user?.role === 'admin_kelurahan' ? (
-                  <Link
-                    to="/admin"
+                  <button
+                    type="button"
                     onClick={() => {
                       setSelectedFeedId(null);
                       dismissLoginPopup();
+                      const targetTab = user.role === 'super_admin' ? 'info_khusus' : 'laporan';
+                      navigate(`/admin?tab=${targetTab}`, {
+                        state: { focusTab: targetTab, navNonce: Date.now() },
+                      });
                     }}
-                    className="text-xs font-bold text-emerald-800 hover:underline"
+                    className="cursor-pointer text-xs font-bold text-emerald-800 hover:underline"
                   >
-                    Buka Dashboard Admin
-                  </Link>
+                    {user.role === 'super_admin' ? 'Kelola Info Khusus' : 'Buka Dashboard Admin'}
+                  </button>
                 ) : (
                   <Link
                     to="/informasi-publik"
@@ -1190,12 +1197,17 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               >
                 Lihat Halaman
               </Link>
-              <Link
-                to="/admin"
-                className="rounded-lg bg-ink-950 px-3 py-1 font-bold text-white hover:bg-ink-800"
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('/admin?tab=maintenance', {
+                    state: { focusTab: 'maintenance', navNonce: Date.now() },
+                  });
+                }}
+                className="cursor-pointer rounded-lg bg-ink-950 px-3 py-1 font-bold text-white transition-colors hover:bg-ink-800"
               >
                 Kelola
-              </Link>
+              </button>
             </div>
           </div>
         </div>

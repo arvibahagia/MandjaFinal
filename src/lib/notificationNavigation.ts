@@ -92,6 +92,9 @@ export function resolveNotificationTarget(
   }
 
   if (ticket === 'INFO KHUSUS' || rid.startsWith('ann-')) {
+    if (role === 'admin_kelurahan') {
+      return build(base, { tab: 'laporan' }, { focusTab: 'laporan' });
+    }
     return build(base, { tab: 'info_khusus' }, { focusTab: 'info_khusus', focusItemId: rid || undefined });
   }
 
