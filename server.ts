@@ -13721,41 +13721,57 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     {
       channelKey: GROUP_KEY_SEMUANYA,
       name: 'Grup Semuanya',
-      description: 'Kecamatan, 4 Kelurahan, Admin Kelurahan & Super Admin',
+      description: 'Admin Kecamatan, Semua Admin Kelurahan, Satgas Kecamatan & Satlinmas Kelurahan',
       groupScope: 'semuanya',
     },
     {
       channelKey: GROUP_KEY_KECAMATAN,
       name: 'Grup Kecamatan',
-      description: 'Khusus Anggota Satgas Linmas Kecamatan',
+      description: 'Anggota Satgas Kecamatan & Admin Kecamatan',
       groupScope: 'kecamatan',
     },
     ...KELURAHAN_LIST.map((kel) => ({
       channelKey: makeKelurahanGroupKey(kel),
       name: `Grup Kel. ${kel}`,
-      description: `Anggota & Koordinasi Wilayah Kelurahan ${kel}`,
+      description: `Satlinmas Kelurahan ${kel}, Admin Kelurahan & Admin Kecamatan`,
       groupScope: 'kelurahan' as const,
       kelurahan: kel,
     })),
   ];
 
+  const isSatgasKecamatanUser = (u: StoredUser): boolean =>
+    u.role === 'anggota' &&
+    !isLinmasRwUser(u) &&
+    (u.memberCategory === 'satgas' ||
+      u.unitTugas === 'Satgas Linmas Kecamatan' ||
+      (!u.kelurahan && u.memberCategory !== 'satlinmas'));
+
+  const isSatlinmasKelurahanUser = (u: StoredUser): boolean =>
+    u.role === 'anggota' && !isSatgasKecamatanUser(u) && !isLinmasRwUser(u);
+
   const isUserInInternalGroup = (u: StoredUser, channelKey: string): boolean => {
     if (!u || (u.status || 'Aktif') !== 'Aktif') return false;
     if (u.role === 'pelapor') return false;
     if (channelKey === GROUP_KEY_SEMUANYA || channelKey === INTERNAL_GROUP_KEY) {
-      return u.role === 'super_admin' || u.role === 'admin_kelurahan' || u.role === 'anggota';
+      return (
+        u.role === 'super_admin' ||
+        u.role === 'admin_kelurahan' ||
+        isSatgasKecamatanUser(u) ||
+        isSatlinmasKelurahanUser(u)
+      );
     }
     if (channelKey === GROUP_KEY_KECAMATAN) {
-      if (u.role !== 'anggota') return false;
-      const unit = u.unitTugas || '';
-      return unit === 'Satgas Linmas Kecamatan' || (!u.kelurahan && !unit);
+      return u.role === 'super_admin' || isSatgasKecamatanUser(u);
     }
     if (channelKey.startsWith('group:kelurahan:')) {
       const kel = channelKey.slice('group:kelurahan:'.length) as Kelurahan;
       if (!KELURAHAN_LIST.includes(kel)) return false;
       if (u.role === 'super_admin') return true;
       if (u.role === 'admin_kelurahan') return u.kelurahan === kel;
-      if (u.role === 'anggota') return u.kelurahan === kel || u.unitTugas === kel;
+      if (isSatlinmasKelurahanUser(u)) {
+        return u.unitTugas === kel || (!u.unitTugas && u.kelurahan === kel);
+      }
+      return false;
     }
     return false;
   };
@@ -14140,7 +14156,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     };
 
     if (channelType === 'group') {
-      broadcastToRoles(['super_admin', 'admin_kelurahan'], eventPayload);
+      for (const u of db.users.filter((usr) => isUserInInternalGroup(usr, channelKey))) {
+        broadcastToUser(u.id, eventPayload);
+      }
     } else if (peer) {
       broadcastToUser(me.id, eventPayload);
       broadcastToUser(peer.id, eventPayload);
@@ -14166,12 +14184,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     let peer: StoredUser | undefined;
 
     if (type === 'group') {
-      if (me.role !== 'super_admin' && me.role !== 'admin_kelurahan') {
+      const targetKey = String(req.body?.channelKey || '').trim() || GROUP_KEY_SEMUANYA;
+      if (!isUserInInternalGroup(me, targetKey)) {
         res.status(403).json({ error: 'Akses ditolak.' });
         return;
       }
       channelType = 'group';
-      channelKey = INTERNAL_GROUP_KEY;
+      channelKey = targetKey;
     } else if (type === 'direct') {
       peer = db.users.find((u) => u.id === peerId);
       if (!peer || !canUsersDirectChat(me, peer)) {
@@ -14187,9 +14206,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     let changed = false;
     for (const m of db.internalChatMessages || []) {
+      const keyMatches =
+        m.channelKey === channelKey ||
+        (channelKey === GROUP_KEY_SEMUANYA && m.channelKey === INTERNAL_GROUP_KEY);
       if (
         m.channelType === channelType &&
-        m.channelKey === channelKey &&
+        keyMatches &&
         m.senderId !== me.id &&
         !m.readByIds.includes(me.id)
       ) {
@@ -14204,7 +14226,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         payload: { channelType, channelKey, readerId: me.id, peerId: peer?.id },
       };
       if (channelType === 'group') {
-        broadcastToRoles(['super_admin', 'admin_kelurahan'], evt);
+        for (const u of db.users.filter((usr) => isUserInInternalGroup(usr, channelKey))) {
+          broadcastToUser(u.id, evt);
+        }
       } else if (peer) {
         broadcastToUser(me.id, evt);
         broadcastToUser(peer.id, evt);
@@ -14289,7 +14313,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       payload: { id: target.id, channelType: target.channelType, channelKey: target.channelKey },
     };
     if (target.channelType === 'group') {
-      broadcastToRoles(['super_admin', 'admin_kelurahan'], evt);
+      for (const u of db.users.filter((usr) => isUserInInternalGroup(usr, target.channelKey))) {
+        broadcastToUser(u.id, evt);
+      }
     } else {
       const ids = target.channelKey.replace(/^dm:/, '').split(':');
       for (const uid of ids) {
@@ -14307,11 +14333,20 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
     const type = String(req.query.type ?? req.body?.type ?? '').trim();
     const peerId = String(req.query.peerId ?? req.body?.peerId ?? '').trim();
+    const reqChannelKey = String(req.query.channelKey ?? req.body?.channelKey ?? '').trim();
     let channelType: 'group' | 'direct';
     let channelKey: string;
     if (type === 'group') {
+      const targetKey = reqChannelKey || GROUP_KEY_SEMUANYA;
+      const isKnownGroup =
+        targetKey === INTERNAL_GROUP_KEY ||
+        getAllGroupDefs().some((g) => g.channelKey === targetKey);
+      if (!isKnownGroup) {
+        res.status(404).json({ error: 'Grup koordinasi tidak ditemukan.' });
+        return;
+      }
       channelType = 'group';
-      channelKey = INTERNAL_GROUP_KEY;
+      channelKey = targetKey;
     } else if (type === 'direct' && peerId) {
       const peer = db.users.find((u) => u.id === peerId);
       if (!peer) {
@@ -14326,9 +14361,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
 
     const beforeCount = Array.isArray(db.internalChatMessages) ? db.internalChatMessages.length : 0;
-    db.internalChatMessages = (db.internalChatMessages || []).filter(
-      (m) => !(m.channelType === channelType && m.channelKey === channelKey)
-    );
+    db.internalChatMessages = (db.internalChatMessages || []).filter((m) => {
+      if (m.channelType !== channelType) return true;
+      const keyMatches =
+        m.channelKey === channelKey ||
+        (channelKey === GROUP_KEY_SEMUANYA && m.channelKey === INTERNAL_GROUP_KEY);
+      return !keyMatches;
+    });
     const deletedCount = beforeCount - db.internalChatMessages.length;
 
     if (channelType === 'direct' && Array.isArray(db.internalChatThreads)) {
@@ -14341,7 +14380,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       payload: { channelType, channelKey },
     };
     if (channelType === 'group') {
-      broadcastToRoles(['super_admin', 'admin_kelurahan'], evt);
+      for (const u of db.users.filter((usr) => isUserInInternalGroup(usr, channelKey))) {
+        broadcastToUser(u.id, evt);
+      }
     } else {
       const ids = channelKey.replace(/^dm:/, '').split(':');
       for (const uid of ids) {
@@ -17706,6 +17747,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         },
       })
     );
+    app.use('/api', (_req, res) => {
+      res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
+    });
     app.get('*', (req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       const acceptEncoding = String(req.headers['accept-encoding'] || '');
@@ -18104,8 +18148,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       console.error(
         `[SiMandja] PERINGATAN KEAMANAN PRODUKSI: variabel berikut belum diset: ${missingProdEnv.join(', ')}`
       );
-      if (process.env.STRICT_PROD_ENV === 'true') {
-        console.error('[SiMandja] Startup dihentikan karena STRICT_PROD_ENV=true.');
+      if (process.env.STRICT_PROD_ENV !== 'false') {
+        console.error(
+          '[SiMandja] Startup dihentikan demi keamanan. Lengkapi variabel .env wajib atau set STRICT_PROD_ENV=false hanya untuk pengujian darurat.'
+        );
         process.exit(1);
       }
     }

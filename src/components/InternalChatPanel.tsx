@@ -350,7 +350,7 @@ export function InternalChatPanel({
   useEffect(() => {
     if (!focusChannel) return;
     if (focusChannel === 'group' && canUseGroup && group) {
-      setSelected({ type: 'group', key: 'group:koordinasi' });
+      setSelected({ type: 'group', key: group.channelKey });
       return;
     }
     if (focusChannel === 'direct' && focusPeerName && contacts.length > 0) {
@@ -409,7 +409,7 @@ export function InternalChatPanel({
               method: 'POST',
               body: JSON.stringify(
                 curr.type === 'group'
-                  ? { type: 'group' }
+                  ? { type: 'group', channelKey: curr.key }
                   : { type: 'direct', peerId: curr.peerId }
               ),
             }).catch(() => null);
@@ -423,12 +423,14 @@ export function InternalChatPanel({
         };
         if (payload?.channelKey && payload?.readerId) {
           setMessages((prev) =>
-            prev.map((m) =>
-              m.channelKey === payload.channelKey &&
-              !m.readByIds.includes(payload.readerId!)
+            prev.map((m) => {
+              const keyMatches =
+                m.channelKey === payload.channelKey ||
+                (payload.channelKey === 'group:semuanya' && m.channelKey === 'group:koordinasi');
+              return keyMatches && !m.readByIds.includes(payload.readerId!)
                 ? { ...m, readByIds: [...m.readByIds, payload.readerId!] }
-                : m
-            )
+                : m;
+            })
           );
         }
         void loadBootstrap(true);
@@ -443,7 +445,10 @@ export function InternalChatPanel({
         const curr = selectedRef.current;
         const matchesCurrent =
           curr &&
-          ((curr.type === 'group' && payload?.channelType === 'group') ||
+          ((curr.type === 'group' &&
+            payload?.channelType === 'group' &&
+            (payload?.channelKey === curr.key ||
+              (curr.key === 'group:semuanya' && payload?.channelKey === 'group:koordinasi'))) ||
             (curr.type === 'direct' &&
               payload?.channelType === 'direct' &&
               payload?.channelKey ===
@@ -598,7 +603,7 @@ export function InternalChatPanel({
     try {
       const qs =
         selected.type === 'group'
-          ? 'type=group'
+          ? `type=group&channelKey=${encodeURIComponent(selected.key)}`
           : `type=direct&peerId=${encodeURIComponent(selected.peerId)}`;
       await apiFetch(`/api/internal-chat/threads?${qs}`, {
         method: 'DELETE',
