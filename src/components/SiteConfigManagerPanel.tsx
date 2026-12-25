@@ -61,9 +61,16 @@ const EMERGENCY_CATEGORIES: Array<{ value: EmergencyPhoneCategory; label: string
   { value: 'lainnya', label: 'Lainnya' },
 ];
 
-export function SiteConfigManagerPanel() {
+export function SiteConfigManagerPanel({
+  initialSubTab = 'kontak',
+}: {
+  initialSubTab?: SubTab;
+} = {}) {
   const confirmAction = useConfirm();
-  const [subTab, setSubTab] = useState<SubTab>('kontak');
+  const [subTab, setSubTab] = useState<SubTab>(initialSubTab);
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);

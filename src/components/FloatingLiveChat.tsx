@@ -498,7 +498,7 @@ export function FloatingLiveChat() {
                     <MessageSquare className="h-4 w-4" />
                   </span>
                   <h4 className="font-display mt-1.5 text-[13px] font-extrabold text-ink-950">
-                    Halo Warga, ada yang bisa kami bantu?
+                    Halo, ada yang bisa kami bantu?
                   </h4>
                   <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500">
                     Isi nama &amp; email aktif untuk membuka layanan pengaduan langsung.
@@ -570,7 +570,7 @@ export function FloatingLiveChat() {
                         <MessageSquare className="h-4 w-4" />
                       </span>
                       <p className="font-display mt-2 text-[13px] font-extrabold text-ink-950">
-                        Halo {activeName}, ada yang bisa kami bantu?
+                        Halo{activeName && activeName.trim().toLowerCase() !== 'warga' ? ` ${activeName}` : ''}, ada yang bisa kami bantu?
                       </p>
                       <p className="mt-1 max-w-[240px] text-[11px] leading-relaxed text-slate-500">
                         Kirim pertanyaan atau laporan Anda. Petugas Posko siap merespons.

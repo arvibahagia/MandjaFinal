@@ -524,6 +524,7 @@ export function AdminDashboardPage() {
   const [annCategory, setAnnCategory] = useState<string>(ANNOUNCEMENT_CATEGORY_LIST[0]);
   const [annTargetScope, setAnnTargetScope] = useState<AnnouncementTargetScope>('semua');
   const [annTargetKelurahan, setAnnTargetKelurahan] = useState<Kelurahan>(KELURAHAN_LIST[0]);
+  const [siteConfigInitialTab, setSiteConfigInitialTab] = useState<'kontak' | 'kategori'>('kontak');
   const [annEventDate, setAnnEventDate] = useState('');
   const [annEventTime, setAnnEventTime] = useState('');
   const [annLocation, setAnnLocation] = useState('');
@@ -1020,7 +1021,6 @@ export function AdminDashboardPage() {
     () =>
       new Set<typeof activeTab>([
         'peta',
-        'info_khusus',
         'popup_home',
         'darurat',
         'chat',
@@ -2990,9 +2990,12 @@ export function AdminDashboardPage() {
     setAnnNotice('');
     setAnnError('');
     try {
-      const payloadScope: AnnouncementTargetScope = annTargetScope;
-      const payloadKelurahan: Kelurahan | undefined =
-        annTargetScope === 'kelurahan' ? annTargetKelurahan : undefined;
+      const payloadScope: AnnouncementTargetScope = isSuperAdmin ? annTargetScope : 'kelurahan';
+      const payloadKelurahan: Kelurahan | undefined = isSuperAdmin
+        ? annTargetScope === 'kelurahan'
+          ? annTargetKelurahan
+          : undefined
+        : user.kelurahan;
 
       const res = await apiFetch<{ announcement: SpecialAnnouncement; recipientCount: number }>(
         '/api/special-announcements',
@@ -3419,17 +3422,13 @@ export function AdminDashboardPage() {
     {
       title: 'Komunikasi & Informasi',
       items: [
-        ...(isSuperAdmin
-          ? [
-              {
-                id: 'info_khusus',
-                label: 'Info Khusus Anggota',
-                icon: Megaphone,
-                badge: specialAnnouncements.length,
-                onClick: () => selectTab('info_khusus'),
-              },
-            ]
-          : []),
+        {
+          id: 'info_khusus',
+          label: isSuperAdmin ? 'Info Khusus Anggota' : `Info Khusus ${user.kelurahan || 'Kel.'}`,
+          icon: Megaphone,
+          badge: specialAnnouncements.length,
+          onClick: () => selectTab('info_khusus'),
+        },
         {
           id: 'koordinasi',
           label: 'Chat Koordinasi',
@@ -3508,11 +3507,24 @@ export function AdminDashboardPage() {
         ...(isSuperAdmin
           ? [
               {
+                id: 'site_config_kategori',
+                label: 'Jenis Laporan & Kegiatan',
+                icon: ClipboardList,
+                badge: 'KATEGORI',
+                onClick: () => {
+                  setSiteConfigInitialTab('kategori');
+                  selectTab('site_config');
+                },
+              },
+              {
                 id: 'site_config',
                 label: 'Pengaturan Situs & API',
                 icon: Settings,
                 badge: 'CMS',
-                onClick: () => selectTab('site_config'),
+                onClick: () => {
+                  setSiteConfigInitialTab('kontak');
+                  selectTab('site_config');
+                },
               },
               {
                 id: 'maintenance',
@@ -8724,10 +8736,10 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: INFO KHUSUS ANGGOTA (HANYA SUPER ADMIN; TIDAK TAMPIL DI ADMIN KELURAHAN) */}
-          {activeTab === 'info_khusus' && isSuperAdmin && (
+          {/* TAB: INFO KHUSUS ANGGOTA (SUPER ADMIN & ADMIN KELURAHAN UNTUK KELURAHANNYA SENDIRI) */}
+          {activeTab === 'info_khusus' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-              {isSuperAdmin && (
+              {(isSuperAdmin || (user.role === 'admin_kelurahan' && Boolean(user.kelurahan))) && (
               <form
                 onSubmit={handleSendSpecialAnnouncement}
                 className="space-y-4 rounded-3xl border border-emerald-200/80 bg-white p-6 shadow-sm lg:col-span-5"
@@ -8902,7 +8914,9 @@ export function AdminDashboardPage() {
 
               <div
                 className={`space-y-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm ${
-                  isSuperAdmin ? 'lg:col-span-7' : 'lg:col-span-12'
+                  isSuperAdmin || (user.role === 'admin_kelurahan' && Boolean(user.kelurahan))
+                    ? 'lg:col-span-7'
+                    : 'lg:col-span-12'
                 }`}
               >
                 {!isSuperAdmin && (
@@ -9080,7 +9094,7 @@ export function AdminDashboardPage() {
           {/* TAB: PENGATURAN SITUS, HALAMAN KUSTOM & API KEY (KHUSUS SUPER ADMIN) */}
           {activeTab === 'site_config' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memuat pengaturan situs..." />}>
-              <SiteConfigManagerPanel />
+              <SiteConfigManagerPanel initialSubTab={siteConfigInitialTab} />
             </Suspense>
           )}
 

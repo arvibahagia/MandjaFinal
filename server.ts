@@ -12713,8 +12713,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // Info Khusus Anggota (Acara, Daftar Ulang/Lamaran Tahunan, Rapat, dll)
   const canViewSpecialAnnouncement = (usr: StoredUser, item: SpecialAnnouncement): boolean => {
     if (usr.role === 'super_admin') return true;
-    // Informasi Khusus Anggota tidak ditampilkan di dashboard Admin Kelurahan
-    if (usr.role === 'admin_kelurahan') return false;
+    if (usr.role === 'admin_kelurahan') {
+      return (
+        Boolean(usr.kelurahan) &&
+        item.targetScope === 'kelurahan' &&
+        item.targetKelurahan === usr.kelurahan
+      );
+    }
     if (usr.role === 'anggota') {
       const isSatgas =
         !isLinmasRwUser(usr) &&
@@ -12752,8 +12757,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       const usr = db.users.find((u) => u.id === client.userId);
       if (!usr) continue;
       const allowed =
-        usr.role === 'super_admin' ||
-        (usr.role === 'anggota' && canViewSpecialAnnouncement(usr, announcement));
+        usr.role === 'super_admin' || canViewSpecialAnnouncement(usr, announcement);
       if (allowed) {
         client.ws.send(data);
       }
@@ -12762,15 +12766,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.get('/api/special-announcements', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (!['super_admin', 'anggota'].includes(user.role)) {
+    if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(user.role)) {
       res.json({ announcements: [] });
       return;
     }
     const announcements = (db.specialAnnouncements || [])
-      .filter(
-        (item) =>
-          item.createdByRole === 'super_admin' && canViewSpecialAnnouncement(user, item)
-      )
+      .filter((item) => canViewSpecialAnnouncement(user, item))
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     res.setHeader('Cache-Control', 'no-store');
@@ -12779,9 +12780,15 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.post('/api/special-announcements', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
       res.status(403).json({
-        error: 'Pengumuman dan informasi khusus hanya dapat dibuat langsung dari Dashboard Super Admin.',
+        error: 'Pengumuman dan informasi khusus hanya dapat dibuat oleh Super Admin atau Admin Kelurahan.',
+      });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && !user.kelurahan) {
+      res.status(403).json({
+        error: 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
       });
       return;
     }
@@ -12809,20 +12816,27 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
 
-    const requestedScope = String(targetScope ?? 'semua').trim() as AnnouncementTargetScope;
-    if (!['semua', 'satgas', 'satlinmas', 'kelurahan'].includes(requestedScope)) {
-      res.status(400).json({ error: 'Target informasi tidak valid.' });
-      return;
-    }
-    const resolvedScope: AnnouncementTargetScope = requestedScope;
+    let resolvedScope: AnnouncementTargetScope;
     let resolvedKelurahan: Kelurahan | undefined = undefined;
-    if (resolvedScope === 'kelurahan') {
-      const kel = String(targetKelurahan ?? '').trim() as Kelurahan;
-      if (!KELURAHAN_LIST.includes(kel)) {
-        res.status(400).json({ error: 'Pilih kelurahan tujuan untuk informasi khusus kelurahan.' });
+    if (user.role === 'admin_kelurahan') {
+      // Admin Kelurahan dikunci strictly hanya untuk anggota kelurahannya sendiri
+      resolvedScope = 'kelurahan';
+      resolvedKelurahan = user.kelurahan;
+    } else {
+      const requestedScope = String(targetScope ?? 'semua').trim() as AnnouncementTargetScope;
+      if (!['semua', 'satgas', 'satlinmas', 'kelurahan'].includes(requestedScope)) {
+        res.status(400).json({ error: 'Target informasi tidak valid.' });
         return;
       }
-      resolvedKelurahan = kel;
+      resolvedScope = requestedScope;
+      if (resolvedScope === 'kelurahan') {
+        const kel = String(targetKelurahan ?? '').trim() as Kelurahan;
+        if (!KELURAHAN_LIST.includes(kel)) {
+          res.status(400).json({ error: 'Pilih kelurahan tujuan untuk informasi khusus kelurahan.' });
+          return;
+        }
+        resolvedKelurahan = kel;
+      }
     }
 
     const announcement: SpecialAnnouncement = {
@@ -12858,7 +12872,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     });
 
     // Informasi Khusus Anggota hanya muncul sebagai pop-up & teks berjalan di dashboard Anggota
-    // (tidak masuk lonceng notifikasi dan tidak ditampilkan di dashboard Admin Kelurahan)
+    // (tidak masuk lonceng notifikasi)
     saveDatabase();
     broadcastSpecialAnnouncementScoped('special_announcement:created', announcement);
 
@@ -12867,9 +12881,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.delete('/api/special-announcements/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
       res.status(403).json({
-        error: 'Hanya Super Admin yang berwenang menghapus informasi khusus.',
+        error: 'Hanya Super Admin atau Admin Kelurahan terkait yang berwenang menghapus informasi khusus.',
       });
       return;
     }
@@ -12879,6 +12893,19 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     const target = db.specialAnnouncements![idx];
+    if (user.role === 'admin_kelurahan') {
+      const ownKel =
+        Boolean(user.kelurahan) &&
+        target.createdByRole === 'admin_kelurahan' &&
+        target.targetScope === 'kelurahan' &&
+        target.targetKelurahan === user.kelurahan;
+      if (!ownKel) {
+        res.status(403).json({
+          error: 'Admin Kelurahan hanya dapat menghapus informasi khusus yang dibuat untuk kelurahannya sendiri.',
+        });
+        return;
+      }
+    }
 
     db.specialAnnouncements!.splice(idx, 1);
     saveDatabase();
