@@ -5,6 +5,7 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  Power,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../components/ConfirmProvider';
 import { apiFetch, compressImageFile } from '../lib/api';
 import { ChatMessage } from '../types';
 
@@ -66,7 +68,9 @@ export function LiveAgentPage() {
   const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [adminTyping, setAdminTyping] = useState(false);
+  const confirmAction = useConfirm();
   const [chatStatus, setChatStatus] = useState<'menunggu' | 'aktif' | 'ditutup' | null>(null);
+  const [closingSession, setClosingSession] = useState(false);
   const [isFullSize, setIsFullSize] = useState(false);
 
   useEffect(() => {
@@ -419,6 +423,42 @@ export function LiveAgentPage() {
     }
   };
 
+  const handleCloseSession = async () => {
+    const sid = sessionIdRef.current || sessionId;
+    const skey = chatKeyRef.current || chatKey;
+    if (!sid || !skey || chatStatus === 'ditutup' || closingSession) return;
+    const ok = await confirmAction({
+      title: 'Akhiri Percakapan?',
+      message: 'Sesi layanan pengaduan langsung ini akan diakhiri dan disimpan ke arsip.',
+      confirmLabel: 'Ya, Akhiri Chat',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setClosingSession(true);
+    setSendError('');
+    try {
+      const res = await apiFetch<{ message?: ChatMessage }>(
+        `/api/chat/sessions/${encodeURIComponent(sid)}/close`,
+        {
+          method: 'POST',
+          headers: { 'x-chat-key': skey },
+          body: JSON.stringify({ sessionKey: skey }),
+        }
+      );
+      setChatStatus('ditutup');
+      setAdminTyping(false);
+      if (res?.message) {
+        setMessages((prev) =>
+          prev.some((m) => m.id === res.message!.id) ? prev : [...prev, res.message!]
+        );
+      }
+    } catch (err) {
+      setSendError((err as Error).message || 'Gagal mengakhiri percakapan.');
+    } finally {
+      setClosingSession(false);
+    }
+  };
+
   if (!isChatUnlocked) {
     return (
       <div className="page-canvas">
@@ -594,6 +634,18 @@ export function LiveAgentPage() {
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
+                {sessionId && chatStatus !== 'ditutup' && messages.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={closingSession}
+                    onClick={() => void handleCloseSession()}
+                    title="Akhiri percakapan ini"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/20 px-3 py-1.5 text-[11px] font-bold text-red-100 transition-colors hover:bg-red-500/35 disabled:opacity-60"
+                  >
+                    <Power className="h-3.5 w-3.5" />
+                    <span>{closingSession ? 'Mengakhiri...' : 'Akhiri Chat'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsFullSize((prev) => !prev)}
@@ -745,7 +797,7 @@ export function LiveAgentPage() {
             {chatStatus === 'ditutup' ? (
               <div className="flex flex-col items-center justify-center gap-2.5 py-2 text-center sm:flex-row sm:justify-between">
                 <p className="text-xs font-semibold text-slate-600">
-                  Percakapan ini telah diakhiri dan ditutup oleh Admin.
+                  Percakapan ini telah diakhiri.
                 </p>
                 <button
                   type="button"

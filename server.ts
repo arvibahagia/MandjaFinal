@@ -15484,14 +15484,24 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.json({ session });
   });
 
-  app.post('/api/chat/sessions/:sessionId/close', requireAuth, (req: AuthedRequest, res) => {
-    if (req.currentUser!.role !== 'super_admin') {
+  app.post('/api/chat/sessions/:sessionId/close', (req, res) => {
+    const targetSessionId = String(req.params.sessionId ?? '').trim();
+    const { user: authUser } = getUserFromRequest(req);
+    const isSuperAdmin = authUser?.role === 'super_admin';
+    const cookies = parseCookies(req.headers.cookie);
+    const bodyKey = typeof req.body?.sessionKey === 'string' ? req.body.sessionKey.trim() : '';
+    const headerKey = String(req.headers['x-chat-key'] || '').trim();
+    const cookieKey =
+      cookies[CHAT_SID_COOKIE_NAME] === targetSessionId ? cookies[CHAT_KEY_COOKIE_NAME] || '' : '';
+    const hasValidKey = verifyChatSessionKey(targetSessionId, bodyKey || headerKey || cookieKey);
+
+    if (!isSuperAdmin && !hasValidKey) {
       res.status(403).json({
-        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin Kecamatan.',
+        error: 'Anda tidak memiliki izin untuk mengakhiri sesi percakapan ini.',
       });
       return;
     }
-    const targetSessionId = String(req.params.sessionId ?? '').trim();
+
     const session = db.chatSessions.find((s) => s.sessionId === targetSessionId);
     if (!session) {
       res.status(404).json({ error: 'Sesi percakapan tidak ditemukan.' });
@@ -15502,23 +15512,29 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     const nowIso = new Date().toISOString();
-    const adminName = req.currentUser!.namaLengkap || 'Super Admin Satgas Linmas';
-    const closingText = 'Percakapan ini telah diakhiri dan ditutup oleh Admin. Sesi dipindahkan ke Arsip Chat.';
+    const closerName = isSuperAdmin
+      ? authUser!.namaLengkap || 'Super Admin Satgas Linmas'
+      : session.wargaName || authUser?.namaLengkap || 'Pelapor';
+    const closingText = isSuperAdmin
+      ? 'Percakapan ini telah diakhiri dan ditutup oleh Admin. Sesi dipindahkan ke Arsip Chat.'
+      : 'Percakapan ini telah diakhiri oleh Pelapor. Terima kasih telah menghubungi Posko SiMandja.';
     const closingMsg: ChatMessage = {
       id: `msg-${crypto.randomUUID().slice(0, 8)}`,
       sessionId: targetSessionId,
-      senderName: adminName,
-      senderRole: 'admin',
+      senderName: closerName,
+      senderRole: isSuperAdmin ? 'admin' : 'warga',
       text: closingText,
       timestamp: nowIso,
     };
     db.chatMessages.push(closingMsg);
     session.status = 'ditutup';
-    session.closedBy = adminName;
+    session.closedBy = closerName;
     session.closedAt = nowIso;
     session.lastMessageAt = nowIso;
-    session.lastMessageText = 'Percakapan ditutup oleh Admin';
-    session.unreadByAdmin = 0;
+    session.lastMessageText = isSuperAdmin
+      ? 'Percakapan ditutup oleh Admin'
+      : 'Percakapan diakhiri oleh Pelapor';
+    if (isSuperAdmin) session.unreadByAdmin = 0;
     saveDatabase();
 
     broadcastToSessionAndAdmins(targetSessionId, {
@@ -16820,14 +16836,54 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const rawReportId = String(body.reportId || '').trim();
     const rawTicket = String(body.ticketNumber || '').trim().toUpperCase();
 
-    const report = db.reports.find(
-      (r) =>
-        (rawReportId && r.id === rawReportId) ||
-        (rawTicket && r.ticketNumber.toUpperCase() === rawTicket)
+    const sessionMsgs = (db.chatMessages || []).filter((m) => m.sessionId === sessionId);
+    const sessionTextUpper = sessionMsgs.map((m) => m.text || '').join(' ').toUpperCase();
+    const sessionEmailLower = String(session.wargaEmail || '').trim().toLowerCase();
+    const matchingUserIds = new Set(
+      sessionEmailLower
+        ? db.users
+            .filter((u) => (u.email || '').trim().toLowerCase() === sessionEmailLower)
+            .map((u) => u.id)
+        : []
     );
+
+    const isReportMentioned = (r: Report): boolean =>
+      Boolean(r.ticketNumber) && sessionTextUpper.includes(r.ticketNumber.toUpperCase());
+    const isReportOwnedBySession = (r: Report): boolean =>
+      Boolean(r.userId && matchingUserIds.has(r.userId));
+
+    const eligibleReports = db.reports
+      .filter((r) => !r.isSpam && (isReportMentioned(r) || isReportOwnedBySession(r)))
+      .sort((a, b) => {
+        const aM = isReportMentioned(a) ? 1 : 0;
+        const bM = isReportMentioned(b) ? 1 : 0;
+        if (aM !== bM) return bM - aM;
+        const aDone = a.tahap === 'Selesai' || Boolean(a.kasusDitutup) ? 1 : 0;
+        const bDone = b.tahap === 'Selesai' || Boolean(b.kasusDitutup) ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+    if (eligibleReports.length === 0) {
+      res.status(400).json({
+        error:
+          'Follow up hanya dapat dilakukan jika pelapor menyebutkan nomor resi/tiket laporan di chat atau akun login pelapor memiliki laporan terdaftar.',
+      });
+      return;
+    }
+
+    const report =
+      rawReportId || rawTicket
+        ? eligibleReports.find(
+            (r) =>
+              (rawReportId && r.id === rawReportId) ||
+              (rawTicket && r.ticketNumber.toUpperCase() === rawTicket)
+          )
+        : eligibleReports[0];
     if (!report) {
-      res.status(404).json({
-        error: 'Laporan dengan tiket tersebut tidak ditemukan. Pilih laporan yang valid terlebih dahulu.',
+      res.status(400).json({
+        error:
+          'Laporan tersebut tidak cocok dengan nomor resi/tiket di chat maupun akun login pelapor.',
       });
       return;
     }

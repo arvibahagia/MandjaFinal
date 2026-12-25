@@ -887,25 +887,33 @@ export function AdminDashboardPage() {
     setChatError('');
     const allText = chatMessages.map((m) => m.text || '').join(' ');
     const ticketMatches = allText.toUpperCase().match(/SMJ-[A-Z0-9-]+/g) || [];
-    const matchedByTicket = reports.find((r) =>
-      ticketMatches.some((t) => r.ticketNumber.toUpperCase() === t)
+    const sessionEmailLower = (selectedChatSession.wargaEmail || '').trim().toLowerCase();
+    const matchedUserIds = new Set(
+      sessionEmailLower
+        ? usersList
+            .filter((u) => (u.email || '').trim().toLowerCase() === sessionEmailLower)
+            .map((u) => u.id)
+        : []
     );
-    const citizenNameLower = (selectedChatSession.wargaName || '').trim().toLowerCase();
-    const matchedByName =
-      !matchedByTicket && citizenNameLower
-        ? reports.find(
-            (r) =>
-              !r.isSpam &&
-              r.tahap !== 'Selesai' &&
-              !r.kasusDitutup &&
-              r.namaPelapor.trim().toLowerCase().includes(citizenNameLower)
-          )
+    const matchedByTicket = reports.find(
+      (r) => !r.isSpam && ticketMatches.some((t) => r.ticketNumber.toUpperCase() === t)
+    );
+    const matchedByAccount =
+      !matchedByTicket && matchedUserIds.size > 0
+        ? reports
+            .filter((r) => !r.isSpam && r.userId && matchedUserIds.has(r.userId))
+            .sort((a, b) => {
+              const aDone = a.tahap === 'Selesai' || Boolean(a.kasusDitutup) ? 1 : 0;
+              const bDone = b.tahap === 'Selesai' || Boolean(b.kasusDitutup) ? 1 : 0;
+              if (aDone !== bDone) return aDone - bDone;
+              return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+            })[0]
         : undefined;
-    const preselected = matchedByTicket || matchedByName;
+    const preselected = matchedByTicket || matchedByAccount;
     setFollowUpReportId(preselected?.id || '');
-    setFollowUpSearch(ticketMatches[0] || '');
+    setFollowUpSearch('');
     setFollowUpNote(
-      `Mohon segera dipercepat penanganannya — warga (${selectedChatSession.wargaName}) menghubungi Layanan Pengaduan Langsung untuk follow up laporan ini.`
+      `Mohon segera dipercepat penanganannya — pelapor (${selectedChatSession.wargaName}) menghubungi Layanan Pengaduan Langsung untuk follow up laporan ini.`
     );
     setFollowUpOpen(true);
   };
@@ -913,7 +921,21 @@ export function AdminDashboardPage() {
   const followUpCandidates = useMemo(() => {
     const q = followUpSearch.trim().toLowerCase();
     const allText = chatMessages.map((m) => m.text || '').join(' ').toUpperCase();
-    const list = reports.filter((r) => !r.isSpam);
+    const currentSession = chatSessions.find((s) => s.sessionId === activeChatSession) || null;
+    const sessionEmailLower = (currentSession?.wargaEmail || '').trim().toLowerCase();
+    const matchedUserIds = new Set(
+      sessionEmailLower
+        ? usersList
+            .filter((u) => (u.email || '').trim().toLowerCase() === sessionEmailLower)
+            .map((u) => u.id)
+        : []
+    );
+    const list = reports.filter((r) => {
+      if (r.isSpam) return false;
+      const mentioned = Boolean(r.ticketNumber) && allText.includes(r.ticketNumber.toUpperCase());
+      const owned = Boolean(r.userId && matchedUserIds.has(r.userId));
+      return mentioned || owned;
+    });
     const filtered = q
       ? list.filter(
           (r) =>
@@ -935,7 +957,7 @@ export function AdminDashboardPage() {
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       })
       .slice(0, 25);
-  }, [reports, followUpSearch, chatMessages]);
+  }, [reports, followUpSearch, chatMessages, chatSessions, activeChatSession, usersList]);
 
   const handleSubmitFollowUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -9977,8 +9999,9 @@ export function AdminDashboardPage() {
 
                 <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-2">
                   {followUpCandidates.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-500">
-                      Tidak ada laporan yang cocok. Coba kata kunci lain atau gunakan tombol{' '}
+                    <div className="py-6 px-3 text-center text-xs text-slate-500">
+                      Pelapor belum menyebutkan nomor resi/tiket laporan di chat dan tidak ditemukan
+                      laporan pada akun/email pelapor ini. Minta nomor tiket atau gunakan{' '}
                       <span className="font-bold">Jadikan Tiket</span> jika belum ada tiket.
                     </div>
                   ) : (
