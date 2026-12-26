@@ -60,6 +60,28 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const mathReqSeqRef = useRef(0);
 
+  // Email OTP Verification Step (required for new pelapor accounts)
+  const initialVerifyEmail = (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('verify') || '';
+    } catch {
+      return '';
+    }
+  })();
+  const [verifyStep, setVerifyStep] = useState(Boolean(initialVerifyEmail));
+  const [verifyEmail, setVerifyEmail] = useState(initialVerifyEmail);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState('');
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
+
   const loadMathChallenge = useCallback(async (clearInput = true) => {
     const reqId = ++mathReqSeqRef.current;
     setMathLoading(true);
@@ -233,6 +255,7 @@ export function RegisterPage() {
         email: string;
         username?: string;
         verified?: boolean;
+        requiresEmailVerification?: boolean;
       }>('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify({
@@ -246,6 +269,21 @@ export function RegisterPage() {
           mathAnswer: mathAnswer.trim(),
         }),
       });
+
+      if (res.requiresEmailVerification) {
+        setVerifyEmail(res.email || cleanEmail);
+        setVerifyCode('');
+        setVerifyMsg(res.message);
+        setError('');
+        setVerifyStep(true);
+        setResendCooldown(60);
+        showAuthToast({
+          type: 'success',
+          title: 'Verifikasi Email Diperlukan',
+          message: res.message,
+        });
+        return;
+      }
 
       const successText =
         res.message ||
@@ -453,7 +491,123 @@ export function RegisterPage() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-2.5 sm:space-y-3">
+              {verifyStep ? (
+                <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 sm:p-5">
+                  <div className="space-y-1">
+                    <h3 className="font-display text-base font-extrabold text-ink-950">
+                      Verifikasi Email Anda
+                    </h3>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      Masukkan kode OTP 6 digit yang dikirim ke{' '}
+                      <strong className="text-emerald-900">{verifyEmail}</strong> untuk mengaktifkan akun Pelapor Anda.
+                    </p>
+                  </div>
+
+                  {verifyMsg && (
+                    <div className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-emerald-800">
+                      {verifyMsg}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setError('');
+                      setVerifyBusy(true);
+                      try {
+                        const res = await apiFetch<{
+                          message: string;
+                          username?: string;
+                          email?: string;
+                        }>('/api/auth/verify-email', {
+                          method: 'POST',
+                          body: JSON.stringify({
+                            email: verifyEmail.trim().toLowerCase(),
+                            code: verifyCode.trim(),
+                          }),
+                        });
+                        showAuthToast({
+                          type: 'success',
+                          title: 'Email Terverifikasi',
+                          message: res.message,
+                        });
+                        navigate('/masuk', {
+                          replace: true,
+                          state: {
+                            registerSuccess: res.message,
+                            prefillIdentifier: res.username || res.email || verifyEmail,
+                          },
+                        });
+                      } catch (err) {
+                        setError((err as Error).message || 'Kode verifikasi tidak valid.');
+                      } finally {
+                        setVerifyBusy(false);
+                      }
+                    }}
+                    className="space-y-3"
+                  >
+                    <label className="block space-y-1 text-xs font-semibold text-ink-700">
+                      <span>Kode Verifikasi OTP (6 digit)</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        maxLength={6}
+                        pattern="\d{6}"
+                        value={verifyCode}
+                        onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="123456"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-center font-mono text-lg font-extrabold tracking-[0.4em] text-ink-950 focus:border-emerald-700 focus:outline-none"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={verifyBusy || verifyCode.length !== 6}
+                      className="btn-shine flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-mint-300" />
+                      {verifyBusy ? 'Memverifikasi...' : 'Verifikasi & Aktifkan Akun'}
+                    </button>
+                  </form>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                    <button
+                      type="button"
+                      disabled={resendBusy || resendCooldown > 0}
+                      onClick={async () => {
+                        setError('');
+                        setResendBusy(true);
+                        try {
+                          const res = await apiFetch<{ message: string }>(
+                            '/api/auth/resend-verification',
+                            {
+                              method: 'POST',
+                              body: JSON.stringify({ email: verifyEmail.trim().toLowerCase() }),
+                            }
+                          );
+                          setVerifyMsg(res.message);
+                          setResendCooldown(60);
+                        } catch (err) {
+                          setError((err as Error).message || 'Gagal mengirim ulang kode OTP.');
+                        } finally {
+                          setResendBusy(false);
+                        }
+                      }}
+                      className="cursor-pointer font-bold text-emerald-800 hover:underline disabled:cursor-not-allowed disabled:text-slate-400"
+                    >
+                      {resendBusy
+                        ? 'Mengirim ulang...'
+                        : resendCooldown > 0
+                          ? `Kirim ulang (${resendCooldown}d)`
+                          : 'Kirim Ulang Kode OTP'}
+                    </button>
+                    <Link to="/masuk" className="font-semibold text-slate-600 hover:underline">
+                      Kembali ke Masuk
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+              <form onSubmit={handleSubmit} noValidate className="space-y-2.5 sm:space-y-3">
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
                   <div className="min-w-0">
                     <label htmlFor="reg-username" className="field-label mb-1 text-[11px]">
@@ -848,23 +1002,14 @@ export function RegisterPage() {
 
                 <button
                   type="submit"
-                  disabled={
-                    submitting ||
-                    mathLoading ||
-                    !mathChallenge ||
-                    !mathAnswerFilled ||
-                    !passwordStrong ||
-                    !passwordsMatch ||
-                    !usernameValid ||
-                    Boolean(usernameWarning) ||
-                    Boolean(emailWarning)
-                  }
+                  disabled={submitting}
                   className="btn-shine group flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
                 >
                   <UserPlus className="h-4 w-4 shrink-0 text-mint-300" />
                   {submitting ? 'Memproses Pendaftaran...' : 'Daftar Akun Baru'}
                 </button>
               </form>
+              )}
 
               <p className="text-center text-xs text-slate-600 sm:text-[13px]">
                 Sudah punya akun?{' '}

@@ -1209,6 +1209,15 @@ export function CreateReportPage() {
                   </FormSection>
 
                   <div className="space-y-3 rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 p-4 sm:p-5">
+                    {error && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800"
+                      >
+                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                        <span>{error}</span>
+                      </div>
+                    )}
                     <button
                       type="submit"
                       disabled={submitting || quotaReached}

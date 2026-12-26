@@ -19,6 +19,7 @@ import {
 import { apiFetch } from '../lib/api';
 import { useConfirm } from './ConfirmProvider';
 import { TelegramBotSettingsCard } from './TelegramBotSettingsCard';
+import { SmtpSettingsCard } from './SmtpSettingsCard';
 import {
   DEFAULT_SITE_CONFIG,
   notifySiteConfigUpdated,
@@ -1493,6 +1494,7 @@ export function SiteConfigManagerPanel({
           </form>
 
           <TelegramBotSettingsCard />
+          <SmtpSettingsCard />
         </div>
       )}
 

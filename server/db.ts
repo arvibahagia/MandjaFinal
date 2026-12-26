@@ -872,6 +872,16 @@ export interface DatabaseSchema {
   patrolCheckpoints?: PatrolCheckpoint[];
   patrolLogs?: PatrolLog[];
   inventoryItems?: InventoryItem[];
+  smtpSettings?: {
+    enabled?: boolean;
+    host?: string;
+    port?: number;
+    user?: string;
+    passEnc?: { ciphertext: string; iv: string; authTag: string; last4: string };
+    from?: string;
+    updatedAt?: string;
+    updatedBy?: string;
+  };
   ticketCounter: number;
   maintenance?: MaintenanceConfig;
   tteSettings?: TteSettings;
@@ -2092,6 +2102,16 @@ function hydrateFromRows(rows: {
   const patrolCheckpoints = readMetaArray<PatrolCheckpoint>('patrolCheckpoints');
   const patrolLogs = readMetaArray<PatrolLog>('patrolLogs');
   const inventoryItems = readMetaArray<InventoryItem>('inventoryItems');
+  let smtpSettings: DatabaseSchema['smtpSettings'] = undefined;
+  const smtpMeta = rows.meta.find((m) => String(m.meta_key) === 'smtpSettings');
+  if (smtpMeta && typeof smtpMeta.meta_value === 'string') {
+    try {
+      const parsed = JSON.parse(smtpMeta.meta_value);
+      if (parsed && typeof parsed === 'object') smtpSettings = parsed as DatabaseSchema['smtpSettings'];
+    } catch {
+      smtpSettings = undefined;
+    }
+  }
 
   const appliedMigrationsMeta = rows.meta.find((m) => String(m.meta_key) === 'appliedMigrations');
   const appliedMigrations = parseJsonArray(appliedMigrationsMeta?.meta_value) || [];
@@ -2551,6 +2571,7 @@ function hydrateFromRows(rows: {
     patrolCheckpoints,
     patrolLogs,
     inventoryItems,
+    smtpSettings,
     ticketCounter,
     maintenance,
     tteSettings,
@@ -2606,6 +2627,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       patrolCheckpoints: data.patrolCheckpoints ?? [],
       patrolLogs: data.patrolLogs ?? [],
       inventoryItems: data.inventoryItems ?? [],
+      smtpSettings: data.smtpSettings ?? null,
     }),
   };
 }
@@ -3210,6 +3232,11 @@ function writeSqliteSchemaData(
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run('inventoryItems', JSON.stringify(data.inventoryItems ?? []));
+      if (data.smtpSettings) {
+        sqliteDb
+          .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+          .run('smtpSettings', JSON.stringify(data.smtpSettings));
+      }
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run(
@@ -3826,6 +3853,7 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       ['patrolCheckpoints', data.patrolCheckpoints ?? []],
       ['patrolLogs', data.patrolLogs ?? []],
       ['inventoryItems', data.inventoryItems ?? []],
+      ...(data.smtpSettings ? [['smtpSettings', data.smtpSettings] as [string, unknown]] : []),
     ];
     for (const [k, v] of extraMetaEntries) {
       await conn.execute(
@@ -4089,6 +4117,11 @@ export function generateMysqlDumpSql(
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('patrolCheckpoints', ${sqlVal(JSON.stringify(data.patrolCheckpoints ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('patrolLogs', ${sqlVal(JSON.stringify(data.patrolLogs ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('inventoryItems', ${sqlVal(JSON.stringify(data.inventoryItems ?? []))});`,
+    ...(data.smtpSettings
+      ? [
+          `INSERT INTO app_meta (meta_key, meta_value) VALUES ('smtpSettings', ${sqlVal(JSON.stringify(data.smtpSettings))});`,
+        ]
+      : []),
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('faceVerificationSettings', ${sqlVal(JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)))});`,
     ``,
     `SET FOREIGN_KEY_CHECKS = 1;`

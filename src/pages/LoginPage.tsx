@@ -169,6 +169,19 @@ export function LoginPage() {
           message: unregMsg,
         });
       } else if (eObj.status === 403) {
+        const d = (eObj as { data?: { requiresEmailVerification?: boolean; email?: string } }).data;
+        if (d?.requiresEmailVerification && d.email) {
+          const msg =
+            eObj.message || 'Email Anda belum diverifikasi. Silakan masukkan kode OTP 6 digit.';
+          setError(msg);
+          showAuthToast({
+            type: 'error',
+            title: 'Verifikasi Email Diperlukan',
+            message: msg,
+          });
+          navigate(`/daftar?verify=${encodeURIComponent(d.email)}`);
+          return;
+        }
         const blockedMsg =
           eObj.message ||
           'Akun Anda tidak aktif atau ditangguhkan. Hubungi Super Admin Kecamatan Mandalajati.';

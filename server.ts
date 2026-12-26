@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import http from 'http';
+import nodemailer from 'nodemailer';
 import os from 'os';
 import path from 'path';
 import tls from 'tls';
@@ -1209,6 +1210,10 @@ const mathChallengeRateStore = new Map<string, { count: number; resetAt: number 
 const apiRateStore = new Map<string, { count: number; resetAt: number }>();
 const trackRateStore = new Map<string, { count: number; resetAt: number }>();
 const checkAvailabilityRateStore = new Map<string, { count: number; resetAt: number }>();
+const forgotPasswordRateStore = new Map<string, { count: number; resetAt: number }>();
+const resetPasswordRateStore = new Map<string, { count: number; resetAt: number }>();
+const verifyEmailRateStore = new Map<string, { count: number; resetAt: number }>();
+const resendVerifyRateStore = new Map<string, { count: number; resetAt: number }>();
 
 function pruneStore<K, V>(store: Map<K, V>, maxEntries = MAX_RATE_STORE_SIZE) {
   if (store.size <= maxEntries) return;
@@ -6478,6 +6483,10 @@ async function startServer() {
         return;
       }
 
+      const otpCode = String(crypto.randomInt(100000, 999999));
+      const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+      const expiresAtMs = Date.now() + 30 * 60 * 1000;
+
       const newUser: StoredUser = {
         id: `usr-${crypto.randomUUID().slice(0, 8)}`,
         username: cleanUsername,
@@ -6487,20 +6496,49 @@ async function startServer() {
         passwordHash,
         role: 'pelapor',
         status: 'Aktif',
-        emailVerified: true,
-        verificationToken: undefined,
+        emailVerified: false,
+        verificationToken: `${otpHash}:${expiresAtMs}`,
         createdAt: new Date().toISOString(),
       };
 
       db.users.push(newUser);
       saveDatabase();
 
+      let emailSent = false;
+      const smtpCfg = getEffectiveSmtpConfig();
+      if (smtpCfg.configured) {
+        const mailRes = await sendEmailViaSmtp({
+          to: cleanEmail,
+          subject: 'Kode Verifikasi Email — LAPOR SiMandja',
+          text: `Halo ${cleanName},\n\nTerima kasih telah mendaftar di LAPOR SiMandja.\nKode verifikasi email Anda: ${otpCode}\n\nKode ini berlaku selama 30 menit dan hanya dapat digunakan satu kali.`,
+          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;"><h2 style="color:#065f46;margin:0 0 8px;">Verifikasi Email Akun Pelapor</h2><p style="color:#334155;font-size:14px;">Halo <strong>${cleanName}</strong>,</p><p style="color:#334155;font-size:14px;">Masukkan kode OTP berikut untuk mengaktifkan akun <strong>LAPOR SiMandja</strong> Anda:</p><div style="margin:20px 0;padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#065f46;">${otpCode}</div><p style="color:#64748b;font-size:12px;">Kode berlaku selama <strong>30 menit</strong>. Abaikan email ini jika Anda tidak merasa mendaftar.</p></div>`,
+        });
+        emailSent = mailRes.ok;
+      }
+      if (!emailSent) {
+        const tgCfg = getEffectiveTelegramConfig();
+        if (tgCfg.enabled) {
+          void sendTelegramAlert(
+            [
+              `📧 VERIFIKASI EMAIL PELAPOR BARU — LAPOR SiMandja`,
+              `Nama: ${cleanName}`,
+              `Email: ${cleanEmail}`,
+              `Kelurahan: ${cleanKelurahan}`,
+              `Kode OTP (30 menit): ${otpCode}`,
+            ].join('\n')
+          );
+        }
+      }
+
       res.status(201).json({
-        message:
-          'Selamat akun Anda berhasil didaftarkan! Silakan masuk menggunakan username atau email Anda.',
+        message: emailSent
+          ? `Pendaftaran berhasil! Kode verifikasi 6 digit telah dikirim ke ${cleanEmail}.`
+          : 'Pendaftaran berhasil! Email verifikasi belum aktif otomatis — silakan minta kode OTP ke Admin/Telegram Posko untuk mengaktifkan akun.',
         email: cleanEmail,
         username: cleanUsername,
-        verified: true,
+        verified: false,
+        requiresEmailVerification: true,
+        emailSent,
       });
     } catch (err) {
       console.error('[auth/register] error:', err);
@@ -6508,25 +6546,134 @@ async function startServer() {
     }
   });
 
-  // Retired Legacy WhatsApp / Email Verification Endpoints (replaced by Addition Math Verification at registration)
+  // Retired Legacy WhatsApp Verification Endpoint
   app.post('/api/auth/verify-whatsapp', (_req, res) => {
     res.status(410).json({
-      error:
-        'Verifikasi WhatsApp telah dinonaktifkan. Verifikasi sekarang menggunakan soal matematika pertambahan saat pendaftaran.',
+      error: 'Verifikasi WhatsApp telah dinonaktifkan. Gunakan verifikasi kode OTP email.',
     });
   });
 
-  app.post('/api/auth/verify-email', (_req, res) => {
-    res.status(410).json({
-      error:
-        'Verifikasi kode email telah dinonaktifkan. Verifikasi sekarang menggunakan soal matematika pertambahan saat pendaftaran.',
+  app.post('/api/auth/verify-email', (req, res) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const rate = verifyEmailRateStore.get(ip);
+    if (!rate || rate.resetAt <= now) {
+      pruneStore(verifyEmailRateStore);
+      verifyEmailRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    } else {
+      rate.count += 1;
+      if (rate.count > 10) {
+        res.status(429).json({
+          error: 'Terlalu banyak percobaan verifikasi email. Mohon tunggu 15 menit lalu coba lagi.',
+        });
+        return;
+      }
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const email = String(body.email || '').trim().toLowerCase();
+    const code = String(body.code || '').trim();
+    if (!email || !/^\d{6}$/.test(code)) {
+      res.status(400).json({ error: 'Masukkan email dan kode verifikasi 6 digit yang valid.' });
+      return;
+    }
+
+    const target = db.users.find((u) => (u.email || '').trim().toLowerCase() === email);
+    if (!target) {
+      res.status(400).json({ error: 'Kode verifikasi tidak valid atau sudah kedaluwarsa.' });
+      return;
+    }
+    if (target.emailVerified) {
+      res.json({
+        ok: true,
+        verified: true,
+        message: 'Email Anda sudah terverifikasi. Silakan masuk ke akun Anda.',
+      });
+      return;
+    }
+
+    const [storedHash, expStr] = String(target.verificationToken || '').split(':');
+    const expMs = Number(expStr || 0);
+    const inputHash = crypto.createHash('sha256').update(code).digest('hex');
+    if (!storedHash || !expMs || now > expMs || storedHash !== inputHash) {
+      res.status(400).json({ error: 'Kode verifikasi salah atau sudah kedaluwarsa. Silakan kirim ulang kode.' });
+      return;
+    }
+
+    target.emailVerified = true;
+    target.verificationToken = undefined;
+    saveDatabase();
+
+    res.json({
+      ok: true,
+      verified: true,
+      username: target.username,
+      email: target.email,
+      message: 'Email berhasil diverifikasi! Akun Anda kini aktif, silakan masuk.',
     });
   });
 
-  app.post('/api/auth/resend-verification', (_req, res) => {
-    res.status(410).json({
-      error:
-        'Kirim ulang kode verifikasi telah dinonaktifkan. Akun yang terdaftar melalui verifikasi matematika langsung aktif.',
+  app.post('/api/auth/resend-verification', async (req, res) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const rate = resendVerifyRateStore.get(ip);
+    if (!rate || rate.resetAt <= now) {
+      pruneStore(resendVerifyRateStore);
+      resendVerifyRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    } else {
+      rate.count += 1;
+      if (rate.count > 3) {
+        res.status(429).json({
+          error: 'Batas kirim ulang kode tercapai. Mohon tunggu 15 menit lalu coba lagi.',
+        });
+        return;
+      }
+    }
+
+    const email = String((req.body || {}).email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
+      return;
+    }
+
+    let emailSent = false;
+    const target = db.users.find((u) => (u.email || '').trim().toLowerCase() === email);
+    if (target && !target.emailVerified && target.role === 'pelapor') {
+      const otpCode = String(crypto.randomInt(100000, 999999));
+      const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+      const expiresAtMs = now + 30 * 60 * 1000;
+      target.verificationToken = `${otpHash}:${expiresAtMs}`;
+      saveDatabase();
+
+      const smtpCfg = getEffectiveSmtpConfig();
+      if (smtpCfg.configured) {
+        const mailRes = await sendEmailViaSmtp({
+          to: target.email,
+          subject: 'Kode Verifikasi Email Baru — LAPOR SiMandja',
+          text: `Halo ${target.namaLengkap},\n\nKode verifikasi email baru Anda: ${otpCode}\n\nBerlaku 30 menit dan hanya dapat digunakan satu kali.`,
+          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;"><h2 style="color:#065f46;margin:0 0 8px;">Verifikasi Email Akun Pelapor</h2><p style="color:#334155;font-size:14px;">Halo <strong>${target.namaLengkap}</strong>,</p><p style="color:#334155;font-size:14px;">Gunakan kode OTP baru berikut untuk memverifikasi email akun Anda:</p><div style="margin:20px 0;padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#065f46;">${otpCode}</div><p style="color:#64748b;font-size:12px;">Kode berlaku selama <strong>30 menit</strong>.</p></div>`,
+        });
+        emailSent = mailRes.ok;
+      }
+      if (!emailSent) {
+        const tgCfg = getEffectiveTelegramConfig();
+        if (tgCfg.enabled) {
+          void sendTelegramAlert(
+            [
+              `📧 KIRIM ULANG VERIFIKASI EMAIL — LAPOR SiMandja`,
+              `Nama: ${target.namaLengkap}`,
+              `Email: ${target.email}`,
+              `Kode OTP (30 menit): ${otpCode}`,
+            ].join('\n')
+          );
+        }
+      }
+    }
+
+    res.json({
+      ok: true,
+      emailSent,
+      message: 'Jika email terdaftar dan belum terverifikasi, kode OTP baru (berlaku 30 menit) telah dikirim.',
     });
   });
 
@@ -6693,6 +6840,15 @@ async function startServer() {
       }
 
       if (!user.emailVerified) {
+        if (user.role === 'pelapor') {
+          res.status(403).json({
+            error:
+              'Email Anda belum diverifikasi. Silakan masukkan kode OTP 6 digit yang dikirim ke email Anda terlebih dahulu.',
+            requiresEmailVerification: true,
+            email: user.email,
+          });
+          return;
+        }
         user.emailVerified = true;
         user.verificationToken = undefined;
       }
@@ -13671,6 +13827,212 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
   };
 
+  // =========================================================================
+  // PENGATURAN EMAIL SMTP (TERENKRIPSI AES-256-GCM + FALLBACK .ENV)
+  // =========================================================================
+  const getEffectiveSmtpConfig = () => {
+    const saved = db.smtpSettings;
+    const savedPass =
+      saved?.passEnc && saved.passEnc.ciphertext && saved.passEnc.iv && saved.passEnc.authTag
+        ? decryptSecretValue({
+            name: 'SMTP_PASS',
+            label: 'SMTP Password',
+            ...saved.passEnc,
+            updatedAt: saved.updatedAt || '',
+            updatedBy: saved.updatedBy || '',
+          })
+        : null;
+    const envHost = String(process.env.SMTP_HOST || '').trim();
+    const envPort = Number(process.env.SMTP_PORT || 465);
+    const envUser = String(process.env.SMTP_USER || '').trim();
+    const envPass = String(process.env.SMTP_PASS || '').trim();
+    const envFrom = String(process.env.SMTP_FROM || '').trim();
+
+    const host = String(saved?.host || envHost || 'smtp.gmail.com').trim();
+    const port = Number(saved?.port || envPort || 465);
+    const user = String(saved?.user || envUser || '').trim();
+    const pass = String(savedPass || envPass || '').trim();
+    const from = String(saved?.from || envFrom || (user ? `LAPOR SiMandja <${user}>` : '')).trim();
+    const enabled =
+      saved?.enabled !== undefined ? Boolean(saved.enabled) : Boolean(host && user && pass);
+    const source: 'dashboard' | 'env' | 'none' =
+      saved?.passEnc && savedPass
+        ? 'dashboard'
+        : envUser && envPass
+          ? 'env'
+          : 'none';
+    const passLast4 =
+      saved?.passEnc?.last4 || (envPass ? envPass.slice(-4) : '');
+
+    return {
+      enabled,
+      host,
+      port: Number.isFinite(port) && port > 0 && port <= 65535 ? port : 465,
+      user,
+      pass,
+      from,
+      hasPass: Boolean(pass),
+      passLast4,
+      source,
+      configured: Boolean(enabled && host && user && pass),
+      updatedAt: saved?.updatedAt,
+      updatedBy: saved?.updatedBy,
+    };
+  };
+
+  const sendEmailViaSmtp = async (opts: {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+    overrideConfig?: ReturnType<typeof getEffectiveSmtpConfig>;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const cfg = opts.overrideConfig || getEffectiveSmtpConfig();
+    if (!cfg.host || !cfg.user || !cfg.pass) {
+      return { ok: false, error: 'Konfigurasi SMTP belum lengkap (host, email, atau sandi aplikasi kosong).' };
+    }
+    try {
+      const transporter = nodemailer.createTransport({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.port === 465,
+        auth: {
+          user: cfg.user,
+          pass: cfg.pass.replace(/\s+/g, ''),
+        },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+      });
+      await transporter.sendMail({
+        from: cfg.from || `LAPOR SiMandja <${cfg.user}>`,
+        to: opts.to,
+        subject: opts.subject,
+        text: opts.text,
+        html: opts.html,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: (err as Error)?.message || 'Gagal mengirim email melalui SMTP.' };
+    }
+  };
+
+  app.get('/api/admin/smtp-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses pengaturan SMTP email.' });
+      return;
+    }
+    const cfg = getEffectiveSmtpConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      enabled: cfg.enabled,
+      host: cfg.host,
+      port: cfg.port,
+      user: cfg.user,
+      from: cfg.from,
+      hasPass: cfg.hasPass,
+      passLast4: cfg.passLast4,
+      source: cfg.source,
+      configured: cfg.configured,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.put('/api/admin/smtp-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan SMTP email.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const prev = db.smtpSettings;
+    const enabled = Boolean(body.enabled);
+    const host = String(body.host || prev?.host || 'smtp.gmail.com').trim().slice(0, 120);
+    const portNum = Math.round(Number(body.port || prev?.port || 465));
+    const port = Number.isFinite(portNum) && portNum > 0 && portNum <= 65535 ? portNum : 465;
+    const user = String(body.user ?? prev?.user ?? '').trim().slice(0, 180);
+    const from = String(body.from ?? prev?.from ?? '').trim().slice(0, 200);
+    const rawPass = typeof body.pass === 'string' ? body.pass.replace(/\s+/g, '').trim() : '';
+
+    if (enabled && (!host || !user)) {
+      res.status(400).json({ error: 'Host SMTP dan email pengirim wajib diisi saat SMTP diaktifkan.' });
+      return;
+    }
+    let passEnc = prev?.passEnc;
+    if (rawPass) {
+      if (rawPass.length < 8) {
+        res.status(400).json({ error: 'Sandi aplikasi SMTP minimal 8 karakter.' });
+        return;
+      }
+      passEnc = encryptSecretValue(rawPass);
+    }
+    if (body.clearPass === true) {
+      passEnc = undefined;
+    }
+
+    db.smtpSettings = {
+      enabled,
+      host,
+      port,
+      user,
+      passEnc,
+      from: from || (user ? `LAPOR SiMandja <${user}>` : ''),
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.currentUser!.namaLengkap,
+    };
+    saveDatabase();
+    const cfg = getEffectiveSmtpConfig();
+    res.json({
+      ok: true,
+      enabled: cfg.enabled,
+      host: cfg.host,
+      port: cfg.port,
+      user: cfg.user,
+      from: cfg.from,
+      hasPass: cfg.hasPass,
+      passLast4: cfg.passLast4,
+      source: cfg.source,
+      configured: cfg.configured,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.post('/api/admin/smtp-settings/test', requireAuth, async (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat menguji pengiriman SMTP.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const toEmail = String(body.toEmail || req.currentUser!.email || '').trim();
+    if (!toEmail || !toEmail.includes('@')) {
+      res.status(400).json({ error: 'Masukkan alamat email tujuan pengujian yang valid.' });
+      return;
+    }
+    const current = getEffectiveSmtpConfig();
+    const rawPass = typeof body.pass === 'string' ? body.pass.replace(/\s+/g, '').trim() : '';
+    const testCfg = {
+      ...current,
+      host: String(body.host || current.host || 'smtp.gmail.com').trim(),
+      port: Number(body.port || current.port || 465),
+      user: String(body.user || current.user || '').trim(),
+      from: String(body.from || current.from || '').trim(),
+      pass: rawPass || current.pass,
+    };
+    const result = await sendEmailViaSmtp({
+      to: toEmail,
+      subject: 'Tes Koneksi SMTP — LAPOR SiMandja',
+      text: `Halo,\n\nEmail ini adalah pengujian koneksi SMTP dari Dashboard Super Admin LAPOR SiMandja.\nWaktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB\n\nJika Anda menerima email ini, pengaturan SMTP Gmail Anda sudah berhasil.`,
+      html: `<div style="font-family:sans-serif;max-width:520px;padding:20px;border:1px solid #e2e8f0;border-radius:12px;"><h2 style="color:#065f46;margin-top:0;">Tes Koneksi SMTP Berhasil</h2><p>Email ini dikirim dari Dashboard Super Admin <strong>LAPOR SiMandja</strong>.</p><p style="color:#475569;font-size:13px;">Pengaturan Gmail SMTP Anda sudah siap digunakan untuk mengirim kode OTP reset kata sandi langsung ke email warga/anggota.</p></div>`,
+      overrideConfig: testCfg,
+    });
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || 'Pengujian SMTP gagal.' });
+      return;
+    }
+    res.json({ ok: true, message: `Email uji berhasil dikirim ke ${toEmail}.` });
+  });
+
   function getServerApiKey(name: string): string {
     const keyName = String(name || '').trim().toUpperCase();
     if (!keyName || BLOCKED_API_KEY_NAMES.has(keyName)) return '';
@@ -19153,6 +19515,21 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // 3. LUPA PASSWORD / RESET PASSWORD MANDIRI
   // =========================================================================
   app.post('/api/auth/forgot-password', async (req, res) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const rate = forgotPasswordRateStore.get(ip);
+    if (!rate || rate.resetAt <= now) {
+      pruneStore(forgotPasswordRateStore);
+      forgotPasswordRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    } else {
+      rate.count += 1;
+      if (rate.count > 5) {
+        res.status(429).json({
+          error: 'Terlalu banyak permintaan reset kata sandi. Mohon tunggu 15 menit lalu coba lagi.',
+        });
+        return;
+      }
+    }
     const email = String((req.body || {}).email || '').trim().toLowerCase();
     if (!email || !email.includes('@')) {
       res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
@@ -19178,17 +19555,31 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       });
       saveDatabase();
 
-      // Notify Telegram ops if enabled so admin/anggota can retrieve reset OTP safely without email SMTP
-      const tgCfg = getEffectiveTelegramConfig();
-      if (tgCfg.enabled) {
-        void sendTelegramAlert(
-          [
-            `🔐 PERMINTAAN RESET PASSWORD — LAPOR SiMandja`,
-            `Nama: ${target.namaLengkap} (${target.role})`,
-            `Email: ${target.email}`,
-            `Kode OTP (berlaku 30 menit): ${rawCode}`,
-          ].join('\n')
-        );
+      // Kirim OTP langsung ke email pengguna jika SMTP aktif, fallback ke Telegram operasional bila belum aktif / gagal
+      let emailSent = false;
+      const smtpCfg = getEffectiveSmtpConfig();
+      if (smtpCfg.configured && target.email) {
+        const mailRes = await sendEmailViaSmtp({
+          to: target.email,
+          subject: 'Kode OTP Reset Kata Sandi — LAPOR SiMandja',
+          text: `Halo ${target.namaLengkap},\n\nAnda meminta reset kata sandi akun LAPOR SiMandja.\nKode OTP Anda: ${rawCode}\n\nKode ini berlaku selama 30 menit dan hanya dapat digunakan satu kali.\nAbaikan email ini jika Anda tidak merasa meminta reset kata sandi.`,
+          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;"><h2 style="color:#065f46;margin:0 0 8px;">Reset Kata Sandi</h2><p style="color:#334155;font-size:14px;">Halo <strong>${target.namaLengkap}</strong>,</p><p style="color:#334155;font-size:14px;">Gunakan kode OTP berikut untuk mengganti kata sandi akun <strong>LAPOR SiMandja</strong> Anda:</p><div style="margin:20px 0;padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#065f46;">${rawCode}</div><p style="color:#64748b;font-size:12px;">Kode ini berlaku selama <strong>30 menit</strong> dan hanya dapat dipakai satu kali. Jangan bagikan kode ini kepada siapa pun.</p></div>`,
+        });
+        emailSent = mailRes.ok;
+      }
+
+      if (!emailSent) {
+        const tgCfg = getEffectiveTelegramConfig();
+        if (tgCfg.enabled) {
+          void sendTelegramAlert(
+            [
+              `🔐 PERMINTAAN RESET PASSWORD — LAPOR SiMandja`,
+              `Nama: ${target.namaLengkap} (${target.role})`,
+              `Email: ${target.email}`,
+              `Kode OTP (berlaku 30 menit): ${rawCode}`,
+            ].join('\n')
+          );
+        }
       }
     }
     res.json({
@@ -19236,6 +19627,21 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   app.post('/api/auth/reset-password', async (req, res) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const rate = resetPasswordRateStore.get(ip);
+    if (!rate || rate.resetAt <= now) {
+      pruneStore(resetPasswordRateStore);
+      resetPasswordRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    } else {
+      rate.count += 1;
+      if (rate.count > 10) {
+        res.status(429).json({
+          error: 'Terlalu banyak percobaan reset kata sandi. Mohon tunggu 15 menit lalu coba lagi.',
+        });
+        return;
+      }
+    }
     const body = (req.body || {}) as Record<string, unknown>;
     const email = String(body.email || '').trim().toLowerCase();
     const code = String(body.code || '').trim();
