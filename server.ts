@@ -3602,34 +3602,64 @@ function buildTelegramDailyRecapText(label = 'REKAP HARIAN'): string {
 function buildTelegramMainMenuButtons(): TelegramInlineButton[][] {
   return [
     [
-      { text: '📊 Rekap', callback_data: '/rekap' },
-      { text: '🚨 Darurat', callback_data: '/darurat' },
-      { text: '📥 Belum Disposisi', callback_data: '/belum' },
+      { text: '📊 Rekap Hari Ini', callback_data: '/rekap' },
+      { text: '🚨 Tiket Darurat', callback_data: '/darurat' },
     ],
     [
-      { text: '🆕 Terbaru', callback_data: '/terbaru' },
-      { text: '📈 Statistik', callback_data: '/statistik' },
-      { text: '🏃 Kegiatan', callback_data: '/kegiatan' },
+      { text: '📥 Belum Disposisi', callback_data: '/belum' },
+      { text: '⚙️ Sedang Diproses', callback_data: '/proses' },
+    ],
+    [
+      { text: '🆕 Laporan Terbaru', callback_data: '/terbaru' },
+      { text: '✅ Selesai Terbaru', callback_data: '/selesai' },
+    ],
+    [
+      { text: '📈 Statistik Total', callback_data: '/statistik' },
+      { text: '📆 Rekap 7 Hari', callback_data: '/mingguan' },
     ],
     [
       { text: '🟢 Piket Aktif', callback_data: '/piket' },
-      { text: '📅 Absen', callback_data: '/absen' },
-      { text: '📝 Izin', callback_data: '/izin' },
+      { text: '📅 Ringkasan Absen', callback_data: '/absen' },
     ],
     [
-      { text: 'Jatihandap', callback_data: '/kelurahan Jatihandap' },
-      { text: 'Pasir Impun', callback_data: '/kelurahan Pasir Impun' },
+      { text: '⏰ Anggota Telat', callback_data: '/telat' },
+      { text: '🏃 Kegiatan Hari Ini', callback_data: '/kegiatan' },
     ],
     [
-      { text: 'Sindangjaya', callback_data: '/kelurahan Sindangjaya' },
-      { text: 'Karangpamulang', callback_data: '/kelurahan Karangpamulang' },
+      { text: '📝 Data Izin', callback_data: '/izin' },
+      { text: '🗓️ Jadwal Piket', callback_data: '/jadwal' },
     ],
     [
-      { text: '🗓️ Jadwal', callback_data: '/jadwal' },
-      { text: '🎉 Acara', callback_data: '/acara' },
-      { text: '☎️ Kontak', callback_data: '/kontak' },
+      { text: '🎉 Acara Khusus', callback_data: '/acara' },
+      { text: '🏆 Top KPI Personel', callback_data: '/kpi' },
+    ],
+    [
+      { text: '🛰️ Patroli QR', callback_data: '/patroli' },
+      { text: '📦 Inventaris', callback_data: '/inventaris' },
+    ],
+    [
+      { text: '📍 Jatihandap', callback_data: '/kelurahan Jatihandap' },
+      { text: '📍 Pasir Impun', callback_data: '/kelurahan Pasir Impun' },
+    ],
+    [
+      { text: '📍 Sindangjaya', callback_data: '/kelurahan Sindangjaya' },
+      { text: '📍 Karangpamulang', callback_data: '/kelurahan Karangpamulang' },
+    ],
+    [
+      { text: '☎️ Kontak Posko', callback_data: '/kontak' },
+      { text: '💡 Panduan & Ping', callback_data: '/panduan' },
     ],
   ];
+}
+
+function isTelegramChatAllowed(configuredChatId: string, incomingChatId: string): boolean {
+  const cleanIncoming = String(incomingChatId || '').trim();
+  if (!cleanIncoming) return false;
+  const allowedList = String(configuredChatId || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return allowedList.includes(cleanIncoming);
 }
 
 function buildTelegramResponse(
@@ -3643,26 +3673,24 @@ function buildTelegramResponse(
   const today = getTodayWibIsoDate();
 
   if (cmd === '/start' || cmd === '/help' || cmd === '/menu') {
+    const activeCount = (db.reports || []).filter((r) => !r.kasusDitutup && !r.isSpam).length;
+    const onDutyCount = (db.attendance || []).filter((a) => a.tanggal === today && a.status === 'Bertugas').length;
     return {
       text: [
-        `🤖 Menu Bot LAPOR SiMandja (Mandalajati):`,
-        `/rekap — Ringkasan laporan & absensi hari ini`,
-        `/darurat — Daftar tiket Darurat aktif`,
-        `/belum — Tiket aktif belum didisposisikan`,
-        `/terbaru [N] — Laporan terbaru (default 5, maks 10)`,
-        `/status <TIKET> — Cek status & progres tiket`,
-        `/cari <kata> — Cari tiket berdasar judul/lokasi/jenis`,
-        `/kelurahan <nama> — Ringkasan per kelurahan/kecamatan`,
-        `/statistik — Statistik total & tingkat penyelesaian`,
-        `/piket — Anggota yang sedang bertugas aktif`,
-        `/absen — Ringkasan kehadiran hari ini`,
-        `/jadwal — Ringkasan jadwal piket hari ini`,
-        `/kegiatan — Laporan kegiatan anggota hari ini`,
-        `/izin — Pengajuan izin menunggu & izin aktif`,
-        `/acara — Penugasan acara khusus hari ini/aktif`,
-        `/kontak — Kontak darurat & posko resmi`,
+        `🛡️ BOT POSKO LAPOR SiMandja`,
+        `Kecamatan Mandalajati · Kota Bandung`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `📌 Status Live (${today} WIB)`,
+        `• Tiket aktif: ${activeCount}`,
+        `• Piket bertugas: ${onDutyCount} personel`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `🔎 Perintah Ketik Cepat:`,
+        `• /status <TIKET> — Lacak resi laporan`,
+        `• /cari <kata> — Cari laporan`,
+        `• /kelurahan <nama> — Info wilayah`,
+        `• /terbaru [N] — N laporan terakhir`,
         ``,
-        `Tap tombol di bawah untuk akses cepat:`,
+        `👇 Tap tombol menu di bawah untuk akses instan:`,
       ].join('\n'),
       buttons: buildTelegramMainMenuButtons(),
     };
@@ -4044,6 +4072,286 @@ function buildTelegramResponse(
       buttons: [
         [
           { text: '🔄 Refresh', callback_data: '/absen' },
+          { text: '⏰ Anggota Telat', callback_data: '/telat' },
+        ],
+        [
+          { text: '🟢 Piket Aktif', callback_data: '/piket' },
+          { text: '📋 Menu Utama', callback_data: '/menu' },
+        ],
+      ],
+    };
+  }
+  if (cmd === '/proses') {
+    const active = (db.reports || [])
+      .filter((r) => !r.kasusDitutup && !r.isSpam && r.tahap !== 'Tulis Laporan')
+      .slice(0, 8);
+    if (active.length === 0) {
+      return {
+        text: `ℹ️ Saat ini belum ada laporan yang sedang dalam tahap proses lapangan.`,
+        buttons: [[{ text: '🔄 Refresh', callback_data: '/proses' }, { text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
+    }
+    const lines = active.map(
+      (r, idx) => `${idx + 1}. [${r.ticketNumber}] ${r.judul}\n   └ ${r.tahap} · Kel. ${r.kelurahan}`
+    );
+    return {
+      text: [
+        `⚙️ LAPORAN SEDANG DIPROSES (${active.length})`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        ...lines,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/proses' },
+          { text: '📥 Belum Disposisi', callback_data: '/belum' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
+  if (cmd === '/selesai') {
+    const done = (db.reports || [])
+      .filter((r) => !r.isSpam && (r.kasusDitutup || r.tahap === 'Selesai'))
+      .sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)))
+      .slice(0, 5);
+    if (done.length === 0) {
+      return {
+        text: `ℹ️ Belum ada laporan dengan status selesai.`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
+    }
+    const lines = done.map(
+      (r, idx) => `${idx + 1}. [${r.ticketNumber}] ${r.judul}\n   └ Kel. ${r.kelurahan} · ${r.kasusDitutup ? 'Ditutup' : 'Selesai'}`
+    );
+    return {
+      text: [
+        `✅ LAPORAN SELESAI TERBARU (${done.length})`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        ...lines,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/selesai' },
+          { text: '📈 Statistik Total', callback_data: '/statistik' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
+  if (cmd === '/telat') {
+    const lateList = (db.attendance || []).filter((a) => a.tanggal === today && a.ketepatan === 'Telat');
+    if (lateList.length === 0) {
+      return {
+        text: [
+          `⏰ ANGGOTA TELAT (${today})`,
+          `━━━━━━━━━━━━━━━━━━━━`,
+          `✅ Mantap! Tidak ada anggota yang terlambat absen hari ini.`,
+        ].join('\n'),
+        buttons: [
+          [
+            { text: '🔄 Refresh', callback_data: '/telat' },
+            { text: '📅 Ringkasan Absen', callback_data: '/absen' },
+          ],
+          [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+        ],
+      };
+    }
+    const lines = lateList.slice(0, 15).map(
+      (a, idx) => `${idx + 1}. ${a.namaAnggota} (${a.unitTugas})\n   └ Masuk: ${a.jamMasukWib || '-'} WIB · Shift ${a.shift}`
+    );
+    return {
+      text: [
+        `⏰ ANGGOTA TELAT HARI INI (${lateList.length})`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        ...lines,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/telat' },
+          { text: '📅 Ringkasan Absen', callback_data: '/absen' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
+  if (cmd === '/mingguan') {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const recentReports = (db.reports || []).filter((r) => {
+      if (r.isSpam) return false;
+      const ts = new Date(r.createdAt).getTime();
+      return Number.isFinite(ts) && ts >= cutoff;
+    });
+    const done7 = recentReports.filter((r) => r.kasusDitutup || r.tahap === 'Selesai').length;
+    const darurat7 = recentReports.filter((r) => r.urgensi === 'Darurat').length;
+    const att7 = (db.attendance || []).filter((a) => {
+      const ts = new Date(`${a.tanggal}T00:00:00+07:00`).getTime();
+      return Number.isFinite(ts) && ts >= cutoff;
+    }).length;
+    const act7 = (db.activityReports || []).filter((a) => {
+      const ts = new Date(a.createdAt).getTime();
+      return Number.isFinite(ts) && ts >= cutoff;
+    }).length;
+    const patrol7 = (db.patrolLogs || []).filter((p) => {
+      const ts = new Date(p.createdAt).getTime();
+      return Number.isFinite(ts) && ts >= cutoff;
+    }).length;
+    return {
+      text: [
+        `📆 REKAP OPERASIONAL 7 HARI TERAKHIR`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `• Laporan masuk: ${recentReports.length}`,
+        `• Laporan selesai/ditutup: ${done7}`,
+        `• Tiket Darurat: ${darurat7}`,
+        `• Total check-in absensi: ${att7}`,
+        `• Laporan kegiatan anggota: ${act7}`,
+        `• Check-in Patroli QR: ${patrol7}`,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/mingguan' },
+          { text: '📈 Statistik Total', callback_data: '/statistik' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
+  if (cmd === '/kpi') {
+    const anggotaList = (db.users || []).filter((u) => u.role === 'anggota');
+    const rows = anggotaList
+      .map((u) => {
+        const hadir = (db.attendance || []).filter((a) => a.userId === u.id).length;
+        const kegiatan = (db.activityReports || []).filter((a) => a.userId === u.id).length;
+        const patroli = (db.patrolLogs || []).filter((p) => p.userId === u.id).length;
+        const skor = hadir * 2 + kegiatan * 3 + patroli * 2;
+        return { nama: u.namaLengkap, unit: u.unitTugas || u.kelurahan || 'Kecamatan', hadir, kegiatan, patroli, skor };
+      })
+      .sort((a, b) => b.skor - a.skor)
+      .slice(0, 5);
+    if (rows.length === 0) {
+      return {
+        text: `ℹ️ Belum ada data KPI personel.`,
+        buttons: [[{ text: '📋 Menu Utama', callback_data: '/menu' }]],
+      };
+    }
+    const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+    const lines = rows.map(
+      (r, i) => `${medals[i]} ${r.nama} (${r.unit})\n   └ Hadir: ${r.hadir} · Giat: ${r.kegiatan} · Patroli: ${r.patroli} · Skor: ${r.skor}`
+    );
+    return {
+      text: [
+        `🏆 TOP 5 KPI PERSONEL LINMAS`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        ...lines,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/kpi' },
+          { text: '🏃 Kegiatan Hari Ini', callback_data: '/kegiatan' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
+  if (cmd === '/patroli') {
+    const cps = db.patrolCheckpoints || [];
+    const activeCps = cps.filter((c) => c.active !== false);
+    const logsToday = (db.patrolLogs || []).filter((l) => l.tanggal === today);
+    const recentLogs = (db.patrolLogs || []).slice(0, 5);
+    const logLines =
+      recentLogs.length === 0
+        ? ['• Belum ada riwayat check-in patroli.']
+        : recentLogs.map((l) => `• ${l.checkpointName} (${l.checkpointCode}) — ${l.namaAnggota}\n  └ ${l.tanggal} · ${l.waktuWib} WIB`);
+    return {
+      text: [
+        `🛰️ PATROLI QR CHECKPOINT`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `• Titik terdaftar: ${cps.length} (Aktif: ${activeCps.length})`,
+        `• Check-in hari ini: ${logsToday.length}`,
+        ``,
+        `🕒 5 Check-In Terakhir:`,
+        ...logLines,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/patroli' },
+          { text: '📦 Inventaris', callback_data: '/inventaris' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
+  if (cmd === '/inventaris') {
+    const items = db.inventoryItems || [];
+    const totalUnit = items.reduce((s, i) => s + (Number(i.quantity) || 0), 0);
+    const baik = items.filter((i) => i.condition === 'Baik').length;
+    const servis = items.filter((i) => i.condition === 'Perlu Servis').length;
+    const rusak = items.filter((i) => i.condition === 'Rusak').length;
+    const attention = items.filter((i) => i.condition !== 'Baik').slice(0, 5);
+    const attnLines =
+      attention.length === 0
+        ? ['✅ Semua sarpras dalam kondisi Baik.']
+        : attention.map((i) => `• ${i.name} (${i.unitScope}) — ${i.condition} (${i.quantity} ${i.unit})`);
+    return {
+      text: [
+        `📦 INVENTARIS & SARPRAS LINMAS`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `• Total jenis barang: ${items.length} (${totalUnit} unit)`,
+        `• Baik: ${baik} | Perlu Servis: ${servis} | Rusak: ${rusak}`,
+        ``,
+        `⚠️ Perlu Perhatian:`,
+        ...attnLines,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/inventaris' },
+          { text: '🛰️ Patroli QR', callback_data: '/patroli' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
+  if (cmd === '/panduan') {
+    return {
+      text: [
+        `💡 PANDUAN CEPAT BOT SiMandja`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `Bot ini berfungsi di Grup Posko & Chat Pribadi:`,
+        `• /menu — Buka menu tombol lengkap`,
+        `• /status SMJ-2026-0001 — Cek progres tiket`,
+        `• /cari banjir — Cari tiket berdasarkan kata`,
+        `• /kelurahan Jatihandap — Ringkasan wilayah`,
+        `• /terbaru 5 — Tampilkan 5 tiket terbaru`,
+        `• /mingguan — Rekap 7 hari terakhir`,
+        `• /patroli — Info titik & log Patroli QR`,
+        `• /inventaris — Rekap sarpras Linmas`,
+        `• /kpi — Top 5 kinerja personel`,
+        `• /ping — Cek status server bot online`,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🟢 Cek /ping Server', callback_data: '/ping' },
+          { text: '📋 Menu Utama', callback_data: '/menu' },
+        ],
+      ],
+    };
+  }
+  if (cmd === '/ping') {
+    const wib = getServerWibDateParts();
+    const jam = `${String(wib.hour).padStart(2, '0')}:${String(wib.minute).padStart(2, '0')}`;
+    const totalReports = (db.reports || []).length;
+    const totalUsers = (db.users || []).length;
+    return {
+      text: [
+        `🟢 BOT & SERVER ONLINE`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `• Waktu Server: ${today} ${jam} WIB`,
+        `• Total Pengguna: ${totalUsers}`,
+        `• Total Tiket: ${totalReports}`,
+        `• Mode Bot: ${getEffectiveTelegramConfig().webhookEnabled ? 'Webhook' : 'Polling Real-time'}`,
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Ping Ulang', callback_data: '/ping' },
           { text: '📋 Menu Utama', callback_data: '/menu' },
         ],
       ],
@@ -4052,14 +4360,21 @@ function buildTelegramResponse(
   return null;
 }
 
-async function answerTelegramCallbackQuery(token: string, callbackQueryId: string): Promise<void> {
+async function answerTelegramCallbackQuery(
+  token: string,
+  callbackQueryId: string,
+  text?: string
+): Promise<void> {
   const clean = token.trim();
   if (!clean || !callbackQueryId) return;
   try {
     await fetch(`https://api.telegram.org/bot${clean}/answerCallbackQuery`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ callback_query_id: callbackQueryId }),
+      body: JSON.stringify({
+        callback_query_id: callbackQueryId,
+        ...(text ? { text: text.slice(0, 120) } : {}),
+      }),
       signal: AbortSignal.timeout(4000),
     });
   } catch {
@@ -4067,24 +4382,63 @@ async function answerTelegramCallbackQuery(token: string, callbackQueryId: strin
   }
 }
 
+async function editTelegramMessage(
+  token: string,
+  chatId: string,
+  messageId: number,
+  text: string,
+  buttons?: TelegramInlineButton[][]
+): Promise<boolean> {
+  const clean = token.trim();
+  if (!clean || !chatId || !messageId) return false;
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${clean}/editMessageText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+        text: text.slice(0, 4000),
+        disable_web_page_preview: true,
+        ...(buttons && buttons.length > 0 ? { reply_markup: { inline_keyboard: buttons } } : {}),
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (resp.ok) return true;
+    const body = (await resp.json().catch(() => ({}))) as { description?: string };
+    if (body?.description && /message is not modified/i.test(body.description)) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 const TELEGRAM_BOT_COMMANDS = [
-  { command: 'menu', description: 'Menu tombol cepat SiMandja' },
+  { command: 'menu', description: 'Menu tombol lengkap SiMandja' },
   { command: 'rekap', description: 'Ringkasan laporan & absensi hari ini' },
   { command: 'darurat', description: 'Daftar tiket Darurat aktif' },
   { command: 'belum', description: 'Tiket aktif belum didisposisikan' },
+  { command: 'proses', description: 'Laporan sedang diproses petugas' },
+  { command: 'selesai', description: 'Laporan selesai terbaru' },
   { command: 'terbaru', description: 'Daftar laporan terbaru (/terbaru N)' },
   { command: 'status', description: 'Cek status tiket (/status NOMOR-TIKET)' },
   { command: 'cari', description: 'Cari tiket (/cari kata kunci)' },
   { command: 'kelurahan', description: 'Ringkasan per kelurahan/kecamatan' },
   { command: 'statistik', description: 'Statistik total laporan & sebaran' },
+  { command: 'mingguan', description: 'Rekap operasional 7 hari terakhir' },
   { command: 'piket', description: 'Anggota yang sedang bertugas aktif' },
   { command: 'absen', description: 'Ringkasan kehadiran hari ini' },
+  { command: 'telat', description: 'Anggota terlambat absen hari ini' },
   { command: 'jadwal', description: 'Jadwal piket hari ini' },
   { command: 'kegiatan', description: 'Laporan kegiatan anggota hari ini' },
   { command: 'izin', description: 'Status pengajuan izin & izin aktif' },
   { command: 'acara', description: 'Penugasan acara khusus aktif' },
+  { command: 'kpi', description: 'Top 5 kinerja personel Linmas' },
+  { command: 'patroli', description: 'Titik & log Patroli QR terbaru' },
+  { command: 'inventaris', description: 'Ringkasan inventaris & sarpras' },
   { command: 'kontak', description: 'Kontak darurat & posko resmi' },
-  { command: 'help', description: 'Tampilkan daftar perintah bot' },
+  { command: 'panduan', description: 'Panduan lengkap pemakaian bot' },
+  { command: 'ping', description: 'Cek status bot & server online' },
 ];
 
 let lastRegisteredCommandsToken = '';
@@ -4153,7 +4507,7 @@ async function pollTelegramUpdatesOnce(): Promise<void> {
   try {
     const url =
       `https://api.telegram.org/bot${cfg.token}/getUpdates` +
-      `?timeout=20&allowed_updates=${encodeURIComponent(JSON.stringify(['message']))}` +
+      `?timeout=20&allowed_updates=${encodeURIComponent(JSON.stringify(['message', 'callback_query']))}` +
       (telegramPollingOffset > 0 ? `&offset=${telegramPollingOffset}` : '');
     const resp = await fetch(url, { signal: ac.signal });
     if (!resp.ok) {
@@ -4177,11 +4531,11 @@ async function pollTelegramUpdatesOnce(): Promise<void> {
       ok?: boolean;
       result?: Array<{
         update_id: number;
-        message?: { chat?: { id?: string | number }; text?: string };
+        message?: { chat?: { id?: string | number; type?: string }; text?: string };
         callback_query?: {
           id?: string;
           data?: string;
-          message?: { chat?: { id?: string | number } };
+          message?: { chat?: { id?: string | number; type?: string }; message_id?: number };
         };
       }>;
     };
@@ -4195,15 +4549,27 @@ async function pollTelegramUpdatesOnce(): Promise<void> {
             upd.callback_query.message?.chat?.id !== undefined
               ? String(upd.callback_query.message.chat.id).trim()
               : '';
-          void answerTelegramCallbackQuery(cfg.token, upd.callback_query.id);
-          if (cbChatId && cbChatId === cfg.chatId) {
+          const cbMsgId = upd.callback_query.message?.message_id;
+          const allowed = isTelegramChatAllowed(cfg.chatId, cbChatId);
+          void answerTelegramCallbackQuery(
+            cfg.token,
+            upd.callback_query.id,
+            allowed ? 'Memuat...' : 'Chat ini belum diizinkan.'
+          );
+          if (allowed) {
             const reply = buildTelegramResponse(upd.callback_query.data);
             if (reply) {
-              void sendTelegramAlert(reply.text, {
-                chatId: cbChatId,
-                force: true,
-                buttons: reply.buttons,
-              });
+              const edited =
+                typeof cbMsgId === 'number'
+                  ? await editTelegramMessage(cfg.token, cbChatId, cbMsgId, reply.text, reply.buttons)
+                  : false;
+              if (!edited) {
+                void sendTelegramAlert(reply.text, {
+                  chatId: cbChatId,
+                  force: true,
+                  buttons: reply.buttons,
+                });
+              }
             }
           }
           continue;
@@ -4211,7 +4577,7 @@ async function pollTelegramUpdatesOnce(): Promise<void> {
         const incomingChatId =
           upd.message?.chat?.id !== undefined ? String(upd.message.chat.id).trim() : '';
         const text = typeof upd.message?.text === 'string' ? upd.message.text : '';
-        if (!incomingChatId || !text || incomingChatId !== cfg.chatId) continue;
+        if (!incomingChatId || !text || !isTelegramChatAllowed(cfg.chatId, incomingChatId)) continue;
         const reply = buildTelegramResponse(text);
         if (reply) {
           void sendTelegramAlert(reply.text, {
@@ -7650,6 +8016,10 @@ async function startServer() {
     for (const n of staffNotifs) {
       broadcastToUser(n.userId, { type: 'notification:created', payload: n });
     }
+    notifyReporterWhatsapp(
+      newReport,
+      'Terima kasih, laporan Anda telah *diterima* dan sedang menunggu verifikasi.'
+    );
 
     res.status(201).json({
       report: sanitizeReportForPublic(newReport),
@@ -8061,6 +8431,11 @@ async function startServer() {
 
     broadcastReportScoped(report);
     broadcastToUser(report.userId, { type: 'notification:created', payload: notif });
+    notifyReporterWhatsapp(
+      report,
+      'Ada *pembaruan status* pada laporan Anda.',
+      typeof catatan === 'string' ? catatan : undefined
+    );
     for (const agNotif of dispatchAnggotaNotifs) {
       broadcastToUser(agNotif.userId, { type: 'notification:created', payload: agNotif });
     }
@@ -8353,6 +8728,10 @@ async function startServer() {
     saveDatabase();
     broadcastReportScoped(report);
     broadcastToUser(report.userId, { type: 'notification:created', payload: notif });
+    notifyReporterWhatsapp(
+      report,
+      'Laporan Anda telah *selesai dan ditutup*. Terima kasih atas partisipasi Anda.'
+    );
 
     res.json({ report });
   });
@@ -8668,6 +9047,11 @@ async function startServer() {
       user.role === 'anggota' ? sanitizeReportForTracking(report) : sanitizeReportForPublic(report);
     broadcastReportScoped(report);
     broadcastToUser(report.userId, { type: 'notification:created', payload: notifPelapor });
+    notifyReporterWhatsapp(
+      report,
+      'Petugas lapangan telah *memperbarui tahap penanganan* laporan Anda.',
+      report.officerStage ? `Tahap petugas: ${report.officerStage}` : undefined
+    );
 
     res.json({ report: responseReport });
   });
@@ -14050,6 +14434,361 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.json({ ok: true, message: `Email uji berhasil dikirim ke ${toEmail}.` });
   });
 
+  // =========================================================================
+  // PENGATURAN WHATSAPP GATEWAY API (TERENKRIPSI AES-256-GCM + FALLBACK .ENV)
+  // =========================================================================
+  type WhatsappProvider = 'fonnte' | 'wablas' | 'meta' | 'custom';
+
+  const DEFAULT_WA_API_URLS: Record<WhatsappProvider, string> = {
+    fonnte: 'https://api.fonnte.com/send',
+    wablas: 'https://jogja.wablas.com/api/send-message',
+    meta: 'https://graph.facebook.com/v20.0',
+    custom: '',
+  };
+
+  const normalizeWhatsappTarget = (raw: string): string => {
+    let digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+    else if (digits.startsWith('8')) digits = `62${digits}`;
+    if (digits.length < 9 || digits.length > 16) return '';
+    return digits;
+  };
+
+  const isSafeExternalUrl = (rawUrl: string): boolean => {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '0.0.0.0' ||
+        host === '::1' ||
+        host.startsWith('169.254.') ||
+        host.startsWith('10.') ||
+        host.startsWith('192.168.')
+      ) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const getEffectiveWhatsappConfig = () => {
+    const saved = db.whatsappSettings;
+    const savedKey =
+      saved?.apiKeyEnc && saved.apiKeyEnc.ciphertext && saved.apiKeyEnc.iv && saved.apiKeyEnc.authTag
+        ? decryptSecretValue({
+            name: 'WHATSAPP_API_KEY',
+            label: 'WhatsApp API Key',
+            ...saved.apiKeyEnc,
+            updatedAt: saved.updatedAt || '',
+            updatedBy: saved.updatedBy || '',
+          })
+        : null;
+    const envProviderRaw = String(process.env.WHATSAPP_PROVIDER || 'fonnte').trim().toLowerCase();
+    const envProvider: WhatsappProvider =
+      envProviderRaw === 'wablas' || envProviderRaw === 'meta' || envProviderRaw === 'custom'
+        ? envProviderRaw
+        : 'fonnte';
+    const envUrl = String(process.env.WHATSAPP_API_URL || '').trim();
+    const envPhoneId = String(process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+    const envKey = String(process.env.WHATSAPP_API_KEY || '').trim();
+
+    const provider: WhatsappProvider =
+      saved?.provider === 'wablas' || saved?.provider === 'meta' || saved?.provider === 'custom' || saved?.provider === 'fonnte'
+        ? saved.provider
+        : envProvider;
+    const apiUrl = String(saved?.apiUrl || envUrl || DEFAULT_WA_API_URLS[provider] || '').trim();
+    const phoneNumberId = String(saved?.phoneNumberId || envPhoneId || '').trim();
+    const apiKey = String(savedKey || envKey || '').trim();
+    const enabled =
+      saved?.enabled !== undefined ? Boolean(saved.enabled) : Boolean(apiKey);
+    const source: 'dashboard' | 'env' | 'none' =
+      saved?.apiKeyEnc && savedKey
+        ? 'dashboard'
+        : envKey
+          ? 'env'
+          : 'none';
+    const apiKeyLast4 = saved?.apiKeyEnc?.last4 || (envKey ? envKey.slice(-4) : '');
+    const configured = Boolean(apiKey && (provider !== 'custom' || apiUrl) && (provider !== 'meta' || phoneNumberId));
+
+    return {
+      enabled,
+      provider,
+      apiUrl,
+      phoneNumberId,
+      apiKey,
+      hasApiKey: Boolean(apiKey),
+      apiKeyLast4,
+      source,
+      configured,
+      activeForPublic: Boolean(enabled && configured),
+      updatedAt: saved?.updatedAt || '',
+      updatedBy: saved?.updatedBy || '',
+    };
+  };
+
+  const sendWhatsappMessage = async (
+    toRaw: string,
+    message: string,
+    override?: { provider: WhatsappProvider; apiUrl: string; phoneNumberId: string; apiKey: string }
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const target = normalizeWhatsappTarget(toRaw);
+    if (!target) {
+      return { ok: false, error: 'Nomor WhatsApp tujuan tidak valid.' };
+    }
+    const cfg = override || getEffectiveWhatsappConfig();
+    if (!override) {
+      const fullCfg = getEffectiveWhatsappConfig();
+      if (!fullCfg.enabled || !fullCfg.configured) {
+        return { ok: false, error: 'WhatsApp API sedang nonaktif atau belum dikonfigurasi.' };
+      }
+    }
+    if (!cfg.apiKey) {
+      return { ok: false, error: 'API Key WhatsApp kosong.' };
+    }
+
+    const endpoint =
+      cfg.provider === 'meta'
+        ? `${(cfg.apiUrl || DEFAULT_WA_API_URLS.meta).replace(/\/+$/, '')}/${encodeURIComponent(cfg.phoneNumberId)}/messages`
+        : cfg.apiUrl || DEFAULT_WA_API_URLS[cfg.provider];
+
+    if (!endpoint || !isSafeExternalUrl(endpoint)) {
+      return { ok: false, error: 'URL endpoint WhatsApp API tidak valid atau tidak diizinkan.' };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    try {
+      let headers: Record<string, string> = {};
+      let body = '';
+
+      if (cfg.provider === 'fonnte') {
+        headers = {
+          Authorization: cfg.apiKey,
+          'Content-Type': 'application/json',
+        };
+        body = JSON.stringify({ target, message, countryCode: '62' });
+      } else if (cfg.provider === 'wablas') {
+        headers = {
+          Authorization: cfg.apiKey,
+          'Content-Type': 'application/json',
+        };
+        body = JSON.stringify({ phone: target, message });
+      } else if (cfg.provider === 'meta') {
+        if (!cfg.phoneNumberId) {
+          return { ok: false, error: 'Phone Number ID wajib diisi untuk Meta WhatsApp Cloud API.' };
+        }
+        headers = {
+          Authorization: `Bearer ${cfg.apiKey}`,
+          'Content-Type': 'application/json',
+        };
+        body = JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: target,
+          type: 'text',
+          text: { body: message },
+        });
+      } else {
+        headers = {
+          Authorization: `Bearer ${cfg.apiKey}`,
+          'Content-Type': 'application/json',
+        };
+        body = JSON.stringify({ target, phone: target, message });
+      }
+
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body,
+        signal: controller.signal,
+      });
+      const text = await resp.text().catch(() => '');
+      if (!resp.ok) {
+        return {
+          ok: false,
+          error: `Gateway menolak (HTTP ${resp.status}): ${text.slice(0, 180) || 'Gagal mengirim pesan.'}`,
+        };
+      }
+      // Fonnte returns HTTP 200 with { status: false, reason: '...' } on invalid token/target
+      try {
+        const json = JSON.parse(text) as Record<string, unknown>;
+        if (json && json.status === false) {
+          return {
+            ok: false,
+            error: String(json.reason || json.message || 'Provider mengembalikan status gagal.'),
+          };
+        }
+      } catch {
+        // non-JSON 2xx response is fine
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Gagal menghubungi server WhatsApp API.',
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const notifyReporterWhatsapp = (
+    report: Report | undefined,
+    titleLine: string,
+    extraNote?: string
+  ) => {
+    if (!report?.whatsappNumber) return;
+    const cfg = getEffectiveWhatsappConfig();
+    if (!cfg.enabled || !cfg.configured) return;
+    const msgLines = [
+      `*LAPOR SiMandja — Kecamatan Mandalajati*`,
+      ``,
+      titleLine,
+      `• Nomor Resi: *${report.ticketNumber}*`,
+      `• Judul: ${report.judul}`,
+      `• Wilayah: Kel. ${report.kelurahan}`,
+      `• Status: *${report.kasusDitutup ? 'Ditutup' : report.tahap}*`,
+    ];
+    if (extraNote && extraNote.trim()) {
+      msgLines.push(`• Catatan: ${extraNote.trim().slice(0, 280)}`);
+    }
+    msgLines.push(
+      ``,
+      `Lacak status laporan Anda kapan saja melalui halaman Lacak Status LAPOR SiMandja.`
+    );
+    void sendWhatsappMessage(report.whatsappNumber, msgLines.join('\n')).catch((err) => {
+      console.warn('[WA] Gagal mengirim update resi:', err?.message || err);
+    });
+  };
+
+  // Public boolean status ONLY (no secrets or URLs exposed)
+  app.get('/api/public/whatsapp-status', (_req, res) => {
+    const cfg = getEffectiveWhatsappConfig();
+    res.json({ enabled: cfg.activeForPublic });
+  });
+
+  app.get('/api/admin/whatsapp-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses pengaturan WhatsApp API.' });
+      return;
+    }
+    const cfg = getEffectiveWhatsappConfig();
+    res.json({
+      enabled: cfg.enabled,
+      provider: cfg.provider,
+      apiUrl: cfg.apiUrl,
+      phoneNumberId: cfg.phoneNumberId,
+      hasApiKey: cfg.hasApiKey,
+      apiKeyLast4: cfg.apiKeyLast4,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.put('/api/admin/whatsapp-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan WhatsApp API.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const prev = db.whatsappSettings;
+    const providerRaw = String(body.provider || prev?.provider || 'fonnte').trim().toLowerCase();
+    const provider: WhatsappProvider =
+      providerRaw === 'wablas' || providerRaw === 'meta' || providerRaw === 'custom'
+        ? providerRaw
+        : 'fonnte';
+    const rawApiUrl = String(body.apiUrl ?? prev?.apiUrl ?? DEFAULT_WA_API_URLS[provider] ?? '').trim();
+    if (rawApiUrl && !isSafeExternalUrl(rawApiUrl)) {
+      res.status(400).json({ error: 'URL endpoint WhatsApp API harus berupa URL HTTP/HTTPS publik yang valid.' });
+      return;
+    }
+    const phoneNumberId = String(body.phoneNumberId ?? prev?.phoneNumberId ?? '').trim().slice(0, 80);
+    const enabled = body.enabled !== undefined ? Boolean(body.enabled) : Boolean(prev?.enabled);
+    const clearApiKey = Boolean(body.clearApiKey);
+    const rawKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+
+    let apiKeyEnc = clearApiKey ? undefined : prev?.apiKeyEnc;
+    if (rawKey) {
+      const enc = encryptSecretValue(rawKey);
+      apiKeyEnc = {
+        ciphertext: enc.ciphertext,
+        iv: enc.iv,
+        authTag: enc.authTag,
+        last4: rawKey.slice(-4),
+      };
+    }
+
+    db.whatsappSettings = {
+      enabled,
+      provider,
+      apiUrl: rawApiUrl || DEFAULT_WA_API_URLS[provider],
+      phoneNumberId,
+      apiKeyEnc,
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.currentUser!.namaLengkap,
+    };
+    saveDatabase();
+    const cfg = getEffectiveWhatsappConfig();
+    res.json({
+      ok: true,
+      enabled: cfg.enabled,
+      provider: cfg.provider,
+      apiUrl: cfg.apiUrl,
+      phoneNumberId: cfg.phoneNumberId,
+      hasApiKey: cfg.hasApiKey,
+      apiKeyLast4: cfg.apiKeyLast4,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.post('/api/admin/whatsapp-settings/test', requireAuth, async (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat menguji pengiriman WhatsApp API.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const toPhone = String(body.toPhone || '').trim();
+    if (!normalizeWhatsappTarget(toPhone)) {
+      res.status(400).json({ error: 'Masukkan nomor WhatsApp tujuan pengujian yang valid (contoh: 081234567890).' });
+      return;
+    }
+    const current = getEffectiveWhatsappConfig();
+    const providerRaw = String(body.provider || current.provider || 'fonnte').trim().toLowerCase();
+    const provider: WhatsappProvider =
+      providerRaw === 'wablas' || providerRaw === 'meta' || providerRaw === 'custom'
+        ? providerRaw
+        : 'fonnte';
+    const rawKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+    const testCfg = {
+      provider,
+      apiUrl: String(body.apiUrl || current.apiUrl || DEFAULT_WA_API_URLS[provider] || '').trim(),
+      phoneNumberId: String(body.phoneNumberId || current.phoneNumberId || '').trim(),
+      apiKey: rawKey || current.apiKey,
+    };
+    const result = await sendWhatsappMessage(
+      toPhone,
+      `*Tes Koneksi WhatsApp API — LAPOR SiMandja*\n\nPengaturan gateway *${provider.toUpperCase()}* berhasil terhubung. Update resi pelapor akan terkirim otomatis ke nomor WhatsApp pelapor.`,
+      testCfg
+    );
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || 'Pengujian WhatsApp API gagal.' });
+      return;
+    }
+    res.json({ ok: true, message: `Pesan uji berhasil dikirim ke ${normalizeWhatsappTarget(toPhone)}.` });
+  });
+
   function getServerApiKey(name: string): string {
     const keyName = String(name || '').trim().toUpperCase();
     if (!keyName || BLOCKED_API_KEY_NAMES.has(keyName)) return '';
@@ -14311,7 +15050,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   // Public Telegram Webhook Receiver — protected by timing-safe secret path + exact chatId whitelist
-  app.post('/api/telegram/webhook/:secret', (req, res) => {
+  app.post('/api/telegram/webhook/:secret', async (req, res) => {
     const cfg = getEffectiveTelegramConfig();
     const expected = cfg.webhookSecret || '';
     const provided = String(req.params.secret || '');
@@ -14331,7 +15070,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       callback_query?: {
         id?: string;
         data?: string;
-        message?: { chat?: { id?: string | number } };
+        message?: { chat?: { id?: string | number }; message_id?: number };
       };
     }) : undefined;
 
@@ -14340,15 +15079,27 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         upd.callback_query.message?.chat?.id !== undefined
           ? String(upd.callback_query.message.chat.id).trim()
           : '';
-      void answerTelegramCallbackQuery(cfg.token, upd.callback_query.id);
-      if (cbChatId && cfg.chatId && cbChatId === cfg.chatId) {
+      const cbMsgId = upd.callback_query.message?.message_id;
+      const allowed = isTelegramChatAllowed(cfg.chatId, cbChatId);
+      void answerTelegramCallbackQuery(
+        cfg.token,
+        upd.callback_query.id,
+        allowed ? 'Memuat...' : 'Chat ini belum diizinkan.'
+      );
+      if (allowed) {
         const reply = buildTelegramResponse(upd.callback_query.data);
         if (reply) {
-          void sendTelegramAlert(reply.text, {
-            chatId: cbChatId,
-            force: true,
-            buttons: reply.buttons,
-          });
+          const edited =
+            typeof cbMsgId === 'number'
+              ? await editTelegramMessage(cfg.token, cbChatId, cbMsgId, reply.text, reply.buttons)
+              : false;
+          if (!edited) {
+            void sendTelegramAlert(reply.text, {
+              chatId: cbChatId,
+              force: true,
+              buttons: reply.buttons,
+            });
+          }
         }
       }
       res.json({ ok: true });
@@ -14358,7 +15109,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const msg = upd?.message;
     const incomingChatId = msg?.chat?.id !== undefined ? String(msg.chat.id).trim() : '';
     const text = typeof msg?.text === 'string' ? msg.text : '';
-    if (!incomingChatId || !text || !cfg.chatId || incomingChatId !== cfg.chatId) {
+    if (!incomingChatId || !text || !isTelegramChatAllowed(cfg.chatId, incomingChatId)) {
       res.json({ ok: true });
       return;
     }

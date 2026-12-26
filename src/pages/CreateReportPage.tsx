@@ -137,6 +137,8 @@ export function CreateReportPage() {
 
   const [namaPelapor, setNamaPelapor] = useState(user?.namaLengkap || '');
   const [isAnonim, setIsAnonim] = useState(false);
+  const [waApiEnabled, setWaApiEnabled] = useState(false);
+  const [whatsappNumber, setWhatsappNumber] = useState('');
   const [judul, setJudul] = useState('');
   const [kelurahan, setKelurahan] = useState<Kelurahan>(user?.kelurahan || 'Jatihandap');
   const [tanggalKejadian, setTanggalKejadian] = useState(getLocalDateString);
@@ -190,6 +192,20 @@ export function CreateReportPage() {
       loadDailyQuota();
     }
   }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<{ enabled: boolean }>('/api/public/whatsapp-status')
+      .then((res) => {
+        if (active) setWaApiEnabled(Boolean(res?.enabled));
+      })
+      .catch(() => {
+        if (active) setWaApiEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (cameraOpen && videoRef.current && streamRef.current) {
@@ -476,6 +492,9 @@ export function CreateReportPage() {
         body: JSON.stringify({
           namaPelapor: namaPelapor || user.namaLengkap,
           isAnonim,
+          ...(waApiEnabled && whatsappNumber.trim()
+            ? { whatsappNumber: whatsappNumber.trim() }
+            : {}),
           judul,
           kelurahan,
           tanggalKejadian,
@@ -760,6 +779,26 @@ export function CreateReportPage() {
                         className="field rounded-2xl disabled:bg-slate-100 disabled:text-slate-500"
                       />
                     </div>
+
+                    {waApiEnabled && (
+                      <div>
+                        <label htmlFor="rep-wa" className="field-label">
+                          Nomor WhatsApp <span className="font-normal text-slate-400">(opsional — untuk update resi otomatis)</span>
+                        </label>
+                        <input
+                          id="rep-wa"
+                          type="tel"
+                          inputMode="tel"
+                          value={whatsappNumber}
+                          onChange={(e) => setWhatsappNumber(e.target.value)}
+                          placeholder="Contoh: 081234567890"
+                          className="field rounded-2xl"
+                        />
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Nomor resi &amp; pembaruan status penanganan akan dikirim otomatis ke WhatsApp Anda.
+                        </p>
+                      </div>
+                    )}
                   </FormSection>
 
                   <FormSection

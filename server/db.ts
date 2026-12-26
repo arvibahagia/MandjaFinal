@@ -882,6 +882,15 @@ export interface DatabaseSchema {
     updatedAt?: string;
     updatedBy?: string;
   };
+  whatsappSettings?: {
+    enabled?: boolean;
+    provider?: 'fonnte' | 'wablas' | 'meta' | 'custom';
+    apiUrl?: string;
+    phoneNumberId?: string;
+    apiKeyEnc?: { ciphertext: string; iv: string; authTag: string; last4: string };
+    updatedAt?: string;
+    updatedBy?: string;
+  };
   ticketCounter: number;
   maintenance?: MaintenanceConfig;
   tteSettings?: TteSettings;
@@ -2112,6 +2121,16 @@ function hydrateFromRows(rows: {
       smtpSettings = undefined;
     }
   }
+  let whatsappSettings: DatabaseSchema['whatsappSettings'] = undefined;
+  const waMeta = rows.meta.find((m) => String(m.meta_key) === 'whatsappSettings');
+  if (waMeta && typeof waMeta.meta_value === 'string') {
+    try {
+      const parsed = JSON.parse(waMeta.meta_value);
+      if (parsed && typeof parsed === 'object') whatsappSettings = parsed as DatabaseSchema['whatsappSettings'];
+    } catch {
+      whatsappSettings = undefined;
+    }
+  }
 
   const appliedMigrationsMeta = rows.meta.find((m) => String(m.meta_key) === 'appliedMigrations');
   const appliedMigrations = parseJsonArray(appliedMigrationsMeta?.meta_value) || [];
@@ -2572,6 +2591,7 @@ function hydrateFromRows(rows: {
     patrolLogs,
     inventoryItems,
     smtpSettings,
+    whatsappSettings,
     ticketCounter,
     maintenance,
     tteSettings,
@@ -2628,6 +2648,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       patrolLogs: data.patrolLogs ?? [],
       inventoryItems: data.inventoryItems ?? [],
       smtpSettings: data.smtpSettings ?? null,
+      whatsappSettings: data.whatsappSettings ?? null,
     }),
   };
 }
@@ -3236,6 +3257,11 @@ function writeSqliteSchemaData(
         sqliteDb
           .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
           .run('smtpSettings', JSON.stringify(data.smtpSettings));
+      }
+      if (data.whatsappSettings) {
+        sqliteDb
+          .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+          .run('whatsappSettings', JSON.stringify(data.whatsappSettings));
       }
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
@@ -3854,6 +3880,7 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       ['patrolLogs', data.patrolLogs ?? []],
       ['inventoryItems', data.inventoryItems ?? []],
       ...(data.smtpSettings ? [['smtpSettings', data.smtpSettings] as [string, unknown]] : []),
+      ...(data.whatsappSettings ? [['whatsappSettings', data.whatsappSettings] as [string, unknown]] : []),
     ];
     for (const [k, v] of extraMetaEntries) {
       await conn.execute(
@@ -4120,6 +4147,11 @@ export function generateMysqlDumpSql(
     ...(data.smtpSettings
       ? [
           `INSERT INTO app_meta (meta_key, meta_value) VALUES ('smtpSettings', ${sqlVal(JSON.stringify(data.smtpSettings))});`,
+        ]
+      : []),
+    ...(data.whatsappSettings
+      ? [
+          `INSERT INTO app_meta (meta_key, meta_value) VALUES ('whatsappSettings', ${sqlVal(JSON.stringify(data.whatsappSettings))});`,
         ]
       : []),
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('faceVerificationSettings', ${sqlVal(JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)))});`,
