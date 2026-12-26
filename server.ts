@@ -19912,6 +19912,55 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.status(201).json({ item });
   });
 
+  app.patch('/api/patrol-checkpoints/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengubah titik patroli.' });
+      return;
+    }
+    const item = (db.patrolCheckpoints || []).find((c) => c.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Titik patroli tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && item.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat mengubah titik patroli kelurahan Anda.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (typeof body.name === 'string') {
+      const nextName = body.name.trim().slice(0, 100);
+      if (!nextName) {
+        res.status(400).json({ error: 'Nama titik patroli wajib diisi.' });
+        return;
+      }
+      item.name = nextName;
+    }
+    if (typeof body.lokasi === 'string') {
+      const nextLoc = body.lokasi.trim().slice(0, 180);
+      if (!nextLoc) {
+        res.status(400).json({ error: 'Lokasi titik patroli wajib diisi.' });
+        return;
+      }
+      item.lokasi = nextLoc;
+    }
+    if (body.description !== undefined) {
+      item.description = String(body.description || '').trim().slice(0, 300) || undefined;
+    }
+    if (typeof body.active === 'boolean') {
+      item.active = body.active;
+    }
+    if (user.role === 'super_admin' && typeof body.unitScope === 'string') {
+      const nextScope = body.unitScope.trim() as UnitAbsensi;
+      if (UNIT_ABSENSI_LIST.includes(nextScope)) {
+        item.unitScope = nextScope;
+        item.kelurahan = KELURAHAN_LIST.includes(nextScope as Kelurahan) ? (nextScope as Kelurahan) : undefined;
+      }
+    }
+    saveDatabase();
+    res.json({ item });
+  });
+
   app.delete('/api/patrol-checkpoints/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
@@ -19984,6 +20033,26 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       items = user.kelurahan ? items.filter((l) => (l.kelurahan || l.unitTugas) === user.kelurahan) : [];
     }
     res.json({ items });
+  });
+
+  app.delete('/api/patrol-logs/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    const target = (db.patrolLogs || []).find((l) => l.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Log patroli tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && (target.kelurahan || target.unitTugas) !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat menghapus log patroli kelurahan Anda.' });
+      return;
+    }
+    db.patrolLogs = (db.patrolLogs || []).filter((l) => l.id !== target.id);
+    saveDatabase();
+    res.json({ ok: true });
   });
 
   app.get('/api/inventory', requireAuth, (req: AuthedRequest, res) => {
@@ -20064,12 +20133,33 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     const body = (req.body || {}) as Record<string, unknown>;
+    if (typeof body.name === 'string') {
+      const nextName = body.name.trim().slice(0, 120);
+      if (!nextName) {
+        res.status(400).json({ error: 'Nama barang inventaris wajib diisi.' });
+        return;
+      }
+      item.name = nextName;
+    }
+    if (typeof body.category === 'string') {
+      item.category = body.category.trim().slice(0, 60) || 'Perlengkapan';
+    }
+    if (typeof body.unit === 'string') {
+      item.unit = body.unit.trim().slice(0, 30) || 'Unit';
+    }
     if (typeof body.condition === 'string' && ['Baik', 'Perlu Servis', 'Rusak'].includes(body.condition)) {
       item.condition = body.condition as 'Baik' | 'Perlu Servis' | 'Rusak';
     }
     if (body.quantity !== undefined) item.quantity = Math.max(0, Math.round(Number(body.quantity) || 0));
     if (typeof body.holderName === 'string') item.holderName = body.holderName.trim().slice(0, 100) || undefined;
     if (typeof body.notes === 'string') item.notes = body.notes.trim().slice(0, 300) || undefined;
+    if (user.role === 'super_admin' && typeof body.unitScope === 'string') {
+      const nextScope = body.unitScope.trim() as UnitAbsensi;
+      if (UNIT_ABSENSI_LIST.includes(nextScope)) {
+        item.unitScope = nextScope;
+        item.kelurahan = KELURAHAN_LIST.includes(nextScope as Kelurahan) ? (nextScope as Kelurahan) : undefined;
+      }
+    }
     item.updatedAt = new Date().toISOString();
     item.updatedBy = user.namaLengkap;
     saveDatabase();
