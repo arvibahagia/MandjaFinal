@@ -1,6 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import type { Pool, PoolConnection } from 'mysql2/promise';
+import type {
+  AttendanceCorrectionRequest,
+  ShiftSwapRequest,
+  ChatQuickReply,
+  PatrolCheckpoint,
+  PatrolLog,
+  InventoryItem,
+} from '../src/types';
 
 export type Kelurahan = 'Jatihandap' | 'Pasir Impun' | 'Sindangjaya' | 'Karangpamulang';
 export type UnitAbsensi = 'Satgas Linmas Kecamatan' | Kelurahan;
@@ -506,6 +514,7 @@ export interface AttendanceRecord {
   skor_kemiripan_pulang?: number;
   skor_liveness_pulang?: number;
   skor_antispoof_pulang?: number;
+  autoClockOutDisabled?: boolean;
   status: 'Bertugas' | 'Selesai';
 }
 
@@ -846,6 +855,23 @@ export interface DatabaseSchema {
   slaAlertedKeys?: string[];
   specialEvents?: SpecialEventAssignment[];
   eventAttendances?: SpecialEventAttendance[];
+  autoClockOutDisabledIds?: string[];
+  attendanceCorrections?: AttendanceCorrectionRequest[];
+  shiftSwapRequests?: ShiftSwapRequest[];
+  passwordResetTokens?: Array<{
+    id: string;
+    userId: string;
+    tokenHash: string;
+    codeHash?: string;
+    expiresAt: string;
+    usedAt?: string;
+    createdAt: string;
+    createdBy?: string;
+  }>;
+  quickReplies?: ChatQuickReply[];
+  patrolCheckpoints?: PatrolCheckpoint[];
+  patrolLogs?: PatrolLog[];
+  inventoryItems?: InventoryItem[];
   ticketCounter: number;
   maintenance?: MaintenanceConfig;
   tteSettings?: TteSettings;
@@ -2048,6 +2074,25 @@ function hydrateFromRows(rows: {
     }
   }
 
+  const readMetaArray = <T>(key: string): T[] => {
+    const entry = rows.meta.find((m) => String(m.meta_key) === key);
+    if (!entry || typeof entry.meta_value !== 'string') return [];
+    try {
+      const parsed = JSON.parse(entry.meta_value);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  const autoClockOutDisabledIds = readMetaArray<string>('autoClockOutDisabledIds');
+  const attendanceCorrections = readMetaArray<AttendanceCorrectionRequest>('attendanceCorrections');
+  const shiftSwapRequests = readMetaArray<ShiftSwapRequest>('shiftSwapRequests');
+  const passwordResetTokens = readMetaArray<NonNullable<DatabaseSchema['passwordResetTokens']>[number]>('passwordResetTokens');
+  const quickReplies = readMetaArray<ChatQuickReply>('quickReplies');
+  const patrolCheckpoints = readMetaArray<PatrolCheckpoint>('patrolCheckpoints');
+  const patrolLogs = readMetaArray<PatrolLog>('patrolLogs');
+  const inventoryItems = readMetaArray<InventoryItem>('inventoryItems');
+
   const appliedMigrationsMeta = rows.meta.find((m) => String(m.meta_key) === 'appliedMigrations');
   const appliedMigrations = parseJsonArray(appliedMigrationsMeta?.meta_value) || [];
 
@@ -2498,6 +2543,14 @@ function hydrateFromRows(rows: {
     telegramSettings,
     specialEvents,
     eventAttendances,
+    autoClockOutDisabledIds,
+    attendanceCorrections,
+    shiftSwapRequests,
+    passwordResetTokens,
+    quickReplies,
+    patrolCheckpoints,
+    patrolLogs,
+    inventoryItems,
     ticketCounter,
     maintenance,
     tteSettings,
@@ -2545,6 +2598,14 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       telegramSettings: data.telegramSettings ?? null,
       specialEvents: data.specialEvents ?? [],
       eventAttendances: data.eventAttendances ?? [],
+      autoClockOutDisabledIds: data.autoClockOutDisabledIds ?? [],
+      attendanceCorrections: data.attendanceCorrections ?? [],
+      shiftSwapRequests: data.shiftSwapRequests ?? [],
+      passwordResetTokens: data.passwordResetTokens ?? [],
+      quickReplies: data.quickReplies ?? [],
+      patrolCheckpoints: data.patrolCheckpoints ?? [],
+      patrolLogs: data.patrolLogs ?? [],
+      inventoryItems: data.inventoryItems ?? [],
     }),
   };
 }
@@ -3125,6 +3186,30 @@ function writeSqliteSchemaData(
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run('eventAttendances', JSON.stringify(data.eventAttendances ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('autoClockOutDisabledIds', JSON.stringify(data.autoClockOutDisabledIds ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('attendanceCorrections', JSON.stringify(data.attendanceCorrections ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('shiftSwapRequests', JSON.stringify(data.shiftSwapRequests ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('passwordResetTokens', JSON.stringify(data.passwordResetTokens ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('quickReplies', JSON.stringify(data.quickReplies ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('patrolCheckpoints', JSON.stringify(data.patrolCheckpoints ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('patrolLogs', JSON.stringify(data.patrolLogs ?? []));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('inventoryItems', JSON.stringify(data.inventoryItems ?? []));
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run(
@@ -3732,6 +3817,22 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
       ['eventAttendances', JSON.stringify(data.eventAttendances ?? [])]
     );
+    const extraMetaEntries: Array<[string, unknown]> = [
+      ['autoClockOutDisabledIds', data.autoClockOutDisabledIds ?? []],
+      ['attendanceCorrections', data.attendanceCorrections ?? []],
+      ['shiftSwapRequests', data.shiftSwapRequests ?? []],
+      ['passwordResetTokens', data.passwordResetTokens ?? []],
+      ['quickReplies', data.quickReplies ?? []],
+      ['patrolCheckpoints', data.patrolCheckpoints ?? []],
+      ['patrolLogs', data.patrolLogs ?? []],
+      ['inventoryItems', data.inventoryItems ?? []],
+    ];
+    for (const [k, v] of extraMetaEntries) {
+      await conn.execute(
+        `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
+        [k, JSON.stringify(v)]
+      );
+    }
     await conn.execute(
       `INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`,
       [
@@ -3980,6 +4081,14 @@ export function generateMysqlDumpSql(
       : []),
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('specialEvents', ${sqlVal(JSON.stringify(data.specialEvents ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('eventAttendances', ${sqlVal(JSON.stringify(data.eventAttendances ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('autoClockOutDisabledIds', ${sqlVal(JSON.stringify(data.autoClockOutDisabledIds ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('attendanceCorrections', ${sqlVal(JSON.stringify(data.attendanceCorrections ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('shiftSwapRequests', ${sqlVal(JSON.stringify(data.shiftSwapRequests ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('passwordResetTokens', ${sqlVal(JSON.stringify(data.passwordResetTokens ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('quickReplies', ${sqlVal(JSON.stringify(data.quickReplies ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('patrolCheckpoints', ${sqlVal(JSON.stringify(data.patrolCheckpoints ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('patrolLogs', ${sqlVal(JSON.stringify(data.patrolLogs ?? []))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('inventoryItems', ${sqlVal(JSON.stringify(data.inventoryItems ?? []))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('faceVerificationSettings', ${sqlVal(JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)))});`,
     ``,
     `SET FOREIGN_KEY_CHECKS = 1;`

@@ -52,6 +52,7 @@ import {
   type DutyBadgeDescriptor,
 } from '../components/DutyStatusBadge';
 import { InternalChatPanel } from '../components/InternalChatPanel';
+import OperationalToolsPanel from '../components/OperationalToolsPanel';
 import { KtaCardModal } from '../components/KtaCardModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { ModalPortal } from '../components/ModalPortal';
@@ -199,6 +200,7 @@ export function AnggotaDashboardPage() {
     | 'izin'
     | 'info_khusus'
     | 'chat_pimpinan'
+    | 'operasional'
   >(
     initialTab === 'arsip'
       ? 'arsip'
@@ -1726,6 +1728,7 @@ export function AnggotaDashboardPage() {
       | 'izin'
       | 'info_khusus'
       | 'chat_pimpinan'
+      | 'operasional'
   ) => {
     setActiveMode(mode);
     setSearchParams(mode === 'pengaduan' ? {} : { tab: mode });
@@ -1783,6 +1786,12 @@ export function AnggotaDashboardPage() {
           icon: CalendarOff,
           badge: leaves.length,
           onClick: () => switchMode('izin'),
+        },
+        {
+          id: 'operasional',
+          label: 'Koreksi, Tukar Shift & Alat',
+          icon: Wrench,
+          onClick: () => switchMode('operasional'),
         },
       ],
     },
@@ -2323,6 +2332,14 @@ export function AnggotaDashboardPage() {
           focusPeerName={focusPeerName}
           focusNonce={navNonce}
         />
+      ) : activeMode === 'operasional' ? (
+        <div className="rounded-3xl border border-slate-200 bg-white/95 p-4 sm:p-6 shadow-sm">
+          <OperationalToolsPanel
+            role="anggota"
+            userId={user.id}
+            userKelurahan={user.kelurahan}
+          />
+        </div>
       ) : activeMode === 'absensi' ? (
         <div className="space-y-5">
           <AnggotaEventDutyCard

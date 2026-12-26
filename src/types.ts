@@ -565,6 +565,7 @@ export interface AttendanceRecord {
   skor_kemiripan_pulang?: number;
   skor_liveness_pulang?: number;
   skor_antispoof_pulang?: number;
+  autoClockOutDisabled?: boolean;
   status: 'Bertugas' | 'Selesai';
 }
 
@@ -873,6 +874,7 @@ export interface SpecialEventAttendance {
   skorKemiripan?: number;
   skorLiveness?: number;
   skorAntispoof?: number;
+  autoClockOutDisabled?: boolean;
   status: 'Hadir' | 'Selesai';
 }
 
@@ -888,4 +890,122 @@ export interface SpecialEventWithStats extends SpecialEventAssignment {
   }>;
   attendances?: SpecialEventAttendance[];
   myAttendance?: SpecialEventAttendance | null;
+}
+
+export type CorrectionStatus = 'Menunggu' | 'Disetujui' | 'Ditolak';
+
+export interface AttendanceCorrectionRequest {
+  id: string;
+  userId: string;
+  namaAnggota: string;
+  unitTugas: UnitAbsensi;
+  kelurahan?: Kelurahan;
+  attendanceId?: string;
+  tanggal: string; // YYYY-MM-DD
+  shift: 'Pagi' | 'Malam' | 'Non Shift';
+  jamMasukBaru?: string; // HH:MM
+  jamKeluarBaru?: string; // HH:MM
+  alasan: string;
+  buktiUrl?: string;
+  status: CorrectionStatus;
+  catatanAdmin?: string;
+  reviewedById?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export type ShiftSwapStatus = 'Menunggu Rekan' | 'Menunggu Admin' | 'Disetujui' | 'Ditolak';
+
+export interface ShiftSwapRequest {
+  id: string;
+  requesterId: string;
+  requesterName: string;
+  targetUserId: string;
+  targetUserName: string;
+  unitTugas: UnitAbsensi;
+  kelurahan?: Kelurahan;
+  tanggal: string; // YYYY-MM-DD
+  requesterShift?: string;
+  targetShift?: string;
+  alasan: string;
+  status: ShiftSwapStatus;
+  peerRespondedAt?: string;
+  adminNote?: string;
+  reviewedById?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface ChatQuickReply {
+  id: string;
+  title: string;
+  message: string;
+  category?: string;
+  createdAt: string;
+  createdBy?: string;
+}
+
+export interface PatrolCheckpoint {
+  id: string;
+  code: string;
+  name: string;
+  lokasi: string;
+  unitScope: UnitAbsensi;
+  kelurahan?: Kelurahan;
+  description?: string;
+  active: boolean;
+  createdAt: string;
+  createdBy?: string;
+}
+
+export interface PatrolLog {
+  id: string;
+  checkpointId: string;
+  checkpointCode: string;
+  checkpointName: string;
+  userId: string;
+  namaAnggota: string;
+  unitTugas: UnitAbsensi;
+  kelurahan?: Kelurahan;
+  tanggal: string;
+  waktuWib: string;
+  catatan?: string;
+  fotoUrl?: string;
+  createdAt: string;
+}
+
+export type InventoryCondition = 'Baik' | 'Perlu Servis' | 'Rusak';
+
+export interface InventoryItem {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  condition: InventoryCondition;
+  unitScope: UnitAbsensi;
+  kelurahan?: Kelurahan;
+  holderName?: string;
+  notes?: string;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface MemberKpiRow {
+  userId: string;
+  namaLengkap: string;
+  unitTugas: UnitAbsensi;
+  kelurahan?: Kelurahan;
+  totalHadir: number;
+  tepatWaktu: number;
+  telat: number;
+  punctualityPct: number;
+  totalKegiatan: number;
+  kegiatanTerpantau: number;
+  totalIzinDisetujui: number;
+  totalPatroli: number;
+  skorKinerja: number;
 }

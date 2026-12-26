@@ -144,6 +144,8 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const [schedules, setSchedules] = useState<UnitShiftSchedule[]>([]);
   const [shift, setShift] = useState<'Pagi' | 'Malam' | 'Non Shift'>('Pagi');
   const [kegiatanFleksibel, setKegiatanFleksibel] = useState(false);
+  const [autoClockOutEnabled, setAutoClockOutEnabled] = useState(true);
+  const [togglingAutoOut, setTogglingAutoOut] = useState(false);
   const [scheduleTab, setScheduleTab] = useState<'resmi' | 'rotasi'>('resmi');
   const [selectedScheduleUnit, setSelectedScheduleUnit] = useState<UnitAbsensi>(
     () => (user?.role === 'super_admin' ? 'Satgas Linmas Kecamatan' : lockedUnitTugas)
@@ -1216,6 +1218,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
           shift: effectiveShift,
           kegiatanFleksibel:
             effectiveShift === 'Non Shift' ? Boolean(kegiatanFleksibel || isWfh) : undefined,
+          autoClockOutEnabled,
           unitTugas: lockedUnitTugas,
           namaAnggota: user.namaLengkap,
           catatan,
@@ -1497,6 +1500,30 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     }
   };
 
+  const handleToggleAutoClockOut = async (recordId: string, nextEnabled: boolean) => {
+    setTogglingAutoOut(true);
+    setError('');
+    setMessage('');
+    try {
+      await apiFetch(`/api/attendance/${recordId}/auto-clock-out`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      setRecords((prev) =>
+        prev.map((r) => (r.id === recordId ? { ...r, autoClockOutDisabled: !nextEnabled } : r))
+      );
+      setMessage(
+        nextEnabled
+          ? 'Pulang otomatis diaktifkan kembali untuk sesi piket ini.'
+          : 'Pulang otomatis dinonaktifkan (Mode Lembur). Jangan lupa absen pulang manual setelah selesai.'
+      );
+    } catch (err) {
+      setError((err as Error).message || 'Gagal mengubah pengaturan pulang otomatis.');
+    } finally {
+      setTogglingAutoOut(false);
+    }
+  };
+
   const handleClockOutManual = async (recordId: string, flexibleReason?: string) => {
     setError('');
     setMessage('');
@@ -1650,6 +1677,24 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                           : 'Kamera Manual Langsung'
                     } + zona GPS kantor, terbuka pukul ${myActiveClockOutLock.unlockLabel}).`}
               </p>
+              <label className="mt-2 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white cursor-pointer hover:bg-white/15 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={!myActiveAttendance.autoClockOutDisabled}
+                  disabled={togglingAutoOut}
+                  onChange={(e) =>
+                    handleToggleAutoClockOut(myActiveAttendance.id, e.target.checked)
+                  }
+                  className="w-3.5 h-3.5 accent-amber-400 rounded cursor-pointer"
+                />
+                <span>
+                  {myActiveAttendance.autoClockOutDisabled
+                    ? 'Pulang Otomatis NONAKTIF (Mode Lembur — absen manual)'
+                    : myActiveAttendance.kegiatanFleksibel && !myActiveAttendance.isWfh
+                      ? 'Pulang Otomatis AKTIF (otomatis 2 jam setelah masuk)'
+                      : 'Pulang Otomatis AKTIF (otomatis 1 jam setelah jam pulang)'}
+                </span>
+              </label>
             </div>
 
             <div className="flex flex-col items-stretch sm:items-end gap-1.5 shrink-0">
@@ -2251,6 +2296,22 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                   )}
                 </div>
               )}
+
+              {/* Toggle Pulang Otomatis (bisa dimatikan saat lembur) */}
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-950 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoClockOutEnabled}
+                  onChange={(e) => setAutoClockOutEnabled(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-amber-600 rounded shrink-0 cursor-pointer"
+                />
+                <span>
+                  <span className="font-bold block">Aktifkan Absen Pulang Otomatis</span>
+                  <span className="text-[11px] text-amber-900/80">
+                    Jika aktif, sistem menutup piket 1 jam setelah jam pulang (atau 2 jam untuk mode kegiatan). Nonaktifkan jika Anda akan lembur agar bisa absen pulang manual.
+                  </span>
+                </span>
+              </label>
 
               {/* Real-time WIB Punctuality Status Preview */}
               <div

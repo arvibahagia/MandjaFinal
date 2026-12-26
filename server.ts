@@ -4453,6 +4453,206 @@ function runShiftReminderSweep() {
   }
 }
 
+let notifyEventChangedHook: ((ev: SpecialEventAssignment) => void) | null = null;
+const AUTO_CLOCK_OUT_SHIFT_GRACE_MS = 60 * 60 * 1000; // 1 jam setelah jam pulang
+const AUTO_CLOCK_OUT_KEGIATAN_MAX_MS = 2 * 60 * 60 * 1000; // 2 jam sejak absen masuk kegiatan/acara
+let lastAutoClockOutSweepMs = 0;
+
+function runAutoClockOutSweep(options?: { force?: boolean }): number {
+  const nowMs = Date.now();
+  if (!options?.force && nowMs - lastAutoClockOutSweepMs < 30_000) {
+    return 0;
+  }
+  lastAutoClockOutSweepMs = nowMs;
+
+  try {
+    const WIB_OFFSET_MS = 7 * 3600 * 1000;
+    const cfg: ShiftHoursConfig = {
+      ...DEFAULT_SHIFT_HOURS,
+      ...(db.siteConfig?.shiftHours || {}),
+    };
+
+    const pagiEndMins = parseServerHmToMins(cfg.pagiEnd, '19:00');
+    const malamEndMins = parseServerHmToMins(cfg.malamEnd, '07:00');
+    const nonShiftEndMins = parseServerHmToMins(cfg.nonShiftEnd, '16:00');
+
+    const updatedAttendance: Array<{ userId: string; unitScope?: UnitAbsensi }> = [];
+    const updatedEvents = new Map<string, SpecialEventAssignment>();
+    const pushedNotifs: ReportNotification[] = [];
+    const recentTelegramAlerts: string[] = [];
+    const autoDisabledSet = new Set(db.autoClockOutDisabledIds || []);
+
+    // 1. Absensi Reguler & Kegiatan Fleksibel (db.attendance)
+    for (const record of db.attendance || []) {
+      if (record.status !== 'Bertugas' || record.waktuKeluar) continue;
+      if (autoDisabledSet.has(record.id)) continue;
+      const inMs = new Date(record.waktuMasuk).getTime();
+      if (Number.isNaN(inMs)) continue;
+
+      const isKegiatan = Boolean(record.kegiatanFleksibel) && !record.isWfh;
+      let autoOutMs = 0;
+      let noteTag = '';
+      let notifMessage = '';
+      let notifTitle = '';
+
+      if (isKegiatan) {
+        autoOutMs = inMs + AUTO_CLOCK_OUT_KEGIATAN_MAX_MS;
+        const autoWib = new Date(autoOutMs + WIB_OFFSET_MS);
+        const hm = `${String(autoWib.getUTCHours()).padStart(2, '0')}:${String(autoWib.getUTCMinutes()).padStart(2, '0')}`;
+        noteTag = `[Absen Pulang Otomatis: Melewati batas 2 jam sejak absen masuk (${hm} WIB)]`;
+        notifTitle = 'Absen Pulang Otomatis (Kegiatan)';
+        notifMessage = `Absensi kegiatan Anda (${record.jamShift}) otomatis ditutup pada pukul ${hm} WIB karena belum absen pulang dalam 2 jam sejak absen masuk.`;
+      } else {
+        const inWib = new Date(inMs + WIB_OFFSET_MS);
+        const y = inWib.getUTCFullYear();
+        const m = inWib.getUTCMonth();
+        const d = inWib.getUTCDate();
+        const h = inWib.getUTCHours();
+
+        let endMins = nonShiftEndMins;
+        let endHm = cfg.nonShiftEnd || '16:00';
+        let shiftEndWibMs = Date.UTC(y, m, d, Math.floor(endMins / 60), endMins % 60, 0);
+
+        if (record.shift === 'Pagi') {
+          endMins = pagiEndMins;
+          endHm = cfg.pagiEnd || '19:00';
+          shiftEndWibMs = Date.UTC(y, m, d, Math.floor(endMins / 60), endMins % 60, 0);
+        } else if (record.shift === 'Malam') {
+          endMins = malamEndMins;
+          endHm = cfg.malamEnd || '07:00';
+          shiftEndWibMs =
+            h >= 12
+              ? Date.UTC(y, m, d + 1, Math.floor(endMins / 60), endMins % 60, 0)
+              : Date.UTC(y, m, d, Math.floor(endMins / 60), endMins % 60, 0);
+        }
+
+        autoOutMs = shiftEndWibMs + AUTO_CLOCK_OUT_SHIFT_GRACE_MS - WIB_OFFSET_MS;
+        if (autoOutMs <= inMs) {
+          autoOutMs = inMs + AUTO_CLOCK_OUT_SHIFT_GRACE_MS;
+        }
+        const autoWib = new Date(autoOutMs + WIB_OFFSET_MS);
+        const hm = `${String(autoWib.getUTCHours()).padStart(2, '0')}:${String(autoWib.getUTCMinutes()).padStart(2, '0')}`;
+        noteTag = `[Absen Pulang Otomatis: 1 jam setelah jam pulang ${endHm} WIB (${hm} WIB)]`;
+        notifTitle = `Absen Pulang Otomatis (Shift ${record.shift})`;
+        notifMessage = `Absensi Shift ${record.shift} Anda otomatis ditutup pada pukul ${hm} WIB karena belum absen pulang hingga 1 jam setelah jam pulang (${endHm} WIB).`;
+      }
+
+      if (nowMs < autoOutMs) continue;
+
+      record.waktuKeluar = new Date(autoOutMs).toISOString();
+      record.status = 'Selesai';
+      record.metode_absen_pulang = 'manual';
+      record.catatan = record.catatan ? `${record.catatan} · ${noteTag}` : noteTag;
+
+      updatedAttendance.push({
+        userId: record.userId,
+        unitScope: record.unitTugas || record.kelurahan,
+      });
+
+      const notifId = `notif-auto-out-${record.id}`;
+      if (!db.notifications.some((n) => n.id === notifId)) {
+        const notif: ReportNotification = {
+          id: notifId,
+          reportId: '',
+          ticketNumber: 'ABSENSI',
+          userId: record.userId,
+          type: 'event',
+          tahap: 'Selesai',
+          judul: notifTitle,
+          message: notifMessage,
+          actorName: 'Sistem Absensi Otomatis',
+          createdAt: new Date().toISOString(),
+          read: false,
+        };
+        db.notifications.unshift(notif);
+        pushedNotifs.push(notif);
+      }
+
+      if (nowMs - autoOutMs < 15 * 60 * 1000) {
+        const autoWib = new Date(autoOutMs + WIB_OFFSET_MS);
+        const hm = `${String(autoWib.getUTCHours()).padStart(2, '0')}:${String(autoWib.getUTCMinutes()).padStart(2, '0')}`;
+        recentTelegramAlerts.push(
+          [
+            `⚪ ABSEN PULANG OTOMATIS — LAPOR SiMandja`,
+            `Nama: ${record.namaAnggota}`,
+            `Unit: ${record.unitTugas}`,
+            `Jenis: ${isKegiatan ? 'Kegiatan (batas 2 jam)' : `Shift ${record.shift} (+1 jam setelah pulang)`}`,
+            `Waktu Pulang: ${hm} WIB`,
+          ].join('\n')
+        );
+      }
+    }
+
+    // 2. Absensi Acara / Kegiatan Khusus (db.eventAttendances)
+    for (const rec of db.eventAttendances || []) {
+      if (rec.status !== 'Hadir' || rec.waktuKeluar) continue;
+      if (autoDisabledSet.has(rec.id)) continue;
+      const inMs = new Date(rec.waktuMasuk).getTime();
+      if (Number.isNaN(inMs)) continue;
+
+      const autoOutMs = inMs + AUTO_CLOCK_OUT_KEGIATAN_MAX_MS;
+      if (nowMs < autoOutMs) continue;
+
+      const autoWib = new Date(autoOutMs + WIB_OFFSET_MS);
+      const hm = `${String(autoWib.getUTCHours()).padStart(2, '0')}:${String(autoWib.getUTCMinutes()).padStart(2, '0')}`;
+      const noteTag = `[Absen Pulang Otomatis: Melewati batas 2 jam sejak absen hadir (${hm} WIB)]`;
+
+      rec.waktuKeluar = new Date(autoOutMs).toISOString();
+      rec.jamKeluarWib = hm;
+      rec.status = 'Selesai';
+      rec.catatan = rec.catatan ? `${rec.catatan} · ${noteTag}` : noteTag;
+
+      const ev = (db.specialEvents || []).find((e) => e.id === rec.eventId);
+      if (ev) updatedEvents.set(ev.id, ev);
+
+      const notifId = `notif-auto-out-ev-${rec.id}`;
+      if (!db.notifications.some((n) => n.id === notifId)) {
+        const notif: ReportNotification = {
+          id: notifId,
+          reportId: '',
+          ticketNumber: 'ACARA',
+          userId: rec.userId,
+          type: 'event',
+          tahap: 'Selesai',
+          judul: 'Absen Pulang Otomatis (Kegiatan)',
+          message: `Absensi kegiatan${ev ? ` "${ev.title}"` : ''} Anda otomatis ditutup pada pukul ${hm} WIB karena belum absen pulang dalam 2 jam sejak absen hadir.`,
+          actorName: 'Sistem Absensi Otomatis',
+          createdAt: new Date().toISOString(),
+          read: false,
+        };
+        db.notifications.unshift(notif);
+        pushedNotifs.push(notif);
+      }
+    }
+
+    const totalUpdated = updatedAttendance.length + updatedEvents.size;
+    if (updatedAttendance.length > 0 || pushedNotifs.length > 0 || updatedEvents.size > 0) {
+      saveDatabase();
+      for (const item of updatedAttendance) {
+        broadcastAttendanceScoped(item.unitScope, item.userId);
+      }
+      for (const ev of updatedEvents.values()) {
+        notifyEventChangedHook?.(ev);
+      }
+      for (const nf of pushedNotifs) {
+        broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+      }
+      if (recentTelegramAlerts.length > 0) {
+        const tgOutCfg = getEffectiveTelegramConfig();
+        if (tgOutCfg.enabled && tgOutCfg.notifyAttendance) {
+          for (const msg of recentTelegramAlerts.slice(0, 10)) {
+            void sendTelegramAlert(msg);
+          }
+        }
+      }
+    }
+    return totalUpdated;
+  } catch (err) {
+    console.warn('[Auto Clock-Out Sweep] Error:', (err as Error)?.message || err);
+    return 0;
+  }
+}
+
 function broadcastToUser(userId: string, event: Record<string, unknown>) {
   const data = JSON.stringify(event);
   for (const client of wsClients) {
@@ -10045,6 +10245,7 @@ async function startServer() {
       });
       return;
     }
+    runAutoClockOutSweep();
     let records = db.attendance
       .slice()
       .sort((a, b) => new Date(b.waktuMasuk).getTime() - new Date(a.waktuMasuk).getTime());
@@ -10057,8 +10258,48 @@ async function startServer() {
         : [];
     }
 
+    const disabledSet = new Set(db.autoClockOutDisabledIds || []);
+    const enrichedRecords = records.map((a) => ({
+      ...a,
+      autoClockOutDisabled: disabledSet.has(a.id),
+    }));
+
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ records, pattern: POLA_JADWAL_PIKET });
+    res.json({ records: enrichedRecords, pattern: POLA_JADWAL_PIKET });
+  });
+
+  app.patch('/api/attendance/:id/auto-clock-out', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const rec = db.attendance.find((a) => a.id === req.params.id);
+    if (!rec) {
+      res.status(404).json({ error: 'Data absensi tidak ditemukan.' });
+      return;
+    }
+    if (rec.userId !== user.id && user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Anda tidak berhak mengubah pengaturan absensi ini.' });
+      return;
+    }
+    if (rec.status !== 'Bertugas' || rec.waktuKeluar) {
+      res.status(400).json({ error: 'Pengaturan hanya dapat diubah saat status masih Bertugas.' });
+      return;
+    }
+    const enabled = Boolean((req.body || {}).enabled);
+    if (!Array.isArray(db.autoClockOutDisabledIds)) db.autoClockOutDisabledIds = [];
+    const set = new Set(db.autoClockOutDisabledIds);
+    if (enabled) {
+      set.delete(rec.id);
+    } else {
+      set.add(rec.id);
+    }
+    db.autoClockOutDisabledIds = Array.from(set);
+    saveDatabase();
+    broadcastAttendanceScoped(rec.unitTugas || rec.kelurahan, rec.userId);
+    res.json({
+      ok: true,
+      id: rec.id,
+      autoClockOutEnabled: enabled,
+      autoClockOutDisabled: !enabled,
+    });
   });
 
   // Shift Schedules API (Kecamatan & 4 Kelurahans; Admin Kelurahan strictly scoped to own kelurahan for mutations)
@@ -11571,6 +11812,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       status: 'Bertugas',
     };
     db.attendance.unshift(record);
+    if ((req.body || {}).autoClockOutEnabled === false) {
+      if (!Array.isArray(db.autoClockOutDisabledIds)) db.autoClockOutDisabledIds = [];
+      if (!db.autoClockOutDisabledIds.includes(record.id)) {
+        db.autoClockOutDisabledIds.push(record.id);
+      }
+      record.autoClockOutDisabled = true;
+    }
     if (metodeAbsen === 'wajah' && Array.isArray(liveEmbedding) && liveEmbedding.length >= 64) {
       recordClockInEmbeddings.set(
         record.id,
@@ -16509,10 +16757,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   const initialSweepTimer = setTimeout(() => {
     runSlaEscalationSweep();
     runShiftReminderSweep();
+    runAutoClockOutSweep({ force: true });
   }, 15_000);
   const sweepIntervalTimer = setInterval(() => {
     runSlaEscalationSweep();
     runShiftReminderSweep();
+    runAutoClockOutSweep({ force: true });
     runTelegramDailyRecapSweep();
   }, 5 * 60 * 1000);
   startTelegramPollingLoop();
@@ -17572,8 +17822,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       }
     }
   };
+  notifyEventChangedHook = broadcastEventChanged;
 
   app.get('/api/events', requireAuth, (req: AuthedRequest, res) => {
+    runAutoClockOutSweep();
     const user = req.currentUser!;
     if (user.role === 'pelapor') {
       res.status(403).json({ error: 'Akses ditolak. Fitur ini khusus Admin dan Anggota Linmas.' });
@@ -18429,6 +18681,993 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       results: [],
       error: 'Layanan pencarian alamat sedang sibuk. Anda tetap dapat mengetuk peta secara langsung.',
     });
+  });
+
+  // =========================================================================
+  // 1. PENGAJUAN KOREKSI / SANGGAH ABSENSI
+  // =========================================================================
+  app.get('/api/attendance-corrections', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['anggota', 'admin_kelurahan', 'super_admin'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    let items = (db.attendanceCorrections || [])
+      .slice()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    if (user.role === 'anggota') {
+      items = items.filter((x) => x.userId === user.id);
+    } else if (user.role === 'admin_kelurahan') {
+      items = user.kelurahan ? items.filter((x) => (x.kelurahan || x.unitTugas) === user.kelurahan) : [];
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ items });
+  });
+
+  app.post('/api/attendance-corrections', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Pengajuan koreksi absensi khusus akun Anggota.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const tanggal = String(body.tanggal || '').trim();
+    const shiftRaw = String(body.shift || 'Pagi').trim();
+    const shift: 'Pagi' | 'Malam' | 'Non Shift' =
+      shiftRaw === 'Malam' ? 'Malam' : shiftRaw === 'Non Shift' ? 'Non Shift' : 'Pagi';
+    const jamMasukBaru = String(body.jamMasukBaru || '').trim();
+    const jamKeluarBaru = String(body.jamKeluarBaru || '').trim();
+    const alasan = String(body.alasan || '').trim().slice(0, 500);
+    const attendanceId = typeof body.attendanceId === 'string' && body.attendanceId.trim() ? body.attendanceId.trim() : undefined;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+      res.status(400).json({ error: 'Tanggal koreksi tidak valid (format YYYY-MM-DD).' });
+      return;
+    }
+    if (!jamMasukBaru && !jamKeluarBaru) {
+      res.status(400).json({ error: 'Isi minimal Jam Masuk atau Jam Pulang yang ingin dikoreksi.' });
+      return;
+    }
+    if (alasan.length < 5) {
+      res.status(400).json({ error: 'Alasan koreksi minimal 5 karakter.' });
+      return;
+    }
+    let buktiUrl: string | undefined;
+    if (body.buktiUrl) {
+      const checked = sanitizeImageUrl(body.buktiUrl);
+      if (!checked.valid) {
+        res.status(400).json({ error: 'Format foto bukti tidak valid.' });
+        return;
+      }
+      buktiUrl = checked.value;
+    }
+
+    const unitTugas: UnitAbsensi = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
+    const kelurahan = KELURAHAN_LIST.includes(unitTugas as Kelurahan) ? (unitTugas as Kelurahan) : user.kelurahan;
+    const item = {
+      id: `cor-${crypto.randomUUID().slice(0, 8)}`,
+      userId: user.id,
+      namaAnggota: user.namaLengkap,
+      unitTugas,
+      kelurahan,
+      attendanceId,
+      tanggal,
+      shift,
+      jamMasukBaru: /^\d{2}:\d{2}$/.test(jamMasukBaru) ? jamMasukBaru : undefined,
+      jamKeluarBaru: /^\d{2}:\d{2}$/.test(jamKeluarBaru) ? jamKeluarBaru : undefined,
+      alasan,
+      buktiUrl,
+      status: 'Menunggu' as const,
+      createdAt: new Date().toISOString(),
+    };
+    if (!Array.isArray(db.attendanceCorrections)) db.attendanceCorrections = [];
+    db.attendanceCorrections.unshift(item);
+
+    // Scoped notification: kelurahan -> matching admin_kelurahan; kecamatan -> super_admin
+    const recipients = kelurahan
+      ? db.users.filter((u) => u.role === 'admin_kelurahan' && u.kelurahan === kelurahan && (u.status || 'Aktif') === 'Aktif')
+      : db.users.filter((u) => u.role === 'super_admin' && (u.status || 'Aktif') === 'Aktif');
+    const notifs: ReportNotification[] = recipients.map((r) => {
+      const nf: ReportNotification = {
+        id: `notif-cor-${item.id}-${r.id}`,
+        reportId: '',
+        ticketNumber: 'KOREKSI',
+        userId: r.id,
+        type: 'event',
+        tahap: 'Proses Verifikasi',
+        judul: `Pengajuan Koreksi Absensi · ${user.namaLengkap}`,
+        message: `${user.namaLengkap} (${unitTugas}) mengajukan koreksi absensi tanggal ${tanggal} (${alasan.slice(0, 120)}).`,
+        actorName: user.namaLengkap,
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+      db.notifications.unshift(nf);
+      return nf;
+    });
+
+    saveDatabase();
+    for (const nf of notifs) broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+    res.status(201).json({ item });
+  });
+
+  app.patch('/api/attendance-corrections/:id/review', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['admin_kelurahan', 'super_admin'].includes(user.role)) {
+      res.status(403).json({ error: 'Hanya Admin yang dapat meninjau koreksi absensi.' });
+      return;
+    }
+    const item = (db.attendanceCorrections || []).find((x) => x.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Pengajuan koreksi tidak ditemukan.' });
+      return;
+    }
+    if (item.status !== 'Menunggu') {
+      res.status(409).json({ error: 'Pengajuan koreksi ini sudah diproses.' });
+      return;
+    }
+    const isKelurahan = Boolean(item.kelurahan);
+    if (isKelurahan && user.role === 'super_admin') {
+      res.status(403).json({ error: 'Koreksi absensi anggota kelurahan hanya dapat diputuskan oleh Admin Kelurahan terkait (Super Admin mode baca saja).' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && item.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat meninjau koreksi anggota kelurahan Anda.' });
+      return;
+    }
+    const decision = String((req.body || {}).status || '').trim();
+    if (decision !== 'Disetujui' && decision !== 'Ditolak') {
+      res.status(400).json({ error: 'Status keputusan harus Disetujui atau Ditolak.' });
+      return;
+    }
+    const catatanAdmin = String((req.body || {}).catatanAdmin || '').trim().slice(0, 300);
+    item.status = decision;
+    item.catatanAdmin = catatanAdmin || undefined;
+    item.reviewedById = user.id;
+    item.reviewedByName = user.namaLengkap;
+    item.reviewedAt = new Date().toISOString();
+
+    if (decision === 'Disetujui') {
+      const toWibIso = (dateStr: string, hm: string) => new Date(`${dateStr}T${hm}:00+07:00`).toISOString();
+      let att =
+        (item.attendanceId ? db.attendance.find((a) => a.id === item.attendanceId) : undefined) ||
+        db.attendance.find((a) => a.userId === item.userId && a.tanggal === item.tanggal);
+      if (att) {
+        if (item.jamMasukBaru) {
+          att.waktuMasuk = toWibIso(item.tanggal, item.jamMasukBaru);
+          att.jamMasukWib = item.jamMasukBaru;
+        }
+        if (item.jamKeluarBaru) {
+          att.waktuKeluar = toWibIso(item.tanggal, item.jamKeluarBaru);
+          att.status = 'Selesai';
+          att.metode_absen_pulang = 'manual';
+        }
+        const tag = `[Koreksi Disetujui oleh ${user.namaLengkap}: ${item.alasan.slice(0, 80)}]`;
+        att.catatan = att.catatan ? `${att.catatan} · ${tag}` : tag;
+      } else {
+        const masukHm = item.jamMasukBaru || '07:00';
+        const newAtt: AttendanceRecord = {
+          id: `att-cor-${crypto.randomUUID().slice(0, 8)}`,
+          userId: item.userId,
+          namaAnggota: item.namaAnggota,
+          unitTugas: item.unitTugas,
+          kelurahan: item.kelurahan,
+          shift: item.shift,
+          jamShift: item.shift === 'Malam' ? '19:00–07:00' : item.shift === 'Non Shift' ? '08:00–16:00 (Fleksibel)' : '07:00–19:00',
+          tanggal: item.tanggal,
+          waktuMasuk: toWibIso(item.tanggal, masukHm),
+          waktuKeluar: item.jamKeluarBaru ? toWibIso(item.tanggal, item.jamKeluarBaru) : undefined,
+          jamMasukWib: masukHm,
+          ketepatan: 'Tepat Waktu',
+          telatMenit: 0,
+          metode_absen: 'manual',
+          metode_absen_pulang: item.jamKeluarBaru ? 'manual' : undefined,
+          catatan: `[Koreksi Absensi Disetujui oleh ${user.namaLengkap}: ${item.alasan.slice(0, 120)}]`,
+          status: item.jamKeluarBaru ? 'Selesai' : 'Bertugas',
+        };
+        db.attendance.unshift(newAtt);
+        att = newAtt;
+      }
+      broadcastAttendanceScoped(att.unitTugas || att.kelurahan, att.userId);
+    }
+
+    const nf: ReportNotification = {
+      id: `notif-cor-rev-${item.id}`,
+      reportId: '',
+      ticketNumber: 'KOREKSI',
+      userId: item.userId,
+      type: 'event',
+      tahap: decision === 'Disetujui' ? 'Selesai' : 'Tindak Lanjut',
+      judul: `Koreksi Absensi ${decision}`,
+      message: `Pengajuan koreksi absensi tanggal ${item.tanggal} Anda telah ${decision.toLowerCase()} oleh ${user.namaLengkap}${catatanAdmin ? `: ${catatanAdmin}` : '.'}`,
+      actorName: user.namaLengkap,
+      createdAt: new Date().toISOString(),
+      read: false,
+    };
+    db.notifications.unshift(nf);
+    saveDatabase();
+    broadcastToUser(item.userId, { type: 'notification:created', payload: nf });
+    res.json({ item });
+  });
+
+  // =========================================================================
+  // 2. TUKAR SHIFT / GANTI PIKET (SHIFT SWAP)
+  // =========================================================================
+  app.get('/api/shift-swaps/peers', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    const myUnit = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
+    const peers = db.users
+      .filter((u) => {
+        if (u.id === user.id || u.role !== 'anggota' || (u.status || 'Aktif') !== 'Aktif') return false;
+        const uUnit = u.unitTugas || u.kelurahan || 'Satgas Linmas Kecamatan';
+        return uUnit === myUnit;
+      })
+      .map((u) => ({
+        id: u.id,
+        namaLengkap: u.namaLengkap,
+        unitTugas: u.unitTugas || u.kelurahan || 'Satgas Linmas Kecamatan',
+        kelurahan: u.kelurahan,
+      }));
+    res.json({ peers });
+  });
+
+  app.get('/api/shift-swaps', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['anggota', 'admin_kelurahan', 'super_admin'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    let items = (db.shiftSwapRequests || [])
+      .slice()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    if (user.role === 'anggota') {
+      items = items.filter((x) => x.requesterId === user.id || x.targetUserId === user.id);
+    } else if (user.role === 'admin_kelurahan') {
+      items = user.kelurahan ? items.filter((x) => (x.kelurahan || x.unitTugas) === user.kelurahan) : [];
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ items });
+  });
+
+  app.post('/api/shift-swaps', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Pengajuan tukar shift khusus akun Anggota.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const targetUserId = String(body.targetUserId || '').trim();
+    const tanggal = String(body.tanggal || '').trim();
+    const alasan = String(body.alasan || '').trim().slice(0, 400);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+      res.status(400).json({ error: 'Tanggal tukar shift tidak valid.' });
+      return;
+    }
+    if (!targetUserId || targetUserId === user.id) {
+      res.status(400).json({ error: 'Pilih rekan piket yang valid.' });
+      return;
+    }
+    if (alasan.length < 5) {
+      res.status(400).json({ error: 'Alasan tukar shift minimal 5 karakter.' });
+      return;
+    }
+    const peer = db.users.find((u) => u.id === targetUserId && u.role === 'anggota' && (u.status || 'Aktif') === 'Aktif');
+    if (!peer) {
+      res.status(404).json({ error: 'Rekan piket tidak ditemukan.' });
+      return;
+    }
+    const myUnit: UnitAbsensi = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
+    const peerUnit: UnitAbsensi = peer.unitTugas || peer.kelurahan || 'Satgas Linmas Kecamatan';
+    if (myUnit !== peerUnit) {
+      res.status(400).json({ error: 'Tukar shift hanya dapat dilakukan antar anggota dalam unit/kelurahan yang sama.' });
+      return;
+    }
+    const kelurahan = KELURAHAN_LIST.includes(myUnit as Kelurahan) ? (myUnit as Kelurahan) : user.kelurahan;
+    const item = {
+      id: `swp-${crypto.randomUUID().slice(0, 8)}`,
+      requesterId: user.id,
+      requesterName: user.namaLengkap,
+      targetUserId: peer.id,
+      targetUserName: peer.namaLengkap,
+      unitTugas: myUnit,
+      kelurahan,
+      tanggal,
+      requesterShift: typeof body.requesterShift === 'string' ? body.requesterShift.trim().slice(0, 20) : undefined,
+      targetShift: typeof body.targetShift === 'string' ? body.targetShift.trim().slice(0, 20) : undefined,
+      alasan,
+      status: 'Menunggu Rekan' as const,
+      createdAt: new Date().toISOString(),
+    };
+    if (!Array.isArray(db.shiftSwapRequests)) db.shiftSwapRequests = [];
+    db.shiftSwapRequests.unshift(item);
+
+    const nf: ReportNotification = {
+      id: `notif-swp-peer-${item.id}`,
+      reportId: '',
+      ticketNumber: 'TUKAR SHIFT',
+      userId: peer.id,
+      type: 'event',
+      tahap: 'Proses Verifikasi',
+      judul: `Permintaan Tukar Shift · ${user.namaLengkap}`,
+      message: `${user.namaLengkap} mengajak tukar jadwal piket pada tanggal ${tanggal} (${alasan.slice(0, 120)}).`,
+      actorName: user.namaLengkap,
+      createdAt: new Date().toISOString(),
+      read: false,
+    };
+    db.notifications.unshift(nf);
+    saveDatabase();
+    broadcastToUser(peer.id, { type: 'notification:created', payload: nf });
+    res.status(201).json({ item });
+  });
+
+  app.patch('/api/shift-swaps/:id/peer', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const item = (db.shiftSwapRequests || []).find((x) => x.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Pengajuan tukar shift tidak ditemukan.' });
+      return;
+    }
+    if (item.targetUserId !== user.id) {
+      res.status(403).json({ error: 'Hanya rekan tujuan yang dapat merespons permintaan ini.' });
+      return;
+    }
+    if (item.status !== 'Menunggu Rekan') {
+      res.status(409).json({ error: 'Permintaan ini sudah direspons.' });
+      return;
+    }
+    const accept = Boolean((req.body || {}).accept);
+    item.peerRespondedAt = new Date().toISOString();
+    item.status = accept ? 'Menunggu Admin' : 'Ditolak';
+
+    const notifs: ReportNotification[] = [];
+    const reqNf: ReportNotification = {
+      id: `notif-swp-resp-${item.id}`,
+      reportId: '',
+      ticketNumber: 'TUKAR SHIFT',
+      userId: item.requesterId,
+      type: 'event',
+      tahap: accept ? 'Proses Verifikasi' : 'Tindak Lanjut',
+      judul: accept ? `Rekan Setuju Tukar Shift (${item.tanggal})` : `Rekan Menolak Tukar Shift (${item.tanggal})`,
+      message: accept
+        ? `${user.namaLengkap} menyetujui tukar shift tanggal ${item.tanggal}. Menunggu persetujuan Admin.`
+        : `${user.namaLengkap} menolak permintaan tukar shift tanggal ${item.tanggal}.`,
+      actorName: user.namaLengkap,
+      createdAt: new Date().toISOString(),
+      read: false,
+    };
+    db.notifications.unshift(reqNf);
+    notifs.push(reqNf);
+
+    if (accept) {
+      const admins = item.kelurahan
+        ? db.users.filter((u) => u.role === 'admin_kelurahan' && u.kelurahan === item.kelurahan && (u.status || 'Aktif') === 'Aktif')
+        : db.users.filter((u) => u.role === 'super_admin' && (u.status || 'Aktif') === 'Aktif');
+      for (const adm of admins) {
+        const admNf: ReportNotification = {
+          id: `notif-swp-adm-${item.id}-${adm.id}`,
+          reportId: '',
+          ticketNumber: 'TUKAR SHIFT',
+          userId: adm.id,
+          type: 'event',
+          tahap: 'Proses Verifikasi',
+          judul: `Tukar Shift Siap Disetujui (${item.tanggal})`,
+          message: `${item.requesterName} & ${item.targetUserName} sepakat tukar shift tanggal ${item.tanggal}. Silakan setujui atau tolak.`,
+          actorName: user.namaLengkap,
+          createdAt: new Date().toISOString(),
+          read: false,
+        };
+        db.notifications.unshift(admNf);
+        notifs.push(admNf);
+      }
+    }
+
+    saveDatabase();
+    for (const nf of notifs) broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+    res.json({ item });
+  });
+
+  app.patch('/api/shift-swaps/:id/review', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['admin_kelurahan', 'super_admin'].includes(user.role)) {
+      res.status(403).json({ error: 'Hanya Admin yang dapat memutuskan tukar shift.' });
+      return;
+    }
+    const item = (db.shiftSwapRequests || []).find((x) => x.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Pengajuan tukar shift tidak ditemukan.' });
+      return;
+    }
+    if (item.status !== 'Menunggu Admin') {
+      res.status(409).json({ error: 'Pengajuan ini belum disetujui rekan atau sudah selesai diproses.' });
+      return;
+    }
+    if (item.kelurahan && user.role === 'super_admin') {
+      res.status(403).json({ error: 'Tukar shift kelurahan hanya diputuskan oleh Admin Kelurahan terkait (Super Admin baca saja).' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && item.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat memutuskan tukar shift di kelurahan Anda.' });
+      return;
+    }
+    const decision = String((req.body || {}).status || '').trim();
+    if (decision !== 'Disetujui' && decision !== 'Ditolak') {
+      res.status(400).json({ error: 'Keputusan harus Disetujui atau Ditolak.' });
+      return;
+    }
+    const adminNote = String((req.body || {}).adminNote || '').trim().slice(0, 300);
+    item.status = decision;
+    item.adminNote = adminNote || undefined;
+    item.reviewedById = user.id;
+    item.reviewedByName = user.namaLengkap;
+    item.reviewedAt = new Date().toISOString();
+
+    if (decision === 'Disetujui') {
+      // Automatically swap shift codes in db.schedules for that date if both rows exist
+      const [yStr, mStr, dStr] = item.tanggal.split('-');
+      const year = Number(yStr);
+      const month = Number(mStr);
+      const dayIdx = Number(dStr) - 1;
+      const sched = (db.schedules || []).find(
+        (s) => s.unitTugas === item.unitTugas && s.year === year && s.month === month
+      );
+      if (sched && dayIdx >= 0 && dayIdx < 31) {
+        const rowA = sched.members.find((r) => isSameServerScheduleName(r.nama, item.requesterName));
+        const rowB = sched.members.find((r) => isSameServerScheduleName(r.nama, item.targetUserName));
+        if (rowA && rowB && Array.isArray(rowA.days) && Array.isArray(rowB.days)) {
+          const tmp = rowA.days[dayIdx];
+          rowA.days[dayIdx] = rowB.days[dayIdx];
+          rowB.days[dayIdx] = tmp;
+          sched.updatedAt = new Date().toISOString();
+        }
+      }
+    }
+
+    const notifs: ReportNotification[] = [];
+    for (const targetId of [item.requesterId, item.targetUserId]) {
+      const nf: ReportNotification = {
+        id: `notif-swp-final-${item.id}-${targetId}`,
+        reportId: '',
+        ticketNumber: 'TUKAR SHIFT',
+        userId: targetId,
+        type: 'event',
+        tahap: decision === 'Disetujui' ? 'Selesai' : 'Tindak Lanjut',
+        judul: `Tukar Shift ${decision} (${item.tanggal})`,
+        message: `Tukar shift antara ${item.requesterName} dan ${item.targetUserName} tanggal ${item.tanggal} ${decision.toLowerCase()} oleh ${user.namaLengkap}${adminNote ? `: ${adminNote}` : '.'}`,
+        actorName: user.namaLengkap,
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+      db.notifications.unshift(nf);
+      notifs.push(nf);
+    }
+
+    saveDatabase();
+    for (const nf of notifs) broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
+    res.json({ item });
+  });
+
+  // =========================================================================
+  // 3. LUPA PASSWORD / RESET PASSWORD MANDIRI
+  // =========================================================================
+  app.post('/api/auth/forgot-password', async (req, res) => {
+    const email = String((req.body || {}).email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
+      return;
+    }
+    const target = db.users.find((u) => (u.email || '').trim().toLowerCase() === email);
+    if (target) {
+      const rawCode = String(crypto.randomInt(100000, 999999));
+      const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
+      const tokenHash = crypto.createHash('sha256').update(`${target.id}:${rawCode}`).digest('hex');
+      if (!Array.isArray(db.passwordResetTokens)) db.passwordResetTokens = [];
+      // Remove expired or old unused tokens for this user
+      db.passwordResetTokens = db.passwordResetTokens.filter(
+        (t) => t.userId !== target.id && new Date(t.expiresAt).getTime() > Date.now()
+      );
+      db.passwordResetTokens.unshift({
+        id: `rst-${crypto.randomUUID().slice(0, 8)}`,
+        userId: target.id,
+        tokenHash,
+        codeHash,
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+      });
+      saveDatabase();
+
+      // Notify Telegram ops if enabled so admin/anggota can retrieve reset OTP safely without email SMTP
+      const tgCfg = getEffectiveTelegramConfig();
+      if (tgCfg.enabled) {
+        void sendTelegramAlert(
+          [
+            `🔐 PERMINTAAN RESET PASSWORD — LAPOR SiMandja`,
+            `Nama: ${target.namaLengkap} (${target.role})`,
+            `Email: ${target.email}`,
+            `Kode OTP (berlaku 30 menit): ${rawCode}`,
+          ].join('\n')
+        );
+      }
+    }
+    res.json({
+      ok: true,
+      message:
+        'Jika email terdaftar, kode verifikasi reset password (berlaku 30 menit) telah dibuat. Hubungi Admin/Telegram operasional jika email otomatis belum aktif.',
+    });
+  });
+
+  app.post('/api/admin/users/:id/reset-code', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat membuat kode reset password.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun pengguna tidak ditemukan.' });
+      return;
+    }
+    const rawCode = String(crypto.randomInt(100000, 999999));
+    const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
+    const tokenHash = crypto.createHash('sha256').update(`${target.id}:${rawCode}`).digest('hex');
+    if (!Array.isArray(db.passwordResetTokens)) db.passwordResetTokens = [];
+    db.passwordResetTokens = db.passwordResetTokens.filter(
+      (t) => t.userId !== target.id && new Date(t.expiresAt).getTime() > Date.now()
+    );
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    db.passwordResetTokens.unshift({
+      id: `rst-${crypto.randomUUID().slice(0, 8)}`,
+      userId: target.id,
+      tokenHash,
+      codeHash,
+      expiresAt,
+      createdAt: new Date().toISOString(),
+      createdBy: actor.id,
+    });
+    saveDatabase();
+    res.json({
+      ok: true,
+      email: target.email,
+      code: rawCode,
+      expiresAt,
+    });
+  });
+
+  app.post('/api/auth/reset-password', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const email = String(body.email || '').trim().toLowerCase();
+    const code = String(body.code || '').trim();
+    const newPassword = String(body.newPassword || '');
+    if (!email || !/^\d{6}$/.test(code)) {
+      res.status(400).json({ error: 'Masukkan email dan kode OTP 6 digit yang valid.' });
+      return;
+    }
+    if (newPassword.length < 8) {
+      res.status(400).json({ error: 'Kata sandi baru minimal 8 karakter.' });
+      return;
+    }
+    const target = db.users.find((u) => (u.email || '').trim().toLowerCase() === email);
+    if (!target) {
+      res.status(400).json({ error: 'Kode verifikasi tidak valid atau sudah kedaluwarsa.' });
+      return;
+    }
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const rec = (db.passwordResetTokens || []).find(
+      (t) =>
+        t.userId === target.id &&
+        t.codeHash === codeHash &&
+        !t.usedAt &&
+        new Date(t.expiresAt).getTime() > Date.now()
+    );
+    if (!rec) {
+      res.status(400).json({ error: 'Kode verifikasi tidak valid atau sudah kedaluwarsa.' });
+      return;
+    }
+    target.passwordHash = await bcrypt.hash(newPassword, 10);
+    rec.usedAt = new Date().toISOString();
+    // Invalidate existing sessions for security
+    db.sessions = (db.sessions || []).filter((s) => s.userId !== target.id);
+    saveDatabase();
+    res.json({
+      ok: true,
+      message: 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.',
+    });
+  });
+
+  // =========================================================================
+  // 4. TEMPLATE JAWABAN CEPAT (QUICK REPLIES) LIVE CHAT
+  // =========================================================================
+  const ensureDefaultQuickReplies = () => {
+    if (!Array.isArray(db.quickReplies) || db.quickReplies.length === 0) {
+      const now = new Date().toISOString();
+      db.quickReplies = [
+        {
+          id: 'qr-resi',
+          title: 'Minta No. Resi',
+          category: 'Tindak Lanjut',
+          message: 'Mohon informasikan nomor resi/tiket laporan Anda (format SMJ-...) agar kami dapat langsung menindaklanjuti.',
+          createdAt: now,
+        },
+        {
+          id: 'qr-proses',
+          title: 'Sedang Dicek',
+          category: 'Status',
+          message: 'Terima kasih atas laporannya. Saat ini tim kami sedang melakukan pengecekan dan koordinasi di lapangan.',
+          createdAt: now,
+        },
+        {
+          id: 'qr-jam',
+          title: 'Jam Layanan',
+          category: 'Informasi',
+          message: 'Layanan Pengaduan Langsung beroperasi setiap hari kerja pukul 08:00–16:00 WIB. Untuk keadaan darurat silakan gunakan tombol Darurat.',
+          createdAt: now,
+        },
+        {
+          id: 'qr-selesai',
+          title: 'Penutup',
+          category: 'Penutup',
+          message: 'Terima kasih telah menghubungi Layanan Pengaduan Kecamatan Mandalajati. Jika ada keluhan lain silakan hubungi kami kembali.',
+          createdAt: now,
+        },
+      ];
+    }
+  };
+
+  app.get('/api/chat/quick-replies', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    ensureDefaultQuickReplies();
+    res.json({ items: db.quickReplies || [] });
+  });
+
+  app.post('/api/chat/quick-replies', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengelola template jawaban cepat.' });
+      return;
+    }
+    ensureDefaultQuickReplies();
+    const body = (req.body || {}) as Record<string, unknown>;
+    const title = String(body.title || '').trim().slice(0, 60);
+    const message = String(body.message || '').trim().slice(0, 600);
+    const category = String(body.category || 'Umum').trim().slice(0, 40);
+    if (!title || !message) {
+      res.status(400).json({ error: 'Judul dan isi template wajib diisi.' });
+      return;
+    }
+    const item = {
+      id: `qr-${crypto.randomUUID().slice(0, 8)}`,
+      title,
+      message,
+      category,
+      createdAt: new Date().toISOString(),
+      createdBy: user.namaLengkap,
+    };
+    db.quickReplies!.unshift(item);
+    saveDatabase();
+    res.status(201).json({ item });
+  });
+
+  app.delete('/api/chat/quick-replies/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus template jawaban cepat.' });
+      return;
+    }
+    ensureDefaultQuickReplies();
+    const before = db.quickReplies!.length;
+    db.quickReplies = db.quickReplies!.filter((q) => q.id !== req.params.id);
+    if (db.quickReplies.length === before) {
+      res.status(404).json({ error: 'Template tidak ditemukan.' });
+      return;
+    }
+    saveDatabase();
+    res.json({ ok: true });
+  });
+
+  // =========================================================================
+  // 5. KPI KINERJA ANGGOTA (SCOPED)
+  // =========================================================================
+  app.get('/api/stats/kpi', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    let members = db.users.filter((u) => u.role === 'anggota' && (u.status || 'Aktif') === 'Aktif');
+    if (user.role === 'anggota') {
+      members = members.filter((u) => u.id === user.id);
+    } else if (user.role === 'admin_kelurahan') {
+      members = user.kelurahan ? members.filter((u) => (u.kelurahan || u.unitTugas) === user.kelurahan) : [];
+    }
+
+    const rows = members.map((m) => {
+      const atts = (db.attendance || []).filter((a) => a.userId === m.id);
+      const totalHadir = atts.length;
+      const tepatWaktu = atts.filter((a) => a.ketepatan !== 'Telat').length;
+      const telat = atts.filter((a) => a.ketepatan === 'Telat').length;
+      const punctualityPct = totalHadir > 0 ? Math.round((tepatWaktu / totalHadir) * 100) : 0;
+      const acts = (db.activityReports || []).filter((x) => x.userId === m.id);
+      const totalKegiatan = acts.length;
+      const kegiatanTerpantau = acts.filter((x) => x.statusPantauan === 'Terpantau').length;
+      const totalIzinDisetujui = (db.leaveRequests || []).filter(
+        (l) => l.userId === m.id && l.status === 'Disetujui'
+      ).length;
+      const totalPatroli = (db.patrolLogs || []).filter((p) => p.userId === m.id).length;
+      const skorKinerja = Math.min(
+        100,
+        Math.round(
+          punctualityPct * 0.45 +
+            Math.min(100, totalHadir * 5) * 0.25 +
+            Math.min(100, totalKegiatan * 8 + totalPatroli * 5) * 0.3
+        )
+      );
+      return {
+        userId: m.id,
+        namaLengkap: m.namaLengkap,
+        unitTugas: (m.unitTugas || m.kelurahan || 'Satgas Linmas Kecamatan') as UnitAbsensi,
+        kelurahan: m.kelurahan,
+        totalHadir,
+        tepatWaktu,
+        telat,
+        punctualityPct,
+        totalKegiatan,
+        kegiatanTerpantau,
+        totalIzinDisetujui,
+        totalPatroli,
+        skorKinerja,
+      };
+    });
+    rows.sort((a, b) => b.skorKinerja - a.skorKinerja || b.totalHadir - a.totalHadir);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ rows });
+  });
+
+  // =========================================================================
+  // 6. PATROLI QR CHECKPOINT & INVENTARIS / SARPRAS LINMAS
+  // =========================================================================
+  app.get('/api/patrol-checkpoints', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    let items = db.patrolCheckpoints || [];
+    if (user.role === 'admin_kelurahan') {
+      items = user.kelurahan ? items.filter((c) => c.kelurahan === user.kelurahan) : [];
+    } else if (user.role === 'anggota') {
+      const myUnit = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
+      items = items.filter((c) => c.active && (c.unitScope === myUnit || c.unitScope === 'Satgas Linmas Kecamatan'));
+    }
+    res.json({ items });
+  });
+
+  app.post('/api/patrol-checkpoints', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menambah titik patroli.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const name = String(body.name || '').trim().slice(0, 100);
+    const lokasi = String(body.lokasi || '').trim().slice(0, 180);
+    if (!name || !lokasi) {
+      res.status(400).json({ error: 'Nama titik dan lokasi wajib diisi.' });
+      return;
+    }
+    const unitScope: UnitAbsensi =
+      user.role === 'admin_kelurahan' && user.kelurahan
+        ? user.kelurahan
+        : UNIT_ABSENSI_LIST.includes(String(body.unitScope) as UnitAbsensi)
+          ? (String(body.unitScope) as UnitAbsensi)
+          : 'Satgas Linmas Kecamatan';
+    const kelurahan = KELURAHAN_LIST.includes(unitScope as Kelurahan) ? (unitScope as Kelurahan) : undefined;
+    const code = `PTR-${(kelurahan || 'KEC').slice(0, 3).toUpperCase()}-${crypto.randomInt(100, 999)}`;
+    const item = {
+      id: `cp-${crypto.randomUUID().slice(0, 8)}`,
+      code,
+      name,
+      lokasi,
+      unitScope,
+      kelurahan,
+      description: String(body.description || '').trim().slice(0, 300) || undefined,
+      active: true,
+      createdAt: new Date().toISOString(),
+      createdBy: user.namaLengkap,
+    };
+    if (!Array.isArray(db.patrolCheckpoints)) db.patrolCheckpoints = [];
+    db.patrolCheckpoints.unshift(item);
+    saveDatabase();
+    res.status(201).json({ item });
+  });
+
+  app.delete('/api/patrol-checkpoints/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    const target = (db.patrolCheckpoints || []).find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Titik patroli tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && target.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat menghapus titik patroli kelurahan Anda.' });
+      return;
+    }
+    db.patrolCheckpoints = (db.patrolCheckpoints || []).filter((c) => c.id !== target.id);
+    saveDatabase();
+    res.json({ ok: true });
+  });
+
+  app.post('/api/patrol-checkpoints/:id/checkin', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Check-in patroli khusus akun Anggota.' });
+      return;
+    }
+    const cp = (db.patrolCheckpoints || []).find(
+      (c) => c.id === req.params.id || c.code.toUpperCase() === req.params.id.toUpperCase()
+    );
+    if (!cp || !cp.active) {
+      res.status(404).json({ error: 'Titik patroli tidak ditemukan atau tidak aktif.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const wib = getServerWibDateParts();
+    const tanggal = getTodayWibIsoDate();
+    const waktuWib = `${String(wib.hour).padStart(2, '0')}:${String(wib.minute).padStart(2, '0')}`;
+    const unitTugas: UnitAbsensi = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
+    const kelurahan = KELURAHAN_LIST.includes(unitTugas as Kelurahan) ? (unitTugas as Kelurahan) : user.kelurahan;
+    const log = {
+      id: `plog-${crypto.randomUUID().slice(0, 8)}`,
+      checkpointId: cp.id,
+      checkpointCode: cp.code,
+      checkpointName: cp.name,
+      userId: user.id,
+      namaAnggota: user.namaLengkap,
+      unitTugas,
+      kelurahan,
+      tanggal,
+      waktuWib,
+      catatan: String(body.catatan || '').trim().slice(0, 300) || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    if (!Array.isArray(db.patrolLogs)) db.patrolLogs = [];
+    db.patrolLogs.unshift(log);
+    saveDatabase();
+    res.status(201).json({ log });
+  });
+
+  app.get('/api/patrol-logs', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    let items = (db.patrolLogs || []).slice(0, 200);
+    if (user.role === 'anggota') {
+      items = items.filter((l) => l.userId === user.id);
+    } else if (user.role === 'admin_kelurahan') {
+      items = user.kelurahan ? items.filter((l) => (l.kelurahan || l.unitTugas) === user.kelurahan) : [];
+    }
+    res.json({ items });
+  });
+
+  app.get('/api/inventory', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    let items = db.inventoryItems || [];
+    if (user.role === 'admin_kelurahan') {
+      items = user.kelurahan ? items.filter((i) => i.kelurahan === user.kelurahan) : [];
+    } else if (user.role === 'anggota') {
+      const myUnit = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
+      items = items.filter((i) => i.unitScope === myUnit);
+    }
+    res.json({ items });
+  });
+
+  app.post('/api/inventory', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengelola inventaris.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const name = String(body.name || '').trim().slice(0, 120);
+    const category = String(body.category || 'Perlengkapan').trim().slice(0, 60);
+    const quantity = Math.max(0, Math.round(Number(body.quantity) || 1));
+    const unit = String(body.unit || 'Unit').trim().slice(0, 30);
+    const condRaw = String(body.condition || 'Baik');
+    const condition: 'Baik' | 'Perlu Servis' | 'Rusak' =
+      condRaw === 'Perlu Servis' ? 'Perlu Servis' : condRaw === 'Rusak' ? 'Rusak' : 'Baik';
+    if (!name) {
+      res.status(400).json({ error: 'Nama barang inventaris wajib diisi.' });
+      return;
+    }
+    const unitScope: UnitAbsensi =
+      user.role === 'admin_kelurahan' && user.kelurahan
+        ? user.kelurahan
+        : UNIT_ABSENSI_LIST.includes(String(body.unitScope) as UnitAbsensi)
+          ? (String(body.unitScope) as UnitAbsensi)
+          : 'Satgas Linmas Kecamatan';
+    const kelurahan = KELURAHAN_LIST.includes(unitScope as Kelurahan) ? (unitScope as Kelurahan) : undefined;
+    const item = {
+      id: `inv-${crypto.randomUUID().slice(0, 8)}`,
+      code: `INV-${(kelurahan || 'KEC').slice(0, 3).toUpperCase()}-${crypto.randomInt(100, 999)}`,
+      name,
+      category,
+      quantity,
+      unit,
+      condition,
+      unitScope,
+      kelurahan,
+      holderName: String(body.holderName || '').trim().slice(0, 100) || undefined,
+      notes: String(body.notes || '').trim().slice(0, 300) || undefined,
+      updatedAt: new Date().toISOString(),
+      updatedBy: user.namaLengkap,
+    };
+    if (!Array.isArray(db.inventoryItems)) db.inventoryItems = [];
+    db.inventoryItems.unshift(item);
+    saveDatabase();
+    res.status(201).json({ item });
+  });
+
+  app.patch('/api/inventory/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    const item = (db.inventoryItems || []).find((i) => i.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Barang inventaris tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && item.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat mengubah inventaris kelurahan Anda.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (typeof body.condition === 'string' && ['Baik', 'Perlu Servis', 'Rusak'].includes(body.condition)) {
+      item.condition = body.condition as 'Baik' | 'Perlu Servis' | 'Rusak';
+    }
+    if (body.quantity !== undefined) item.quantity = Math.max(0, Math.round(Number(body.quantity) || 0));
+    if (typeof body.holderName === 'string') item.holderName = body.holderName.trim().slice(0, 100) || undefined;
+    if (typeof body.notes === 'string') item.notes = body.notes.trim().slice(0, 300) || undefined;
+    item.updatedAt = new Date().toISOString();
+    item.updatedBy = user.namaLengkap;
+    saveDatabase();
+    res.json({ item });
+  });
+
+  app.delete('/api/inventory/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    const target = (db.inventoryItems || []).find((i) => i.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Barang inventaris tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && target.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat menghapus inventaris kelurahan Anda.' });
+      return;
+    }
+    db.inventoryItems = (db.inventoryItems || []).filter((i) => i.id !== target.id);
+    saveDatabase();
+    res.json({ ok: true });
   });
 
   // Unknown /api/* JSON 404 fallback (must stay after all /api/* routes and before Vite / SPA HTML catch-all)

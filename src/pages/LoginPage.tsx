@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { PublicUser } from '../types';
 import { AuthShell } from '../components/ui/AuthShell';
+import ForgotPasswordModal from '../components/ForgotPasswordModal';
 
 const REMEMBER_ME_KEY = 'simandja_remember_me';
 const REMEMBERED_LOGIN_KEY = 'simandja_remembered_login';
@@ -83,6 +84,7 @@ export function LoginPage() {
   const [infoNotice, setInfoNotice] = useState('');
   const [registerNotice] = useState(() => locState?.registerSuccess || '');
   const [submitting, setSubmitting] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   const routeAfterLogin = (loggedUser: PublicUser) => {
     const safeTarget = getSafeRedirectPath(redirectFrom, loggedUser.role);
@@ -335,12 +337,25 @@ export function LoginPage() {
         </form>
 
         <p className="pt-1 text-center text-sm text-slate-600">
+          <button
+            type="button"
+            onClick={() => setForgotOpen(true)}
+            className="font-semibold text-amber-700 hover:underline cursor-pointer"
+          >
+            Lupa kata sandi?
+          </button>
+          <span className="mx-2 text-slate-300">·</span>
           Belum punya akun?{' '}
           <Link to="/daftar" className="font-bold text-emerald-800 hover:underline">
             Daftar sekarang
           </Link>
         </p>
       </div>
+      <ForgotPasswordModal
+        open={forgotOpen}
+        initialEmail={identifier.includes('@') ? identifier : ''}
+        onClose={() => setForgotOpen(false)}
+      />
     </AuthShell>
   );
 }
