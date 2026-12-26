@@ -805,7 +805,7 @@ export default function OperationalToolsPanel({
                 placeholder="Alasan koreksi (misal: lembur / HP mati / kendala GPS)..."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
               />
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-civic-700 hover:bg-civic-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 <Plus className="w-3.5 h-3.5" />
                 Kirim Pengajuan Koreksi
               </button>
@@ -894,7 +894,7 @@ export default function OperationalToolsPanel({
                 placeholder="Alasan tukar shift..."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
               />
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-civic-700 hover:bg-civic-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 <ArrowLeftRight className="w-3.5 h-3.5" /> Kirim Permintaan Tukar Shift
               </button>
             </form>
@@ -996,7 +996,7 @@ export default function OperationalToolsPanel({
                       <td className="px-3 py-2.5 text-center">{r.totalKegiatan}</td>
                       <td className="px-3 py-2.5 text-center">{r.totalPatroli}</td>
                       <td className="px-3 py-2.5 text-center">
-                        <span className="inline-flex rounded-full bg-civic-50 border border-civic-200 px-2.5 py-0.5 font-extrabold text-civic-800">
+                        <span className="inline-flex rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-extrabold text-emerald-800">
                           {r.skorKinerja}
                         </span>
                       </td>
@@ -1030,7 +1030,7 @@ export default function OperationalToolsPanel({
                   <input readOnly value={userKelurahan || ''} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" />
                 )}
               </div>
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-civic-700 hover:bg-civic-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 <Plus className="w-3.5 h-3.5" /> Tambah Titik Patroli
               </button>
             </form>
@@ -1262,7 +1262,7 @@ export default function OperationalToolsPanel({
                   <input readOnly value={userKelurahan || ''} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" />
                 )}
               </div>
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-civic-700 hover:bg-civic-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 <Plus className="w-3.5 h-3.5" /> Simpan Inventaris
               </button>
             </form>
@@ -1419,7 +1419,7 @@ export default function OperationalToolsPanel({
               <button
                 type="button"
                 onClick={() => downloadQrPng(qrPreviewCp, qrPreviewUrl)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-civic-700 hover:bg-civic-800 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3 py-2 text-xs font-bold text-white cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" /> Unduh PNG
               </button>
@@ -1475,7 +1475,7 @@ export default function OperationalToolsPanel({
               <button type="button" onClick={() => setEditingCp(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
                 Batal
               </button>
-              <button type="submit" disabled={savingCpEdit} className="rounded-xl bg-civic-700 hover:bg-civic-800 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              <button type="submit" disabled={savingCpEdit} className="rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 {savingCpEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
               </button>
             </div>
@@ -1539,7 +1539,7 @@ export default function OperationalToolsPanel({
               <button type="button" onClick={() => setEditingInv(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
                 Batal
               </button>
-              <button type="submit" disabled={savingInvEdit} className="rounded-xl bg-civic-700 hover:bg-civic-800 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              <button type="submit" disabled={savingInvEdit} className="rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 {savingInvEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
               </button>
             </div>
