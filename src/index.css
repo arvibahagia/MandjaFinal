@@ -175,19 +175,19 @@
   .container-shell {
     margin-inline: auto;
     width: 100%;
-    max-width: 86rem;
+    max-width: 80rem;
     padding-inline: 1rem;
   }
 
   @media (min-width: 640px) {
     .container-shell {
-      padding-inline: 1.25rem;
+      padding-inline: 1.5rem;
     }
   }
 
   @media (min-width: 1024px) {
     .container-shell {
-      padding-inline: 1.75rem;
+      padding-inline: 2rem;
     }
   }
 

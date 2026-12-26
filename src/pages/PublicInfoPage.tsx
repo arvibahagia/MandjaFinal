@@ -195,7 +195,7 @@ export function PublicInfoPage() {
   if (slug) {
     return (
       <div className="page-canvas">
-        <div className="relative container-shell max-w-4xl py-10 sm:py-12">
+        <div className="relative container-shell max-w-5xl py-5 sm:py-7">
           <Link
             to="/informasi-publik"
             className="group mb-6 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-900"
@@ -547,7 +547,7 @@ export function PublicInfoPage() {
         }
       />
 
-      <div className="container-shell pt-8 pb-24 sm:py-12">
+      <div className="container-shell pt-5 pb-10 sm:py-7">
         {/* Modern Category Explorer & Search Command Deck */}
         <section
           aria-label="Eksplorasi Kategori Informasi Publik"

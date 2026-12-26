@@ -51,10 +51,10 @@ export function AboutPage() {
         }
       />
 
-      <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
+      <div className="container-shell max-w-6xl space-y-4 py-5 sm:space-y-5 sm:py-7">
         {/* Overview */}
         <Reveal>
-          <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100">
                 <Sparkles className="h-5 w-5" />
@@ -103,7 +103,7 @@ export function AboutPage() {
 
         {/* Categories */}
         <Reveal delay={0.05}>
-          <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="eyebrow text-emerald-700">Kategori Pengaduan</p>
@@ -140,7 +140,7 @@ export function AboutPage() {
 
         {/* Flow */}
         <Reveal delay={0.1}>
-          <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6">
             <div>
               <p className="eyebrow text-emerald-700">Alur &amp; Keamanan</p>
               <h2 className="font-display mt-1.5 text-xl font-bold text-ink-950">

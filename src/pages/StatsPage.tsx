@@ -545,10 +545,10 @@ export function StatsPage() {
         </div>
       </div>
 
-      <div className="container-shell space-y-5 py-8 sm:py-10">
+      <div className="container-shell space-y-4 py-5 sm:py-7">
         {/* RINGKASAN KINERJA Card (Sesuai Gambar Referensi) */}
         <Reveal>
-          <section className="relative overflow-hidden rounded-[28px] border border-emerald-200/75 bg-gradient-to-br from-white via-[#f7fbf8] to-emerald-50/75 p-5 shadow-[0_24px_60px_-42px_rgba(4,35,27,0.35)] sm:p-7">
+          <section className="relative overflow-hidden rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-white via-[#f7fbf8] to-emerald-50/75 p-4 shadow-[0_20px_50px_-38px_rgba(4,35,27,0.35)] sm:rounded-3xl sm:p-5">
             <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-8">
                 <div className="flex flex-wrap items-center gap-3">

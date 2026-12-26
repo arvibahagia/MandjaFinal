@@ -613,7 +613,7 @@ export function TrackStatusPage() {
               </div>
             </div>
 
-            <div className="space-y-8 p-6 sm:p-8">
+            <div className="space-y-5 p-4 sm:space-y-6 sm:p-6">
               {/* 5-Step Gradient Stepper */}
               <div>
                 <div className="mb-4 flex items-center justify-between">

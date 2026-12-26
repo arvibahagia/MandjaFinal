@@ -30,22 +30,22 @@ export function PageHero({
 
       <div
         className={`relative container-shell ${
-          size === 'compact' ? 'py-5 sm:py-6' : 'py-6 sm:py-8 lg:py-9'
+          size === 'compact' ? 'py-4 sm:py-5' : 'py-5 sm:py-7 lg:py-8'
         }`}
       >
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
+          className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between"
         >
-          <div className="max-w-3xl space-y-2">
+          <div className="max-w-3xl space-y-1.5 sm:space-y-2">
             <p className="eyebrow text-mint-300">
               {Icon && <Icon className="h-3.5 w-3.5" />}
               <span aria-hidden="true" className="h-px w-5 bg-mint-400/60" />
               {eyebrow}
             </p>
-            <h1 className="font-display text-2xl leading-[1.12] font-extrabold tracking-tight text-balance sm:text-3xl lg:text-[2.1rem]">
+            <h1 className="font-display text-xl leading-[1.15] font-extrabold tracking-tight text-balance sm:text-3xl lg:text-[2.1rem]">
               {title}
             </h1>
             <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">

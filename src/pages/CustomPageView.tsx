@@ -126,8 +126,8 @@ export function CustomPageView() {
         description={page.summary || 'Informasi resmi Satgas Linmas Kecamatan Mandalajati.'}
         icon={FileText}
       />
-      <div className="container-shell max-w-4xl py-10 sm:py-12">
-        <article className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
+      <div className="container-shell max-w-5xl py-5 sm:py-7">
+        <article className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6">
           <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 pb-4 text-[11px] font-semibold text-slate-500">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-emerald-700" />

@@ -503,7 +503,7 @@ export function CreateReportPage() {
 
   return (
     <div className="page-canvas">
-      <div className="relative container-shell py-6 sm:py-9 lg:py-12">
+      <div className="relative container-shell py-4 sm:py-6 lg:py-7">
         <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-12">
           {/* ASIDE PANDUAN EKSKLUSIF */}
           <aside className="order-2 lg:order-1 lg:col-span-4">
@@ -695,7 +695,7 @@ export function CreateReportPage() {
               </div>
 
               {/* BODY FORM */}
-              <div className="bg-slate-50/40 p-4 sm:p-7">
+              <div className="bg-slate-50/40 p-3.5 sm:p-5">
                 {error && (
                   <div
                     role="alert"

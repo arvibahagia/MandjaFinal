@@ -92,7 +92,7 @@ export function ContactPage() {
         icon={Headphones}
       />
 
-      <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
+      <div className="container-shell max-w-6xl space-y-4 py-5 sm:space-y-5 sm:py-7">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {channels.map(({ href, icon: Icon, label, value, action, tone, external }, index) => (
             <Reveal key={`${label}-${href}-${index}`} delay={index * 0.07}>
@@ -124,7 +124,7 @@ export function ContactPage() {
 
         {/* Emergency Contacts Directory */}
         <Reveal delay={0.1}>
-          <section className="overflow-hidden rounded-3xl border border-red-200/80 bg-white p-6 shadow-sm sm:p-7">
+          <section className="overflow-hidden rounded-2xl border border-red-200/80 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-600 text-white shadow-lg shadow-red-600/25">
@@ -240,7 +240,7 @@ export function ContactPage() {
         </Reveal>
 
         <Reveal delay={0.15}>
-          <div className="relative overflow-hidden rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
+          <div className="relative overflow-hidden rounded-2xl bg-ink-950 p-4 text-white sm:rounded-3xl sm:p-6">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
