@@ -313,6 +313,8 @@ export function AdminDashboardPage() {
   const [printAnggotaFilter, setPrintAnggotaFilter] = useState<string>('Semua');
   const [assignedIds, setAssignedIds] = useState<string[]>([]);
   const [assignSaving, setAssignSaving] = useState(false);
+  const [showDisposisiPicker, setShowDisposisiPicker] = useState(false);
+  const [showReviewsPanel, setShowReviewsPanel] = useState(false);
   const [reportPhotoPreview, setReportPhotoPreview] = useState<{ src: string; caption: string } | null>(null);
 
   // Chat-to-Ticket Conversion Modal State
@@ -4918,29 +4920,54 @@ export function AdminDashboardPage() {
                       </div>
 
                       {/* Penunjukan Anggota Penanganan (Super Admin & Admin Kelurahan Scoped) */}
-                      <div className="space-y-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-4">
-                        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                          <div>
-                            <h3 className="text-xs font-bold tracking-wider text-emerald-950 uppercase">
-                              {isSuperAdmin
-                                ? 'Disposisi / Penunjukan Anggota Tindak Lanjut'
-                                : `Disposisi Satlinmas & Linmas RW Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
-                            </h3>
+                      <div className="space-y-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-xs font-bold tracking-wider text-emerald-950 uppercase">
+                                {isSuperAdmin
+                                  ? 'Disposisi Anggota'
+                                  : `Disposisi Kel. ${user.kelurahan || '-'}`}
+                              </h3>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  assignedIds.length > 0
+                                    ? 'bg-emerald-700 text-white'
+                                    : 'bg-white text-slate-600 border border-slate-200'
+                                }`}
+                              >
+                                {assignedIds.length > 0
+                                  ? `${assignedIds.length} dipilih`
+                                  : 'Belum didisposisikan'}
+                              </span>
+                            </div>
                             <p className="mt-0.5 text-[11px] text-slate-600">
-                              Linmas RW hanya dapat menangani laporan setelah didisposisikan oleh Admin Kelurahan.
+                              Klik tombol di samping untuk memilih siapa yang akan ditugaskan.
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={handleSaveAssignment}
-                            disabled={assignSaving || (!isSuperAdmin && !user.kelurahan)}
-                            className="shrink-0 cursor-pointer rounded-full bg-emerald-700 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
-                          >
-                            {assignSaving ? 'Menyimpan...' : 'Simpan Disposisi'}
-                          </button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowDisposisiPicker((v) => !v)}
+                              className="cursor-pointer rounded-full border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                            >
+                              {showDisposisiPicker ? 'Tutup Pilihan' : 'Pilih Disposisi'}
+                            </button>
+                            {showDisposisiPicker && (
+                              <button
+                                type="button"
+                                onClick={handleSaveAssignment}
+                                disabled={assignSaving || (!isSuperAdmin && !user.kelurahan)}
+                                className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                              >
+                                {assignSaving ? 'Menyimpan...' : 'Simpan Disposisi'}
+                              </button>
+                            )}
+                          </div>
                         </div>
 
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {showDisposisiPicker && (
+                          <div className="grid max-h-[260px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                             {usersList
                               .filter((u) => {
                                 if (u.role !== 'anggota' || (u.status || 'Aktif') !== 'Aktif') return false;
@@ -4958,7 +4985,7 @@ export function AdminDashboardPage() {
                                 return (
                                   <label
                                     key={anggota.id}
-                                    className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border p-2.5 text-xs transition-colors ${
+                                    className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 text-xs transition-colors ${
                                       checked
                                         ? 'border-emerald-600 bg-white shadow-sm'
                                         : 'border-slate-200 bg-white/80 hover:border-slate-300'
@@ -5021,7 +5048,8 @@ export function AdminDashboardPage() {
                                 );
                               })}
                           </div>
-                        </div>
+                        )}
+                      </div>
 
                       {/* Dispatch Action Form */}
                       <form
@@ -5080,11 +5108,11 @@ export function AdminDashboardPage() {
                       </form>
 
                       {/* Timeline History */}
-                      <div className="space-y-2.5">
+                      <div className="space-y-2">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                           Log Penanganan ({selectedReport.progressHistory.length})
                         </h3>
-                        <div className="space-y-2">
+                        <div className="max-h-[210px] space-y-2 overflow-y-auto pr-1">
                           {selectedReport.progressHistory
                             .slice()
                             .reverse()
@@ -5107,131 +5135,149 @@ export function AdminDashboardPage() {
                       </div>
 
                       {/* Ulasan Pelapor & Balasan Super Admin Hingga Kasus Ditutup */}
-                      <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/80 space-y-4">
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                              Ulasan Pelapor &amp; Balasan Super Admin
-                            </h3>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                Ulasan Pelapor
+                              </h3>
+                              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                                {selectedReport.reviews?.length || 0} ulasan
+                              </span>
+                              {selectedReport.kasusDitutup && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  Ditutup
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[11px] text-slate-500 mt-0.5">
-                              Komunikasi ulasan penanganan antara pelapor dan Super Admin hingga
-                              kasus ditutup resmi.
+                              {showReviewsPanel
+                                ? 'Komunikasi ulasan antara pelapor dan Super Admin.'
+                                : 'Klik Lihat Ulasan untuk membuka daftar ulasan & balasan.'}
                             </p>
                           </div>
-                          {selectedReport.kasusDitutup ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">
-                              <Lock className="w-3 h-3" />
-                              Kasus Ditutup
-                            </span>
-                          ) : (
-                            isSuperAdmin && (
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setShowReviewsPanel((v) => !v)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 cursor-pointer"
+                            >
+                              {showReviewsPanel ? 'Tutup Ulasan' : 'Lihat Ulasan'}
+                            </button>
+                            {!selectedReport.kasusDitutup && isSuperAdmin && (
                               <button
                                 type="button"
                                 disabled={reviewReplyLoading}
                                 onClick={handleCloseCaseDirect}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-full transition-colors cursor-pointer"
                               >
-                                <Lock className="w-3.5 h-3.5" />
+                                <Lock className="w-3 h-3" />
                                 Tutup Kasus
                               </button>
-                            )
-                          )}
+                            )}
+                          </div>
                         </div>
 
-                        {(!selectedReport.reviews || selectedReport.reviews.length === 0) ? (
-                          <p className="text-xs text-slate-500 bg-white p-3.5 rounded-xl border border-slate-200">
-                            Belum ada ulasan dari pelapor untuk laporan ini.
-                          </p>
-                        ) : (
-                          <div className="space-y-2.5">
-                            {selectedReport.reviews.map((rev) => {
-                              const isAdminRev = rev.authorRole === 'super_admin';
-                              return (
-                                <div
-                                  key={rev.id}
-                                  className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
-                                    isAdminRev
-                                      ? 'bg-emerald-50/80 border-emerald-200'
-                                      : 'bg-white border-slate-200'
-                                  }`}
-                                >
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="font-bold text-slate-900">
-                                      {rev.authorName}{' '}
-                                      <span className="font-normal text-slate-500">
-                                        ({isAdminRev ? 'Super Admin' : 'Pelapor'})
-                                      </span>
-                                    </span>
-                                    <span className="font-mono text-slate-500 tabular-nums">
-                                      {formatDateIndo(rev.createdAt, true)}
-                                    </span>
-                                  </div>
-                                  {typeof rev.rating === 'number' && (
-                                    <div className="flex items-center gap-1 text-amber-500">
-                                      {Array.from({ length: 5 }, (_, i) => (
-                                        <Star
-                                          key={i}
-                                          className={`w-3.5 h-3.5 ${
-                                            i < rev.rating! ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
-                                          }`}
-                                        />
-                                      ))}
-                                      <span className="text-[11px] font-mono font-bold text-slate-700 ml-1">
-                                        {rev.rating}/5
-                                      </span>
+                        {showReviewsPanel && (
+                          <div className="space-y-3 pt-1">
+                            {(!selectedReport.reviews || selectedReport.reviews.length === 0) ? (
+                              <p className="text-xs text-slate-500 bg-white p-3 rounded-xl border border-slate-200">
+                                Belum ada ulasan dari pelapor untuk laporan ini.
+                              </p>
+                            ) : (
+                              <div className="max-h-[250px] space-y-2 overflow-y-auto pr-1">
+                                {selectedReport.reviews.map((rev) => {
+                                  const isAdminRev = rev.authorRole === 'super_admin';
+                                  return (
+                                    <div
+                                      key={rev.id}
+                                      className={`p-3 rounded-xl border text-xs space-y-1 ${
+                                        isAdminRev
+                                          ? 'bg-emerald-50/80 border-emerald-200'
+                                          : 'bg-white border-slate-200'
+                                      }`}
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-bold text-slate-900">
+                                          {rev.authorName}{' '}
+                                          <span className="font-normal text-slate-500">
+                                            ({isAdminRev ? 'Super Admin' : 'Pelapor'})
+                                          </span>
+                                        </span>
+                                        <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                                          {formatDateIndo(rev.createdAt, true)}
+                                        </span>
+                                      </div>
+                                      {typeof rev.rating === 'number' && (
+                                        <div className="flex items-center gap-1 text-amber-500">
+                                          {Array.from({ length: 5 }, (_, i) => (
+                                            <Star
+                                              key={i}
+                                              className={`w-3 h-3 ${
+                                                i < rev.rating! ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                                              }`}
+                                            />
+                                          ))}
+                                          <span className="text-[11px] font-mono font-bold text-slate-700 ml-1">
+                                            {rev.rating}/5
+                                          </span>
+                                        </div>
+                                      )}
+                                      <p className="text-slate-700 leading-relaxed">{rev.komentar}</p>
                                     </div>
-                                  )}
-                                  <p className="text-slate-700 leading-relaxed">{rev.komentar}</p>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {selectedReport.kasusDitutup ? (
-                          <div className="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs flex items-center gap-2">
-                            <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
-                            <span>
-                              Kasus ditutup oleh{' '}
-                              <strong>{selectedReport.kasusDitutupOleh || 'Super Admin'}</strong>
-                              {selectedReport.kasusDitutupAt
-                                ? ` pada ${formatDateIndo(selectedReport.kasusDitutupAt, true)}`
-                                : ''}
-                              .
-                            </span>
-                          </div>
-                        ) : (
-                          isSuperAdmin && (
-                            <div className="space-y-2.5 pt-1">
-                              <textarea
-                                rows={2}
-                                value={reviewReplyText}
-                                onChange={(e) => setReviewReplyText(e.target.value)}
-                                placeholder="Tulis balasan Super Admin atas ulasan pelapor..."
-                                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:border-emerald-700"
-                              />
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={reviewReplyLoading || reviewReplyText.trim().length < 3}
-                                  onClick={() => handleSendReviewReply(false)}
-                                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
-                                >
-                                  <Send className="w-3.5 h-3.5" />
-                                  Balas Ulasan
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={reviewReplyLoading || reviewReplyText.trim().length < 3}
-                                  onClick={() => handleSendReviewReply(true)}
-                                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-950 hover:bg-slate-800 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
-                                >
-                                  <Lock className="w-3.5 h-3.5" />
-                                  Balas &amp; Tutup Kasus
-                                </button>
+                                  );
+                                })}
                               </div>
-                            </div>
-                          )
+                            )}
+
+                            {selectedReport.kasusDitutup ? (
+                              <div className="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs flex items-center gap-2">
+                                <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
+                                <span>
+                                  Kasus ditutup oleh{' '}
+                                  <strong>{selectedReport.kasusDitutupOleh || 'Super Admin'}</strong>
+                                  {selectedReport.kasusDitutupAt
+                                    ? ` pada ${formatDateIndo(selectedReport.kasusDitutupAt, true)}`
+                                    : ''}
+                                  .
+                                </span>
+                              </div>
+                            ) : (
+                              isSuperAdmin && (
+                                <div className="space-y-2 pt-1">
+                                  <textarea
+                                    rows={2}
+                                    value={reviewReplyText}
+                                    onChange={(e) => setReviewReplyText(e.target.value)}
+                                    placeholder="Tulis balasan Super Admin atas ulasan pelapor..."
+                                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:outline-none focus:border-emerald-700"
+                                  />
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={reviewReplyLoading || reviewReplyText.trim().length < 3}
+                                      onClick={() => handleSendReviewReply(false)}
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 rounded-full transition-colors cursor-pointer"
+                                    >
+                                      <Send className="w-3.5 h-3.5" />
+                                      Balas Ulasan
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={reviewReplyLoading || reviewReplyText.trim().length < 3}
+                                      onClick={() => handleSendReviewReply(true)}
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-950 hover:bg-slate-800 disabled:opacity-50 rounded-full transition-colors cursor-pointer"
+                                    >
+                                      <Lock className="w-3.5 h-3.5" />
+                                      Balas &amp; Tutup Kasus
+                                    </button>
+                                  </div>
+                                </div>
+                              )
+                            )}
+                          </div>
                         )}
                       </div>
                     </>
