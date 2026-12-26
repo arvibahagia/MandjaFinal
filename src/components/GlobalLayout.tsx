@@ -1544,7 +1544,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="relative container-shell py-14">
+          <div className="relative container-shell pt-12 pb-6">
             <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
               <div className="space-y-5 sm:col-span-2 lg:col-span-5">
                 <div className="flex items-center gap-4">
@@ -1808,7 +1808,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/[0.07] pt-6 pb-24 text-center text-[11px] text-slate-500 sm:flex-row sm:pb-20 sm:text-left">
+            <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/[0.07] pt-5 pb-0 text-center text-[11px] text-slate-500 sm:flex-row sm:text-left">
               <div className="space-y-1">
                 <p>
                   &copy; {new Date().getFullYear()} Satgas Linmas Kecamatan Mandalajati. Seluruh hak
