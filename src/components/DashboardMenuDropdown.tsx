@@ -409,7 +409,7 @@ export function DashboardSidebarMenu({
   return (
     <nav
       aria-label={ariaLabel}
-      className={`rounded-2xl border p-3.5 shadow-[0_20px_50px_-34px_rgba(4,11,9,0.75)] ${
+      className={`rounded-2xl border p-2.5 shadow-[0_18px_42px_-30px_rgba(4,11,9,0.75)] ${
         isDark
           ? 'border-white/10 bg-gradient-to-b from-ink-950 via-[#072018] to-ink-900 text-white'
           : 'border-slate-200 bg-white text-ink-950'
@@ -417,7 +417,7 @@ export function DashboardSidebarMenu({
     >
       {headerSlot && (
         <div
-          className={`mb-3 border-b pb-3 ${
+          className={`mb-2 border-b pb-2.5 ${
             isDark ? 'border-white/10' : 'border-slate-100'
           }`}
         >
@@ -426,12 +426,12 @@ export function DashboardSidebarMenu({
       )}
 
       <div
-        className={`mb-2.5 border-b px-2 pb-2 ${
+        className={`mb-1.5 border-b px-2 pb-1.5 ${
           isDark ? 'border-white/10' : 'border-slate-100'
         }`}
       >
         <p
-          className={`font-mono text-[10px] font-bold tracking-wider uppercase ${
+          className={`font-mono text-[9.5px] font-bold tracking-wider uppercase ${
             isDark ? 'text-mint-300' : 'text-emerald-700'
           }`}
         >
@@ -439,14 +439,14 @@ export function DashboardSidebarMenu({
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         {groups.map((group) => {
           if (group.items.length === 0) return null;
           return (
-            <div key={group.title} className="space-y-1">
+            <div key={group.title} className="space-y-0.5">
               <p
-                className={`px-2 pt-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${
-                  isDark ? 'text-slate-400' : 'text-slate-500'
+                className={`px-2 pt-0.5 font-mono text-[9.5px] font-semibold tracking-wider uppercase ${
+                  isDark ? 'text-slate-400/90' : 'text-slate-500'
                 }`}
               >
                 {group.title}
@@ -454,7 +454,7 @@ export function DashboardSidebarMenu({
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const isActive = item.id === activeId;
-                const itemClass = `flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                const itemClass = `flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11.5px] font-semibold leading-snug transition-colors ${
                   isActive
                     ? item.variant === 'danger'
                       ? 'bg-red-500 text-white'

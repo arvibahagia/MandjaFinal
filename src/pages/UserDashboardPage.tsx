@@ -391,10 +391,10 @@ export function UserDashboardPage() {
 
   return (
     <div className="page-canvas">
-      <div className="relative mx-auto w-full space-y-5 px-3.5 py-4 sm:px-6 sm:py-5 lg:px-6 lg:py-6">
+      <div className="relative mx-auto w-full max-w-[96rem] space-y-4 px-3.5 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-4">
         {/* DESKTOP 2-KOLOM: SIDEBAR EKSKLUSIF DI KIRI, RUANG LAYANAN WARGA DI KANAN */}
-        <div className="lg:flex lg:items-start lg:gap-5">
-          <aside className="hidden shrink-0 self-start lg:sticky lg:top-20 lg:block lg:w-[276px]">
+        <div className="lg:flex lg:items-start lg:gap-4">
+          <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
             <DashboardSidebarMenu
               ariaLabel="Menu Dashboard Pelapor"
               caption="Pilih Menu Pelapor"
@@ -779,7 +779,7 @@ export function UserDashboardPage() {
                   </button>
                 </div>
               ) : filteredReports.length === 0 ? (
-                <div className="flex flex-col items-center justify-center space-y-3.5 rounded-3xl border border-dashed border-slate-300/90 bg-gradient-to-b from-slate-50/70 to-white px-6 py-12 text-center">
+                <div className="flex flex-col items-center justify-center space-y-3 rounded-3xl border border-dashed border-slate-300/90 bg-gradient-to-b from-slate-50/70 to-white px-5 py-8 text-center">
                   <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
                     {statusFilter === 'Selesai' ? (
                       <Archive className="h-6 w-6" />

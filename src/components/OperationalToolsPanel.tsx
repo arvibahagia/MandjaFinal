@@ -411,14 +411,14 @@ export default function OperationalToolsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 max-w-full">
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold border transition-colors cursor-pointer ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold border transition-colors cursor-pointer ${
                 tab === t.id
                   ? 'bg-ink-900 text-white border-ink-900 shadow-sm'
                   : 'bg-white text-ink-700 border-slate-200 hover:bg-slate-50'
@@ -432,7 +432,7 @@ export default function OperationalToolsPanel({
         <button
           type="button"
           onClick={() => loadActiveTab(tab)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-slate-50 cursor-pointer"
+          className="inline-flex self-end sm:self-auto shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-slate-50 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Muat Ulang

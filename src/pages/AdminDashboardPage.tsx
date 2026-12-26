@@ -3724,8 +3724,8 @@ export function AdminDashboardPage() {
         </header>
 
         {/* DESKTOP 2-KOLOM FULL KIRI: IDENTITAS + KONTROL + MENU DI KIRI, TAMPILAN TERPILIH DI KANAN */}
-        <div className="lg:flex lg:items-start lg:gap-5">
-          <aside className="hidden shrink-0 self-start lg:block lg:w-[272px] xl:w-[284px]">
+        <div className="lg:flex lg:items-start lg:gap-4">
+          <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
             <DashboardSidebarMenu
               ariaLabel="Menu Ruang Komando Admin"
               caption={adminMenuCaption}
@@ -4430,7 +4430,7 @@ export function AdminDashboardPage() {
                     if (activeTab === 'arsip') {
                       if (archivedReports.length === 0) {
                         return (
-                          <div className="py-16 text-center text-xs text-slate-500">
+                          <div className="py-9 text-center text-xs text-slate-500">
                             Belum ada pengaduan yang selesai ditangani di arsip ini.
                           </div>
                         );
@@ -4453,7 +4453,7 @@ export function AdminDashboardPage() {
 
                     if (filteredReports.length === 0) {
                       return (
-                        <div className="py-16 text-center text-xs text-slate-500">
+                        <div className="py-9 text-center text-xs text-slate-500">
                           Tidak ada pengaduan aktif yang sesuai kriteria pencarian.
                         </div>
                       );
@@ -5372,7 +5372,7 @@ export function AdminDashboardPage() {
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
                 <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-3.5 space-y-2.5 max-h-[720px] overflow-y-auto">
                   {filteredActivities.length === 0 ? (
-                    <div className="py-16 text-center text-xs text-slate-500">
+                    <div className="py-9 text-center text-xs text-slate-500">
                       Belum ada laporan kegiatan anggota yang sesuai filter.
                     </div>
                   ) : (
@@ -5832,7 +5832,7 @@ export function AdminDashboardPage() {
 
               <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
                 {filteredAttendance.length === 0 ? (
-                  <div className="py-16 text-center text-xs text-slate-500">
+                  <div className="py-9 text-center text-xs text-slate-500">
                     Tidak ada catatan absensi anggota yang sesuai filter.
                   </div>
                 ) : (
@@ -6160,7 +6160,7 @@ export function AdminDashboardPage() {
 
               <div className="space-y-3">
                 {filteredLeaves.length === 0 ? (
-                  <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] py-16 text-center text-xs text-slate-500">
+                  <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] py-9 text-center text-xs text-slate-500">
                     Tidak ada pengajuan izin anggota yang sesuai filter.
                   </div>
                 ) : (
@@ -8429,7 +8429,7 @@ export function AdminDashboardPage() {
                 {/* Right Officer Performance Portfolio */}
                 <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm xl:col-span-8">
                   {!selectedOfficer ? (
-                    <p className="py-16 text-center text-sm text-slate-500">
+                    <p className="py-9 text-center text-sm text-slate-500">
                       Pilih personel untuk melihat bukti kinerja dan riwayat giat lengkap.
                     </p>
                   ) : (

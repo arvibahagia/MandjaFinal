@@ -1498,7 +1498,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
           {/* Footer CTA */}
           <div className="relative border-b border-white/[0.07]">
-            <div className="container-shell flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between">
+            <div className="container-shell flex flex-col gap-4 py-7 sm:py-9 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="eyebrow text-mint-300">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -1544,8 +1544,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="relative container-shell py-14">
-            <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="relative container-shell py-8 sm:py-10">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8 lg:grid-cols-12">
               <div className="space-y-5 sm:col-span-2 lg:col-span-5">
                 <div className="flex items-center gap-4">
                   <div className="relative">

@@ -107,15 +107,25 @@
     font-family: var(--font-sans);
     background-color: #040b09;
     scroll-behavior: smooth;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     margin: 0;
     background-color: #f3f6f3;
     color: #0f172a;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  @media (max-width: 767px) {
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
   }
 
   h1,
@@ -165,20 +175,38 @@
   .container-shell {
     margin-inline: auto;
     width: 100%;
-    max-width: 80rem;
+    max-width: 86rem;
     padding-inline: 1rem;
   }
 
   @media (min-width: 640px) {
     .container-shell {
-      padding-inline: 1.5rem;
+      padding-inline: 1.25rem;
     }
   }
 
   @media (min-width: 1024px) {
     .container-shell {
-      padding-inline: 2rem;
+      padding-inline: 1.75rem;
     }
+  }
+
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(94, 234, 180, 0.25) transparent;
+  }
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 5px;
+  }
+  .sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: rgba(94, 234, 180, 0.22);
+    border-radius: 999px;
+  }
+  .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(94, 234, 180, 0.45);
   }
 
   .eyebrow {

@@ -1938,8 +1938,8 @@ export function AnggotaDashboardPage() {
       </header>
 
       {/* DESKTOP 2-KOLOM FULL KIRI: IDENTITAS + KONTROL + MENU DI KIRI, TAMPILAN TERPILIH DI KANAN */}
-      <div className="lg:flex lg:items-start lg:gap-5">
-        <aside className="hidden shrink-0 self-start lg:block lg:w-[272px] xl:w-[284px]">
+      <div className="lg:flex lg:items-start lg:gap-4">
+        <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
           <DashboardSidebarMenu
             ariaLabel="Menu Dashboard Anggota"
             caption="Pilih Menu Anggota"
@@ -2238,7 +2238,7 @@ export function AnggotaDashboardPage() {
           </div>
 
           {specialAnnouncements.length === 0 ? (
-            <div className="py-16 text-center rounded-2xl border border-dashed border-slate-200 text-sm text-slate-500">
+            <div className="py-9 text-center rounded-2xl border border-dashed border-slate-200 text-sm text-slate-500">
               Belum ada informasi khusus atau pengumuman resmi yang ditujukan untuk satuan tugas Anda saat ini.
             </div>
           ) : (
@@ -2643,7 +2643,7 @@ export function AnggotaDashboardPage() {
           {/* Right Update Progress Form */}
           <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] lg:col-span-7">
             {!selectedReport ? (
-              <p className="py-16 text-center text-sm text-slate-500">
+              <p className="py-9 text-center text-sm text-slate-500">
                 Pilih laporan di sebelah kiri untuk memperbarui progres penanganan lapangan.
               </p>
             ) : (
@@ -3266,7 +3266,7 @@ export function AnggotaDashboardPage() {
             </div>
 
             {filteredActivities.length === 0 ? (
-              <div className="py-16 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
+              <div className="py-9 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
                 Belum ada laporan kegiatan untuk filter satuan yang dipilih.
               </div>
             ) : (
@@ -3617,7 +3617,7 @@ export function AnggotaDashboardPage() {
             </div>
 
             {patrolFindings.length === 0 ? (
-              <div className="py-16 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
+              <div className="py-9 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
                 Belum ada temuan patroli rutin yang dilaporkan dari akun Anda.
               </div>
             ) : (
@@ -3908,7 +3908,7 @@ export function AnggotaDashboardPage() {
             </div>
 
             {filteredLeaves.length === 0 ? (
-              <div className="py-16 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
+              <div className="py-9 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
                 Belum ada pengajuan izin yang tercatat pada akun Anda.
               </div>
             ) : (

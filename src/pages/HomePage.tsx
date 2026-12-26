@@ -278,15 +278,15 @@ export function HomePage() {
           <div className="absolute top-1/4 right-0 h-[420px] w-px bg-gradient-to-b from-transparent via-mint-400/30 to-transparent" />
         </div>
 
-        <div className="relative container-shell pt-12 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
-          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="relative container-shell pt-7 pb-9 sm:pt-9 sm:pb-10 lg:pt-10 lg:pb-12">
+          <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
             {/* Copy */}
             <div className="lg:col-span-7">
               <motion.div
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-7"
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-4 sm:space-y-5"
               >
                 <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pr-4 pl-1.5 backdrop-blur-md">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-400/15 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-mint-300 uppercase">
@@ -301,7 +301,7 @@ export function HomePage() {
                   </span>
                 </div>
 
-                <h1 className="font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-[-0.04em] text-balance sm:text-5xl lg:text-[3.55rem]">
+                <h1 className="font-display text-[1.75rem] leading-[1.1] font-extrabold tracking-[-0.035em] text-balance sm:text-4xl lg:text-[3.1rem]">
                   Kejadian di sekitar Anda{' '}
                   <span className="relative inline-block">
                     <span className="text-gradient-mint">layak ditindaklanjuti.</span>
@@ -315,17 +315,17 @@ export function HomePage() {
                   </span>
                 </h1>
 
-                <p className="max-w-xl text-[15px] leading-relaxed text-slate-300 sm:text-base">
+                <p className="max-w-xl text-[13.5px] leading-relaxed text-slate-300 sm:text-[15px]">
                   Kanal resmi pengaduan gangguan ketenteraman umum, deteksi dini kebencanaan,
                   keamanan lingkungan, dan bantuan sosial untuk warga Jatihandap, Pasir Impun,
                   Sindangjaya, dan Karangpamulang.
                 </p>
 
-                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                   {user && user.role !== 'pelapor' ? (
                     <Link
                       to={getDashboardRouteForRole(user.role)}
-                      className="btn-shine group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-mint-400 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-ink-950 shadow-[0_20px_45px_-20px_rgba(94,234,180,0.75)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
+                      className="btn-shine group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-mint-400 px-5 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap text-ink-950 shadow-[0_16px_38px_-18px_rgba(94,234,180,0.75)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
                     >
                       Buka Dashboard Petugas
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -333,7 +333,7 @@ export function HomePage() {
                   ) : (
                     <Link
                       to="/buat-laporan"
-                      className="btn-shine group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-mint-400 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-ink-950 shadow-[0_20px_45px_-20px_rgba(94,234,180,0.75)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
+                      className="btn-shine group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-mint-400 px-5 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap text-ink-950 shadow-[0_16px_38px_-18px_rgba(94,234,180,0.75)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
                     >
                       Buat Laporan Sekarang
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -341,14 +341,14 @@ export function HomePage() {
                   )}
                   <Link
                     to="/cek-status"
-                    className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3.5 text-sm font-semibold whitespace-nowrap text-slate-100 backdrop-blur-md transition-all hover:border-mint-400/40 hover:bg-white/[0.08]"
+                    className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-100 backdrop-blur-md transition-all hover:border-mint-400/40 hover:bg-white/[0.08]"
                   >
                     <Search className="h-4 w-4 text-mint-400 transition-transform group-hover:scale-110" />
                     Lacak Laporan
                   </Link>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 text-[11px] font-medium text-slate-400">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-[11px] font-medium text-slate-400 sm:gap-x-6">
                   <span className="flex items-center gap-2">
                     <ShieldCheck className="h-3.5 w-3.5 text-mint-400" />
                     Identitas pelapor dilindungi
@@ -601,7 +601,7 @@ export function HomePage() {
 
       {/* ================= ANALYTICS ================= */}
       <section className="relative bg-white">
-        <div className="container-shell py-16 sm:py-20">
+        <div className="container-shell py-9 sm:py-11 lg:py-12">
           <Reveal>
             <SectionHeading
               eyebrow="Analitik Kinerja Wilayah"
@@ -932,7 +932,7 @@ export function HomePage() {
         id="alur-akuntabilitas"
         className="relative scroll-mt-20 border-y border-slate-200/70 bg-[#f3f6f3]"
       >
-        <div className="container-shell py-16 sm:py-20">
+        <div className="container-shell py-9 sm:py-11 lg:py-12">
           <Reveal>
             <SectionHeading
               eyebrow="Alur Akuntabilitas Publik"
@@ -987,7 +987,7 @@ export function HomePage() {
               />
             </div>
 
-            <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="relative grid grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
               {TRANSPARENCY_STEPS.map((step, idx) => {
                 const Icon = step.icon;
                 const isActive = idx === activeStepIdx;
@@ -1144,7 +1144,7 @@ export function HomePage() {
 
       {/* ================= NEWS ================= */}
       <section className="bg-white">
-        <div className="container-shell py-16 sm:py-20">
+        <div className="container-shell py-9 sm:py-11 lg:py-12">
           <Reveal>
             <SectionHeading
               eyebrow="Berita & Pengumuman Resmi"
@@ -1218,7 +1218,7 @@ export function HomePage() {
           )}
 
           {allPosts.length === 0 ? (
-            <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
               <div className="h-80 animate-pulse rounded-3xl bg-slate-100 lg:col-span-7" />
               <div className="space-y-4 lg:col-span-5">
                 <div className="h-[7.5rem] animate-pulse rounded-3xl bg-slate-100" />
@@ -1239,12 +1239,12 @@ export function HomePage() {
               </button>
             </div>
           ) : (
-            <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
               {visiblePosts[0] && (
                 <Reveal className="lg:col-span-7">
                   <Link
                     to={`/informasi-publik/${visiblePosts[0].slug}`}
-                    className="group relative flex h-full min-h-[400px] flex-col justify-end overflow-hidden rounded-3xl border border-ink-900 bg-ink-950 p-6 text-white sm:min-h-[440px] sm:p-8"
+                    className="group relative flex h-full min-h-[280px] flex-col justify-end overflow-hidden rounded-3xl border border-ink-900 bg-ink-950 p-5 text-white sm:min-h-[320px] sm:p-6"
                   >
                     {visiblePosts[0].gambarUrl ? (
                       <img
@@ -1354,7 +1354,7 @@ export function HomePage() {
 
       {/* ================= QUICK ACCESS ================= */}
       <section className="border-t border-slate-200/70 bg-[#eef3ee]">
-        <div className="container-shell py-14">
+        <div className="container-shell py-8 sm:py-10">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Reveal>
               <Link

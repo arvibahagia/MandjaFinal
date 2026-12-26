@@ -22,38 +22,38 @@ export function PageHero({
   return (
     <section className="relative isolate overflow-hidden bg-ink-950 text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-32 left-[-8%] h-[420px] w-[420px] animate-aurora rounded-full bg-emerald-500/20 blur-[110px]" />
-        <div className="absolute top-0 right-[-6%] h-[380px] w-[380px] animate-aurora-slow rounded-full bg-mint-400/15 blur-[110px]" />
-        <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-35" />
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#f3f6f3] to-transparent" />
+        <div className="absolute -top-28 left-[-8%] h-[320px] w-[320px] animate-aurora rounded-full bg-emerald-500/20 blur-[100px]" />
+        <div className="absolute top-0 right-[-6%] h-[280px] w-[280px] animate-aurora-slow rounded-full bg-mint-400/15 blur-[100px]" />
+        <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-30" />
+        <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#f3f6f3] to-transparent" />
       </div>
 
       <div
         className={`relative container-shell ${
-          size === 'compact' ? 'py-9 sm:py-11' : 'py-11 sm:py-14'
+          size === 'compact' ? 'py-5 sm:py-6' : 'py-6 sm:py-8 lg:py-9'
         }`}
       >
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between"
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
         >
-          <div className="max-w-3xl space-y-3.5">
+          <div className="max-w-3xl space-y-2">
             <p className="eyebrow text-mint-300">
               {Icon && <Icon className="h-3.5 w-3.5" />}
-              <span aria-hidden="true" className="h-px w-6 bg-mint-400/60" />
+              <span aria-hidden="true" className="h-px w-5 bg-mint-400/60" />
               {eyebrow}
             </p>
-            <h1 className="font-display text-[1.85rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-4xl lg:text-[2.6rem]">
+            <h1 className="font-display text-2xl leading-[1.12] font-extrabold tracking-tight text-balance sm:text-3xl lg:text-[2.1rem]">
               {title}
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
+            <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
               {description}
             </p>
-            {meta && <div className="pt-1">{meta}</div>}
+            {meta && <div className="pt-0.5">{meta}</div>}
           </div>
-          {actions && <div className="flex shrink-0 flex-wrap items-center gap-3">{actions}</div>}
+          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
         </motion.div>
       </div>
     </section>
