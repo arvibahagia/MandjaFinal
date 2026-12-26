@@ -11,6 +11,11 @@ import tls from 'tls';
 import { fileURLToPath } from 'url';
 import zlib from 'zlib';
 import * as webpushNamespace from 'web-push';
+import {
+  buildPasswordResetEmailTemplate,
+  buildSmtpTestEmailTemplate,
+  buildVerifyEmailTemplate,
+} from './server/emailTemplates';
 const webpush = (
   (webpushNamespace as unknown as { default?: typeof webpushNamespace }).default || webpushNamespace
 ) as typeof webpushNamespace;
@@ -6507,11 +6512,15 @@ async function startServer() {
       let emailSent = false;
       const smtpCfg = getEffectiveSmtpConfig();
       if (smtpCfg.configured) {
+        const verifyTpl = buildVerifyEmailTemplate({
+          namaLengkap: cleanName,
+          email: cleanEmail,
+          kelurahan: cleanKelurahan,
+          otpCode,
+        });
         const mailRes = await sendEmailViaSmtp({
           to: cleanEmail,
-          subject: 'Kode Verifikasi Email — LAPOR SiMandja',
-          text: `Halo ${cleanName},\n\nTerima kasih telah mendaftar di LAPOR SiMandja.\nKode verifikasi email Anda: ${otpCode}\n\nKode ini berlaku selama 30 menit dan hanya dapat digunakan satu kali.`,
-          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;"><h2 style="color:#065f46;margin:0 0 8px;">Verifikasi Email Akun Pelapor</h2><p style="color:#334155;font-size:14px;">Halo <strong>${cleanName}</strong>,</p><p style="color:#334155;font-size:14px;">Masukkan kode OTP berikut untuk mengaktifkan akun <strong>LAPOR SiMandja</strong> Anda:</p><div style="margin:20px 0;padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#065f46;">${otpCode}</div><p style="color:#64748b;font-size:12px;">Kode berlaku selama <strong>30 menit</strong>. Abaikan email ini jika Anda tidak merasa mendaftar.</p></div>`,
+          ...verifyTpl,
         });
         emailSent = mailRes.ok;
       }
@@ -6647,11 +6656,16 @@ async function startServer() {
 
       const smtpCfg = getEffectiveSmtpConfig();
       if (smtpCfg.configured) {
+        const resendTpl = buildVerifyEmailTemplate({
+          namaLengkap: target.namaLengkap,
+          email: target.email,
+          kelurahan: target.kelurahan,
+          otpCode,
+          isResend: true,
+        });
         const mailRes = await sendEmailViaSmtp({
           to: target.email,
-          subject: 'Kode Verifikasi Email Baru — LAPOR SiMandja',
-          text: `Halo ${target.namaLengkap},\n\nKode verifikasi email baru Anda: ${otpCode}\n\nBerlaku 30 menit dan hanya dapat digunakan satu kali.`,
-          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;"><h2 style="color:#065f46;margin:0 0 8px;">Verifikasi Email Akun Pelapor</h2><p style="color:#334155;font-size:14px;">Halo <strong>${target.namaLengkap}</strong>,</p><p style="color:#334155;font-size:14px;">Gunakan kode OTP baru berikut untuk memverifikasi email akun Anda:</p><div style="margin:20px 0;padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#065f46;">${otpCode}</div><p style="color:#64748b;font-size:12px;">Kode berlaku selama <strong>30 menit</strong>.</p></div>`,
+          ...resendTpl,
         });
         emailSent = mailRes.ok;
       }
@@ -14019,11 +14033,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       from: String(body.from || current.from || '').trim(),
       pass: rawPass || current.pass,
     };
+    const testTpl = buildSmtpTestEmailTemplate({
+      toEmail,
+      host: testCfg.host,
+      port: testCfg.port,
+    });
     const result = await sendEmailViaSmtp({
       to: toEmail,
-      subject: 'Tes Koneksi SMTP — LAPOR SiMandja',
-      text: `Halo,\n\nEmail ini adalah pengujian koneksi SMTP dari Dashboard Super Admin LAPOR SiMandja.\nWaktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB\n\nJika Anda menerima email ini, pengaturan SMTP Gmail Anda sudah berhasil.`,
-      html: `<div style="font-family:sans-serif;max-width:520px;padding:20px;border:1px solid #e2e8f0;border-radius:12px;"><h2 style="color:#065f46;margin-top:0;">Tes Koneksi SMTP Berhasil</h2><p>Email ini dikirim dari Dashboard Super Admin <strong>LAPOR SiMandja</strong>.</p><p style="color:#475569;font-size:13px;">Pengaturan Gmail SMTP Anda sudah siap digunakan untuk mengirim kode OTP reset kata sandi langsung ke email warga/anggota.</p></div>`,
+      ...testTpl,
       overrideConfig: testCfg,
     });
     if (!result.ok) {
@@ -19559,11 +19576,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       let emailSent = false;
       const smtpCfg = getEffectiveSmtpConfig();
       if (smtpCfg.configured && target.email) {
+        const resetTpl = buildPasswordResetEmailTemplate({
+          namaLengkap: target.namaLengkap,
+          email: target.email,
+          otpCode: rawCode,
+        });
         const mailRes = await sendEmailViaSmtp({
           to: target.email,
-          subject: 'Kode OTP Reset Kata Sandi — LAPOR SiMandja',
-          text: `Halo ${target.namaLengkap},\n\nAnda meminta reset kata sandi akun LAPOR SiMandja.\nKode OTP Anda: ${rawCode}\n\nKode ini berlaku selama 30 menit dan hanya dapat digunakan satu kali.\nAbaikan email ini jika Anda tidak merasa meminta reset kata sandi.`,
-          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;"><h2 style="color:#065f46;margin:0 0 8px;">Reset Kata Sandi</h2><p style="color:#334155;font-size:14px;">Halo <strong>${target.namaLengkap}</strong>,</p><p style="color:#334155;font-size:14px;">Gunakan kode OTP berikut untuk mengganti kata sandi akun <strong>LAPOR SiMandja</strong> Anda:</p><div style="margin:20px 0;padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#065f46;">${rawCode}</div><p style="color:#64748b;font-size:12px;">Kode ini berlaku selama <strong>30 menit</strong> dan hanya dapat dipakai satu kali. Jangan bagikan kode ini kepada siapa pun.</p></div>`,
+          ...resetTpl,
         });
         emailSent = mailRes.ok;
       }
