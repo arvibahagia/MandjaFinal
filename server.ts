@@ -12341,7 +12341,7 @@ Kembalikan HANYA JSON valid dengan format:
       const configuredModel = getServerApiKey('GEMINI_MODEL') || process.env.GEMINI_MODEL?.trim() || '';
       const candidateModels = Array.from(
         new Set(
-          [configuredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(Boolean)
+          [configuredModel, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(Boolean)
         )
       );
 
