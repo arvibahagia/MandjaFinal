@@ -132,12 +132,16 @@ export async function apiFetch<T = unknown>(
         headers,
       });
     }
-    if ((res.status === 502 || res.status === 503 || res.status === 504) && typeof window !== 'undefined') {
+    const data = await res.json().catch(() => ({}));
+    if (
+      (res.status === 502 || res.status === 503 || res.status === 504) &&
+      typeof window !== 'undefined' &&
+      !data?.error
+    ) {
       window.dispatchEvent(
         new CustomEvent('simandja:server-down', { detail: { status: res.status } })
       );
     }
-    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const fallbackMsg =
         res.status === 429

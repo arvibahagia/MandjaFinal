@@ -12339,7 +12339,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       const configuredModel = getServerApiKey('GEMINI_MODEL') || process.env.GEMINI_MODEL?.trim() || '';
       const candidateModels = Array.from(
         new Set(
-          [configuredModel, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'].filter(Boolean)
+          [configuredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(Boolean)
         )
       );
 
@@ -12350,6 +12350,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       for (const modelName of candidateModels) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
+          const is25Model = /^gemini-2\.5-/i.test(modelName);
           response = await Promise.race([
             ai.models.generateContent({
               model: modelName,
@@ -12369,6 +12370,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
               ],
               config: {
                 temperature: 0.1,
+                ...(is25Model ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
                 responseMimeType: 'application/json',
                 responseSchema: {
                   type: Type.OBJECT,
@@ -12403,8 +12405,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
             }),
             new Promise<never>((_, reject) => {
               timer = setTimeout(
-                () => reject(new Error(`TIMEOUT: Model ${modelName} melebihi batas 25 detik.`)),
-                25_000
+                () => reject(new Error(`TIMEOUT: Model ${modelName} melebihi batas 45 detik.`)),
+                45_000
               );
             }),
           ]);
@@ -12414,6 +12416,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
           if (timer) clearTimeout(timer);
           lastErr = err;
           const msg = String(err instanceof Error ? err.message : err);
+          console.warn(`[SiMandja] Schedule OCR model "${modelName}" failed:`, msg.slice(0, 240));
           // Jika API key jelas tidak valid, jangan buang waktu mencoba model lain
           if (/API_KEY_INVALID|invalid api key|PERMISSION_DENIED|401|403/i.test(msg)) {
             throw err;
@@ -12424,11 +12427,20 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
       if (!response || !response.text?.trim()) {
         if (lastErr) throw lastErr;
-        res.status(502).json({ error: 'Model AI tidak mengembalikan hasil pembacaan jadwal dari foto.' });
+        res.status(422).json({ error: 'Model AI tidak mengembalikan hasil pembacaan jadwal dari foto.' });
         return;
       }
 
-      const rawText = response.text.trim();
+      let rawText = response.text.trim();
+      // Bersihkan pembungkus markdown ```json ... ``` jika ada
+      rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      if (!rawText.startsWith('{')) {
+        const firstBrace = rawText.indexOf('{');
+        const lastBrace = rawText.lastIndexOf('}');
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+          rawText = rawText.slice(firstBrace, lastBrace + 1);
+        }
+      }
 
       const parsed = JSON.parse(rawText) as {
         title?: string;
@@ -12524,17 +12536,21 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       console.error('[SiMandja] Schedule OCR error:', rawMsg);
       let userError =
         'Gagal memproses foto jadwal piket. Pastikan foto jelas, format didukung, dan konfigurasi GEMINI_API_KEY aktif.';
+      let httpStatus = 422;
       if (/API_KEY_INVALID|invalid api key|PERMISSION_DENIED|401|403/i.test(rawMsg)) {
+        httpStatus = 400;
         userError =
           'GEMINI_API_KEY tidak valid atau belum memiliki izin. Periksa kembali API Key di Pengaturan Situs → API Key Server.';
       } else if (/RESOURCE_EXHAUSTED|quota|429/i.test(rawMsg)) {
+        httpStatus = 429;
         userError =
           'Kuota Gemini API Key sedang habis/dibatasi. Tunggu beberapa saat atau gunakan fitur Import Excel/CSV.';
       } else if (/TIMEOUT/i.test(rawMsg)) {
+        httpStatus = 408;
         userError =
           'Server AI terlalu lama merespons (timeout). Coba foto dengan resolusi lebih ringan atau gunakan Import Excel/CSV.';
       }
-      res.status(502).json({ error: userError });
+      res.status(httpStatus).json({ error: userError });
     }
   });
 

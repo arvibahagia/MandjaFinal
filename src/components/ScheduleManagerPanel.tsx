@@ -498,7 +498,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
         reader.readAsDataURL(file);
       });
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 60_000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 90_000);
       let res: { schedule: UnitShiftSchedule };
       try {
         res = await apiFetch<{ schedule: UnitShiftSchedule }>(
@@ -541,7 +541,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
       const isAbort = err instanceof Error && err.name === 'AbortError';
       setErrorMsg(
         isAbort
-          ? 'Pembacaan foto melebihi batas waktu (60 detik). Coba gunakan foto lebih jelas/kecil atau Import Excel/CSV.'
+          ? 'Pembacaan foto melebihi batas waktu (90 detik). Coba gunakan foto lebih jelas/kecil atau Import Excel/CSV.'
           : msg ||
               'Gagal membaca foto jadwal piket. Pastikan foto jelas dan GEMINI_API_KEY sudah aktif.'
       );
