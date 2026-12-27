@@ -17927,7 +17927,9 @@ async function startServer() {
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
     const sessions = db.chatSessions
-      .filter((s) => canAdminAccessChatSession(user, s.sessionId))
+      .filter(
+        (s) => canAdminAccessChatSession(user, s.sessionId) && !isChatHiddenForUser(user, s.sessionId)
+      )
       .map((s) => attachChatTarget(s))
       .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
     res.json({ sessions });

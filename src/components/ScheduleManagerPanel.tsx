@@ -26,7 +26,6 @@ import { useAuth } from '../context/AuthContext';
 import { useConfirm } from './ConfirmProvider';
 import { apiFetch } from '../lib/api';
 import {
-  createDefaultKecamatanDesember2026Schedule,
   daysInMonth,
   DEFAULT_SHIFT_LEGEND,
   formatMonthYearIndo,
@@ -442,23 +441,6 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
     } finally {
       setImportingSheet(false);
     }
-  };
-
-  const handleApplyExactDec2026Schedule = () => {
-    const exact = createDefaultKecamatanDesember2026Schedule();
-    setSelectedUnit('Satgas Linmas Kecamatan');
-    setTargetYear(2026);
-    setTargetMonth(12);
-    setDraft({
-      ...exact,
-      members: exact.members.map((m) => ({ ...m, days: [...m.days] })),
-      updatedAt: new Date().toISOString(),
-    });
-    setSelectedMemberIndices([]);
-    setErrorMsg('');
-    setStatusMsg(
-      'Jadwal resmi Satgas Linmas Kecamatan Desember 2026 (10 anggota, 31 hari) berhasil diterapkan persis. Klik Simpan Jadwal Piket, lalu gunakan Auto Generate Bulan Berikutnya untuk melanjutkan ke Januari 2027 dst.'
-    );
   };
 
   const handleDownloadExcelTemplate = async () => {
@@ -1031,18 +1013,6 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {isSuperAdmin && selectedUnit === 'Satgas Linmas Kecamatan' && (
-              <button
-                type="button"
-                onClick={handleApplyExactDec2026Schedule}
-                title="Terapkan jadwal resmi Satgas Linmas Kecamatan Desember 2026 (10 anggota, 31 hari) persis sesuai arsip"
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer transition-colors"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-indigo-700" />
-                Terapkan Jadwal Des 2026
-              </button>
-            )}
-
             <label className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer transition-colors">
               <Upload className="w-3.5 h-3.5 text-emerald-700" />
               {importingSheet ? 'Membaca File...' : 'Import Excel/CSV'}
