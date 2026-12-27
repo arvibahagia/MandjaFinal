@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BadgeCheck,
   CalendarPlus,
+  Camera,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -245,6 +246,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   const [generatingNext, setGeneratingNext] = useState(false);
   const [overrideNextCycle, setOverrideNextCycle] = useState(false);
   const [importingSheet, setImportingSheet] = useState(false);
+  const [scanningPhoto, setScanningPhoto] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingSchedule, setDeletingSchedule] = useState(false);
@@ -440,6 +442,69 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
       setErrorMsg((err as Error).message || 'Gagal membaca file Excel/CSV.');
     } finally {
       setImportingSheet(false);
+    }
+  };
+
+  const handleScanSchedulePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
+      setErrorMsg('Pilih foto jadwal dalam format PNG, JPG, atau WebP.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setErrorMsg('Ukuran foto maksimal 8 MB agar pembacaan AI cepat dan stabil.');
+      return;
+    }
+    setScanningPhoto(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const imageDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Gagal membaca file foto jadwal.'));
+        reader.readAsDataURL(file);
+      });
+      const res = await apiFetch<{ schedule: UnitShiftSchedule }>(
+        '/api/schedules/extract-from-photo',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            unitTugas: selectedUnit,
+            year: targetYear,
+            month: targetMonth,
+            imageDataUrl,
+            autoSave: false,
+          }),
+        }
+      );
+      const parsed = res.schedule;
+      setDraft((prev) => ({
+        ...prev,
+        unitTugas: selectedUnit,
+        year: targetYear,
+        month: targetMonth,
+        title: parsed.title || prev.title,
+        note: parsed.note ?? prev.note,
+        signatoryTitle: parsed.signatoryTitle ?? prev.signatoryTitle,
+        signatoryName: parsed.signatoryName ?? prev.signatoryName,
+        signatoryNip: parsed.signatoryNip ?? prev.signatoryNip,
+        members: parsed.members,
+        sourceType: 'photo',
+      }));
+      setSelectedMemberIndices([]);
+      setStatusMsg(
+        `Berhasil membaca ${parsed.members.length} anggota dari foto (${file.name}). Silakan periksa tabel di bawah sebelum klik Simpan Jadwal Piket.`
+      );
+    } catch (err) {
+      setErrorMsg(
+        (err as Error).message ||
+          'Gagal membaca foto jadwal piket. Pastikan foto jelas dan GEMINI_API_KEY sudah aktif.'
+      );
+    } finally {
+      setScanningPhoto(false);
     }
   };
 
@@ -1013,6 +1078,21 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label
+              title="Baca tabel jadwal piket langsung dari foto (PNG/JPG/WebP) menggunakan Gemini AI"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer transition-colors"
+            >
+              <Camera className="w-3.5 h-3.5 text-indigo-700" />
+              {scanningPhoto ? 'Membaca Foto...' : 'Scan Foto (AI)'}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleScanSchedulePhoto}
+                disabled={scanningPhoto}
+                className="hidden"
+              />
+            </label>
+
             <label className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer transition-colors">
               <Upload className="w-3.5 h-3.5 text-emerald-700" />
               {importingSheet ? 'Membaca File...' : 'Import Excel/CSV'}
