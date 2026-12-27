@@ -123,7 +123,7 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
       .email-footer { padding: 14px 18px 18px 18px !important; }
       .email-title { font-size: 18px !important; }
       .email-brand { font-size: 19px !important; }
-      .header-badge-cell { display: block !important; text-align: left !important; padding: 10px 0 0 0 !important; }
+      .header-badge-cell { padding-left: 6px !important; }
       .otp-box { padding: 16px 10px !important; }
       .otp-code { font-size: 25px !important; letter-spacing: 5px !important; padding-left: 5px !important; }
     }
@@ -146,35 +146,47 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
             <td style="height:4px;background:linear-gradient(90deg,#10b981 0%,#34d399 60%,#f59e0b 100%);font-size:0;line-height:0;">&nbsp;</td>
           </tr>
 
-          <!-- Government / Corporate Header -->
+          <!-- Government / Corporate Header (Kop Surat Resmi) -->
           <tr>
-            <td class="email-header" style="background-color:#051611;padding:18px 22px;">
+            <td class="email-header" style="background-color:#051611;padding:18px 22px 16px 22px;">
+              <!-- Row 1: Logo Kota Bandung sejajar tengah dengan Kop Instansi + Badge -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td valign="top" width="60" style="padding-right:12px;padding-top:1px;">
+                  <td valign="middle" width="56" style="padding-right:11px;">
                     <img
                       src="cid:kota-bandung-logo"
                       alt="Lambang Pemerintah Kota Bandung"
-                      width="48"
-                      height="41"
-                      style="display:block;width:48px;height:41px;border:0;background:transparent;"
+                      width="45"
+                      height="39"
+                      style="display:block;width:45px;height:39px;border:0;background:transparent;"
                     />
                   </td>
-                  <td valign="top">
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#6ee7b7;margin-bottom:3px;line-height:1.35;">
+                  <td valign="middle" align="left">
+                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#6ee7b7;line-height:1.35;">
                       PEMERINTAH KOTA BANDUNG &bull; MANDALAJATI
                     </div>
-                    <div class="email-brand" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#ffffff;line-height:1.2;">
-                      LAPOR <span style="color:#5eeab4;">SiMandja</span>
-                    </div>
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;color:#cbd5e1;margin-top:2px;">
+                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;color:#cbd5e1;margin-top:2px;line-height:1.3;">
                       Satgas Linmas Kecamatan Mandalajati
                     </div>
                   </td>
-                  <td valign="top" align="right" class="header-badge-cell" style="padding-left:10px;padding-top:2px;">
-                    <span style="display:inline-block;background-color:${badge.bg};border:1px solid ${badge.border};color:${badge.text};border-radius:999px;padding:4px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;white-space:nowrap;">
+                  <td valign="middle" align="right" class="header-badge-cell" style="padding-left:8px;">
+                    <span style="display:inline-block;background-color:${badge.bg};border:1px solid ${badge.border};color:${badge.text};border-radius:999px;padding:4px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;white-space:nowrap;">
                       ${safeBadge}
                     </span>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Subtle separator -->
+              <div style="height:1px;background-color:rgba(110,231,183,0.22);margin:12px 0 10px 0;font-size:0;line-height:0;">&nbsp;</div>
+
+              <!-- Row 2: LAPOR SiMandja rata kiri penuh -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="left" valign="middle">
+                    <div class="email-brand" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#ffffff;line-height:1.2;text-align:left;">
+                      LAPOR <span style="color:#5eeab4;">SiMandja</span>
+                    </div>
                   </td>
                 </tr>
               </table>
