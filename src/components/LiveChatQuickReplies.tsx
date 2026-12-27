@@ -88,9 +88,9 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
   };
 
   return (
-    <div className="space-y-1.5 mb-2">
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">
+    <div className="mb-1.5 space-y-1">
+      <div className="chat-scroll flex items-center gap-1.5 overflow-x-auto pb-1">
+        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-0.5">
           <Zap className="w-3 h-3 text-amber-500" /> Cepat:
         </span>
         {items.map((qr) => (

@@ -7023,56 +7023,61 @@ export function AdminDashboardPage() {
             <div
               className={
                 liveChatFullscreen
-                  ? 'fixed inset-0 z-[95] flex h-[100dvh] w-screen flex-col bg-[#f4f7f5]'
-                  : 'space-y-2'
+                  ? 'fixed inset-0 z-[95] flex h-[100dvh] w-full flex-col bg-[#f4f7f5] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+                  : 'w-full min-w-0 space-y-2'
               }
             >
               {/* Bar Kontrol: Pisahkan Scroll Chat vs Scroll Web + Mode Layar Penuh */}
               <div
-                className={`flex flex-wrap items-center justify-between gap-2 border border-slate-200/85 bg-white/95 px-3 py-1.5 backdrop-blur-md ${
+                className={`flex min-w-0 items-center justify-between gap-1.5 border border-slate-200/85 bg-white/95 px-2 py-1.5 backdrop-blur-md sm:gap-2 sm:px-3 ${
                   liveChatFullscreen
                     ? 'shrink-0 border-x-0 border-t-0 shadow-xs'
                     : 'rounded-2xl shadow-xs'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   {!liveChatFullscreen ? (
                     <div
                       role="group"
                       aria-label="Mode gulir halaman atau chat pengaduan"
-                      className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-100/90 p-0.5"
+                      className="inline-flex shrink-0 items-center rounded-full border border-slate-200/90 bg-slate-100/90 p-0.5"
                     >
                       <button
                         type="button"
                         onClick={() => switchLiveChatScrollMode('chat')}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold transition-all sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${
                           liveChatScrollMode === 'chat'
                             ? 'bg-emerald-800 text-white shadow-xs'
                             : 'text-slate-600 hover:text-ink-950'
                         }`}
                       >
-                        <MessageSquare className="h-3 w-3" />
+                        <MessageSquare className="h-3 w-3 shrink-0" />
                         <span>Scroll Chat</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => switchLiveChatScrollMode('web')}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold transition-all sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${
                           liveChatScrollMode === 'web'
                             ? 'bg-ink-950 text-mint-300 shadow-xs'
                             : 'text-slate-600 hover:text-ink-950'
                         }`}
                       >
-                        <ArrowUpDown className="h-3 w-3" />
+                        <ArrowUpDown className="h-3 w-3 shrink-0" />
                         <span>Scroll Web</span>
                       </button>
                     </div>
                   ) : (
-                    <div className="inline-flex items-center gap-2 text-xs font-extrabold text-ink-950">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-800 text-mint-300">
+                    <div className="inline-flex min-w-0 items-center gap-2 text-xs font-extrabold text-ink-950">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-mint-300">
                         <MessageSquare className="h-3.5 w-3.5" />
                       </span>
-                      <span>Layanan Pengaduan Langsung — Layar Penuh</span>
+                      <span className="truncate">
+                        <span className="sm:hidden">Live Chat</span>
+                        <span className="hidden sm:inline">
+                          Layanan Pengaduan Langsung — Layar Penuh
+                        </span>
+                      </span>
                     </div>
                   )}
 
@@ -7085,15 +7090,15 @@ export function AdminDashboardPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                   {!liveChatFullscreen && (
                     <button
                       type="button"
                       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900 sm:px-2.5 sm:text-[11px]"
                       title="Gulir halaman web ke paling atas"
                     >
-                      <ArrowUp className="h-3 w-3" />
+                      <ArrowUp className="h-3 w-3 shrink-0" />
                       <span className="hidden sm:inline">Atas Web</span>
                     </button>
                   )}
@@ -7105,7 +7110,7 @@ export function AdminDashboardPage() {
                       }
                       setLiveChatFullscreen((v) => !v);
                     }}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors ${
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold transition-colors sm:gap-1.5 sm:px-3 sm:text-[11px] ${
                       liveChatFullscreen
                         ? 'border-ink-950 bg-ink-950 text-mint-300 hover:bg-emerald-950'
                         : 'border-emerald-200 bg-emerald-50 text-emerald-900 hover:border-emerald-400 hover:bg-emerald-100'
@@ -7118,13 +7123,15 @@ export function AdminDashboardPage() {
                   >
                     {liveChatFullscreen ? (
                       <>
-                        <Minimize2 className="h-3 w-3" />
-                        <span>Keluar Penuh</span>
+                        <Minimize2 className="h-3 w-3 shrink-0" />
+                        <span className="sm:hidden">Tutup</span>
+                        <span className="hidden sm:inline">Keluar Penuh</span>
                       </>
                     ) : (
                       <>
-                        <Maximize2 className="h-3 w-3" />
-                        <span>Layar Penuh</span>
+                        <Maximize2 className="h-3 w-3 shrink-0" />
+                        <span className="sm:hidden">Penuh</span>
+                        <span className="hidden sm:inline">Layar Penuh</span>
                       </>
                     )}
                   </button>
@@ -7132,10 +7139,10 @@ export function AdminDashboardPage() {
               </div>
 
               <div
-                className={`bg-white overflow-hidden flex transition-colors ${
+                className={`flex w-full min-w-0 overflow-hidden bg-white transition-colors ${
                   liveChatFullscreen
-                    ? 'min-h-0 flex-1 border-0 rounded-none shadow-none'
-                    : `border rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] h-[calc(100dvh-10.5rem)] min-h-[460px] sm:h-[calc(100dvh-9.75rem)] lg:h-[calc(100dvh-7.75rem)] lg:min-h-[560px] ${
+                    ? 'min-h-0 flex-1 rounded-none border-0 shadow-none'
+                    : `h-[calc(100dvh-8.25rem)] min-h-[420px] rounded-2xl border shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] sm:h-[calc(100dvh-8.75rem)] sm:rounded-3xl lg:h-[calc(100dvh-7.5rem)] lg:min-h-[540px] ${
                         liveChatScrollMode === 'web'
                           ? 'border-emerald-400/70 ring-2 ring-emerald-500/15'
                           : 'border-slate-200/80'
@@ -7143,7 +7150,7 @@ export function AdminDashboardPage() {
                 }`}
               >
               <div
-                className={`w-full shrink-0 lg:w-[320px] xl:w-[340px] lg:border-r border-slate-200 flex-col ${
+                className={`w-full shrink-0 border-slate-200 flex-col lg:w-[300px] lg:border-r xl:w-[330px] ${
                   mobileChatOpen && activeChatSession ? 'hidden lg:flex' : 'flex'
                 }`}
               >
@@ -7347,7 +7354,7 @@ export function AdminDashboardPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="px-3.5 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div className="flex w-full min-w-0 shrink-0 flex-col gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-3.5 sm:py-2.5 lg:flex-row lg:items-center lg:justify-between">
                       <div className="flex min-w-0 items-center gap-2">
                         <button
                           type="button"
@@ -7357,13 +7364,13 @@ export function AdminDashboardPage() {
                         >
                           <ArrowLeft className="h-4 w-4" />
                         </button>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <h3 className="font-display text-xs font-bold text-slate-900 truncate sm:text-sm">
+                            <h3 className="font-display max-w-full truncate text-xs font-bold text-slate-900 sm:text-sm">
                               {selectedChatSession.wargaName}
                             </h3>
                             <span
-                              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
                                 selectedChatSession.status === 'ditutup'
                                   ? 'bg-slate-200 text-slate-700'
                                   : selectedChatSession.status === 'aktif'
@@ -7379,27 +7386,27 @@ export function AdminDashboardPage() {
                             </span>
                             {getChatHandlerBadgeLabel(selectedChatSession) && (
                               <span
-                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ring-1 ${
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ring-1 ${
                                   isChatSessionLockedForUser(selectedChatSession, user)
                                     ? 'bg-amber-100 text-amber-900 ring-amber-300'
                                     : 'bg-indigo-100 text-indigo-900 ring-indigo-200'
                                 }`}
                               >
                                 {isChatSessionLockedForUser(selectedChatSession, user) && (
-                                  <Lock className="w-2.5 h-2.5" />
+                                  <Lock className="w-2.5 h-2.5 shrink-0" />
                                 )}
                                 Ditangani: {getChatHandlerBadgeLabel(selectedChatSession)}
                               </span>
                             )}
                           </div>
                           {selectedChatSession.wargaEmail && (
-                            <p className="text-[10px] font-mono text-emerald-800 truncate">
+                            <p className="truncate font-mono text-[10px] text-emerald-800">
                               {selectedChatSession.wargaEmail}
                             </p>
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <div className="chat-scroll flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 lg:w-auto lg:shrink-0 lg:flex-wrap lg:overflow-visible lg:pb-0">
                         {!isChatSessionLockedForUser(selectedChatSession, user) &&
                           selectedChatSession.status !== 'ditutup' &&
                           selectedChatSession.status !== 'aktif' && (
@@ -7407,9 +7414,9 @@ export function AdminDashboardPage() {
                               type="button"
                               disabled={acceptingChatId === selectedChatSession.sessionId}
                               onClick={() => handleAcceptChat(selectedChatSession)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
                             >
-                              <CheckCircle2 className="w-3 h-3" />
+                              <CheckCircle2 className="w-3 h-3 shrink-0" />
                               {acceptingChatId === selectedChatSession.sessionId ? '...' : 'Terima'}
                             </button>
                           )}
@@ -7419,9 +7426,9 @@ export function AdminDashboardPage() {
                               type="button"
                               onClick={() => setShowTransferChatModal(true)}
                               title="Alihkan percakapan ini ke CS, Admin Kecamatan, atau Admin Kelurahan lain"
-                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-900 hover:bg-indigo-100"
                             >
-                              <ArrowRightLeft className="w-3 h-3" />
+                              <ArrowRightLeft className="w-3 h-3 shrink-0" />
                               <span>Alihkan Chat</span>
                             </button>
                           )}
@@ -7429,18 +7436,18 @@ export function AdminDashboardPage() {
                           type="button"
                           onClick={openFollowUpModal}
                           title="Kirim Follow Up laporan ini ke Admin Kelurahan terkait & naikkan ke urutan paling atas"
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm hover:from-amber-600 hover:to-orange-600 cursor-pointer"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-amber-400 bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm hover:from-amber-600 hover:to-orange-600"
                         >
-                          <ArrowUp className="w-3 h-3" />
+                          <ArrowUp className="w-3 h-3 shrink-0" />
                           <span>Follow Up</span>
                         </button>
                         <button
                           type="button"
                           onClick={openConvertChatModal}
                           title="Konversi percakapan ini menjadi tiket laporan resmi"
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-900 hover:bg-sky-100 cursor-pointer"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-900 hover:bg-sky-100"
                         >
-                          <FilePlus2 className="w-3 h-3" />
+                          <FilePlus2 className="w-3 h-3 shrink-0" />
                           <span>Jadikan Tiket</span>
                         </button>
                         {!isChatSessionLockedForUser(selectedChatSession, user) &&
@@ -7448,18 +7455,18 @@ export function AdminDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setConfirmCloseChat(selectedChatSession)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
                             >
-                              <XCircle className="w-3 h-3" />
+                              <XCircle className="w-3 h-3 shrink-0" />
                               Akhiri
                             </button>
                           )}
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteChat(selectedChatSession)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-700 hover:bg-red-100"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3 h-3 shrink-0" />
                           Hapus
                         </button>
                       </div>
@@ -7575,7 +7582,7 @@ export function AdminDashboardPage() {
                           </div>
                         )}
 
-                        <div className="px-4 pt-3 border-t border-slate-200 bg-white">
+                        <div className="border-t border-slate-200 bg-white px-2.5 pt-2 sm:px-4 sm:pt-2.5">
                           <LiveChatQuickReplies
                             canManage={isSuperAdmin}
                             onSelect={(text) => setChatInput((prev) => (prev ? `${prev} ${text}` : text))}
@@ -7583,7 +7590,7 @@ export function AdminDashboardPage() {
                         </div>
                         <form
                           onSubmit={handleSendAdminChat}
-                          className="px-4 pb-4 pt-1 flex items-center gap-2.5 bg-white"
+                          className="flex items-center gap-2 bg-white px-2.5 pt-1 pb-2.5 sm:gap-2.5 sm:px-4 sm:pb-3.5"
                         >
                           <input
                             ref={chatFileInputRef}
@@ -7598,7 +7605,7 @@ export function AdminDashboardPage() {
                             onClick={() => chatFileInputRef.current?.click()}
                             title="Kirim foto lampiran"
                             aria-label="Kirim foto lampiran"
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-emerald-800 hover:bg-emerald-50 hover:border-emerald-400 cursor-pointer disabled:opacity-50"
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50 cursor-pointer disabled:opacity-50"
                           >
                             <ImageIcon className="w-4 h-4" />
                           </button>
@@ -7608,18 +7615,18 @@ export function AdminDashboardPage() {
                             onChange={(e) => handleAdminTyping(e.target.value)}
                             placeholder={
                               chatPendingImage
-                                ? 'Tambah keterangan foto (opsional)...'
-                                : 'Ketik balasan Layanan Pengaduan Langsung...'
+                                ? 'Keterangan foto (opsional)...'
+                                : 'Ketik balasan...'
                             }
-                            className="min-w-0 flex-1 px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-700"
+                            className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-base focus:border-emerald-700 focus:outline-none sm:px-4 sm:py-2.5 sm:text-sm"
                           />
                           <button
                             type="submit"
                             disabled={(!chatInput.trim() && !chatPendingImage) || sendingChat || chatCompressing}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl cursor-pointer"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-2.5 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer sm:px-4"
                           >
-                            <Send className="w-4 h-4" />
-                            {sendingChat ? 'Mengirim...' : 'Balas'}
+                            <Send className="w-4 h-4 shrink-0" />
+                            <span>{sendingChat ? 'Kirim...' : 'Balas'}</span>
                           </button>
                         </form>
                       </>
