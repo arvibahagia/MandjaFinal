@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, X } from 'lucide-react';
+import { KeyRound, MailCheck, X } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { CloudflareTurnstileWidget } from './CloudflareTurnstileWidget';
 
@@ -16,10 +16,8 @@ interface TurnstileConfig {
 }
 
 export default function ForgotPasswordModal({ open, initialEmail = '', onClose }: Props) {
-  const [step, setStep] = useState<'request' | 'reset'>('request');
-  const [email, setEmail] = useState(initialEmail);
-  const [code, setCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [step, setStep] = useState<'request' | 'sent'>('request');
+  const [identifier, setIdentifier] = useState(initialEmail);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -35,6 +33,8 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
 
   useEffect(() => {
     if (!open) return;
+    setStep('request');
+    setIdentifier(initialEmail || '');
     setErr('');
     setMsg('');
     setTurnstileToken('');
@@ -60,7 +60,7 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, initialEmail]);
 
   if (!open) return null;
 
@@ -68,6 +68,11 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
     e.preventDefault();
     setErr('');
     setMsg('');
+    const cleanId = identifier.trim();
+    if (!cleanId) {
+      setErr('Masukkan email atau username akun Anda.');
+      return;
+    }
     if (turnstileCfg.enabled && !turnstileToken) {
       setErr('Harap selesaikan verifikasi keamanan terlebih dahulu.');
       return;
@@ -77,14 +82,14 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
       const res = await apiFetch<{ message: string }>('/api/auth/forgot-password', {
         method: 'POST',
         body: JSON.stringify({
-          email: email.trim(),
+          identifier: cleanId,
           ...(turnstileCfg.enabled ? { turnstileToken } : {}),
         }),
       });
       setMsg(res.message);
-      setStep('reset');
+      setStep('sent');
     } catch (e) {
-      setErr((e as Error).message || 'Gagal meminta kode reset.');
+      setErr((e as Error).message || 'Gagal mengirim tautan reset kata sandi.');
       if (turnstileCfg.enabled) {
         setTurnstileResetSignal((s) => s + 1);
       }
@@ -93,32 +98,11 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
     }
   };
 
-  const handleReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
+  const handleClose = () => {
+    setStep('request');
     setErr('');
     setMsg('');
-    try {
-      const res = await apiFetch<{ message: string }>('/api/auth/reset-password', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: email.trim(),
-          code: code.trim(),
-          newPassword,
-        }),
-      });
-      setMsg(res.message);
-      setCode('');
-      setNewPassword('');
-      setTimeout(() => {
-        setStep('request');
-        onClose();
-      }, 1500);
-    } catch (e) {
-      setErr((e as Error).message || 'Gagal memperbarui kata sandi.');
-    } finally {
-      setBusy(false);
-    }
+    onClose();
   };
 
   return (
@@ -126,33 +110,28 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
       <div className="max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
-              <KeyRound className="w-4 h-4" />
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-2 text-amber-700">
+              <KeyRound className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-extrabold text-ink-900">Reset Kata Sandi</h2>
+              <h2 className="text-sm font-extrabold text-ink-900">Lupa Kata Sandi</h2>
               <p className="text-[11px] text-slate-500">
                 {step === 'request'
-                  ? 'Masukkan email terdaftar untuk meminta kode OTP 6 digit.'
-                  : 'Masukkan kode OTP 6 digit dan kata sandi baru Anda.'}
+                  ? 'Masukkan email atau username untuk menerima tautan ubah sandi.'
+                  : 'Tautan reset kata sandi telah dikirim ke email akun Anda.'}
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-ink-900 hover:bg-slate-100 cursor-pointer"
+            onClick={handleClose}
+            className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-ink-900"
             aria-label="Tutup"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {msg && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-            {msg}
-          </div>
-        )}
         {err && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
             {err}
@@ -161,14 +140,16 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
 
         {step === 'request' ? (
           <form onSubmit={handleRequest} className="space-y-3">
-            <label className="block text-xs font-semibold text-ink-700 space-y-1">
-              <span>Email Terdaftar</span>
+            <label className="block space-y-1 text-xs font-semibold text-ink-700">
+              <span>Email atau Username</span>
               <input
-                type="email"
+                type="text"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@email.com"
+                maxLength={254}
+                autoComplete="username"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="nama@gmail.com atau username"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </label>
@@ -201,77 +182,59 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setStep('reset')}
-                className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                onClick={handleClose}
+                className="cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-ink-900"
               >
-                Sudah punya kode OTP?
+                Batal
               </button>
               <button
                 type="submit"
                 disabled={busy || (turnstileCfg.enabled && !turnstileToken)}
-                className="rounded-xl bg-ink-900 hover:bg-ink-800 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                className="cursor-pointer rounded-xl bg-ink-900 px-4 py-2 text-xs font-bold text-white hover:bg-ink-800 disabled:opacity-60"
               >
-                {busy ? 'Mengirim...' : 'Minta Kode OTP'}
+                {busy ? 'Mengirim Tautan...' : 'Kirim Tautan ke Gmail'}
               </button>
             </div>
           </form>
         ) : (
-          <form onSubmit={handleReset} className="space-y-3">
-            <label className="block text-xs font-semibold text-ink-700 space-y-1">
-              <span>Email</span>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-ink-700 space-y-1">
-              <span>Kode OTP (6 digit)</span>
-              <input
-                type="text"
-                required
-                maxLength={6}
-                pattern="\d{6}"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="123456"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono tracking-widest"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-ink-700 space-y-1">
-              <span>Kata Sandi Baru (min. 8 karakter)</span>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="space-y-4">
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-5 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <MailCheck className="h-5 w-5" />
+              </div>
+              <p className="text-sm font-bold text-emerald-950">Cek Gmail / Email Anda</p>
+              <p className="text-xs leading-relaxed text-emerald-900/80">
+                {msg ||
+                  'Jika email atau username terdaftar, tautan untuk mengubah kata sandi telah dikirim. Klik tautan di dalam email untuk membuka halaman pembuatan sandi baru.'}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setStep('request')}
-                className="text-xs font-semibold text-slate-500 hover:underline cursor-pointer"
+                onClick={() => {
+                  setStep('request');
+                  setMsg('');
+                  setErr('');
+                  setTurnstileToken('');
+                  setTurnstileResetSignal((s) => s + 1);
+                }}
+                className="cursor-pointer text-xs font-semibold text-slate-500 hover:underline"
               >
-                Kembali
+                Kirim ulang
               </button>
               <button
-                type="submit"
-                disabled={busy}
-                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                type="button"
+                onClick={handleClose}
+                className="cursor-pointer rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
               >
-                {busy ? 'Menyimpan...' : 'Simpan Sandi Baru'}
+                Mengerti
               </button>
             </div>
-          </form>
+          </div>
         )}
       </div>
     </div>

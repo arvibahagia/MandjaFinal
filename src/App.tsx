@@ -109,6 +109,9 @@ const PublicInfoPage = lazyWithRetry(() =>
 const RegisterPage = lazyWithRetry(() =>
   import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage }))
 );
+const ResetPasswordPage = lazyWithRetry(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
 const SettingsPage = lazyWithRetry(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
@@ -245,6 +248,7 @@ function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/daftar" element={<RegisterPage />} />
         <Route path="/masuk" element={<LoginPage />} />
+        <Route path="/reset-sandi" element={<ResetPasswordPage />} />
         <Route path="/buat-laporan" element={<CreateReportPage />} />
         <Route path="/lapor" element={<Navigate to="/buat-laporan" replace />} />
         <Route path="/peta-rawan-bencana" element={<PetaRawanBencanaPage />} />

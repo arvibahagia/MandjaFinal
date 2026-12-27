@@ -36,6 +36,7 @@ function getSafeRedirectPath(rawPath: unknown, role: PublicUser['role']): string
   if (
     pathnameOnly === '/masuk' ||
     pathnameOnly === '/daftar' ||
+    pathnameOnly === '/reset-sandi' ||
     pathnameOnly === '/maintenance'
   ) {
     return null;
@@ -455,7 +456,7 @@ export function LoginPage() {
       </div>
       <ForgotPasswordModal
         open={forgotOpen}
-        initialEmail={identifier.includes('@') ? identifier : ''}
+        initialEmail={identifier}
         onClose={() => setForgotOpen(false)}
       />
     </AuthShell>

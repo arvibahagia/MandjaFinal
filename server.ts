@@ -21993,8 +21993,45 @@ async function startServer() {
   // =========================================================================
   // 3. LUPA PASSWORD / RESET PASSWORD MANDIRI
   // =========================================================================
+  const resolveRequestAppBaseUrl = (req: express.Request): string => {
+    const envRaw = String(process.env.APP_URL || process.env.SHARED_APP_URL || '')
+      .trim()
+      .replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(envRaw)) {
+      try {
+        return new URL(envRaw).origin;
+      } catch {
+        // fallback to request host
+      }
+    }
+    const xfProtoRaw = req.headers['x-forwarded-proto'];
+    const xfProto = Array.isArray(xfProtoRaw) ? xfProtoRaw[0] : String(xfProtoRaw || '');
+    const proto = xfProto.split(',')[0].trim().toLowerCase() === 'https' ? 'https' : req.protocol || 'http';
+    const xfHostRaw = req.headers['x-forwarded-host'];
+    const xfHost = Array.isArray(xfHostRaw) ? xfHostRaw[0] : String(xfHostRaw || '');
+    const host = (xfHost.split(',')[0] || req.headers.host || '').trim();
+    if (host) {
+      try {
+        return new URL(`${proto}://${host}`).origin;
+      } catch {
+        // ignore invalid host
+      }
+    }
+    return '';
+  };
+
+  const maskEmailAddress = (rawEmail: string): string => {
+    const email = String(rawEmail || '').trim();
+    const atIdx = email.indexOf('@');
+    if (atIdx <= 0) return email;
+    const local = email.slice(0, atIdx);
+    const domain = email.slice(atIdx + 1);
+    const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+    return `${visible}***@${domain}`;
+  };
+
   app.post('/api/auth/forgot-password', async (req, res) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const ip = getClientIp(req);
     const now = Date.now();
     const rate = forgotPasswordRateStore.get(ip);
     if (!rate || rate.resetAt <= now) {
@@ -22009,14 +22046,24 @@ async function startServer() {
         return;
       }
     }
-    const email = String((req.body || {}).email || '').trim().toLowerCase();
-    if (!email || !email.includes('@')) {
-      res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawIdentifier =
+      typeof body.identifier === 'string' && body.identifier.trim()
+        ? body.identifier
+        : typeof body.email === 'string'
+          ? body.email
+          : '';
+    const identifier = rawIdentifier
+      .trim()
+      .toLowerCase()
+      .replace(/^@(?=[^@]+$)/, '');
+    if (!identifier || identifier.length > 254) {
+      res.status(400).json({ error: 'Masukkan email atau username yang valid.' });
       return;
     }
     const turnstileCfg = getEffectiveTurnstileConfig();
     if (turnstileCfg.activeForPublic) {
-      const rawToken = (req.body || {}).turnstileToken;
+      const rawToken = body.turnstileToken;
       const cleanToken = typeof rawToken === 'string' ? rawToken.trim() : '';
       if (!cleanToken) {
         res.status(400).json({
@@ -22034,18 +22081,24 @@ async function startServer() {
         return;
       }
     }
-    const emailRate = forgotPasswordEmailRateStore.get(email);
+    const target = db.users.find(
+      (u) =>
+        (u.email || '').trim().toLowerCase() === identifier ||
+        (u.username || '').trim().toLowerCase() === identifier
+    );
+    const rateKey = target ? `uid:${target.id}` : `id:${identifier}`;
+    const emailRate = forgotPasswordEmailRateStore.get(rateKey);
     if (emailRate && emailRate.resetAt > now) {
       if (now - emailRate.lastAt < 60_000) {
         const waitSec = Math.max(1, Math.ceil((60_000 - (now - emailRate.lastAt)) / 1000));
         res.status(429).json({
-          error: `Mohon tunggu ${waitSec} detik sebelum meminta kode reset kata sandi kembali.`,
+          error: `Mohon tunggu ${waitSec} detik sebelum meminta tautan reset kata sandi kembali.`,
         });
         return;
       }
       if (emailRate.count >= 3) {
         res.status(429).json({
-          error: 'Batas permintaan reset kata sandi untuk email ini tercapai (maks. 3 kali per jam). Silakan coba lagi nanti.',
+          error: 'Batas permintaan reset kata sandi untuk akun ini tercapai (maks. 3 kali per jam). Silakan coba lagi nanti.',
         });
         return;
       }
@@ -22053,13 +22106,11 @@ async function startServer() {
       emailRate.lastAt = now;
     } else {
       pruneStore(forgotPasswordEmailRateStore);
-      forgotPasswordEmailRateStore.set(email, { count: 1, lastAt: now, resetAt: now + 60 * 60 * 1000 });
+      forgotPasswordEmailRateStore.set(rateKey, { count: 1, lastAt: now, resetAt: now + 60 * 60 * 1000 });
     }
-    const target = db.users.find((u) => (u.email || '').trim().toLowerCase() === email);
     if (target) {
-      const rawCode = String(crypto.randomInt(100000, 999999));
-      const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
-      const tokenHash = crypto.createHash('sha256').update(`${target.id}:${rawCode}`).digest('hex');
+      const rawToken = crypto.randomBytes(32).toString('base64url');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
       if (!Array.isArray(db.passwordResetTokens)) db.passwordResetTokens = [];
       // Remove expired or old unused tokens for this user
       db.passwordResetTokens = db.passwordResetTokens.filter(
@@ -22069,20 +22120,22 @@ async function startServer() {
         id: `rst-${crypto.randomUUID().slice(0, 8)}`,
         userId: target.id,
         tokenHash,
-        codeHash,
         expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         createdAt: new Date().toISOString(),
       });
       saveDatabase();
 
-      // Kirim OTP langsung ke email pengguna jika SMTP aktif, fallback ke Telegram operasional bila belum aktif / gagal
+      const baseUrl = resolveRequestAppBaseUrl(req);
+      const resetUrl = `${baseUrl}/reset-sandi?token=${encodeURIComponent(rawToken)}`;
+
+      // Kirim tautan reset langsung ke Gmail/email pengguna jika SMTP aktif, fallback ke Telegram operasional bila belum aktif / gagal
       let emailSent = false;
       const smtpCfg = getEffectiveSmtpConfig();
       if (smtpCfg.configured && target.email) {
         const resetTpl = buildPasswordResetEmailTemplate({
           namaLengkap: target.namaLengkap,
           email: target.email,
-          otpCode: rawCode,
+          resetUrl,
         });
         const mailRes = await sendEmailViaSmtp({
           to: target.email,
@@ -22098,8 +22151,9 @@ async function startServer() {
             [
               `🔐 PERMINTAAN RESET PASSWORD — LAPOR SiMandja`,
               `Nama: ${target.namaLengkap} (${target.role})`,
+              `Username: ${target.username}`,
               `Email: ${target.email}`,
-              `Kode OTP (berlaku 30 menit): ${rawCode}`,
+              `Tautan Reset (berlaku 30 menit): ${resetUrl}`,
             ].join('\n')
           );
         }
@@ -22108,7 +22162,49 @@ async function startServer() {
     res.json({
       ok: true,
       message:
-        'Jika email terdaftar, kode verifikasi reset password (berlaku 30 menit) telah dibuat. Hubungi Admin/Telegram operasional jika email otomatis belum aktif.',
+        'Jika email atau username terdaftar, tautan untuk mengubah kata sandi telah dikirim ke Gmail/email akun tersebut. Silakan cek kotak masuk atau folder spam (berlaku 30 menit).',
+    });
+  });
+
+  app.get('/api/auth/reset-password/verify', (req, res) => {
+    const rawToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+    if (!rawToken || rawToken.length < 16 || rawToken.length > 256) {
+      res.status(400).json({
+        ok: false,
+        valid: false,
+        error: 'Tautan reset kata sandi tidak valid atau sudah kedaluwarsa.',
+      });
+      return;
+    }
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const rec = (db.passwordResetTokens || []).find(
+      (t) =>
+        t.tokenHash === tokenHash &&
+        !t.usedAt &&
+        new Date(t.expiresAt).getTime() > Date.now()
+    );
+    if (!rec) {
+      res.status(400).json({
+        ok: false,
+        valid: false,
+        error: 'Tautan reset kata sandi tidak valid, sudah digunakan, atau telah kedaluwarsa.',
+      });
+      return;
+    }
+    const target = db.users.find((u) => u.id === rec.userId);
+    if (!target) {
+      res.status(400).json({
+        ok: false,
+        valid: false,
+        error: 'Akun terkait tautan ini tidak ditemukan.',
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      valid: true,
+      username: target.username,
+      maskedEmail: maskEmailAddress(target.email),
     });
   });
 
@@ -22150,7 +22246,7 @@ async function startServer() {
   });
 
   app.post('/api/auth/reset-password', async (req, res) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const ip = getClientIp(req);
     const now = Date.now();
     const rate = resetPasswordRateStore.get(ip);
     if (!rate || rate.resetAt <= now) {
@@ -22166,15 +22262,57 @@ async function startServer() {
       }
     }
     const body = (req.body || {}) as Record<string, unknown>;
-    const email = String(body.email || '').trim().toLowerCase();
-    const code = String(body.code || '').trim();
+    const rawToken = typeof body.token === 'string' ? body.token.trim() : '';
     const newPassword = String(body.newPassword || '');
-    if (!email || !/^\d{6}$/.test(code)) {
-      res.status(400).json({ error: 'Masukkan email dan kode OTP 6 digit yang valid.' });
-      return;
-    }
     if (newPassword.length < 8) {
       res.status(400).json({ error: 'Kata sandi baru minimal 8 karakter.' });
+      return;
+    }
+    if (newPassword.length > 128) {
+      res.status(400).json({ error: 'Kata sandi baru maksimal 128 karakter.' });
+      return;
+    }
+
+    // 1. Alur utama: tautan langsung menggunakan token dari Gmail
+    if (rawToken) {
+      if (rawToken.length < 16 || rawToken.length > 256) {
+        res.status(400).json({ error: 'Tautan reset kata sandi tidak valid atau sudah kedaluwarsa.' });
+        return;
+      }
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const rec = (db.passwordResetTokens || []).find(
+        (t) =>
+          t.tokenHash === tokenHash &&
+          !t.usedAt &&
+          new Date(t.expiresAt).getTime() > Date.now()
+      );
+      if (!rec) {
+        res.status(400).json({
+          error: 'Tautan reset kata sandi tidak valid, sudah digunakan, atau telah kedaluwarsa.',
+        });
+        return;
+      }
+      const target = db.users.find((u) => u.id === rec.userId);
+      if (!target) {
+        res.status(400).json({ error: 'Akun terkait tautan ini tidak ditemukan.' });
+        return;
+      }
+      target.passwordHash = await bcrypt.hash(newPassword, 10);
+      rec.usedAt = new Date().toISOString();
+      db.sessions = (db.sessions || []).filter((s) => s.userId !== target.id);
+      saveDatabase();
+      res.json({
+        ok: true,
+        message: 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.',
+      });
+      return;
+    }
+
+    // 2. Fallback lama: kode OTP dari Super Admin
+    const email = String(body.email || '').trim().toLowerCase();
+    const code = String(body.code || '').trim();
+    if (!email || !/^\d{6}$/.test(code)) {
+      res.status(400).json({ error: 'Tautan reset kata sandi tidak valid.' });
       return;
     }
     const target = db.users.find((u) => (u.email || '').trim().toLowerCase() === email);

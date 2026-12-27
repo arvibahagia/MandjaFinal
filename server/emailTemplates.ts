@@ -23,6 +23,11 @@ interface CorporateEmailOptions {
   otpCode?: string;
   otpLabel?: string;
   otpExpiryText?: string;
+  ctaButton?: {
+    label: string;
+    url: string;
+    expiryText?: string;
+  };
   metaRows?: Array<{ label: string; value: string }>;
   securityNotice?: string;
   footerNote?: string;
@@ -65,6 +70,32 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
                 &#9201; ${escapeEmailHtml(opts.otpExpiryText || 'Berlaku 30 menit · Sekali pakai')}
               </span>
             </div>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const ctaBlock = opts.ctaButton
+    ? `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 18px 0;">
+        <tr>
+          <td align="center" style="background-color:#f0fdf7;border:1.5px solid #86efac;border-radius:12px;padding:20px 16px;">
+            <a href="${escapeEmailHtml(opts.ctaButton.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#047857;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:999px;line-height:1.2;">
+              ${escapeEmailHtml(opts.ctaButton.label)}
+            </a>
+            ${
+              opts.ctaButton.expiryText
+                ? `<div style="margin-top:12px;">
+                    <span style="display:inline-block;background-color:#dcfce7;border:1px solid #86efac;border-radius:999px;padding:3px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;color:#166534;">
+                      &#9201; ${escapeEmailHtml(opts.ctaButton.expiryText)}
+                    </span>
+                  </div>`
+                : ''
+            }
+            <p style="margin:12px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.45;color:#64748b;word-break:break-all;">
+              Atau salin tautan ini ke browser Anda:<br />
+              <a href="${escapeEmailHtml(opts.ctaButton.url)}" style="color:#047857;text-decoration:underline;">${escapeEmailHtml(opts.ctaButton.url)}</a>
+            </p>
           </td>
         </tr>
       </table>`
@@ -204,6 +235,7 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
 
               ${introHtml}
               ${otpBlock}
+              ${ctaBlock}
               ${metaBlock}
               ${securityBlock}
 
@@ -296,7 +328,8 @@ export function buildVerifyEmailTemplate(params: {
 export function buildPasswordResetEmailTemplate(params: {
   namaLengkap: string;
   email: string;
-  otpCode: string;
+  otpCode?: string;
+  resetUrl?: string;
 }) {
   const safeEmail = escapeEmailHtml(params.email);
   const wibNow = new Date().toLocaleString('id-ID', {
@@ -307,11 +340,41 @@ export function buildPasswordResetEmailTemplate(params: {
     hour: '2-digit',
     minute: '2-digit',
   });
+
+  if (params.resetUrl) {
+    return {
+      subject: 'Tautan Reset Kata Sandi — LAPOR SiMandja',
+      text: `Halo ${params.namaLengkap},\n\nKami menerima permintaan untuk mengatur ulang kata sandi akun LAPOR SiMandja (${params.email}).\n\nSilakan buka tautan berikut untuk membuat kata sandi baru langsung di website:\n${params.resetUrl}\n\nTautan berlaku 30 menit dan hanya dapat digunakan satu kali.\nAbaikan email ini jika Anda tidak meminta reset kata sandi.`,
+      html: buildCorporateEmailHtml({
+        preheader: 'Klik tautan resmi untuk langsung mengatur ulang kata sandi akun LAPOR SiMandja Anda (berlaku 30 menit).',
+        badgeText: 'Keamanan Akun',
+        badgeTone: 'amber',
+        heading: 'Permintaan Reset Kata Sandi',
+        recipientName: params.namaLengkap,
+        introParagraphs: [
+          `Kami menerima permintaan untuk mengatur ulang kata sandi akun <strong>LAPOR SiMandja</strong> yang terdaftar dengan email <strong>${safeEmail}</strong>. Klik tombol di bawah ini untuk langsung membuat kata sandi baru di website:`,
+        ],
+        ctaButton: {
+          label: 'Ubah Kata Sandi Sekarang',
+          url: params.resetUrl,
+          expiryText: 'Berlaku 30 menit · Hanya sekali pakai',
+        },
+        metaRows: [
+          { label: 'Akun Terkait', value: params.email },
+          { label: 'Jenis Permintaan', value: 'Pemulihan Kata Sandi' },
+          { label: 'Waktu Permintaan', value: `${wibNow} WIB` },
+        ],
+        securityNotice:
+          'Jika Anda tidak merasa mengajukan reset kata sandi, abaikan email ini. Akun Anda tetap aman dan seluruh sesi akan otomatis dicabut bila kata sandi berhasil diperbarui.',
+      }),
+    };
+  }
+
   return {
     subject: 'Kode OTP Reset Kata Sandi — LAPOR SiMandja',
-    text: `Halo ${params.namaLengkap},\n\nKami menerima permintaan reset kata sandi untuk akun LAPOR SiMandja (${params.email}).\nKode OTP Anda: ${params.otpCode}\n\nBerlaku 30 menit dan hanya dapat digunakan satu kali.\nAbaikan email ini jika Anda tidak meminta reset kata sandi.`,
+    text: `Halo ${params.namaLengkap},\n\nKami menerima permintaan reset kata sandi untuk akun LAPOR SiMandja (${params.email}).\nKode OTP Anda: ${params.otpCode || ''}\n\nBerlaku 30 menit dan hanya dapat digunakan satu kali.\nAbaikan email ini jika Anda tidak meminta reset kata sandi.`,
     html: buildCorporateEmailHtml({
-      preheader: `Kode OTP reset kata sandi LAPOR SiMandja Anda: ${params.otpCode} (berlaku 30 menit).`,
+      preheader: `Kode OTP reset kata sandi LAPOR SiMandja Anda: ${params.otpCode || ''} (berlaku 30 menit).`,
       badgeText: 'Keamanan Akun',
       badgeTone: 'amber',
       heading: 'Permintaan Reset Kata Sandi',
@@ -319,7 +382,7 @@ export function buildPasswordResetEmailTemplate(params: {
       introParagraphs: [
         `Kami menerima permintaan untuk mengatur ulang kata sandi akun <strong>LAPOR SiMandja</strong> yang terdaftar dengan email <strong>${safeEmail}</strong>. Masukkan kode OTP di bawah ini pada halaman reset kata sandi:`,
       ],
-      otpCode: params.otpCode,
+      otpCode: params.otpCode || '',
       otpLabel: 'Kode OTP Reset Kata Sandi',
       otpExpiryText: 'Berlaku 30 menit · Hanya sekali pakai',
       metaRows: [
