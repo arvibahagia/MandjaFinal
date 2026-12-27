@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, Shield, X } from 'lucide-react';
+import { KeyRound, X } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { CloudflareTurnstileWidget } from './CloudflareTurnstileWidget';
 
@@ -174,13 +174,9 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
             </label>
 
             {(turnstileCfgLoading || (turnstileCfg.enabled && turnstileCfg.siteKey)) && (
-              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
-                  <Shield className="h-3.5 w-3.5 shrink-0 text-orange-500" />
-                  <span>Verifikasi Keamanan</span>
-                </div>
+              <div className="pt-0.5">
                 {turnstileCfgLoading ? (
-                  <div className="flex min-h-[54px] w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-[11px] text-slate-500">
+                  <div className="flex min-h-[54px] w-full items-center justify-center text-[11px] text-slate-500">
                     Memuat verifikasi keamanan...
                   </div>
                 ) : (

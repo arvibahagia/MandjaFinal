@@ -5,7 +5,6 @@ import {
   Eye,
   EyeOff,
   Lock,
-  Shield,
   ShieldAlert,
   ShieldCheck,
   User as UserIcon,
@@ -404,30 +403,10 @@ export function LoginPage() {
           </div>
 
           {(turnstileCfgLoading || (turnstileCfg.enabled && turnstileCfg.siteKey)) && (
-            <div
-              className={`space-y-2 rounded-xl border p-2.5 transition-colors sm:p-3 ${
-                turnstileError
-                  ? 'border-red-300 bg-red-50/60'
-                  : 'border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-xs">
-                  <Shield className="h-3.5 w-3.5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[11px] leading-snug font-extrabold text-ink-950 sm:text-xs">
-                    Verifikasi Keamanan
-                  </p>
-                  <p className="text-[10px] leading-snug text-slate-600 sm:text-[11px]">
-                    Pastikan Anda bukan robot sebelum masuk ke akun
-                  </p>
-                </div>
-              </div>
-
+            <div className="space-y-1.5">
               {turnstileCfgLoading ? (
-                <div className="flex min-h-[58px] w-full items-center justify-center rounded-lg border border-emerald-200/70 bg-white px-3 py-2.5 text-xs font-medium text-slate-500">
-                  Memeriksa konfigurasi verifikasi keamanan...
+                <div className="flex min-h-[58px] w-full items-center justify-center text-xs font-medium text-slate-500">
+                  Memeriksa verifikasi keamanan...
                 </div>
               ) : (
                 <CloudflareTurnstileWidget
@@ -450,7 +429,7 @@ export function LoginPage() {
               )}
 
               {turnstileError && (
-                <p className="flex items-start gap-1.5 text-xs font-semibold text-red-700">
+                <p className="flex items-start justify-center gap-1.5 text-xs font-semibold text-red-700">
                   <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 break-words">{turnstileError}</span>
                 </p>
