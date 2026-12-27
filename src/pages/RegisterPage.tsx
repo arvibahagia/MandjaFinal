@@ -29,7 +29,7 @@ interface TurnstileConfig {
 }
 
 const REGISTER_FEATURES = [
-  'Verifikasi keamanan anti-bot Cloudflare saat daftar',
+  'Verifikasi keamanan anti-bot saat daftar',
   'Opsi laporan anonim tersedia',
   'Riwayat laporan tersimpan permanen',
 ];
@@ -236,7 +236,7 @@ export function RegisterPage() {
       return;
     }
     if (turnstileCfg.enabled && !turnstileToken) {
-      setTurnstileError('Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.');
+      setTurnstileError('Harap selesaikan verifikasi keamanan terlebih dahulu.');
       return;
     }
 
@@ -322,7 +322,7 @@ export function RegisterPage() {
           message: dupMsg,
         });
       } else if (errObj.data?.turnstileError) {
-        const msg = errObj.message || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.';
+        const msg = errObj.message || 'Verifikasi keamanan gagal. Silakan coba lagi.';
         setTurnstileError(msg);
         setTurnstileResetSignal((s) => s + 1);
       } else {
@@ -460,7 +460,7 @@ export function RegisterPage() {
                 <span className="text-gradient-ink">berkontribusi.</span>
               </h1>
               <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-[13px]">
-                Lengkapi data akun Anda dan selesaikan verifikasi keamanan Cloudflare singkat —
+                Lengkapi data akun Anda dan selesaikan verifikasi keamanan singkat —
                 akun langsung aktif siap digunakan untuk melapor.
               </p>
             </motion.div>
@@ -621,7 +621,7 @@ export function RegisterPage() {
                           e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)
                         );
                       }}
-                      placeholder="Contoh: ahmad_jatihandap"
+                      placeholder="Contoh: ahmad_123"
                       className={`auth-input min-h-[40px] py-2 font-mono text-sm ${
                         usernameWarning ? 'border-red-400 bg-red-50/40' : ''
                       }`}
@@ -891,7 +891,7 @@ export function RegisterPage() {
                     </span>
                     <div className="min-w-0">
                       <p className="text-[11px] leading-snug font-extrabold text-ink-950 sm:text-xs">
-                        Verifikasi Keamanan Cloudflare
+                        Verifikasi Keamanan
                       </p>
                       <p className="text-[10px] leading-snug text-slate-600 sm:text-[11px]">
                         Pastikan Anda bukan robot sebelum menyelesaikan pendaftaran
@@ -914,18 +914,18 @@ export function RegisterPage() {
                       }}
                       onExpire={() => {
                         setTurnstileToken('');
-                        setTurnstileError('Verifikasi Cloudflare kedaluwarsa. Silakan ulangi.');
+                        setTurnstileError('Verifikasi keamanan kedaluwarsa. Silakan ulangi.');
                       }}
-                      onError={(msg) => {
+                      onError={() => {
                         setTurnstileToken('');
-                        setTurnstileError(msg);
+                        setTurnstileError('');
                       }}
                     />
                   ) : (
                     <div className="flex items-center gap-2 rounded-lg border border-emerald-200/70 bg-white px-3 py-2.5 text-[11px] font-medium text-emerald-900">
                       <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
                       <span>
-                        Proteksi pendaftaran aktif. Cloudflare Turnstile belum diaktifkan oleh Super Admin.
+                        Proteksi pendaftaran aktif. Verifikasi keamanan tambahan belum diaktifkan oleh Super Admin.
                       </span>
                     </div>
                   )}

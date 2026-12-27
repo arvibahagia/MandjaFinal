@@ -69,7 +69,7 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
     setErr('');
     setMsg('');
     if (turnstileCfg.enabled && !turnstileToken) {
-      setErr('Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.');
+      setErr('Harap selesaikan verifikasi keamanan terlebih dahulu.');
       return;
     }
     setBusy(true);
@@ -177,7 +177,7 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
                   <Shield className="h-3.5 w-3.5 shrink-0 text-orange-500" />
-                  <span>Verifikasi Keamanan Cloudflare</span>
+                  <span>Verifikasi Keamanan</span>
                 </div>
                 {turnstileCfgLoading ? (
                   <div className="flex min-h-[54px] w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-[11px] text-slate-500">
@@ -194,11 +194,11 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
                     }}
                     onExpire={() => {
                       setTurnstileToken('');
-                      setErr('Verifikasi Cloudflare kedaluwarsa. Silakan ulangi.');
+                      setErr('Verifikasi keamanan kedaluwarsa. Silakan ulangi.');
                     }}
-                    onError={(m) => {
+                    onError={() => {
                       setTurnstileToken('');
-                      setErr(m);
+                      setErr('');
                     }}
                   />
                 )}

@@ -83,6 +83,52 @@ export function PublicInfoPage() {
 
   useEffect(() => {
     if (!activePost) return;
+    const prevTitle = document.title;
+    const setMeta = (attr: 'property' | 'name', key: string, value: string) => {
+      let el = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+      const prev = el?.getAttribute('content') ?? null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', value);
+      return () => {
+        if (prev === null) el?.remove();
+        else el?.setAttribute('content', prev);
+      };
+    };
+
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const pageUrl = `${origin}/informasi/${encodeURIComponent(activePost.slug)}`;
+    const pageTitle = activePost.seoTitle?.trim() || `${activePost.judul} — LAPOR SiMandja`;
+    const desc = (activePost.seoDescription || activePost.deskripsi || activePost.isi || '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+    const rawImg = activePost.gambarUrl || '/assets/logo-simandja.png';
+    const absImg =
+      rawImg.startsWith('http://') || rawImg.startsWith('https://')
+        ? rawImg
+        : `${origin}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`;
+
+    document.title = pageTitle;
+    const cleanups = [
+      setMeta('property', 'og:title', pageTitle),
+      setMeta('property', 'og:description', desc || 'Informasi publik resmi Kecamatan Mandalajati.'),
+      setMeta('property', 'og:url', pageUrl),
+      setMeta('property', 'og:image', absImg),
+      setMeta('name', 'twitter:image', absImg),
+    ];
+    return () => {
+      document.title = prevTitle;
+      cleanups.forEach((fn) => fn());
+    };
+  }, [activePost]);
+
+  useEffect(() => {
+    if (!activePost) return;
     const currentPostId = activePost.id;
     return subscribeWsEvent((evt) => {
       if (evt.type === 'post:comment_added') {

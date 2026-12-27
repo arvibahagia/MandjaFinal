@@ -258,6 +258,8 @@ function AppRoutes() {
         <Route path="/live-agent" element={<LiveAgentPage />} />
         <Route path="/cek-status" element={<TrackStatusPage />} />
         <Route path="/cek-status/:ticketId" element={<TrackStatusPage />} />
+        <Route path="/lacak" element={<Navigate to="/cek-status" replace />} />
+        <Route path="/lacak/:ticketId" element={<Navigate to="/cek-status" replace />} />
         <Route path="/statistik" element={<StatsPage />} />
         <Route path="/dashboard" element={<UserDashboardPage />} />
         <Route path="/pengaturan" element={<SettingsPage />} />

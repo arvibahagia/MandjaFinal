@@ -167,7 +167,7 @@ export function LoginPage() {
       return;
     }
     if (turnstileCfg.enabled && !turnstileToken) {
-      setTurnstileError('Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.');
+      setTurnstileError('Harap selesaikan verifikasi keamanan terlebih dahulu.');
       return;
     }
 
@@ -199,7 +199,7 @@ export function LoginPage() {
         };
       };
       if (eObj.data?.turnstileError) {
-        const tsMsg = eObj.message || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.';
+        const tsMsg = eObj.message || 'Verifikasi keamanan gagal. Silakan coba lagi.';
         setTurnstileError(tsMsg);
         setTurnstileResetSignal((s) => s + 1);
       } else if (eObj.status === 503 || eObj.data?.maintenance) {
@@ -278,7 +278,7 @@ export function LoginPage() {
       }
       subtitle={
         turnstileCfg.enabled
-          ? 'Masuk ke akun Anda dengan verifikasi keamanan Cloudflare.'
+          ? 'Masuk ke akun Anda dengan verifikasi keamanan.'
           : 'Masuk langsung ke akun Anda dengan aman.'
       }
       sideTitle={
@@ -341,7 +341,7 @@ export function LoginPage() {
                 autoComplete="username"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Masukkan username atau email terdaftar"
+                placeholder="Username atau email"
                 className="auth-input pl-10"
               />
             </div>
@@ -417,7 +417,7 @@ export function LoginPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-[11px] leading-snug font-extrabold text-ink-950 sm:text-xs">
-                    Verifikasi Keamanan Cloudflare
+                    Verifikasi Keamanan
                   </p>
                   <p className="text-[10px] leading-snug text-slate-600 sm:text-[11px]">
                     Pastikan Anda bukan robot sebelum masuk ke akun
@@ -440,11 +440,11 @@ export function LoginPage() {
                   }}
                   onExpire={() => {
                     setTurnstileToken('');
-                    setTurnstileError('Verifikasi Cloudflare kedaluwarsa. Silakan ulangi.');
+                    setTurnstileError('Verifikasi keamanan kedaluwarsa. Silakan ulangi.');
                   }}
-                  onError={(msg) => {
+                  onError={() => {
                     setTurnstileToken('');
-                    setTurnstileError(msg);
+                    setTurnstileError('');
                   }}
                 />
               )}

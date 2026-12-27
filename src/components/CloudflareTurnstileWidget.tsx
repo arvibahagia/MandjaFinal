@@ -40,7 +40,7 @@ function waitForTurnstileReady(timeoutMs = 5000): Promise<void> {
         resolve();
       } else if (Date.now() - start >= timeoutMs) {
         window.clearInterval(timer);
-        reject(new Error('Layanan Cloudflare Turnstile belum merespons. Silakan muat ulang.'));
+        reject(new Error('Layanan verifikasi keamanan belum merespons. Silakan muat ulang.'));
       }
     }, 50);
   });
@@ -82,7 +82,7 @@ function loadTurnstileScript(): Promise<void> {
 
     const hardTimeout = window.setTimeout(() => {
       finishErr(
-        'Gagal memuat verifikasi Cloudflare (waktu habis). Periksa koneksi internet, ad-blocker, atau izin domain.'
+        'Gagal memuat verifikasi keamanan (waktu habis). Periksa koneksi internet, ad-blocker, atau izin domain.'
       );
     }, 10000);
 
@@ -97,7 +97,7 @@ function loadTurnstileScript(): Promise<void> {
       existing.addEventListener('load', finishOk, { once: true });
       existing.addEventListener(
         'error',
-        () => finishErr('Gagal memuat script Cloudflare Turnstile.'),
+        () => finishErr('Gagal memuat verifikasi keamanan.'),
         { once: true }
       );
       return;
@@ -110,7 +110,7 @@ function loadTurnstileScript(): Promise<void> {
     script.onload = finishOk;
     script.onerror = () =>
       finishErr(
-        'Gagal memuat script Cloudflare Turnstile (mungkin diblokir ekstensi/jaringan).'
+        'Gagal memuat verifikasi keamanan (mungkin diblokir ekstensi/jaringan).'
       );
     document.head.appendChild(script);
   });
@@ -225,7 +225,7 @@ export function CloudflareTurnstileWidget({
             if (!cancelled) {
               onTokenRef.current('');
               const msg =
-                'Verifikasi Cloudflare mengalami kendala. Silakan klik muat ulang atau coba lagi.';
+                'Verifikasi keamanan mengalami kendala. Silakan klik muat ulang atau coba lagi.';
               setLoadError(msg);
               onErrorRef.current?.(msg);
             }
@@ -237,7 +237,7 @@ export function CloudflareTurnstileWidget({
       .catch((err) => {
         if (cancelled) return;
         const msg =
-          (err as Error).message || 'Gagal memuat widget verifikasi keamanan Cloudflare.';
+          (err as Error).message || 'Gagal memuat widget verifikasi keamanan.';
         setLoadError(msg);
         setLoading(false);
         onErrorRef.current?.(msg);
@@ -300,7 +300,7 @@ export function CloudflareTurnstileWidget({
         {loading && !loadError && (
           <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-600">
             <ShieldCheck className="h-4 w-4 shrink-0 animate-pulse text-emerald-700" />
-            <span className="truncate">Memuat verifikasi Cloudflare...</span>
+            <span className="truncate">Memuat verifikasi keamanan...</span>
           </div>
         )}
       </div>

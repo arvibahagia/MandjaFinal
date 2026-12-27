@@ -319,7 +319,7 @@ export function TrackStatusPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Nomor tiket laporan"
-                placeholder="Masukkan nomor tiket (contoh: SMJ-2026-0001)"
+                placeholder="Nomor tiket (SMJ-2026-0001)"
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pr-10 pl-11 font-mono text-sm font-semibold text-ink-950 uppercase transition-all focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/15 focus:outline-none"
               />
               {query && (

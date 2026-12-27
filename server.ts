@@ -7019,7 +7019,7 @@ async function startServer() {
         const cleanTurnstileToken = typeof turnstileToken === 'string' ? turnstileToken.trim() : '';
         if (!cleanTurnstileToken) {
           res.status(400).json({
-            error: 'Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.',
+            error: 'Harap selesaikan verifikasi keamanan terlebih dahulu.',
             turnstileError: true,
           });
           return;
@@ -7027,7 +7027,7 @@ async function startServer() {
         const tsCheck = await verifyTurnstileToken(cleanTurnstileToken, ip);
         if (!tsCheck.ok) {
           res.status(400).json({
-            error: tsCheck.error || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.',
+            error: tsCheck.error || 'Verifikasi keamanan gagal. Silakan coba lagi.',
             turnstileError: true,
           });
           return;
@@ -7464,7 +7464,7 @@ async function startServer() {
         const cleanTurnstileToken = typeof turnstileToken === 'string' ? turnstileToken.trim() : '';
         if (!cleanTurnstileToken) {
           res.status(400).json({
-            error: 'Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.',
+            error: 'Harap selesaikan verifikasi keamanan terlebih dahulu.',
             turnstileError: true,
           });
           return;
@@ -7472,7 +7472,7 @@ async function startServer() {
         const tsCheck = await verifyTurnstileToken(cleanTurnstileToken, ip);
         if (!tsCheck.ok) {
           res.status(400).json({
-            error: tsCheck.error || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.',
+            error: tsCheck.error || 'Verifikasi keamanan gagal. Silakan coba lagi.',
             turnstileError: true,
           });
           return;
@@ -8638,7 +8638,10 @@ async function startServer() {
     const validAnggota = db.users.filter((u) => {
       if (u.role !== 'anggota' || (u.status || 'Aktif') !== 'Aktif' || !idList.includes(u.id)) return false;
       if (user.role === 'admin_kelurahan') {
-        return Boolean(user.kelurahan) && (u.unitTugas || u.kelurahan) === user.kelurahan;
+        const isSameKel = Boolean(u.kelurahan) && u.kelurahan === user.kelurahan;
+        const isSameUnit = Boolean(u.unitTugas) && u.unitTugas === user.kelurahan;
+        const isSatgasKec = u.unitTugas === 'Satgas Linmas Kecamatan' && !u.kelurahan;
+        return Boolean(user.kelurahan) && !isSatgasKec && (isSameKel || isSameUnit);
       }
       return true;
     });
@@ -15986,7 +15989,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       if (!resp.ok) {
         return {
           ok: false,
-          error: 'Gagal menghubungi server verifikasi Cloudflare. Silakan coba beberapa saat lagi.',
+          error: 'Gagal menghubungi server verifikasi keamanan. Silakan coba beberapa saat lagi.',
         };
       }
       const data = (await resp.json()) as { success?: boolean; 'error-codes'?: string[] };
@@ -15998,15 +16001,15 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return {
         ok: false,
         error: expired
-          ? 'Verifikasi Cloudflare kedaluwarsa. Silakan centang ulang verifikasi.'
-          : 'Verifikasi keamanan Cloudflare gagal. Silakan coba ulangi.',
+          ? 'Verifikasi keamanan kedaluwarsa. Silakan centang ulang verifikasi.'
+          : 'Verifikasi keamanan gagal. Silakan coba ulangi.',
         errorCodes: codes,
       };
     } catch (err) {
       console.error('[turnstile] siteverify error:', err);
       return {
         ok: false,
-        error: 'Koneksi ke layanan verifikasi Cloudflare terputus. Silakan coba lagi.',
+        error: 'Koneksi ke layanan verifikasi keamanan terputus. Silakan coba lagi.',
       };
     } finally {
       clearTimeout(timer);
@@ -21919,7 +21922,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       const cleanToken = typeof rawToken === 'string' ? rawToken.trim() : '';
       if (!cleanToken) {
         res.status(400).json({
-          error: 'Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.',
+          error: 'Harap selesaikan verifikasi keamanan terlebih dahulu.',
           turnstileError: true,
         });
         return;
@@ -21927,7 +21930,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       const tsCheck = await verifyTurnstileToken(cleanToken, ip);
       if (!tsCheck.ok) {
         res.status(400).json({
-          error: tsCheck.error || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.',
+          error: tsCheck.error || 'Verifikasi keamanan gagal. Silakan coba lagi.',
           turnstileError: true,
         });
         return;
