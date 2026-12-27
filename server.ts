@@ -8464,28 +8464,45 @@ async function startServer() {
     if (!db.reportDispositionResponses) db.reportDispositionResponses = {};
     if (!db.reportDispositionResponses[report.id]) db.reportDispositionResponses[report.id] = {};
 
+    const isKelurahanMember =
+      Boolean(user.unitTugas && user.unitTugas !== 'Satgas Linmas Kecamatan') ||
+      Boolean(!user.unitTugas && user.kelurahan);
+    const memberKelurahan = isKelurahanMember ? (user.unitTugas || user.kelurahan) : undefined;
+
     const now = new Date().toISOString();
-    const responseEntry: DispositionResponse = {
-      userId: user.id,
-      userName: user.namaLengkap,
-      status: decision,
-      reason: reasonRaw || undefined,
-      respondedAt: now,
-    };
+    const responseEntry: DispositionResponse =
+      decision === 'Ditolak'
+        ? {
+            userId: user.id,
+            userName: user.namaLengkap,
+            status: 'Ditolak',
+            reason: reasonRaw,
+            respondedAt: now,
+            isKelurahanMember,
+            memberKelurahan,
+            approvalStatus: 'Menunggu',
+          }
+        : {
+            userId: user.id,
+            userName: user.namaLengkap,
+            status: 'Diterima',
+            reason: reasonRaw || undefined,
+            respondedAt: now,
+            isKelurahanMember,
+            memberKelurahan,
+          };
     db.reportDispositionResponses[report.id][user.id] = responseEntry;
     report.updatedAt = now;
 
     if (decision === 'Ditolak') {
-      report.assignedUserIds = (report.assignedUserIds || []).filter((id) => id !== user.id);
-      report.assignedNames = (report.assignedNames || []).filter((name) => name !== user.namaLengkap);
-      if (report.assignedUserIds.length === 0) {
-        report.assignedBy = undefined;
-        report.assignedAt = undefined;
-      }
+      // Do NOT remove anggota from assignedUserIds yet — wajib disetujui Super Admin (atau Admin Kelurahan jika anggota kelurahan)
+      const approverLabel = isKelurahanMember && memberKelurahan
+        ? `Admin Kel. ${memberKelurahan} / Super Admin`
+        : 'Super Admin';
       report.progressHistory.push({
         id: `prg-${crypto.randomUUID().slice(0, 8)}`,
         tahap: report.tahap,
-        catatan: `Disposisi DITOLAK oleh ${user.namaLengkap}. Alasan: ${reasonRaw}`,
+        catatan: `Pengajuan TOLAK disposisi oleh ${user.namaLengkap} (Menunggu persetujuan ${approverLabel}). Alasan: ${reasonRaw}`,
         updatedBy: user.namaLengkap,
         updatedByRole: user.role,
         timestamp: now,
@@ -8501,11 +8518,17 @@ async function startServer() {
       });
     }
 
-    const adminTargets = db.users.filter(
-      (u) =>
-        (u.role === 'super_admin' || (u.role === 'admin_kelurahan' && u.kelurahan === report.kelurahan)) &&
-        (u.status || 'Aktif') === 'Aktif'
-    );
+    const adminTargets = db.users.filter((u) => {
+      if ((u.status || 'Aktif') !== 'Aktif') return false;
+      if (u.role === 'super_admin') return true;
+      if (u.role === 'admin_kelurahan') {
+        if (decision === 'Ditolak') {
+          return isKelurahanMember && Boolean(memberKelurahan) && u.kelurahan === memberKelurahan;
+        }
+        return u.kelurahan === report.kelurahan;
+      }
+      return false;
+    });
     const adminNotifs: ReportNotification[] = [];
     for (const adm of adminTargets) {
       const n = createReportNotification({
@@ -8513,7 +8536,7 @@ async function startServer() {
         targetUserId: adm.id,
         message:
           decision === 'Ditolak'
-            ? `${user.namaLengkap} MENOLAK disposisi tiket ${report.ticketNumber} (${report.kelurahan}). Alasan: ${reasonRaw}`
+            ? `${user.namaLengkap} mengajukan PENOLAKAN disposisi tiket ${report.ticketNumber} (${report.kelurahan}) dan menunggu persetujuan Anda. Alasan: ${reasonRaw}`
             : `${user.namaLengkap} MENERIMA disposisi tiket ${report.ticketNumber} (${report.kelurahan}).${reasonRaw ? ` Catatan: ${reasonRaw}` : ''}`,
         actorName: user.namaLengkap,
         type: 'assign',
@@ -8522,13 +8545,13 @@ async function startServer() {
     }
 
     recordAuditLog(user, {
-      action: decision === 'Ditolak' ? 'Tolak Disposisi Tugas' : 'Terima Disposisi Tugas',
+      action: decision === 'Ditolak' ? 'Ajukan Tolak Disposisi' : 'Terima Disposisi Tugas',
       category: 'laporan',
       targetId: report.id,
       targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
       details:
         decision === 'Ditolak'
-          ? `Menolak disposisi tiket ${report.ticketNumber}. Alasan: ${reasonRaw}`
+          ? `Mengajukan penolakan disposisi tiket ${report.ticketNumber} (menunggu persetujuan). Alasan: ${reasonRaw}`
           : `Menerima disposisi tiket ${report.ticketNumber}.${reasonRaw ? ` Catatan: ${reasonRaw}` : ''}`,
     });
 
@@ -8539,6 +8562,150 @@ async function startServer() {
     }
 
     res.json({ report: attachDispositionResponses(report), response: responseEntry });
+  });
+
+  // Super Admin or scoped Admin Kelurahan approve/reject an anggota's disposition rejection request
+  app.patch('/api/reports/:id/assign/reject-decision', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+      res.status(403).json({
+        error: 'Hanya Super Admin atau Admin Kelurahan yang berwenang memproses pengajuan tolak disposisi.',
+      });
+      return;
+    }
+
+    const report = db.reports.find((r) => r.id === req.params.id);
+    if (!report) {
+      res.status(404).json({ error: 'Laporan pengaduan tidak ditemukan.' });
+      return;
+    }
+    if (report.kasusDitutup) {
+      res.status(400).json({ error: 'Kasus laporan ini telah ditutup resmi.' });
+      return;
+    }
+
+    const anggotaUserId = typeof req.body?.anggotaUserId === 'string' ? req.body.anggotaUserId.trim() : '';
+    const decision = req.body?.decision === 'Setujui' ? 'Setujui' : req.body?.decision === 'Tolak' ? 'Tolak' : null;
+    const noteRaw = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
+
+    if (!anggotaUserId || !decision) {
+      res.status(400).json({ error: 'ID anggota dan keputusan (Setujui / Tolak) wajib diisi.' });
+      return;
+    }
+
+    const existingMap = db.reportDispositionResponses?.[report.id];
+    const existingResp = existingMap?.[anggotaUserId];
+    if (!existingResp || existingResp.status !== 'Ditolak') {
+      res.status(404).json({ error: 'Pengajuan penolakan disposisi dari anggota tersebut tidak ditemukan.' });
+      return;
+    }
+    if (existingResp.approvalStatus && existingResp.approvalStatus !== 'Menunggu') {
+      res.status(400).json({ error: `Pengajuan penolakan ini sudah diproses (${existingResp.approvalStatus}).` });
+      return;
+    }
+
+    const targetAnggota = db.users.find((u) => u.id === anggotaUserId);
+    const targetIsKel =
+      existingResp.isKelurahanMember !== undefined
+        ? existingResp.isKelurahanMember
+        : Boolean(
+            (targetAnggota?.unitTugas && targetAnggota.unitTugas !== 'Satgas Linmas Kecamatan') ||
+              (!targetAnggota?.unitTugas && targetAnggota?.kelurahan)
+          );
+    const targetKelurahan =
+      existingResp.memberKelurahan ||
+      (targetIsKel ? targetAnggota?.unitTugas || targetAnggota?.kelurahan : undefined);
+
+    if (user.role === 'admin_kelurahan') {
+      if (!user.kelurahan || report.kelurahan !== user.kelurahan) {
+        res.status(403).json({
+          error: user.kelurahan
+            ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses laporan wilayah ${user.kelurahan}.`
+            : 'Wilayah kelurahan akun Anda belum ditetapkan.',
+        });
+        return;
+      }
+      if (!targetIsKel || targetKelurahan !== user.kelurahan) {
+        res.status(403).json({
+          error: 'Penolakan disposisi dari anggota Satgas Linmas Kecamatan hanya dapat disetujui oleh Super Admin.',
+        });
+        return;
+      }
+    }
+
+    const now = new Date().toISOString();
+    existingResp.approvalStatus = decision === 'Setujui' ? 'Disetujui' : 'Ditolak';
+    existingResp.approvedBy = user.namaLengkap;
+    existingResp.approvedAt = now;
+    existingResp.approvalNote = noteRaw || undefined;
+    report.updatedAt = now;
+
+    if (decision === 'Setujui') {
+      report.assignedUserIds = (report.assignedUserIds || []).filter((id) => id !== anggotaUserId);
+      report.assignedNames = (report.assignedNames || []).filter((name) => name !== existingResp.userName);
+      if (report.assignedUserIds.length === 0) {
+        report.assignedBy = undefined;
+        report.assignedAt = undefined;
+      }
+      report.progressHistory.push({
+        id: `prg-${crypto.randomUUID().slice(0, 8)}`,
+        tahap: report.tahap,
+        catatan: `Penolakan disposisi ${existingResp.userName} DISETUJUI oleh ${user.namaLengkap}. Status disposisi dilepas.${noteRaw ? ` Catatan: ${noteRaw}` : ''}`,
+        updatedBy: user.namaLengkap,
+        updatedByRole: user.role,
+        timestamp: now,
+      });
+    } else {
+      report.progressHistory.push({
+        id: `prg-${crypto.randomUUID().slice(0, 8)}`,
+        tahap: report.tahap,
+        catatan: `Pengajuan tolak disposisi ${existingResp.userName} DITOLAK oleh ${user.namaLengkap}. Petugas tetap ditugaskan.${noteRaw ? ` Catatan: ${noteRaw}` : ''}`,
+        updatedBy: user.namaLengkap,
+        updatedByRole: user.role,
+        timestamp: now,
+      });
+    }
+
+    const anggotaNotif = createReportNotification({
+      report,
+      targetUserId: anggotaUserId,
+      message:
+        decision === 'Setujui'
+          ? `Pengajuan tolak disposisi tiket ${report.ticketNumber} DISETUJUI oleh ${user.namaLengkap}. Tugas telah dilepas dari akun Anda.${noteRaw ? ` Catatan: ${noteRaw}` : ''}`
+          : `Pengajuan tolak disposisi tiket ${report.ticketNumber} DITOLAK oleh ${user.namaLengkap}. Status disposisi tetap AKTIF.${noteRaw ? ` Catatan: ${noteRaw}` : ''}`,
+      actorName: user.namaLengkap,
+      type: 'assign',
+    });
+
+    recordAuditLog(user, {
+      action:
+        decision === 'Setujui'
+          ? 'Setujui Tolak Disposisi Anggota'
+          : 'Tolak Pengajuan Tolak Disposisi',
+      category: 'laporan',
+      targetId: report.id,
+      targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
+      details:
+        decision === 'Setujui'
+          ? `Menyetujui pelepasan disposisi ${existingResp.userName} pada tiket ${report.ticketNumber}.${noteRaw ? ` Catatan: ${noteRaw}` : ''}`
+          : `Menolak pengajuan tolak disposisi ${existingResp.userName} (tetap ditugaskan).${noteRaw ? ` Catatan: ${noteRaw}` : ''}`,
+    });
+
+    const takeoverNotifs = notifySuperAdminsKelurahanTakeover(
+      user,
+      report,
+      decision === 'Setujui' ? 'Setujui Tolak Disposisi' : 'Tolak Pengajuan Tolak Disposisi',
+      `${existingResp.userName}: ${decision === 'Setujui' ? 'Disposisi dilepas' : 'Tetap ditugaskan'}.${noteRaw ? ` Catatan: ${noteRaw}` : ''}`
+    );
+
+    saveDatabase();
+    broadcastReportScoped(report);
+    broadcastToUser(anggotaNotif.userId, { type: 'notification:created', payload: anggotaNotif });
+    for (const n of takeoverNotifs) {
+      broadcastToUser(n.userId, { type: 'notification:created', payload: n });
+    }
+
+    res.json({ report: attachDispositionResponses(report), response: existingResp });
   });
 
   // Update Report Progress (Admin / Designated On-Duty Anggota)

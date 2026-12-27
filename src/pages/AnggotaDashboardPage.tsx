@@ -1340,7 +1340,7 @@ export function AnggotaDashboardPage() {
       setMessage(
         decision === 'Diterima'
           ? `Disposisi tiket ${res.report.ticketNumber} telah Anda terima. Silakan lanjutkan tindak lanjut lapangan.`
-          : `Disposisi tiket ${res.report.ticketNumber} telah ditolak dan Admin telah diberi notifikasi.`
+          : `Pengajuan penolakan disposisi tiket ${res.report.ticketNumber} telah dikirim. Status disposisi tetap aktif sampai disetujui oleh Super Admin / Admin Kelurahan.`
       );
     } catch (err) {
       setError((err as Error).message);
@@ -2825,20 +2825,34 @@ export function AnggotaDashboardPage() {
                 {(() => {
                   const myResp = selectedReport.dispositionResponses?.[user.id];
                   const isAccepted = myResp?.status === 'Diterima';
+                  const isPendingReject =
+                    myResp?.status === 'Ditolak' &&
+                    (!myResp.approvalStatus || myResp.approvalStatus === 'Menunggu');
+                  const isRejectDenied =
+                    myResp?.status === 'Ditolak' && myResp.approvalStatus === 'Ditolak';
                   return (
                     <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <p className="text-xs font-extrabold uppercase tracking-wider text-amber-950">
                             Konfirmasi Disposisi Tugas
                           </p>
                           <p className="text-[11px] text-amber-900">
                             {isAccepted
                               ? 'Anda telah menerima disposisi tugas untuk tiket ini.'
-                              : 'Konfirmasikan apakah Anda siap menerima atau perlu menolak disposisi ini beserta alasannya.'}
+                              : isPendingReject
+                                ? 'Pengajuan penolakan sedang menunggu persetujuan Super Admin / Admin Kelurahan. Status disposisi masih AKTIF sampai disetujui.'
+                                : isRejectDenied
+                                  ? `Pengajuan penolakan Anda ditolak${myResp?.approvedBy ? ` oleh ${myResp.approvedBy}` : ''}. Status disposisi tetap AKTIF.${myResp?.approvalNote ? ` Catatan: ${myResp.approvalNote}` : ''}`
+                                  : 'Konfirmasikan apakah Anda siap menerima atau perlu mengajukan penolakan disposisi beserta alasannya (wajib persetujuan atasan).'}
                           </p>
+                          {isPendingReject && myResp?.reason && (
+                            <p className="mt-1 text-[11px] font-medium text-amber-950">
+                              Alasan diajukan: {myResp.reason}
+                            </p>
+                          )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                           {isAccepted ? (
                             <>
                               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-900">
@@ -2851,7 +2865,21 @@ export function AnggotaDashboardPage() {
                                 onClick={() => setShowRejectDisposisiForm((v) => !v)}
                                 className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                               >
-                                {showRejectDisposisiForm ? 'Batal' : 'Tolak / Lepas Tugas'}
+                                {showRejectDisposisiForm ? 'Batal' : 'Ajukan Tolak / Lepas Tugas'}
+                              </button>
+                            </>
+                          ) : isPendingReject ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400 bg-amber-200/80 px-3 py-1 text-[11px] font-bold text-amber-950">
+                                Menunggu Persetujuan Tolak
+                              </span>
+                              <button
+                                type="button"
+                                disabled={dispositionActionLoading}
+                                onClick={() => handleRespondDisposition('Diterima')}
+                                className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                              >
+                                {dispositionActionLoading ? 'Memproses...' : 'Batalkan & Terima'}
                               </button>
                             </>
                           ) : (

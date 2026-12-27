@@ -317,6 +317,8 @@ export function AdminDashboardPage() {
   const [showCancelDisposisi, setShowCancelDisposisi] = useState(false);
   const [cancelDisposisiReason, setCancelDisposisiReason] = useState('');
   const [cancelDisposisiSaving, setCancelDisposisiSaving] = useState(false);
+  const [rejectDecisionLoadingId, setRejectDecisionLoadingId] = useState<string | null>(null);
+  const [rejectDecisionNotes, setRejectDecisionNotes] = useState<Record<string, string>>({});
   const [showReviewsPanel, setShowReviewsPanel] = useState(false);
   const [reportPhotoPreview, setReportPhotoPreview] = useState<{ src: string; caption: string } | null>(null);
 
@@ -2019,6 +2021,47 @@ export function AdminDashboardPage() {
       setErrorMsg((err as Error).message);
     } finally {
       setCancelDisposisiSaving(false);
+    }
+  };
+
+  const handleRejectDispositionDecision = async (
+    anggotaUserId: string,
+    decision: 'Setujui' | 'Tolak'
+  ) => {
+    if (!selectedReport || rejectDecisionLoadingId) return;
+    setRejectDecisionLoadingId(anggotaUserId);
+    setStatusMsg('');
+    setErrorMsg('');
+    try {
+      const note = (rejectDecisionNotes[anggotaUserId] || '').trim();
+      const res = await apiFetch<{ report: Report }>(
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/assign/reject-decision`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            anggotaUserId,
+            decision,
+            note: note || undefined,
+          }),
+        }
+      );
+      setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
+      setSelectedReport(res.report);
+      setAssignedIds(res.report.assignedUserIds || []);
+      setRejectDecisionNotes((prev) => {
+        const next = { ...prev };
+        delete next[anggotaUserId];
+        return next;
+      });
+      setStatusMsg(
+        decision === 'Setujui'
+          ? `Penolakan disposisi disetujui. Status disposisi anggota telah dilepas.`
+          : `Pengajuan penolakan ditolak. Anggota tetap berstatus ditugaskan.`
+      );
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setRejectDecisionLoadingId(null);
     }
   };
 
@@ -5080,39 +5123,128 @@ export function AdminDashboardPage() {
 
                         {selectedReport.dispositionResponses &&
                           Object.keys(selectedReport.dispositionResponses).length > 0 && (
-                            <div className="mt-2 space-y-1.5">
-                              {Object.values(selectedReport.dispositionResponses).map((resp) => (
-                                <div
-                                  key={`${resp.userId}-${resp.respondedAt}`}
-                                  className={`flex flex-wrap items-start justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] ${
-                                    resp.status === 'Ditolak'
-                                      ? 'border-rose-200 bg-rose-50 text-rose-900'
-                                      : 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                                  }`}
-                                >
-                                  <div className="min-w-0 flex-1">
-                                    <span className="font-bold">{resp.userName}</span>{' '}
-                                    <span
-                                      className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                                        resp.status === 'Ditolak'
-                                          ? 'bg-rose-200/80 text-rose-900'
-                                          : 'bg-emerald-200/80 text-emerald-900'
-                                      }`}
-                                    >
-                                      {resp.status}
-                                    </span>
-                                    {resp.reason && (
-                                      <p className="mt-0.5 text-[11px] opacity-90">
-                                        {resp.status === 'Ditolak' ? 'Alasan: ' : 'Catatan: '}
-                                        {resp.reason}
+                            <div className="mt-2 space-y-2">
+                              {Object.values(selectedReport.dispositionResponses).map((resp) => {
+                                const isPendingRejection =
+                                  resp.status === 'Ditolak' &&
+                                  (!resp.approvalStatus || resp.approvalStatus === 'Menunggu');
+                                const isRejectionApproved =
+                                  resp.status === 'Ditolak' && resp.approvalStatus === 'Disetujui';
+                                const isRejectionDenied =
+                                  resp.status === 'Ditolak' && resp.approvalStatus === 'Ditolak';
+                                const canDecide =
+                                  isPendingRejection &&
+                                  !selectedReport.kasusDitutup &&
+                                  (isSuperAdmin ||
+                                    (user.role === 'admin_kelurahan' &&
+                                      Boolean(resp.isKelurahanMember) &&
+                                      Boolean(user.kelurahan) &&
+                                      resp.memberKelurahan === user.kelurahan));
+                                return (
+                                  <div
+                                    key={`${resp.userId}-${resp.respondedAt}`}
+                                    className={`rounded-lg border px-2.5 py-2 text-[11px] space-y-1.5 ${
+                                      isPendingRejection
+                                        ? 'border-amber-300 bg-amber-50 text-amber-950'
+                                        : isRejectionApproved
+                                          ? 'border-rose-200 bg-rose-50 text-rose-900'
+                                          : isRejectionDenied
+                                            ? 'border-sky-200 bg-sky-50 text-sky-900'
+                                            : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                                    }`}
+                                  >
+                                    <div className="flex flex-wrap items-start justify-between gap-1.5">
+                                      <div className="min-w-0 flex-1">
+                                        <span className="font-bold">{resp.userName}</span>{' '}
+                                        <span
+                                          className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                            isPendingRejection
+                                              ? 'bg-amber-200 text-amber-950'
+                                              : isRejectionApproved
+                                                ? 'bg-rose-200/80 text-rose-900'
+                                                : isRejectionDenied
+                                                  ? 'bg-sky-200/80 text-sky-900'
+                                                  : 'bg-emerald-200/80 text-emerald-900'
+                                          }`}
+                                        >
+                                          {isPendingRejection
+                                            ? 'Ajukan Tolak (Menunggu Persetujuan)'
+                                            : isRejectionApproved
+                                              ? 'Tolak Disetujui (Disposisi Dilepas)'
+                                              : isRejectionDenied
+                                                ? 'Tolak Ditolak (Tetap Ditugaskan)'
+                                                : resp.status}
+                                        </span>
+                                        {resp.reason && (
+                                          <p className="mt-0.5 text-[11px] opacity-90">
+                                            {resp.status === 'Ditolak' ? 'Alasan Anggota: ' : 'Catatan: '}
+                                            {resp.reason}
+                                          </p>
+                                        )}
+                                        {resp.approvedBy && (
+                                          <p className="mt-0.5 text-[10px] opacity-80">
+                                            Diputuskan oleh {resp.approvedBy}
+                                            {resp.approvalNote ? ` · Catatan: ${resp.approvalNote}` : ''}
+                                          </p>
+                                        )}
+                                      </div>
+                                      <span className="shrink-0 text-[10px] opacity-70">
+                                        {formatDateIndo(resp.respondedAt, true)}
+                                      </span>
+                                    </div>
+
+                                    {isPendingRejection && !canDecide && !selectedReport.kasusDitutup && (
+                                      <p className="text-[10px] font-medium text-amber-900/90">
+                                        Menunggu persetujuan Super Admin (anggota Satgas Linmas Kecamatan).
                                       </p>
                                     )}
+
+                                    {canDecide && (
+                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 pt-1 border-t border-amber-200/80">
+                                        <input
+                                          type="text"
+                                          maxLength={300}
+                                          value={rejectDecisionNotes[resp.userId] || ''}
+                                          onChange={(e) =>
+                                            setRejectDecisionNotes((prev) => ({
+                                              ...prev,
+                                              [resp.userId]: e.target.value,
+                                            }))
+                                          }
+                                          placeholder="Catatan keputusan (opsional)"
+                                          className="flex-1 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-[11px] text-slate-800 focus:border-amber-500 focus:outline-none"
+                                        />
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            disabled={rejectDecisionLoadingId === resp.userId}
+                                            onClick={() =>
+                                              handleRejectDispositionDecision(resp.userId, 'Setujui')
+                                            }
+                                            className="cursor-pointer rounded-full bg-rose-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60 whitespace-nowrap"
+                                          >
+                                            {rejectDecisionLoadingId === resp.userId
+                                              ? '...'
+                                              : 'Setujui & Lepas Disposisi'}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={rejectDecisionLoadingId === resp.userId}
+                                            onClick={() =>
+                                              handleRejectDispositionDecision(resp.userId, 'Tolak')
+                                            }
+                                            className="cursor-pointer rounded-full bg-emerald-700 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap"
+                                          >
+                                            {rejectDecisionLoadingId === resp.userId
+                                              ? '...'
+                                              : 'Tolak (Tetap Tugas)'}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
                                   </div>
-                                  <span className="shrink-0 text-[10px] opacity-70">
-                                    {formatDateIndo(resp.respondedAt, true)}
-                                  </span>
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           )}
 

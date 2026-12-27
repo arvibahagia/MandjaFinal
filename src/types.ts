@@ -427,6 +427,7 @@ export interface ReportNotification {
 }
 
 export type DispositionDecisionStatus = 'Menunggu' | 'Diterima' | 'Ditolak';
+export type DispositionRejectionApprovalStatus = 'Menunggu' | 'Disetujui' | 'Ditolak';
 
 export interface DispositionResponse {
   userId: string;
@@ -434,6 +435,12 @@ export interface DispositionResponse {
   status: DispositionDecisionStatus;
   reason?: string;
   respondedAt: string;
+  isKelurahanMember?: boolean;
+  memberKelurahan?: string;
+  approvalStatus?: DispositionRejectionApprovalStatus;
+  approvedBy?: string;
+  approvedAt?: string;
+  approvalNote?: string;
 }
 
 export interface Report {
