@@ -2772,11 +2772,14 @@ export function AdminDashboardPage() {
   };
 
   const handleGenerateUserResetCode = async (target: PublicUser) => {
-    if (
-      !window.confirm(
-        `Buat kode OTP reset sandi sekali pakai untuk @${target.username} (${target.email})?`
-      )
-    ) {
+    const ok = await confirmAction({
+      title: 'Buat Kode OTP Reset Sandi?',
+      message: `Apakah Anda yakin ingin membuat kode OTP reset sandi sekali pakai untuk @${target.username} (${target.email})?`,
+      confirmLabel: 'Yakin, Buat OTP',
+      cancelLabel: 'Tidak',
+      variant: 'warning',
+    });
+    if (!ok) {
       return;
     }
     setUserSaveMsg('');

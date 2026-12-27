@@ -22,6 +22,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import QrScannerModal from './QrScannerModal';
+import { useConfirm } from './ConfirmProvider';
 import { apiFetch } from '../lib/api';
 import {
   KELURAHAN_LIST,
@@ -70,6 +71,7 @@ export default function OperationalToolsPanel({
   userKelurahan,
   initialTab = 'koreksi',
 }: Props) {
+  const confirm = useConfirm();
   const isAdmin = role === 'super_admin' || role === 'admin_kelurahan';
   const isSuperAdmin = role === 'super_admin';
   const isAnggota = role === 'anggota';
@@ -463,7 +465,14 @@ export default function OperationalToolsPanel({
   };
 
   const deleteCheckpoint = async (id: string, name?: string) => {
-    if (!window.confirm(`Hapus titik patroli "${name || id}"?`)) return;
+    const ok = await confirm({
+      title: 'Hapus Titik Patroli?',
+      message: `Apakah Anda yakin ingin menghapus titik patroli "${name || id}"?`,
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setErr('');
     try {
       await apiFetch(`/api/patrol-checkpoints/${id}`, { method: 'DELETE' });
@@ -475,7 +484,14 @@ export default function OperationalToolsPanel({
   };
 
   const deletePatrolLog = async (id: string) => {
-    if (!window.confirm('Hapus riwayat check-in patroli ini?')) return;
+    const ok = await confirm({
+      title: 'Hapus Log Patroli?',
+      message: 'Apakah Anda yakin ingin menghapus riwayat check-in patroli ini?',
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setErr('');
     try {
       await apiFetch(`/api/patrol-logs/${id}`, { method: 'DELETE' });
@@ -487,7 +503,14 @@ export default function OperationalToolsPanel({
   };
 
   const deleteCorrection = async (id: string) => {
-    if (!window.confirm('Batalkan / hapus pengajuan koreksi absensi ini?')) return;
+    const ok = await confirm({
+      title: 'Hapus Pengajuan Koreksi?',
+      message: 'Apakah Anda yakin ingin membatalkan / menghapus pengajuan koreksi absensi ini?',
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setErr('');
     try {
       await apiFetch(`/api/attendance-corrections/${id}`, { method: 'DELETE' });
@@ -517,7 +540,14 @@ export default function OperationalToolsPanel({
   };
 
   const deleteSwap = async (id: string) => {
-    if (!window.confirm('Batalkan / hapus permintaan tukar shift ini?')) return;
+    const ok = await confirm({
+      title: 'Hapus Tukar Shift?',
+      message: 'Apakah Anda yakin ingin membatalkan / menghapus permintaan tukar shift ini?',
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setErr('');
     try {
       await apiFetch(`/api/shift-swaps/${id}`, { method: 'DELETE' });
@@ -770,7 +800,14 @@ export default function OperationalToolsPanel({
   };
 
   const deleteInventory = async (id: string, name?: string) => {
-    if (!window.confirm(`Hapus barang inventaris "${name || id}"?`)) return;
+    const ok = await confirm({
+      title: 'Hapus Barang Inventaris?',
+      message: `Apakah Anda yakin ingin menghapus barang inventaris "${name || id}"?`,
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setErr('');
     try {
       await apiFetch(`/api/inventory/${id}`, { method: 'DELETE' });

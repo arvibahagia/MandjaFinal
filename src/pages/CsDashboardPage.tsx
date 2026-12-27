@@ -24,6 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import LiveChatQuickReplies from '../components/LiveChatQuickReplies';
+import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import {
   apiFetch,
@@ -59,6 +60,7 @@ const CS_STATUS_LABEL = 'CUSTOMER SERVICE LAPOR SIMANDJA';
 
 export function CsDashboardPage() {
   const { user, loading, logout, subscribeWsEvent, showAuthToast, wsRef } = useAuth();
+  const confirm = useConfirm();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -528,6 +530,14 @@ export function CsDashboardPage() {
 
   const handleCloseChat = async () => {
     if (!selectedSession) return;
+    const ok = await confirm({
+      title: 'Tutup Sesi Live Chat?',
+      message: `Apakah Anda yakin ingin menutup percakapan dengan ${selectedSession.wargaName}? Sesi akan dipindahkan ke arsip.`,
+      confirmLabel: 'Yakin, Tutup',
+      cancelLabel: 'Tidak',
+      variant: 'warning',
+    });
+    if (!ok) return;
     setChatBusy(true);
     try {
       await apiFetch(`/api/chat/sessions/${encodeURIComponent(selectedSession.sessionId)}/close`, {
@@ -545,6 +555,14 @@ export function CsDashboardPage() {
 
   const handleDeleteChatSession = async () => {
     if (!selectedSession) return;
+    const ok = await confirm({
+      title: 'Hapus Sesi Live Chat?',
+      message: `Apakah Anda yakin ingin menghapus permanen seluruh percakapan dengan ${selectedSession.wargaName}? Tindakan ini tidak dapat dibatalkan.`,
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setChatBusy(true);
     try {
       await apiFetch(`/api/chat/sessions/${encodeURIComponent(selectedSession.sessionId)}`, {
@@ -562,6 +580,14 @@ export function CsDashboardPage() {
   };
 
   const handleDeleteChatMessage = async (msgId: string) => {
+    const ok = await confirm({
+      title: 'Hapus Pesan Chat?',
+      message: 'Apakah Anda yakin ingin menghapus pesan ini dari percakapan?',
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/chat/messages/${encodeURIComponent(msgId)}`, { method: 'DELETE' });
       setChatMessages((prev) => prev.filter((m) => m.id !== msgId));
@@ -674,6 +700,14 @@ export function CsDashboardPage() {
 
   const handleCancelDisp = async () => {
     if (!selectedReport || assignBusy) return;
+    const ok = await confirm({
+      title: 'Batalkan Disposisi?',
+      message: `Apakah Anda yakin ingin membatalkan disposisi pada tiket ${selectedReport.ticketNumber}?`,
+      confirmLabel: 'Yakin, Batalkan',
+      cancelLabel: 'Tidak',
+      variant: 'warning',
+    });
+    if (!ok) return;
     setAssignBusy(true);
     try {
       const res = await apiFetch<{ report: Report }>(
@@ -696,6 +730,17 @@ export function CsDashboardPage() {
 
   const handleRejectDecision = async (anggotaUserId: string, decision: 'Setujui' | 'Tolak') => {
     if (!selectedReport || rejectBusyId) return;
+    const ok = await confirm({
+      title: decision === 'Setujui' ? 'Setujui Penolakan Disposisi?' : 'Tolak Pengajuan Penolakan?',
+      message:
+        decision === 'Setujui'
+          ? `Yakin menyetujui penolakan disposisi dari petugas pada tiket ${selectedReport.ticketNumber}? Petugas akan dilepas dari tugas.`
+          : `Yakin menolak pengajuan penolakan ini? Petugas akan tetap ditugaskan pada tiket ${selectedReport.ticketNumber}.`,
+      confirmLabel: decision === 'Setujui' ? 'Yakin, Setujui' : 'Yakin, Tolak',
+      cancelLabel: 'Tidak',
+      variant: 'warning',
+    });
+    if (!ok) return;
     setRejectBusyId(anggotaUserId);
     try {
       const res = await apiFetch<{ report: Report }>(
@@ -730,10 +775,21 @@ export function CsDashboardPage() {
 
   const handleToggleSpam = async () => {
     if (!selectedReport) return;
+    const nextSpam = !selectedReport.isSpam;
+    const ok = await confirm({
+      title: nextSpam ? 'Tandai sebagai Spam?' : 'Pulihkan dari Spam?',
+      message: nextSpam
+        ? `Apakah Anda yakin ingin menandai tiket ${selectedReport.ticketNumber} sebagai Spam?`
+        : `Apakah Anda yakin ingin memulihkan tiket ${selectedReport.ticketNumber} dari daftar Spam?`,
+      confirmLabel: nextSpam ? 'Yakin, Tandai Spam' : 'Yakin, Pulihkan',
+      cancelLabel: 'Tidak',
+      variant: nextSpam ? 'danger' : 'primary',
+    });
+    if (!ok) return;
     try {
       const res = await apiFetch<{ report: Report }>(
         `/api/reports/${encodeURIComponent(selectedReport.id)}/spam`,
-        { method: 'PATCH', body: JSON.stringify({ isSpam: !selectedReport.isSpam }) }
+        { method: 'PATCH', body: JSON.stringify({ isSpam: nextSpam }) }
       );
       setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
       setSelectedReport(res.report);
@@ -745,10 +801,21 @@ export function CsDashboardPage() {
 
   const handleCloseCase = async () => {
     if (!selectedReport) return;
+    const nextClosed = !selectedReport.kasusDitutup;
+    const ok = await confirm({
+      title: nextClosed ? 'Tutup Kasus Laporan?' : 'Buka Kembali Kasus?',
+      message: nextClosed
+        ? `Apakah Anda yakin ingin menutup resmi kasus tiket ${selectedReport.ticketNumber}?`
+        : `Apakah Anda yakin ingin membuka kembali kasus tiket ${selectedReport.ticketNumber}?`,
+      confirmLabel: nextClosed ? 'Yakin, Tutup Kasus' : 'Yakin, Buka Kembali',
+      cancelLabel: 'Tidak',
+      variant: nextClosed ? 'warning' : 'primary',
+    });
+    if (!ok) return;
     try {
       const res = await apiFetch<{ report: Report }>(
         `/api/reports/${encodeURIComponent(selectedReport.id)}/close`,
-        { method: 'PATCH', body: JSON.stringify({ closed: !selectedReport.kasusDitutup }) }
+        { method: 'PATCH', body: JSON.stringify({ closed: nextClosed }) }
       );
       setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
       setSelectedReport(res.report);

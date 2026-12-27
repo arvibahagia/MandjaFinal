@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit3, Plus, Trash2, Zap } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { useConfirm } from './ConfirmProvider';
 import type { ChatQuickReply } from '../types';
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
+  const confirm = useConfirm();
   const [items, setItems] = useState<ChatQuickReply[]>([]);
   const [openAdd, setOpenAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -68,7 +70,14 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Hapus template jawaban cepat ini?')) return;
+    const ok = await confirm({
+      title: 'Hapus Template Jawaban?',
+      message: 'Apakah Anda yakin ingin menghapus template jawaban cepat ini?',
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/chat/quick-replies/${id}`, { method: 'DELETE' });
       setItems((prev) => prev.filter((x) => x.id !== id));

@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { useConfirm } from './ConfirmProvider';
 
 type WhatsappProvider = 'fonnte' | 'wablas' | 'meta' | 'custom';
 
@@ -35,6 +36,7 @@ const DEFAULT_URLS: Record<WhatsappProvider, string> = {
 };
 
 export function WhatsappSettingsCard() {
+  const confirm = useConfirm();
   const [enabled, setEnabled] = useState(false);
   const [provider, setProvider] = useState<WhatsappProvider>('fonnte');
   const [apiUrl, setApiUrl] = useState(DEFAULT_URLS.fonnte);
@@ -124,7 +126,15 @@ export function WhatsappSettingsCard() {
   };
 
   const handleClearKey = async () => {
-    if (!window.confirm('Hapus API Key WhatsApp tersimpan dan nonaktifkan fitur update resi WA?')) return;
+    const ok = await confirm({
+      title: 'Hapus API Key WhatsApp?',
+      message:
+        'Apakah Anda yakin ingin menghapus API Key WhatsApp tersimpan dan menonaktifkan fitur update resi WA?',
+      confirmLabel: 'Yakin, Hapus',
+      cancelLabel: 'Tidak',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setSaving(true);
     setMsg('');
     setErr('');
