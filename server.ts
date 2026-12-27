@@ -5963,7 +5963,8 @@ async function startServer() {
       p.startsWith('/api/home-popups') ||
       p.startsWith('/api/internal-chat') ||
       p.startsWith('/api/chat/messages') ||
-      p === '/api/auth/profile'
+      p === '/api/auth/profile' ||
+      p === '/api/admin/backup/restore'
     ) {
       uploadJsonParser(req, res, next);
       return;
@@ -20184,7 +20185,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // COMPRESSED BACKUP & OLD PHOTO ARCHIVE (6–12 BULAN / DISK >= 70%)
   // =========================================================================
   const archivesDir = path.resolve(__dirname, 'data', 'archives');
-  const SAFE_ARCHIVE_FILENAME_RE = /^simandja-(?:photo-archive-\d+m|backup)-\d+\.json\.gz$/;
+  const SAFE_ARCHIVE_FILENAME_RE = /^simandja-(?:photo-archive-\d+m|backup|pre-restore)-\d+\.json\.gz$/;
 
   const ensureArchivesDir = () => {
     if (!fs.existsSync(archivesDir)) {
@@ -20423,6 +20424,212 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     } catch {
       res.status(500).json({ error: 'Gagal membuat file backup terkompresi di server.' });
     }
+  });
+
+  app.post('/api/admin/backup/restore', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Super Admin Kecamatan yang berwenang memulihkan backup database.',
+      });
+      return;
+    }
+
+    const rKey = `BR:${getClientIp(req)}`;
+    const rNow = Date.now();
+    const rRate = apiRateStore.get(rKey);
+    if (!rRate || rRate.resetAt <= rNow) {
+      pruneStore(apiRateStore);
+      apiRateStore.set(rKey, { count: 1, resetAt: rNow + 15 * 60 * 1000 });
+    } else {
+      rRate.count += 1;
+      if (rRate.count > 5) {
+        res.status(429).json({
+          error: 'Terlalu banyak percobaan pemulihan backup. Silakan tunggu 15 menit.',
+        });
+        return;
+      }
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const confirmWord = String(body.confirmWord || '').trim().toUpperCase();
+    if (confirmWord !== 'PULIHKAN') {
+      res.status(400).json({
+        error: 'Ketik kata konfirmasi PULIHKAN untuk melanjutkan pemulihan backup.',
+      });
+      return;
+    }
+
+    const isGzip = Boolean(body.isGzip);
+    const filename = String(body.filename || 'backup').slice(0, 120);
+    let jsonText = '';
+    try {
+      if (typeof body.contentBase64 === 'string' && body.contentBase64.trim()) {
+        const rawBuf = Buffer.from(body.contentBase64.trim(), 'base64');
+        if (rawBuf.length === 0) {
+          res.status(400).json({ error: 'Isi file backup kosong.' });
+          return;
+        }
+        if (isGzip) {
+          const inflated = zlib.gunzipSync(rawBuf, { maxOutputLength: 60 * 1024 * 1024 });
+          jsonText = inflated.toString('utf8');
+        } else {
+          jsonText = rawBuf.toString('utf8');
+        }
+      } else if (typeof body.jsonText === 'string' && body.jsonText.trim()) {
+        jsonText = body.jsonText;
+      } else {
+        res.status(400).json({ error: 'File backup tidak ditemukan dalam permintaan.' });
+        return;
+      }
+    } catch {
+      res.status(400).json({
+        error: isGzip
+          ? 'File .json.gz rusak atau tidak dapat diekstrak (maks. 60 MB setelah ekstraksi).'
+          : 'Gagal membaca isi file backup JSON.',
+      });
+      return;
+    }
+
+    let parsed: Record<string, unknown>;
+    try {
+      const candidate = JSON.parse(jsonText);
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+        throw new Error('Root bukan objek');
+      }
+      parsed = candidate as Record<string, unknown>;
+    } catch {
+      res.status(400).json({ error: 'Format file backup bukan JSON yang valid.' });
+      return;
+    }
+
+    const backupData =
+      parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)
+        ? (parsed.data as Record<string, unknown>)
+        : null;
+    if (!backupData) {
+      res.status(400).json({
+        error:
+          'Struktur backup tidak dikenali (tidak memiliki properti "data"). Gunakan file backup hasil unduhan LAPOR SiMandja.',
+      });
+      return;
+    }
+
+    const collectionKeys = [
+      'reports',
+      'posts',
+      'postComments',
+      'chatSessions',
+      'chatMessages',
+      'attendance',
+      'activityReports',
+      'leaveRequests',
+      'schedules',
+      'emergencyAlerts',
+      'patrolReports',
+      'ktaCards',
+      'specialAnnouncements',
+      'auditLogs',
+      'specialEvents',
+      'eventAttendances',
+    ] as const;
+
+    const validCollections = collectionKeys.filter((k) => Array.isArray(backupData[k]));
+    if (validCollections.length === 0) {
+      res.status(400).json({
+        error: 'File backup tidak berisi satu pun koleksi data yang valid.',
+      });
+      return;
+    }
+
+    // 1. Auto-backup kondisi database saat ini sebelum ditimpa
+    let preRestoreFile = '';
+    try {
+      ensureArchivesDir();
+      const stamp = formatWibCompactStamp(new Date());
+      preRestoreFile = `simandja-pre-restore-${stamp}.json.gz`;
+      const preRestorePath = path.join(archivesDir, preRestoreFile);
+      const snapshot = {
+        schemaVersion: '1.0',
+        application: 'LAPOR SiMandja - Auto Pre-Restore Backup',
+        exportedAt: new Date().toISOString(),
+        exportedBy: actor.namaLengkap,
+        data: {
+          users: db.users.map((u) => sanitizeUser(u)),
+          reports: db.reports,
+          posts: db.posts,
+          postComments: db.postComments || [],
+          chatSessions: db.chatSessions,
+          chatMessages: db.chatMessages,
+          attendance: db.attendance,
+          activityReports: db.activityReports,
+          leaveRequests: db.leaveRequests,
+          schedules: db.schedules || [],
+          emergencyAlerts: db.emergencyAlerts || [],
+          patrolReports: db.patrolReports || [],
+          ktaCards: db.ktaCards || [],
+          specialAnnouncements: db.specialAnnouncements || [],
+          auditLogs: db.auditLogs || [],
+          specialEvents: db.specialEvents || [],
+          eventAttendances: db.eventAttendances || [],
+        },
+      };
+      const gzPre = zlib.gzipSync(Buffer.from(JSON.stringify(snapshot), 'utf8'), { level: 6 });
+      fs.writeFileSync(preRestorePath, gzPre);
+    } catch {
+      res.status(500).json({
+        error:
+          'Pemulihan dibatalkan karena server gagal membuat backup otomatis sebelum restore.',
+      });
+      return;
+    }
+
+    // 2. Pulihkan koleksi operasional (kredensial, API key vault, dan sesi login tetap aman!)
+    const restoredCounts: Record<string, number> = {};
+    const dbMutable = db as unknown as Record<string, unknown>;
+    for (const key of validCollections) {
+      const arr = backupData[key] as unknown[];
+      dbMutable[key] = arr;
+      restoredCounts[key] = arr.length;
+    }
+
+    // Perbarui profil non-rahasia pada akun yang sudah ada tanpa menyentuh passwordHash / role Super Admin
+    let updatedUsers = 0;
+    if (Array.isArray(backupData.users)) {
+      const byId = new Map(db.users.map((u) => [u.id, u]));
+      for (const rawUser of backupData.users) {
+        if (!rawUser || typeof rawUser !== 'object') continue;
+        const bu = rawUser as Record<string, unknown>;
+        const targetId = String(bu.id || '');
+        const existing = byId.get(targetId);
+        if (!existing) continue;
+        if (typeof bu.namaLengkap === 'string' && bu.namaLengkap.trim()) {
+          existing.namaLengkap = bu.namaLengkap.trim();
+        }
+        if (typeof bu.unitTugas === 'string' && bu.unitTugas.trim()) {
+          existing.unitTugas = bu.unitTugas.trim() as StoredUser['unitTugas'];
+        }
+        if (typeof bu.avatarUrl === 'string') existing.avatarUrl = bu.avatarUrl;
+        updatedUsers += 1;
+      }
+      if (updatedUsers > 0) restoredCounts.usersUpdated = updatedUsers;
+    }
+
+    recordAuditLog(actor, {
+      action: 'Pulihkan Backup Database',
+      category: 'sistem',
+      targetLabel: filename,
+      details: `Memulihkan ${validCollections.length} koleksi dari "${filename}". Backup otomatis sebelumnya: ${preRestoreFile}.`,
+    });
+    saveDatabase();
+
+    res.json({
+      ok: true,
+      preRestoreFile,
+      restoredCounts,
+      exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null,
+      message: `Backup berhasil dipulihkan (${validCollections.length} koleksi). Cadangan otomatis sebelum pemulihan disimpan sebagai ${preRestoreFile}.`,
+    });
   });
 
   app.post('/api/admin/storage/archive-photos', requireAuth, (req: AuthedRequest, res) => {

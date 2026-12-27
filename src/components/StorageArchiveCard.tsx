@@ -7,7 +7,10 @@ import {
   HardDrive,
   Loader2,
   RefreshCw,
+  RotateCcw,
   Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
 import { apiFetch, formatDateIndo } from '../lib/api';
 import { useConfirm } from './ConfirmProvider';
@@ -58,6 +61,78 @@ export function StorageArchiveCard() {
   const [busyArchive, setBusyArchive] = useState(false);
   const [deletingFile, setDeletingFile] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restoreConfirmText, setRestoreConfirmText] = useState('');
+  const [busyRestore, setBusyRestore] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
+
+  const handleCloseRestore = () => {
+    if (busyRestore) return;
+    setRestoreOpen(false);
+    setRestoreFile(null);
+    setRestoreConfirmText('');
+    setRestoreError('');
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!restoreFile || busyRestore) return;
+    if (restoreConfirmText.trim().toUpperCase() !== 'PULIHKAN') {
+      setRestoreError('Ketik kata PULIHKAN terlebih dahulu.');
+      return;
+    }
+    const ok = await confirm({
+      title: 'Yakin Pulihkan Backup?',
+      message: `Data operasional saat ini akan diganti dengan isi file "${restoreFile.name}". Server akan membuat cadangan otomatis (.json.gz) terlebih dahulu sebelum pemulihan. Lanjutkan?`,
+      confirmLabel: 'Yakin, Pulihkan',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    setBusyRestore(true);
+    setRestoreError('');
+    try {
+      const contentBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          const commaIdx = result.indexOf(',');
+          resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+        };
+        reader.onerror = () => reject(new Error('Gagal membaca file backup.'));
+        reader.readAsDataURL(restoreFile);
+      });
+      const isGzip = restoreFile.name.toLowerCase().endsWith('.gz');
+      const res = await apiFetch<{
+        ok: boolean;
+        preRestoreFile: string;
+        message: string;
+      }>('/api/admin/backup/restore', {
+        method: 'POST',
+        body: JSON.stringify({
+          filename: restoreFile.name,
+          isGzip,
+          contentBase64,
+          confirmWord: 'PULIHKAN',
+        }),
+      });
+      setNotice({
+        kind: 'ok',
+        text:
+          res.message ||
+          `Backup berhasil dipulihkan. Cadangan otomatis sebelumnya: ${res.preRestoreFile}.`,
+      });
+      setRestoreOpen(false);
+      setRestoreFile(null);
+      setRestoreConfirmText('');
+      await loadPreview(months);
+    } catch (err) {
+      setRestoreError(err instanceof Error ? err.message : 'Gagal memulihkan backup.');
+    } finally {
+      setBusyRestore(false);
+    }
+  };
 
   const loadPreview = useCallback(async (targetMonths: number) => {
     setLoading(true);
@@ -265,6 +340,20 @@ export function StorageArchiveCard() {
           <Download className="h-3.5 w-3.5" />
           <span>Unduh Backup Langsung (.json.gz)</span>
         </a>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRestoreError('');
+            setRestoreConfirmText('');
+            setRestoreFile(null);
+            setRestoreOpen(true);
+          }}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>Pulihkan Backup (.json / .gz)</span>
+        </button>
       </div>
 
       {/* Photo Archive Controls */}
@@ -378,6 +467,144 @@ export function StorageArchiveCard() {
           </p>
         )}
       </div>
+
+      {restoreOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pulihkan Backup Database"
+        >
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-[11px] font-bold tracking-wider text-amber-700 uppercase">
+                  Pemulihan Data Aman
+                </p>
+                <h3 className="font-display text-lg font-bold text-slate-900">
+                  Pulihkan Backup (.json / .json.gz)
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={busyRestore}
+                onClick={handleCloseRestore}
+                aria-label="Tutup modal pemulihan"
+                className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-emerald-950">
+              <p className="font-bold">Proteksi Otomatis Aktif:</p>
+              <ul className="list-disc space-y-0.5 pl-4">
+                <li>
+                  Server otomatis membuat cadangan <strong>pre-restore (.json.gz)</strong> sebelum
+                  data diganti.
+                </li>
+                <li>
+                  Password akun, <strong>API Key Vault</strong>, SMTP, dan sesi login tidak akan
+                  dihapus.
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-800">
+                Pilih File Backup (maks. 18 MB)
+              </label>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50/50">
+                <Upload className="h-4 w-4 text-emerald-700" />
+                <span className="truncate">
+                  {restoreFile
+                    ? `${restoreFile.name} (${formatBytesShort(restoreFile.size)})`
+                    : 'Klik untuk pilih file .json atau .json.gz'}
+                </span>
+                <input
+                  type="file"
+                  accept=".json,.gz,application/json,application/gzip"
+                  disabled={busyRestore}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    setRestoreError('');
+                    if (!f) {
+                      setRestoreFile(null);
+                      return;
+                    }
+                    if (!/\.(json|gz)$/i.test(f.name)) {
+                      setRestoreError('Format file harus .json atau .json.gz.');
+                      setRestoreFile(null);
+                      return;
+                    }
+                    if (f.size > 18 * 1024 * 1024) {
+                      setRestoreError('Ukuran file maksimal 18 MB untuk upload via dashboard.');
+                      setRestoreFile(null);
+                      return;
+                    }
+                    setRestoreFile(f);
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="restore-confirm-input"
+                className="block text-xs font-bold text-slate-800"
+              >
+                Ketik <span className="font-mono text-amber-800">PULIHKAN</span> untuk konfirmasi:
+              </label>
+              <input
+                id="restore-confirm-input"
+                type="text"
+                value={restoreConfirmText}
+                disabled={busyRestore}
+                onChange={(e) => setRestoreConfirmText(e.target.value)}
+                placeholder="PULIHKAN"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
+
+            {restoreError && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{restoreError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={busyRestore}
+                onClick={handleCloseRestore}
+                className="cursor-pointer rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={
+                  busyRestore ||
+                  !restoreFile ||
+                  restoreConfirmText.trim().toUpperCase() !== 'PULIHKAN'
+                }
+                onClick={() => void handleConfirmRestore()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busyRestore ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RotateCcw className="h-3.5 w-3.5" />
+                )}
+                <span>{busyRestore ? 'Memulihkan...' : 'Pulihkan Sekarang'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
