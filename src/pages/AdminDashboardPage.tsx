@@ -179,7 +179,7 @@ function LazyPanelFallback({ label = 'Memuat panel...' }: { label?: string }) {
 
 const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Admin Kecamatan',
-  cs: 'CS Layanan Pengaduan',
+  cs: 'CUSTOMER SERVICE LAPOR SIMANDJA',
   admin_kelurahan: 'Admin Kelurahan',
   anggota: 'Anggota Linmas',
   pelapor: 'Warga / Pelapor',

@@ -820,7 +820,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   pelapor: 'Warga / Pelapor',
   anggota: 'Anggota Linmas',
   admin_kelurahan: 'Admin Kelurahan',
-  cs: 'CS Layanan Pengaduan',
+  cs: 'CUSTOMER SERVICE LAPOR SIMANDJA',
   super_admin: 'Super Admin',
 };
 

@@ -67,6 +67,9 @@ const AdminCreatePostPage = lazyWithRetry(() =>
 const AdminDashboardPage = lazyWithRetry(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
+const CsDashboardPage = lazyWithRetry(() =>
+  import('./pages/CsDashboardPage').then((m) => ({ default: m.CsDashboardPage }))
+);
 const AdminEditPostPage = lazyWithRetry(() =>
   import('./pages/AdminEditPostPage').then((m) => ({ default: m.AdminEditPostPage }))
 );
@@ -261,7 +264,7 @@ function AppRoutes() {
         <Route path="/anggota" element={<AnggotaDashboardPage />} />
         <Route path="/admin" element={<AdminDashboardPage />} />
         <Route path="/admin-kelurahan" element={<AdminDashboardPage />} />
-        <Route path="/cs" element={<AdminDashboardPage />} />
+        <Route path="/cs" element={<CsDashboardPage />} />
         <Route path="/admin/postingan" element={<AdminPostsPage />} />
         <Route path="/admin/tambah-postingan" element={<AdminCreatePostPage />} />
         <Route path="/admin/edit-postingan/:id" element={<AdminEditPostPage />} />

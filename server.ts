@@ -18929,7 +18929,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   app.post('/api/push/test', requireAuth, async (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     const targetUrl =
-      user.role === 'anggota' ? '/anggota' : user.role === 'pelapor' ? '/dashboard' : '/admin';
+      user.role === 'anggota'
+        ? '/anggota'
+        : user.role === 'pelapor'
+          ? '/dashboard'
+          : user.role === 'cs'
+            ? '/cs'
+            : '/admin';
     try {
       const result = await sendWebPushToUser(user.id, {
         title: 'Uji Push LAPOR SiMandja',

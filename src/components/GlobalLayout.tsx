@@ -315,6 +315,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
   const isStaffUser =
     user?.role === 'super_admin' ||
+    user?.role === 'cs' ||
     user?.role === 'admin_kelurahan' ||
     user?.role === 'anggota';
 
@@ -402,13 +403,15 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         label:
           user.role === 'super_admin'
             ? 'Dashboard Super Admin'
-            : user.role === 'admin_kelurahan'
-              ? 'Dashboard Kelurahan'
-              : user.role === 'anggota'
-                ? isLinmasRwMember(user)
-                  ? 'Dashboard Linmas RW'
-                  : 'Dashboard Anggota'
-                : 'Dashboard',
+            : user.role === 'cs'
+              ? 'CS LAPOR SiMandja'
+              : user.role === 'admin_kelurahan'
+                ? 'Dashboard Kelurahan'
+                : user.role === 'anggota'
+                  ? isLinmasRwMember(user)
+                    ? 'Dashboard Linmas RW'
+                    : 'Dashboard Anggota'
+                  : 'Dashboard',
       }
     : null;
 
@@ -1879,6 +1882,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
       {!isDedicatedMaintenanceScreen &&
         !isStaffUser &&
+        location.pathname !== '/cs' &&
         location.pathname !== '/layanan-pengaduan-langsung' &&
         location.pathname !== '/live-agent' && <FloatingLiveChat />}
 
