@@ -151,19 +151,17 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
             <td class="email-header" style="background-color:#051611;padding:18px 22px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td valign="middle" width="66" style="padding-right:12px;">
-                    <div style="background-color:#ffffff;border-radius:8px;padding:4px 5px;border:1px solid rgba(110,231,183,0.45);display:inline-block;">
-                      <img
-                        src="cid:kota-bandung-logo"
-                        alt="Lambang Pemerintah Kota Bandung"
-                        width="51"
-                        height="44"
-                        style="display:block;width:51px;height:44px;border:0;"
-                      />
-                    </div>
+                  <td valign="top" width="60" style="padding-right:12px;padding-top:1px;">
+                    <img
+                      src="cid:kota-bandung-logo"
+                      alt="Lambang Pemerintah Kota Bandung"
+                      width="48"
+                      height="41"
+                      style="display:block;width:48px;height:41px;border:0;background:transparent;"
+                    />
                   </td>
-                  <td valign="middle">
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#6ee7b7;margin-bottom:3px;">
+                  <td valign="top">
+                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#6ee7b7;margin-bottom:3px;line-height:1.35;">
                       PEMERINTAH KOTA BANDUNG &bull; MANDALAJATI
                     </div>
                     <div class="email-brand" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#ffffff;line-height:1.2;">
@@ -173,7 +171,7 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
                       Satgas Linmas Kecamatan Mandalajati
                     </div>
                   </td>
-                  <td valign="middle" align="right" class="header-badge-cell" style="padding-left:10px;">
+                  <td valign="top" align="right" class="header-badge-cell" style="padding-left:10px;padding-top:2px;">
                     <span style="display:inline-block;background-color:${badge.bg};border:1px solid ${badge.border};color:${badge.text};border-radius:999px;padding:4px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;white-space:nowrap;">
                       ${safeBadge}
                     </span>

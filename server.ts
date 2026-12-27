@@ -1217,9 +1217,11 @@ const apiRateStore = new Map<string, { count: number; resetAt: number }>();
 const trackRateStore = new Map<string, { count: number; resetAt: number }>();
 const checkAvailabilityRateStore = new Map<string, { count: number; resetAt: number }>();
 const forgotPasswordRateStore = new Map<string, { count: number; resetAt: number }>();
+const forgotPasswordEmailRateStore = new Map<string, { count: number; lastAt: number; resetAt: number }>();
 const resetPasswordRateStore = new Map<string, { count: number; resetAt: number }>();
 const verifyEmailRateStore = new Map<string, { count: number; resetAt: number }>();
 const resendVerifyRateStore = new Map<string, { count: number; resetAt: number }>();
+const resendVerifyEmailRateStore = new Map<string, { count: number; lastAt: number; resetAt: number }>();
 
 function pruneStore<K, V>(store: Map<K, V>, maxEntries = MAX_RATE_STORE_SIZE) {
   if (store.size <= maxEntries) return;
@@ -6589,13 +6591,13 @@ async function startServer() {
     try {
       const ip = getClientIp(req);
       const now = Date.now();
-      const windowMs = 15 * 60 * 1000;
+      const windowMs = 30 * 60 * 1000;
       const regState = registerAttemptStore.get(ip) || { timestamps: [] };
       regState.timestamps = regState.timestamps.filter((t) => now - t < windowMs);
-      if (regState.timestamps.length >= 5) {
+      if (regState.timestamps.length >= 3) {
         res.status(429).json({
           error:
-            'Batas pendaftaran dari perangkat ini tercapai sementara. Silakan coba lagi dalam beberapa menit.',
+            'Batas pendaftaran dari perangkat ini tercapai (maks. 3 kali per 30 menit). Silakan coba lagi nanti.',
         });
         return;
       }
@@ -6935,12 +6937,12 @@ async function startServer() {
     const rate = verifyEmailRateStore.get(ip);
     if (!rate || rate.resetAt <= now) {
       pruneStore(verifyEmailRateStore);
-      verifyEmailRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      verifyEmailRateStore.set(ip, { count: 1, resetAt: now + 30 * 60 * 1000 });
     } else {
       rate.count += 1;
-      if (rate.count > 10) {
+      if (rate.count > 5) {
         res.status(429).json({
-          error: 'Terlalu banyak percobaan verifikasi email. Mohon tunggu 15 menit lalu coba lagi.',
+          error: 'Terlalu banyak percobaan verifikasi email (maks. 5 kali per 30 menit). Mohon tunggu lalu coba lagi.',
         });
         return;
       }
@@ -6995,12 +6997,12 @@ async function startServer() {
     const rate = resendVerifyRateStore.get(ip);
     if (!rate || rate.resetAt <= now) {
       pruneStore(resendVerifyRateStore);
-      resendVerifyRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      resendVerifyRateStore.set(ip, { count: 1, resetAt: now + 30 * 60 * 1000 });
     } else {
       rate.count += 1;
-      if (rate.count > 3) {
+      if (rate.count > 2) {
         res.status(429).json({
-          error: 'Batas kirim ulang kode tercapai. Mohon tunggu 15 menit lalu coba lagi.',
+          error: 'Batas kirim ulang kode tercapai (maks. 2 kali per 30 menit). Mohon tunggu lalu coba lagi.',
         });
         return;
       }
@@ -7010,6 +7012,28 @@ async function startServer() {
     if (!email || !email.includes('@')) {
       res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
       return;
+    }
+
+    const emailRate = resendVerifyEmailRateStore.get(email);
+    if (emailRate && emailRate.resetAt > now) {
+      if (now - emailRate.lastAt < 60_000) {
+        const waitSec = Math.max(1, Math.ceil((60_000 - (now - emailRate.lastAt)) / 1000));
+        res.status(429).json({
+          error: `Mohon tunggu ${waitSec} detik sebelum meminta kirim ulang kode verifikasi.`,
+        });
+        return;
+      }
+      if (emailRate.count >= 3) {
+        res.status(429).json({
+          error: 'Batas kirim ulang kode untuk email ini tercapai. Silakan coba lagi dalam 1 jam.',
+        });
+        return;
+      }
+      emailRate.count += 1;
+      emailRate.lastAt = now;
+    } else {
+      pruneStore(resendVerifyEmailRateStore);
+      resendVerifyEmailRateStore.set(email, { count: 1, lastAt: now, resetAt: now + 60 * 60 * 1000 });
     }
 
     let emailSent = false;
@@ -7151,27 +7175,27 @@ async function startServer() {
 
         loginAttemptStore.set(ipAttemptKey, {
           count: nextIpCount,
-          lockUntil: nextIpCount >= 20 ? now + 15 * 60 * 1000 : 0,
+          lockUntil: nextIpCount >= 12 ? now + 30 * 60 * 1000 : 0,
           windowResetAt: currentIpAttempt?.windowResetAt ?? now + LOGIN_ATTEMPT_WINDOW_MS,
         });
 
         if (globalAccountKey) {
           loginAttemptStore.set(globalAccountKey, {
             count: nextGlobalCount,
-            lockUntil: nextGlobalCount >= 15 ? now + 10 * 60 * 1000 : 0,
+            lockUntil: nextGlobalCount >= 10 ? now + 15 * 60 * 1000 : 0,
             windowResetAt: currentGlobalAttempt?.windowResetAt ?? now + LOGIN_ATTEMPT_WINDOW_MS,
           });
         }
 
-        if (nextAccountCount >= 5) {
+        if (nextAccountCount >= 4) {
           loginAttemptStore.set(accountAttemptKey, {
             count: nextAccountCount,
-            lockUntil: now + 10 * 60 * 1000,
-            windowResetAt: now + 10 * 60 * 1000,
+            lockUntil: now + 15 * 60 * 1000,
+            windowResetAt: now + 15 * 60 * 1000,
           });
           res.status(429).json({
             error:
-              'Terlalu banyak percobaan masuk yang gagal (5 kali). Akses masuk dikunci sementara selama 10 menit.',
+              'Terlalu banyak percobaan masuk yang gagal (4 kali). Akses masuk dikunci sementara selama 15 menit demi keamanan.',
           });
           return;
         }
@@ -7181,18 +7205,18 @@ async function startServer() {
           windowResetAt: currentAccountAttempt?.windowResetAt ?? now + LOGIN_ATTEMPT_WINDOW_MS,
         });
 
-        if (nextIpCount >= 20) {
+        if (nextIpCount >= 12) {
           res.status(429).json({
             error:
-              'Terlalu banyak percobaan masuk yang gagal dari jaringan ini. Akses masuk dikunci sementara selama 15 menit.',
+              'Terlalu banyak percobaan masuk yang gagal dari jaringan ini. Akses masuk dikunci sementara selama 30 menit.',
           });
           return;
         }
 
-        if (globalAccountKey && nextGlobalCount >= 15) {
+        if (globalAccountKey && nextGlobalCount >= 10) {
           res.status(429).json({
             error:
-              'Akun ini dikunci sementara selama 10 menit karena terlalu banyak percobaan masuk gagal.',
+              'Akun ini dikunci sementara selama 15 menit karena terlalu banyak percobaan masuk gagal.',
           });
           return;
         }
@@ -20406,12 +20430,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const rate = forgotPasswordRateStore.get(ip);
     if (!rate || rate.resetAt <= now) {
       pruneStore(forgotPasswordRateStore);
-      forgotPasswordRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      forgotPasswordRateStore.set(ip, { count: 1, resetAt: now + 30 * 60 * 1000 });
     } else {
       rate.count += 1;
-      if (rate.count > 5) {
+      if (rate.count > 3) {
         res.status(429).json({
-          error: 'Terlalu banyak permintaan reset kata sandi. Mohon tunggu 15 menit lalu coba lagi.',
+          error: 'Batas permintaan reset kata sandi tercapai (maks. 3 kali per 30 menit). Mohon tunggu lalu coba lagi.',
         });
         return;
       }
@@ -20420,6 +20444,27 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     if (!email || !email.includes('@')) {
       res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
       return;
+    }
+    const emailRate = forgotPasswordEmailRateStore.get(email);
+    if (emailRate && emailRate.resetAt > now) {
+      if (now - emailRate.lastAt < 60_000) {
+        const waitSec = Math.max(1, Math.ceil((60_000 - (now - emailRate.lastAt)) / 1000));
+        res.status(429).json({
+          error: `Mohon tunggu ${waitSec} detik sebelum meminta kode reset kata sandi kembali.`,
+        });
+        return;
+      }
+      if (emailRate.count >= 3) {
+        res.status(429).json({
+          error: 'Batas permintaan reset kata sandi untuk email ini tercapai (maks. 3 kali per jam). Silakan coba lagi nanti.',
+        });
+        return;
+      }
+      emailRate.count += 1;
+      emailRate.lastAt = now;
+    } else {
+      pruneStore(forgotPasswordEmailRateStore);
+      forgotPasswordEmailRateStore.set(email, { count: 1, lastAt: now, resetAt: now + 60 * 60 * 1000 });
     }
     const target = db.users.find((u) => (u.email || '').trim().toLowerCase() === email);
     if (target) {
@@ -20521,12 +20566,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const rate = resetPasswordRateStore.get(ip);
     if (!rate || rate.resetAt <= now) {
       pruneStore(resetPasswordRateStore);
-      resetPasswordRateStore.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      resetPasswordRateStore.set(ip, { count: 1, resetAt: now + 30 * 60 * 1000 });
     } else {
       rate.count += 1;
-      if (rate.count > 10) {
+      if (rate.count > 5) {
         res.status(429).json({
-          error: 'Terlalu banyak percobaan reset kata sandi. Mohon tunggu 15 menit lalu coba lagi.',
+          error: 'Terlalu banyak percobaan reset kata sandi (maks. 5 kali per 30 menit). Mohon tunggu lalu coba lagi.',
         });
         return;
       }
