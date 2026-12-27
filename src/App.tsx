@@ -261,6 +261,7 @@ function AppRoutes() {
         <Route path="/anggota" element={<AnggotaDashboardPage />} />
         <Route path="/admin" element={<AdminDashboardPage />} />
         <Route path="/admin-kelurahan" element={<AdminDashboardPage />} />
+        <Route path="/cs" element={<AdminDashboardPage />} />
         <Route path="/admin/postingan" element={<AdminPostsPage />} />
         <Route path="/admin/tambah-postingan" element={<AdminCreatePostPage />} />
         <Route path="/admin/edit-postingan/:id" element={<AdminEditPostPage />} />

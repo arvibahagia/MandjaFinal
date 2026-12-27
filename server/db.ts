@@ -21,7 +21,7 @@ export type TahapLaporan =
   | 'Tindak Lanjut'
   | 'Beri Tanggapan'
   | 'Selesai';
-export type UserRole = 'pelapor' | 'anggota' | 'admin_kelurahan' | 'super_admin';
+export type UserRole = 'pelapor' | 'anggota' | 'admin_kelurahan' | 'cs' | 'super_admin';
 export type AccountStatus = 'Aktif' | 'Nonaktif' | 'Ditangguhkan';
 export type OfficerStage = 'Menuju Lokasi' | 'Sedang Ditangani' | 'Selesai';
 export type EscalationStatus = 'Menunggu' | 'Disetujui' | 'Ditolak';

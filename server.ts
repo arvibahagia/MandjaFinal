@@ -637,6 +637,17 @@ function getCoreAdminSeedAccounts(createdAtSuper: string, createdAtKel: string):
       createdAt: createdAtSuper,
     },
     {
+      id: 'usr-cs-layanan',
+      username: 'cs_simandja',
+      namaLengkap: 'CS Layanan Pengaduan Langsung',
+      email: 'cs@mandalajati.go.id',
+      passwordHash: staffAdminHash,
+      role: 'cs',
+      status: 'Aktif',
+      emailVerified: true,
+      createdAt: createdAtKel,
+    },
+    {
       id: 'usr-adm-jatihandap',
       username: 'admin_jatihandap',
       namaLengkap: 'Admin Kelurahan Jatihandap',
@@ -764,12 +775,26 @@ function migrateDatabase(parsed: DatabaseSchema): DatabaseSchema {
   }
   const builtInStaffUsernames = new Set([
     'admin',
+    'cs_simandja',
     'admin_jatihandap',
     'admin_pasirimpun',
     'admin_sindangjaya',
     'admin_karangpamulang',
     ...SATGAS_KECAMATAN_SEED_ACCOUNTS.map((a) => a.username.toLowerCase()),
   ]);
+  if (!parsed.users.some((u) => u.id === 'usr-cs-layanan' || u.username.toLowerCase() === 'cs_simandja')) {
+    parsed.users.push({
+      id: 'usr-cs-layanan',
+      username: 'cs_simandja',
+      namaLengkap: 'CS Layanan Pengaduan Langsung',
+      email: 'cs@mandalajati.go.id',
+      passwordHash: getSatgasDefaultPasswordHash(),
+      role: 'cs',
+      status: 'Aktif',
+      emailVerified: true,
+      createdAt: new Date().toISOString(),
+    });
+  }
   for (const u of parsed.users) {
     if (!u.status) u.status = 'Aktif';
     if (builtInStaffUsernames.has(u.username.toLowerCase())) {
@@ -1743,7 +1768,7 @@ function isAnggotaScheduledOrClockedIn(userId: string): boolean {
 }
 
 function canUserViewReport(user: StoredUser, report: Report): boolean {
-  if (user.role === 'super_admin') return true;
+  if (user.role === 'super_admin' || user.role === 'cs') return true;
   if (user.role === 'pelapor') return report.userId === user.id;
   if (user.role === 'admin_kelurahan') {
     return Boolean(user.kelurahan) && report.kelurahan === user.kelurahan;
@@ -5256,7 +5281,7 @@ function broadcastReportScoped(report: Report) {
     if (usr && canUserViewReport(usr, report)) {
       if (usr.role === 'anggota') {
         client.ws.send(officerData);
-      } else if (usr.role === 'super_admin' || usr.role === 'admin_kelurahan') {
+      } else if (usr.role === 'super_admin' || usr.role === 'cs' || usr.role === 'admin_kelurahan') {
         client.ws.send(adminData);
       } else {
         client.ws.send(fullData);
@@ -5439,7 +5464,7 @@ function attachChatTarget<T extends { sessionId: string }>(sess: T): T & { targe
 
 function canAdminAccessChatSession(user: StoredUser | undefined, sessionId: string): boolean {
   if (!user) return false;
-  if (user.role === 'super_admin') return true;
+  if (user.role === 'super_admin' || user.role === 'cs') return true;
   if (user.role === 'admin_kelurahan') {
     const target = getChatTarget(sessionId);
     return target.targetType === 'kelurahan' && Boolean(user.kelurahan) && target.targetKelurahan === user.kelurahan;
@@ -5464,7 +5489,7 @@ function broadcastToSessionAndAdmins(sessionId: string, event: Record<string, un
   }
   for (const client of wsClients) {
     if (client.ws.readyState !== WebSocket.OPEN) continue;
-    if (client.role === 'super_admin') {
+    if (client.role === 'super_admin' || client.role === 'cs') {
       client.ws.send(adminData);
     } else if (client.role === 'admin_kelurahan' && client.userId) {
       const usr = db.users.find((u) => u.id === client.userId);
@@ -5484,7 +5509,7 @@ function broadcastToSessionAndAdmins(sessionId: string, event: Record<string, un
     const p = enrichedEvent.payload as { senderName?: string; text?: string; id?: string };
     const pushTargets = db.users.filter((u) => {
       if ((u.status || 'Aktif') !== 'Aktif') return false;
-      if (u.role === 'super_admin') return true;
+      if (u.role === 'super_admin' || u.role === 'cs') return true;
       return target.targetType === 'kelurahan' && Boolean(target.targetKelurahan) && u.role === 'admin_kelurahan' && u.kelurahan === target.targetKelurahan;
     });
     const targetTag = target.targetType === 'kelurahan' && target.targetKelurahan ? `Kel. ${target.targetKelurahan}` : 'Kecamatan';
@@ -5492,7 +5517,7 @@ function broadcastToSessionAndAdmins(sessionId: string, event: Record<string, un
       void sendWebPushToUser(adm.id, {
         title: `Pesan (${targetTag}) · ${p.senderName || 'Pengunjung'}`,
         body: p.text ? p.text.slice(0, 140) : 'Mengirim foto lampiran di Layanan Pengaduan Langsung.',
-        url: adm.role === 'admin_kelurahan' ? '/admin-kelurahan?tab=chat' : '/admin?tab=chat',
+        url: adm.role === 'admin_kelurahan' ? '/admin-kelurahan?tab=chat' : adm.role === 'cs' ? '/cs?tab=chat' : '/admin?tab=chat',
         tag: `livechat-${sessionId}`,
         urgent: false,
         sound: 'default',
@@ -7936,7 +7961,7 @@ async function startServer() {
     sortReportsByPriority(list);
 
     const result = list.map((r) => {
-      if (user.role === 'super_admin' || user.role === 'admin_kelurahan') {
+      if (user.role === 'super_admin' || user.role === 'cs' || user.role === 'admin_kelurahan') {
         return attachDispositionResponses(r);
       }
       if (user.role === 'anggota') {
@@ -8369,9 +8394,9 @@ async function startServer() {
 
   app.patch('/api/reports/:id/assign', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+    if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
       res.status(403).json({
-        error: 'Hanya Super Admin atau Admin Kelurahan yang berwenang menunjuk anggota penanganan.',
+        error: 'Hanya Super Admin, CS, atau Admin Kelurahan yang berwenang menunjuk anggota penanganan.',
       });
       return;
     }
@@ -8546,9 +8571,9 @@ async function startServer() {
   // Cancel active disposition (Super Admin / scoped Admin Kelurahan)
   app.patch('/api/reports/:id/assign/cancel', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+    if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
       res.status(403).json({
-        error: 'Hanya Super Admin atau Admin Kelurahan yang berwenang membatalkan disposisi.',
+        error: 'Hanya Super Admin, CS, atau Admin Kelurahan yang berwenang membatalkan disposisi.',
       });
       return;
     }
@@ -8762,7 +8787,7 @@ async function startServer() {
 
     const adminTargets = db.users.filter((u) => {
       if ((u.status || 'Aktif') !== 'Aktif') return false;
-      if (u.role === 'super_admin') return true;
+      if (u.role === 'super_admin' || u.role === 'cs') return true;
       if (u.role === 'admin_kelurahan') {
         if (decision === 'Ditolak') {
           return isKelurahanMember && Boolean(memberKelurahan) && u.kelurahan === memberKelurahan;
@@ -8828,9 +8853,9 @@ async function startServer() {
   // Super Admin or scoped Admin Kelurahan approve/reject an anggota's disposition rejection request
   app.patch('/api/reports/:id/assign/reject-decision', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+    if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
       res.status(403).json({
-        error: 'Hanya Super Admin atau Admin Kelurahan yang berwenang memproses pengajuan tolak disposisi.',
+        error: 'Hanya Super Admin, CS, atau Admin Kelurahan yang berwenang memproses pengajuan tolak disposisi.',
       });
       return;
     }
@@ -8999,12 +9024,12 @@ async function startServer() {
   // Disposition response KPI summary (Super Admin / scoped Admin Kelurahan)
   app.get('/api/reports/disposition-stats', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
-      res.status(403).json({ error: 'Akses khusus Super Admin atau Admin Kelurahan.' });
+    if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
+      res.status(403).json({ error: 'Akses khusus Super Admin, CS, atau Admin Kelurahan.' });
       return;
     }
     const scopedReports = db.reports.filter((r) =>
-      user.role === 'super_admin' ? true : Boolean(user.kelurahan) && r.kelurahan === user.kelurahan
+      user.role === 'super_admin' || user.role === 'cs' ? true : Boolean(user.kelurahan) && r.kelurahan === user.kelurahan
     );
     let totalDiterima = 0;
     let totalMenungguApprovalTolak = 0;
@@ -9077,7 +9102,7 @@ async function startServer() {
   // Update Report Progress (Admin / Designated On-Duty Anggota)
   app.post('/api/reports/:id/progress', requireAuth, async (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(user.role)) {
+    if (!['super_admin', 'cs', 'admin_kelurahan', 'anggota'].includes(user.role)) {
       res.status(403).json({ error: 'Anda tidak memiliki hak akses untuk memperbarui progres laporan.' });
       return;
     }
@@ -9428,7 +9453,7 @@ async function startServer() {
 
   app.post('/api/reports/:id/reviews/reply', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({
         error: 'Hanya Super Admin Kecamatan yang dapat membalas ulasan pelapor dan menutup kasus.',
       });
@@ -9500,7 +9525,7 @@ async function startServer() {
 
   app.patch('/api/reports/:id/close', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({
         error: 'Hanya Super Admin Kecamatan yang berwenang menutup kasus pengaduan.',
       });
@@ -9568,7 +9593,7 @@ async function startServer() {
   // Admin Kecamatan / Kelurahan: Mark or Unmark Report as Spam
   app.patch('/api/reports/:id/spam', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+    if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
       res.status(403).json({ error: 'Hanya Admin Kecamatan atau Admin Kelurahan yang dapat mengelola filter spam.' });
       return;
     }
@@ -9720,7 +9745,7 @@ async function startServer() {
   // Super Admin: Approve or Reject Kelurahan Assistance Request
   app.patch('/api/reports/:id/escalate-decision', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({ error: 'Hanya Super Admin Kecamatan yang berwenang memutuskan pengajuan bantuan.' });
       return;
     }
@@ -9889,6 +9914,14 @@ async function startServer() {
   app.get('/api/admin/users', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     res.setHeader('Cache-Control', 'no-store');
+    if (user.role === 'cs') {
+      res.json({
+        users: db.users
+          .filter((u) => u.role === 'anggota' && (u.status || 'Aktif') === 'Aktif')
+          .map((u) => sanitizeUser(u)),
+      });
+      return;
+    }
     if (user.role === 'super_admin') {
       res.json({ users: db.users.map((u) => sanitizeUser(u, { includeFaceSample: true })) });
       return;
@@ -17560,7 +17593,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   app.post('/api/chat/admin-status', requireAuth, (req: AuthedRequest, res) => {
-    if (req.currentUser!.role !== 'super_admin') {
+    if (req.currentUser!.role !== 'super_admin' && req.currentUser!.role !== 'cs') {
       res.status(403).json({
         error: 'Hanya Super Admin Kecamatan yang dapat mengakses status Layanan Pengaduan Langsung.',
       });
@@ -17588,9 +17621,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.get('/api/chat/sessions', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+    if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
       res.status(403).json({
-        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin Kecamatan atau Admin Kelurahan.',
+        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin, CS, atau Admin Kelurahan.',
       });
       return;
     }
@@ -18013,7 +18046,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       const chatTarget = getChatTarget(targetSessionId);
       const notifyAdmins = db.users.filter((u) => {
         if ((u.status || 'Aktif') !== 'Aktif') return false;
-        if (u.role === 'super_admin') return true;
+        if (u.role === 'super_admin' || u.role === 'cs') return true;
         if (
           chatTarget.targetType === 'kelurahan' &&
           chatTarget.targetKelurahan &&
@@ -18917,7 +18950,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // =========================================================================
   app.post('/api/chat/sessions/:sessionId/convert-to-report', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({
         error: 'Hanya Super Admin Kecamatan yang berwenang mengonversi chat menjadi tiket laporan.',
       });
@@ -19109,7 +19142,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   // Follow Up an existing report from Live Chat to the corresponding Admin Kelurahan & push to top
   app.post('/api/chat/sessions/:sessionId/follow-up', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({
         error: 'Hanya Admin Kecamatan (Super Admin) yang dapat mengirim Follow Up dari Layanan Pengaduan Langsung.',
       });
@@ -21502,7 +21535,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.post('/api/chat/quick-replies', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({ error: 'Hanya Super Admin yang dapat mengelola template jawaban cepat.' });
       return;
     }
@@ -21530,7 +21563,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.patch('/api/chat/quick-replies/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah template jawaban cepat.' });
       return;
     }
@@ -21566,7 +21599,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.delete('/api/chat/quick-replies/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (user.role !== 'super_admin') {
+    if (user.role !== 'super_admin' && user.role !== 'cs') {
       res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus template jawaban cepat.' });
       return;
     }

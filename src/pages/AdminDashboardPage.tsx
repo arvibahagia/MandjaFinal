@@ -179,6 +179,7 @@ function LazyPanelFallback({ label = 'Memuat panel...' }: { label?: string }) {
 
 const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Admin Kecamatan',
+  cs: 'CS Layanan Pengaduan',
   admin_kelurahan: 'Admin Kelurahan',
   anggota: 'Anggota Linmas',
   pelapor: 'Warga / Pelapor',
@@ -225,6 +226,8 @@ export function AdminDashboardPage() {
   const navNonce = navState?.navNonce;
 
   const isSuperAdmin = user?.role === 'super_admin';
+  const isCs = user?.role === 'cs';
+  const isFullReportAdmin = isSuperAdmin || isCs;
   const canManageUsers = isSuperAdmin || user?.role === 'admin_kelurahan';
   const [activeTab, setActiveTab] = useState<
     | 'laporan'
@@ -688,14 +691,14 @@ export function AdminDashboardPage() {
   };
 
   const fetchChatSessions = () => {
-    if (!user || !['super_admin', 'admin_kelurahan'].includes(user.role)) return;
+    if (!user || !['super_admin', 'cs', 'admin_kelurahan'].includes(user.role)) return;
     apiFetch<{ sessions: ChatSessionSummary[] }>('/api/chat/sessions', { cache: 'no-store' })
       .then((res) => setChatSessions(res.sessions))
       .catch(() => null);
   };
 
   const fetchUsers = () => {
-    if (!user || !['super_admin', 'admin_kelurahan'].includes(user.role)) return;
+    if (!user || !['super_admin', 'cs', 'admin_kelurahan'].includes(user.role)) return;
     apiFetch<{ users: PublicUser[] }>('/api/admin/users')
       .then((res) => setUsersList(res.users))
       .catch(() => null);
@@ -1038,15 +1041,17 @@ export function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    if (user && (user.role === 'super_admin' || user.role === 'admin_kelurahan')) {
+    if (user && (user.role === 'super_admin' || user.role === 'cs' || user.role === 'admin_kelurahan')) {
       fetchReports();
-      fetchLeaves();
       fetchUsers();
-      fetchActivities();
-      fetchAttendance();
-      fetchPatrolFindings();
-      void fetchAuditLogs();
       fetchChatSessions();
+      if (user.role === 'super_admin' || user.role === 'admin_kelurahan') {
+        fetchLeaves();
+        fetchActivities();
+        fetchAttendance();
+        fetchPatrolFindings();
+        void fetchAuditLogs();
+      }
       if (isSuperAdmin) {
         fetchSpecialAnnouncements();
         fetchDbStatus();
@@ -1077,10 +1082,14 @@ export function AdminDashboardPage() {
   );
 
   useEffect(() => {
+    if (isCs && activeTab !== 'chat' && activeTab !== 'laporan' && activeTab !== 'arsip') {
+      setActiveTab('chat');
+      return;
+    }
     if (!isSuperAdmin && SUPER_ADMIN_ONLY_TABS.has(activeTab)) {
       setActiveTab('laporan');
     }
-  }, [isSuperAdmin, activeTab, SUPER_ADMIN_ONLY_TABS]);
+  }, [isSuperAdmin, isCs, activeTab, SUPER_ADMIN_ONLY_TABS]);
 
   // Modern pop-up notifications (toast) for all dashboard success/error alerts
   useEffect(() => {
@@ -2010,13 +2019,16 @@ export function AdminDashboardPage() {
   }
 
   if (!user) return <Navigate to="/masuk" state={{ from: location.pathname }} replace />;
-  if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+  if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
     return <Navigate to={getDashboardRouteForRole(user.role)} replace />;
   }
-  if (user.role === 'admin_kelurahan' && location.pathname === '/admin') {
+  if (user.role === 'cs' && location.pathname !== '/cs') {
+    return <Navigate to="/cs" replace />;
+  }
+  if (user.role === 'admin_kelurahan' && location.pathname !== '/admin-kelurahan') {
     return <Navigate to="/admin-kelurahan" replace />;
   }
-  if (user.role === 'super_admin' && location.pathname === '/admin-kelurahan') {
+  if (user.role === 'super_admin' && location.pathname !== '/admin') {
     return <Navigate to="/admin" replace />;
   }
 
@@ -3558,7 +3570,55 @@ export function AdminDashboardPage() {
     }
   };
 
-  const adminMenuGroups: DashboardMenuGroup[] = [
+  const adminMenuGroups: DashboardMenuGroup[] = isCs
+    ? [
+        {
+          title: 'Layanan CS & Pengaduan',
+          items: [
+            {
+              id: 'chat',
+              label: 'Layanan Pengaduan Langsung',
+              icon: MessageSquare,
+              badge:
+                totalUnreadChats > 0
+                  ? `${totalUnreadChats} baru`
+                  : activeChatSessions.length,
+              badgeTone: totalUnreadChats > 0 ? ('amber' as const) : ('default' as const),
+              onClick: () => selectTab('chat'),
+            },
+            {
+              id: 'laporan',
+              label: 'Pusat Pengaduan',
+              icon: Inbox,
+              badge:
+                pendingEscalationCount > 0
+                  ? `${pendingEscalationCount} bantuan`
+                  : reportStatusSections.activeTotal,
+              badgeTone: pendingEscalationCount > 0 ? ('amber' as const) : ('default' as const),
+              onClick: () => selectTab('laporan'),
+            },
+            {
+              id: 'arsip',
+              label: 'Arsip Pengaduan',
+              icon: Archive,
+              badge: archivedReports.length,
+              onClick: () => selectTab('arsip'),
+            },
+          ],
+        },
+        {
+          title: 'Akun',
+          items: [
+            {
+              id: 'pengaturan',
+              label: 'Pengaturan Akun',
+              icon: Settings,
+              onClick: () => navigate('/pengaturan'),
+            },
+          ],
+        },
+      ]
+    : [
     {
       title: 'Pengaduan & Wilayah',
       items: [
@@ -5262,7 +5322,7 @@ export function AdminDashboardPage() {
                                     setShowCancelDisposisi((v) => !v);
                                     setShowDisposisiPicker(false);
                                   }}
-                                  disabled={cancelDisposisiSaving || (!isSuperAdmin && !user.kelurahan)}
+                                  disabled={cancelDisposisiSaving || (!isFullReportAdmin && !user.kelurahan)}
                                   className="cursor-pointer rounded-full border border-rose-300 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-60"
                                 >
                                   {showCancelDisposisi ? 'Batal' : 'Batalkan Disposisi'}
@@ -5282,7 +5342,7 @@ export function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={handleSaveAssignment}
-                                disabled={assignSaving || (!isSuperAdmin && !user.kelurahan)}
+                                disabled={assignSaving || (!isFullReportAdmin && !user.kelurahan)}
                                 className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {assignSaving ? 'Menyimpan...' : 'Simpan Disposisi'}
@@ -5341,7 +5401,7 @@ export function AdminDashboardPage() {
                                 const canDecide =
                                   isPendingRejection &&
                                   !selectedReport.kasusDitutup &&
-                                  (isSuperAdmin ||
+                                  (isFullReportAdmin ||
                                     (user.role === 'admin_kelurahan' &&
                                       Boolean(resp.isKelurahanMember) &&
                                       Boolean(user.kelurahan) &&
@@ -5459,7 +5519,7 @@ export function AdminDashboardPage() {
                             {usersList
                               .filter((u) => {
                                 if (u.role !== 'anggota' || (u.status || 'Aktif') !== 'Aktif') return false;
-                                if (!isSuperAdmin) {
+                                if (!isFullReportAdmin) {
                                   return Boolean(user.kelurahan) && (u.unitTugas || u.kelurahan) === user.kelurahan;
                                 }
                                 return true;

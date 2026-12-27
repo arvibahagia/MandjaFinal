@@ -384,6 +384,7 @@ export function formatDateIndo(iso: string, withTime = false): string {
 
 export function getDashboardRouteForRole(role?: UserRole): string {
   if (role === 'super_admin') return '/admin';
+  if (role === 'cs') return '/cs';
   if (role === 'admin_kelurahan') return '/admin-kelurahan';
   if (role === 'anggota') return '/anggota';
   return '/dashboard';

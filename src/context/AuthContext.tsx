@@ -964,6 +964,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               curr &&
               (curr.role === 'anggota' ||
                 curr.role === 'admin_kelurahan' ||
+                curr.role === 'cs' ||
                 curr.role === 'super_admin')
             ) {
               setActiveEmergencyBanner(alert);
@@ -988,6 +989,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (
               curr &&
               (curr.role === 'super_admin' ||
+                curr.role === 'cs' ||
                 curr.role === 'anggota' ||
                 (curr.role === 'admin_kelurahan' && curr.kelurahan === report.kelurahan))
             ) {
@@ -997,7 +999,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               } else {
                 playNotificationChime();
               }
-              if (curr.role === 'super_admin' || curr.role === 'admin_kelurahan') {
+              if (curr.role === 'super_admin' || curr.role === 'cs' || curr.role === 'admin_kelurahan') {
                 showDeviceNotification({
                   title: `Laporan Baru · ${report.ticketNumber}`,
                   body: `Kel. ${report.kelurahan} (${report.urgensi}): ${report.judul}`,
