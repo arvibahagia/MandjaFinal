@@ -151,6 +151,15 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
             <td class="email-header" style="background-color:#051611;padding:18px 22px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
+                  <td valign="middle" width="56" style="padding-right:12px;">
+                    <img
+                      src="cid:simandja-crest"
+                      alt="Logo Satgas Linmas Kecamatan Mandalajati Kota Bandung"
+                      width="46"
+                      height="46"
+                      style="display:block;width:46px;height:46px;border-radius:999px;border:1.5px solid rgba(110,231,183,0.45);background-color:#ffffff;padding:2px;"
+                    />
+                  </td>
                   <td valign="middle">
                     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#6ee7b7;margin-bottom:3px;">
                       PEMERINTAH KOTA BANDUNG &bull; MANDALAJATI
@@ -343,6 +352,53 @@ export function buildSmtpTestEmailTemplate(params: { toEmail: string; host: stri
       ],
       securityNotice:
         'Pastikan Sandi Aplikasi (App Password) disimpan dengan aman dan tidak dibagikan kepada pihak yang tidak berwenang.',
+    }),
+  };
+}
+
+export function buildReportReceiptEmailTemplate(params: {
+  namaPelapor: string;
+  ticketNumber: string;
+  judul: string;
+  kelurahan: string;
+  jenisLaporan: string;
+  lokasi: string;
+  urgensi: string;
+  status: string;
+}) {
+  const wibNow = new Date().toLocaleString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return {
+    subject: `Bukti Laporan [${params.ticketNumber}] — LAPOR SiMandja`,
+    text: `Halo ${params.namaPelapor},\n\nTerima kasih, laporan Anda telah diterima oleh layanan resmi LAPOR SiMandja Kecamatan Mandalajati.\n\nNomor Resi: ${params.ticketNumber}\nJudul: ${params.judul}\nJenis: ${params.jenisLaporan}\nWilayah: Kelurahan ${params.kelurahan}\nLokasi: ${params.lokasi}\nUrgensi: ${params.urgensi}\nStatus: ${params.status}\nWaktu: ${wibNow} WIB\n\nSimpan nomor resi ini untuk melacak progres penanganan melalui halaman Lacak Status LAPOR SiMandja.`,
+    html: buildCorporateEmailHtml({
+      preheader: `Bukti penerimaan laporan ${params.ticketNumber}: ${params.judul}.`,
+      badgeText: 'Bukti Resi',
+      badgeTone: params.urgensi === 'Darurat' ? 'amber' : 'emerald',
+      heading: 'Laporan Anda Telah Diterima',
+      recipientName: params.namaPelapor,
+      introParagraphs: [
+        'Terima kasih telah berpartisipasi menjaga keamanan dan ketertiban lingkungan melalui layanan resmi <strong>LAPOR SiMandja</strong> Kecamatan Mandalajati. Berikut adalah bukti penerimaan laporan Anda:',
+      ],
+      otpCode: params.ticketNumber,
+      otpLabel: 'Nomor Resi / Tiket Laporan',
+      otpExpiryText: `Status saat ini: ${params.status}`,
+      metaRows: [
+        { label: 'Judul Laporan', value: params.judul },
+        { label: 'Jenis Laporan', value: params.jenisLaporan },
+        { label: 'Wilayah', value: `Kelurahan ${params.kelurahan}` },
+        { label: 'Lokasi', value: params.lokasi || '-' },
+        { label: 'Tingkat Urgensi', value: params.urgensi },
+        { label: 'Waktu Diterima', value: `${wibNow} WIB` },
+      ],
+      securityNotice:
+        'Simpan nomor resi ini untuk memantau progres penanganan kapan saja melalui menu Lacak Status pada website LAPOR SiMandja.',
     }),
   };
 }

@@ -29,6 +29,7 @@
     "fflate": "^0.8.4",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.546.0",
     "motion": "^15.0.3",

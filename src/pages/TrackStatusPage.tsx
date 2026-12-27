@@ -25,6 +25,7 @@ import { apiFetch, formatDateIndo } from '../lib/api';
 import { Report, TAHAPAN_TRANSPARANSI } from '../types';
 import { PageHero } from '../components/ui/PageHero';
 import { ModalPortal } from '../components/ModalPortal';
+import QrScannerModal from '../components/QrScannerModal';
 
 export function TrackStatusPage() {
   const { ticketId } = useParams();
@@ -960,44 +961,35 @@ export function TrackStatusPage() {
         )}
       </div>
 
-      {/* QR image reader modal */}
-      {scannerOpen && (
-        <ModalPortal>
-          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-ink-950/75 p-3 backdrop-blur-sm sm:p-4">
-            <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6">
-              <div className="flex items-center justify-between">
-                <div className="font-display flex items-center gap-2 font-bold text-ink-950">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800">
-                    <QrCode className="h-4 w-4" />
-                  </span>
-                  <span>Baca QR dari Gambar Resi</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Tutup pemindai QR"
-                  onClick={() => setScannerOpen(false)}
-                  className="cursor-pointer rounded-md p-1.5 text-slate-500 hover:text-slate-900"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 transition-colors hover:border-emerald-500 hover:bg-emerald-50/40">
-                <Upload className="h-6 w-6 text-emerald-800" />
-                <span className="text-xs font-semibold text-slate-800">
-                  Pilih Gambar Resi / QR Code (PNG/JPG)
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleQrFileUpload}
-                  className="hidden"
-                />
-              </label>
-              <p className="text-xs leading-relaxed text-slate-600">{scannerMsg}</p>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+      {/* Cross-browser live camera & photo QR scanner modal */}
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        title="Pindai QR Resi Laporan"
+        onScan={(rawValue) => {
+          const raw = String(rawValue || '').trim();
+          const match = raw.match(/SMJ-\d{4}-\d+/i);
+          if (match) {
+            navigate(`/cek-status/${encodeURIComponent(match[0].toUpperCase())}`);
+            return;
+          }
+          try {
+            const parsedUrl = new URL(raw);
+            if (parsedUrl.hash.startsWith('#kta=')) {
+              setError('QR Code ini adalah kartu KTA anggota, bukan resi laporan.');
+              return;
+            }
+            const pathMatch = parsedUrl.pathname.match(/\/cek-status\/([^/?#]+)/i);
+            if (pathMatch?.[1]) {
+              navigate(`/cek-status/${encodeURIComponent(decodeURIComponent(pathMatch[1]))}`);
+              return;
+            }
+          } catch {
+            // bukan URL lengkap, lanjut ke teks biasa
+          }
+          navigate(`/cek-status/${encodeURIComponent(raw)}`);
+        }}
+      />
 
       {/* Photo Lightbox Modal */}
       {previewPhoto && (

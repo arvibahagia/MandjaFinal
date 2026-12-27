@@ -2569,6 +2569,34 @@ export function AdminDashboardPage() {
     }
   };
 
+  const handleGenerateUserResetCode = async (target: PublicUser) => {
+    if (
+      !window.confirm(
+        `Buat kode OTP reset sandi sekali pakai untuk @${target.username} (${target.email})?`
+      )
+    ) {
+      return;
+    }
+    setUserSaveMsg('');
+    setUserErrorMsg('');
+    try {
+      const res = await apiFetch<{ ok: boolean; email: string; code: string; expiresAt: string }>(
+        `/api/admin/users/${encodeURIComponent(target.id)}/reset-code`,
+        { method: 'POST' }
+      );
+      try {
+        await navigator.clipboard?.writeText(res.code);
+      } catch {
+        // ignore clipboard errors
+      }
+      setUserSaveMsg(
+        `Kode OTP reset sandi untuk @${target.username} (${res.email}): ${res.code} (berlaku 30 menit, disalin ke clipboard jika didukung).`
+      );
+    } catch (err) {
+      setUserErrorMsg((err as Error).message || 'Gagal membuat kode reset sandi.');
+    }
+  };
+
   const handleForceLogoutUser = async (targetUser: PublicUser) => {
     setUserSaveMsg('');
     setUserErrorMsg('');
@@ -7383,6 +7411,16 @@ export function AdminDashboardPage() {
                           >
                             Edit
                           </button>
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => void handleGenerateUserResetCode(u)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl cursor-pointer"
+                              title="Buat kode OTP reset sandi manual"
+                            >
+                              Reset Sandi
+                            </button>
+                          )}
                           {u.id !== user.id && (
                             <button
                               type="button"

@@ -973,10 +973,22 @@ export interface PatrolLog {
   waktuWib: string;
   catatan?: string;
   fotoUrl?: string;
+  latitude?: number;
+  longitude?: number;
   createdAt: string;
 }
 
 export type InventoryCondition = 'Baik' | 'Perlu Servis' | 'Rusak';
+
+export interface InventoryLoan {
+  id: string;
+  borrowerName: string;
+  quantity: number;
+  borrowedAt: string;
+  returnedAt?: string;
+  notes?: string;
+  recordedBy?: string;
+}
 
 export interface InventoryItem {
   id: string;
@@ -990,6 +1002,7 @@ export interface InventoryItem {
   kelurahan?: Kelurahan;
   holderName?: string;
   notes?: string;
+  loans?: InventoryLoan[];
   updatedAt: string;
   updatedBy?: string;
 }

@@ -3,10 +3,13 @@ import QRCode from 'qrcode';
 import {
   ArrowLeftRight,
   Award,
+  Camera,
   CheckCircle2,
   ClipboardCheck,
   Download,
   Edit3,
+  History,
+  MapPin,
   Package,
   Plus,
   Power,
@@ -18,6 +21,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import QrScannerModal from './QrScannerModal';
 import { apiFetch } from '../lib/api';
 import {
   KELURAHAN_LIST,
@@ -105,6 +109,7 @@ export default function OperationalToolsPanel({
   );
   const [checkinCode, setCheckinCode] = useState('');
   const [checkinNote, setCheckinNote] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [cpSearch, setCpSearch] = useState('');
   const [cpStatusFilter, setCpStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [logSearch, setLogSearch] = useState('');
@@ -143,6 +148,25 @@ export default function OperationalToolsPanel({
   const [editInvHolder, setEditInvHolder] = useState('');
   const [editInvNotes, setEditInvNotes] = useState('');
   const [savingInvEdit, setSavingInvEdit] = useState(false);
+
+  // Filters — Koreksi, Tukar, KPI
+  const [corStatusFilter, setCorStatusFilter] = useState('all');
+  const [swapStatusFilter, setSwapStatusFilter] = useState('all');
+  const [kpiUnitFilter, setKpiUnitFilter] = useState<'all' | UnitAbsensi>('all');
+  const [kpiSearch, setKpiSearch] = useState('');
+
+  // Patroli GPS & Foto Bukti
+  const [checkinLat, setCheckinLat] = useState<number | undefined>(undefined);
+  const [checkinLng, setCheckinLng] = useState<number | undefined>(undefined);
+  const [checkinGpsMsg, setCheckinGpsMsg] = useState('');
+  const [checkinPhoto, setCheckinPhoto] = useState<string | undefined>(undefined);
+
+  // Inventaris Peminjaman / Serah Terima
+  const [loanItem, setLoanItem] = useState<InventoryItem | null>(null);
+  const [loanBorrower, setLoanBorrower] = useState('');
+  const [loanQty, setLoanQty] = useState(1);
+  const [loanNotes, setLoanNotes] = useState('');
+  const [savingLoan, setSavingLoan] = useState(false);
 
   const flash = (okMsg: string) => {
     setErr('');
@@ -457,6 +481,126 @@ export default function OperationalToolsPanel({
     }
   };
 
+  const deleteCorrection = async (id: string) => {
+    if (!window.confirm('Batalkan / hapus pengajuan koreksi absensi ini?')) return;
+    setErr('');
+    try {
+      await apiFetch(`/api/attendance-corrections/${id}`, { method: 'DELETE' });
+      flash('Pengajuan koreksi absensi dihapus.');
+      await loadActiveTab('koreksi');
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const exportCorrectionsCsv = () => {
+    downloadCsv(
+      `koreksi-absensi-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Tanggal', 'Nama Anggota', 'Unit', 'Shift', 'Jam Masuk Baru', 'Jam Pulang Baru', 'Alasan', 'Status'],
+      filteredCorrections.map((c) => [
+        c.tanggal,
+        c.namaAnggota,
+        c.unitTugas,
+        c.shift,
+        c.jamMasukBaru || '',
+        c.jamKeluarBaru || '',
+        c.alasan,
+        c.status,
+      ])
+    );
+    flash('CSV koreksi absensi berhasil diunduh.');
+  };
+
+  const deleteSwap = async (id: string) => {
+    if (!window.confirm('Batalkan / hapus permintaan tukar shift ini?')) return;
+    setErr('');
+    try {
+      await apiFetch(`/api/shift-swaps/${id}`, { method: 'DELETE' });
+      flash('Permintaan tukar shift dihapus.');
+      await loadActiveTab('tukar');
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const capturePatrolGps = () => {
+    if (!navigator.geolocation) {
+      setCheckinGpsMsg('Browser tidak mendukung GPS.');
+      return;
+    }
+    setCheckinGpsMsg('Mengambil lokasi GPS...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCheckinLat(pos.coords.latitude);
+        setCheckinLng(pos.coords.longitude);
+        setCheckinGpsMsg(
+          `GPS siap: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`
+        );
+      },
+      () => {
+        setCheckinGpsMsg('Gagal mengambil GPS (pastikan izin lokasi aktif).');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handlePatrolPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 1_800_000) {
+      setErr('Ukuran foto patroli maksimal 1.8 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setCheckinPhoto(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const submitInventoryLoan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loanItem || !loanBorrower.trim()) return;
+    setSavingLoan(true);
+    setErr('');
+    try {
+      const res = await apiFetch<{ item: InventoryItem }>(`/api/inventory/${loanItem.id}/loans`, {
+        method: 'POST',
+        body: JSON.stringify({
+          borrowerName: loanBorrower.trim(),
+          quantity: loanQty,
+          notes: loanNotes.trim() || undefined,
+        }),
+      });
+      setLoanItem(res.item);
+      setLoanBorrower('');
+      setLoanQty(1);
+      setLoanNotes('');
+      flash('Peminjaman barang inventaris tercatat.');
+      await loadActiveTab('inventaris');
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSavingLoan(false);
+    }
+  };
+
+  const returnInventoryLoan = async (itemId: string, loanId: string) => {
+    setErr('');
+    try {
+      const res = await apiFetch<{ item: InventoryItem }>(
+        `/api/inventory/${itemId}/loans/${loanId}/return`,
+        { method: 'PATCH' }
+      );
+      setLoanItem(res.item);
+      flash('Pengembalian barang inventaris tercatat.');
+      await loadActiveTab('inventaris');
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
   const submitPatrolCheckin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkinCode.trim()) return;
@@ -464,10 +608,20 @@ export default function OperationalToolsPanel({
     try {
       await apiFetch(`/api/patrol-checkpoints/${encodeURIComponent(checkinCode.trim())}/checkin`, {
         method: 'POST',
-        body: JSON.stringify({ catatan: checkinNote }),
+        body: JSON.stringify({
+          catatan: checkinNote,
+          ...(typeof checkinLat === 'number' && typeof checkinLng === 'number'
+            ? { latitude: checkinLat, longitude: checkinLng }
+            : {}),
+          ...(checkinPhoto ? { fotoUrl: checkinPhoto } : {}),
+        }),
       });
       setCheckinCode('');
       setCheckinNote('');
+      setCheckinLat(undefined);
+      setCheckinLng(undefined);
+      setCheckinGpsMsg('');
+      setCheckinPhoto(undefined);
       flash('Check-in patroli berhasil dicatat.');
       await loadActiveTab('patroli');
     } catch (e) {
@@ -605,6 +759,25 @@ export default function OperationalToolsPanel({
     );
     flash('CSV inventaris berhasil diunduh.');
   };
+
+  const filteredCorrections = useMemo(() => {
+    if (corStatusFilter === 'all') return corrections;
+    return corrections.filter((c) => c.status === corStatusFilter);
+  }, [corrections, corStatusFilter]);
+
+  const filteredSwaps = useMemo(() => {
+    if (swapStatusFilter === 'all') return swaps;
+    return swaps.filter((s) => s.status === swapStatusFilter);
+  }, [swaps, swapStatusFilter]);
+
+  const filteredKpiRows = useMemo(() => {
+    const q = kpiSearch.trim().toLowerCase();
+    return kpiRows.filter((r) => {
+      if (kpiUnitFilter !== 'all' && r.unitTugas !== kpiUnitFilter) return false;
+      if (!q) return true;
+      return r.namaLengkap.toLowerCase().includes(q) || r.unitTugas.toLowerCase().includes(q);
+    });
+  }, [kpiRows, kpiUnitFilter, kpiSearch]);
 
   const filteredCheckpoints = useMemo(() => {
     const q = cpSearch.trim().toLowerCase();
@@ -749,11 +922,15 @@ export default function OperationalToolsPanel({
         </div>
         <button
           type="button"
-          onClick={() => loadActiveTab(tab)}
-          className="inline-flex self-end sm:self-auto shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-slate-50 cursor-pointer"
+          disabled={loading}
+          onClick={async () => {
+            await loadActiveTab(tab);
+            flash('Data berhasil diperbarui.');
+          }}
+          className="inline-flex self-end sm:self-auto shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Muat Ulang
+          {loading ? 'Memuat...' : 'Muat Ulang'}
         </button>
       </div>
 
@@ -813,18 +990,44 @@ export default function OperationalToolsPanel({
           )}
 
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 font-extrabold text-sm text-ink-900">
-              Daftar Pengajuan Koreksi Absensi ({corrections.length})
+            <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold text-sm text-ink-900">
+                Daftar Pengajuan Koreksi Absensi ({filteredCorrections.length})
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={corStatusFilter}
+                  onChange={(e) => setCorStatusFilter(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="Menunggu">Menunggu</option>
+                  <option value="Disetujui">Disetujui</option>
+                  <option value="Ditolak">Ditolak</option>
+                </select>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    disabled={filteredCorrections.length === 0}
+                    onClick={exportCorrectionsCsv}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV
+                  </button>
+                )}
+              </div>
             </div>
-            {corrections.length === 0 ? (
+            {filteredCorrections.length === 0 ? (
               <p className="p-6 text-center text-xs text-slate-500">Belum ada pengajuan koreksi absensi.</p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {corrections.map((c) => {
+                {filteredCorrections.map((c) => {
                   const canDecide =
                     isAdmin &&
                     c.status === 'Menunggu' &&
                     !(isSuperAdmin && Boolean(c.kelurahan));
+                  const canDelete =
+                    isAdmin || (isAnggota && c.userId === userId && c.status === 'Menunggu');
                   return (
                     <div key={c.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1 min-w-0">
@@ -845,16 +1048,28 @@ export default function OperationalToolsPanel({
                           </p>
                         )}
                       </div>
-                      {canDecide && (
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button type="button" onClick={() => reviewCorrection(c.id, 'Disetujui')} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Setujui
+                      <div className="flex items-center gap-2 shrink-0">
+                        {canDecide && (
+                          <>
+                            <button type="button" onClick={() => reviewCorrection(c.id, 'Disetujui')} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Setujui
+                            </button>
+                            <button type="button" onClick={() => reviewCorrection(c.id, 'Ditolak')} className="inline-flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">
+                              <XCircle className="w-3.5 h-3.5" /> Tolak
+                            </button>
+                          </>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => void deleteCorrection(c.id)}
+                            className="p-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            title={isAnggota ? 'Batalkan pengajuan' : 'Hapus data'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => reviewCorrection(c.id, 'Ditolak')} className="inline-flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">
-                            <XCircle className="w-3.5 h-3.5" /> Tolak
-                          </button>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -901,19 +1116,37 @@ export default function OperationalToolsPanel({
           )}
 
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 font-extrabold text-sm text-ink-900">
-              Riwayat Tukar Shift ({swaps.length})
+            <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold text-sm text-ink-900">
+                Riwayat Tukar Shift ({filteredSwaps.length})
+              </span>
+              <select
+                value={swapStatusFilter}
+                onChange={(e) => setSwapStatusFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+              >
+                <option value="all">Semua Status</option>
+                <option value="Menunggu Rekan">Menunggu Rekan</option>
+                <option value="Menunggu Admin">Menunggu Admin</option>
+                <option value="Disetujui">Disetujui</option>
+                <option value="Ditolak">Ditolak</option>
+              </select>
             </div>
-            {swaps.length === 0 ? (
+            {filteredSwaps.length === 0 ? (
               <p className="p-6 text-center text-xs text-slate-500">Belum ada permintaan tukar shift.</p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {swaps.map((s) => {
+                {filteredSwaps.map((s) => {
                   const canPeerRespond = s.status === 'Menunggu Rekan' && s.targetUserId === userId;
                   const canAdminDecide =
                     isAdmin &&
                     s.status === 'Menunggu Admin' &&
                     !(isSuperAdmin && Boolean(s.kelurahan));
+                  const canDelete =
+                    isAdmin ||
+                    (isAnggota &&
+                      s.requesterId === userId &&
+                      ['Menunggu Rekan', 'Menunggu Admin'].includes(s.status));
                   return (
                     <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1">
@@ -944,6 +1177,16 @@ export default function OperationalToolsPanel({
                             <button type="button" onClick={() => reviewSwapAdmin(s.id, 'Ditolak')} className="rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">Tolak</button>
                           </>
                         )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => void deleteSwap(s.id)}
+                            className="p-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            title={isAnggota ? 'Batalkan permintaan' : 'Hapus data'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -957,13 +1200,36 @@ export default function OperationalToolsPanel({
       {/* KPI & EKSPOR CSV */}
       {tab === 'kpi' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={exportKpiCsv} disabled={kpiRows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">
-              <Download className="w-3.5 h-3.5" /> Unduh CSV KPI Anggota
-            </button>
-            <button type="button" onClick={exportAttendanceCsv} className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 hover:bg-ink-800 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">
-              <Download className="w-3.5 h-3.5" /> Unduh CSV Rekap Absensi
-            </button>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={kpiSearch}
+                  onChange={(e) => setKpiSearch(e.target.value)}
+                  placeholder="Cari nama personel..."
+                  className="rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs"
+                />
+              </div>
+              {isSuperAdmin && (
+                <select
+                  value={kpiUnitFilter}
+                  onChange={(e) => setKpiUnitFilter(e.target.value as 'all' | UnitAbsensi)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="all">Semua Unit</option>
+                  {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={exportKpiCsv} disabled={filteredKpiRows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">
+                <Download className="w-3.5 h-3.5" /> Unduh CSV KPI Anggota
+              </button>
+              <button type="button" onClick={exportAttendanceCsv} className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 hover:bg-ink-800 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">
+                <Download className="w-3.5 h-3.5" /> Unduh CSV Rekap Absensi
+              </button>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white overflow-x-auto">
@@ -981,12 +1247,12 @@ export default function OperationalToolsPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {kpiRows.length === 0 ? (
+                {filteredKpiRows.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-6 text-center text-slate-500">Belum ada data KPI.</td>
                   </tr>
                 ) : (
-                  kpiRows.map((r, idx) => (
+                  filteredKpiRows.map((r, idx) => (
                     <tr key={r.userId} className="hover:bg-slate-50/70">
                       <td className="px-3 py-2.5 font-bold text-slate-500">{idx + 1}</td>
                       <td className="px-3 py-2.5 font-bold text-ink-900">{r.namaLengkap}</td>
@@ -1038,12 +1304,45 @@ export default function OperationalToolsPanel({
 
           {isAnggota && (
             <form onSubmit={submitPatrolCheckin} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-              <h3 className="text-sm font-extrabold text-ink-900">Check-In Titik Patroli</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-ink-900">Check-In Titik Patroli</h3>
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" /> Scan Kamera QR
+                </button>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input required value={checkinCode} onChange={(e) => setCheckinCode(e.target.value)} placeholder="Kode Titik (misal: PTR-JAT-123)" className="rounded-xl border border-slate-200 px-3 py-2 text-xs uppercase" />
+                <input required value={checkinCode} onChange={(e) => setCheckinCode(e.target.value)} placeholder="Kode Titik (misal: PTR-JAT-123)" className="rounded-xl border border-slate-200 px-3 py-2 text-xs uppercase font-mono" />
                 <input value={checkinNote} onChange={(e) => setCheckinNote(e.target.value)} placeholder="Catatan situasi (opsional)" className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
               </div>
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={capturePatrolGps}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-700 cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                  {typeof checkinLat === 'number' ? 'Perbarui GPS' : 'Sertakan GPS (Opsional)'}
+                </button>
+                <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <Camera className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{checkinPhoto ? 'Ganti Foto Bukti' : 'Foto Bukti (Opsional)'}</span>
+                  <input type="file" accept="image/*" capture="environment" onChange={handlePatrolPhoto} className="hidden" />
+                </label>
+                {checkinGpsMsg && <span className="text-[11px] font-semibold text-emerald-700">{checkinGpsMsg}</span>}
+                {checkinPhoto && (
+                  <button type="button" onClick={() => setCheckinPhoto(undefined)} className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">
+                    Hapus Foto
+                  </button>
+                )}
+              </div>
+              {checkinPhoto && (
+                <img src={checkinPhoto} alt="Preview bukti patroli" className="h-24 w-24 rounded-xl object-cover border border-slate-200" />
+              )}
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 <QrCode className="w-3.5 h-3.5" /> Catat Check-In Patroli
               </button>
             </form>
@@ -1184,10 +1483,34 @@ export default function OperationalToolsPanel({
               <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                 {filteredPatrolLogs.map((l) => (
                   <div key={l.id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="min-w-0">
-                      <span className="font-bold text-ink-900">{l.checkpointName}</span>{' '}
-                      <span className="font-mono text-[11px] text-slate-500">({l.checkpointCode})</span> — {l.namaAnggota}
+                    <div className="min-w-0 space-y-1">
+                      <div>
+                        <span className="font-bold text-ink-900">{l.checkpointName}</span>{' '}
+                        <span className="font-mono text-[11px] text-slate-500">({l.checkpointCode})</span> — {l.namaAnggota}
+                      </div>
                       {l.catatan ? <span className="block text-[11px] text-slate-500">{l.catatan}</span> : null}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {typeof l.latitude === 'number' && typeof l.longitude === 'number' && (
+                          <a
+                            href={`https://maps.google.com/?q=${l.latitude},${l.longitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[10.5px] font-bold text-emerald-700 hover:underline"
+                          >
+                            <MapPin className="w-3 h-3" /> Lihat GPS
+                          </a>
+                        )}
+                        {l.fotoUrl && (
+                          <a
+                            href={l.fotoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[10.5px] font-bold text-blue-700 hover:underline"
+                          >
+                            <Camera className="w-3 h-3" /> Foto Bukti
+                          </a>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[11px] font-semibold text-slate-500">{l.tanggal} · {l.waktuWib} WIB</span>
@@ -1362,6 +1685,19 @@ export default function OperationalToolsPanel({
                       {isAdmin && (
                         <td className="px-3 py-2.5">
                           <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLoanItem(i);
+                                setLoanBorrower('');
+                                setLoanQty(1);
+                                setLoanNotes('');
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-bold cursor-pointer"
+                              title="Catat peminjaman / riwayat"
+                            >
+                              <History className="w-3 h-3" /> Pinjam
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditInventory(i)}
@@ -1544,6 +1880,93 @@ export default function OperationalToolsPanel({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScan={(code) => {
+          setCheckinCode(code);
+          const found = checkpoints.find((c) => c.code.toUpperCase() === code.toUpperCase());
+          flash(
+            found
+              ? `QR terbaca: ${found.name} (${found.code}). Silakan klik Catat Check-In Patroli.`
+              : `QR terbaca: ${code}. Silakan klik Catat Check-In Patroli.`
+          );
+        }}
+      />
+
+      {/* MODAL: PEMINJAMAN / RIWAYAT SERAH TERIMA INVENTARIS */}
+      {loanItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Peminjaman / Serah Terima</p>
+                <h4 className="text-base font-extrabold text-ink-900">{loanItem.name} ({loanItem.code})</h4>
+                <p className="text-xs text-slate-500">{loanItem.unitScope} · Stok: {loanItem.quantity} {loanItem.unit}</p>
+              </div>
+              <button type="button" onClick={() => setLoanItem(null)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={submitInventoryLoan} className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
+              <div className="text-xs font-extrabold text-ink-900">Catat Peminjaman Baru</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input required value={loanBorrower} onChange={(e) => setLoanBorrower(e.target.value)} placeholder="Nama peminjam" className="sm:col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" />
+                <input type="number" min={1} value={loanQty} onChange={(e) => setLoanQty(Math.max(1, Number(e.target.value) || 1))} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" />
+              </div>
+              <input value={loanNotes} onChange={(e) => setLoanNotes(e.target.value)} placeholder="Keperluan / shift (opsional)" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" />
+              <button type="submit" disabled={savingLoan} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">
+                <Plus className="w-3.5 h-3.5" /> {savingLoan ? 'Menyimpan...' : 'Catat Peminjaman'}
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              <div className="text-xs font-extrabold text-ink-900">
+                Riwayat Peminjaman ({(loanItem.loans || []).length})
+              </div>
+              {(!loanItem.loans || loanItem.loans.length === 0) ? (
+                <p className="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-200 rounded-xl">
+                  Belum ada catatan peminjaman barang ini.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+                  {loanItem.loans.map((ln) => (
+                    <div key={ln.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs bg-white">
+                      <div>
+                        <p className="font-bold text-ink-900">{ln.borrowerName} ({ln.quantity} {loanItem.unit})</p>
+                        <p className="text-[11px] text-slate-500">
+                          Pinjam: {new Date(ln.borrowedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB
+                          {ln.notes ? ` · ${ln.notes}` : ''}
+                        </p>
+                        {ln.returnedAt && (
+                          <p className="text-[11px] font-semibold text-emerald-700">
+                            Kembali: {new Date(ln.returnedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB
+                          </p>
+                        )}
+                      </div>
+                      {!ln.returnedAt ? (
+                        <button
+                          type="button"
+                          onClick={() => void returnInventoryLoan(loanItem.id, ln.id)}
+                          className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          Tandai Kembali
+                        </button>
+                      ) : (
+                        <span className="inline-flex rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                          Selesai
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@ import {
   buildPasswordResetEmailTemplate,
   buildSmtpTestEmailTemplate,
   buildVerifyEmailTemplate,
+  buildReportReceiptEmailTemplate,
 } from './server/emailTemplates';
 const webpush = (
   (webpushNamespace as unknown as { default?: typeof webpushNamespace }).default || webpushNamespace
@@ -8020,6 +8021,24 @@ async function startServer() {
       newReport,
       'Terima kasih, laporan Anda telah *diterima* dan sedang menunggu verifikasi.'
     );
+    if (user.email && user.email.includes('@')) {
+      const smtpCfg = getEffectiveSmtpConfig();
+      if (smtpCfg.enabled && smtpCfg.configured) {
+        const receiptTpl = buildReportReceiptEmailTemplate({
+          namaPelapor: newReport.isAnonim ? 'Pelapor Anonim' : newReport.namaPelapor,
+          ticketNumber: newReport.ticketNumber,
+          judul: newReport.judul,
+          kelurahan: newReport.kelurahan,
+          jenisLaporan: newReport.jenisLaporan,
+          lokasi: newReport.lokasi,
+          urgensi: newReport.urgensi,
+          status: newReport.tahap,
+        });
+        void sendEmailViaSmtp({ to: user.email, ...receiptTpl }).catch((err) => {
+          console.warn('[SMTP] Gagal mengirim bukti resi email:', err?.message || err);
+        });
+      }
+    }
 
     res.status(201).json({
       report: sanitizeReportForPublic(newReport),
@@ -14302,12 +14321,34 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         greetingTimeout: 10000,
         socketTimeout: 15000,
       });
+      const crestAttachments: Array<{
+        filename: string;
+        path: string;
+        cid: string;
+        contentType: string;
+      }> = [];
+      if (opts.html && opts.html.includes('cid:simandja-crest')) {
+        const crestCandidates = [
+          path.join(process.cwd(), 'public', 'assets', 'logo-simandja-crest.png'),
+          path.join(process.cwd(), 'dist', 'assets', 'logo-simandja-crest.png'),
+        ];
+        const crestPath = crestCandidates.find((p) => fs.existsSync(p));
+        if (crestPath) {
+          crestAttachments.push({
+            filename: 'logo-mandalajati-bandung.png',
+            path: crestPath,
+            cid: 'simandja-crest',
+            contentType: 'image/png',
+          });
+        }
+      }
       await transporter.sendMail({
         from: cfg.from || `LAPOR SiMandja <${cfg.user}>`,
         to: opts.to,
         subject: opts.subject,
         text: opts.text,
         html: opts.html,
+        ...(crestAttachments.length > 0 ? { attachments: crestAttachments } : {}),
       });
       return { ok: true };
     } catch (err) {
@@ -19920,6 +19961,37 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.status(201).json({ item });
   });
 
+  app.delete('/api/attendance-corrections/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const idx = (db.attendanceCorrections || []).findIndex((x) => x.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Pengajuan koreksi tidak ditemukan.' });
+      return;
+    }
+    const target = db.attendanceCorrections![idx];
+    if (user.role === 'anggota') {
+      if (target.userId !== user.id) {
+        res.status(403).json({ error: 'Anda hanya dapat membatalkan pengajuan milik sendiri.' });
+        return;
+      }
+      if (target.status !== 'Menunggu') {
+        res.status(400).json({ error: 'Hanya pengajuan berstatus Menunggu yang dapat dibatalkan.' });
+        return;
+      }
+    } else if (user.role === 'admin_kelurahan') {
+      if ((target.kelurahan || target.unitTugas) !== user.kelurahan) {
+        res.status(403).json({ error: 'Anda hanya dapat menghapus data kelurahan Anda.' });
+        return;
+      }
+    } else if (user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    db.attendanceCorrections!.splice(idx, 1);
+    saveDatabase();
+    res.json({ ok: true });
+  });
+
   app.patch('/api/attendance-corrections/:id/review', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (!['admin_kelurahan', 'super_admin'].includes(user.role)) {
@@ -20131,6 +20203,37 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     saveDatabase();
     broadcastToUser(peer.id, { type: 'notification:created', payload: nf });
     res.status(201).json({ item });
+  });
+
+  app.delete('/api/shift-swaps/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const idx = (db.shiftSwapRequests || []).findIndex((x) => x.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Pengajuan tukar shift tidak ditemukan.' });
+      return;
+    }
+    const target = db.shiftSwapRequests![idx];
+    if (user.role === 'anggota') {
+      if (target.requesterId !== user.id) {
+        res.status(403).json({ error: 'Anda hanya dapat membatalkan pengajuan milik sendiri.' });
+        return;
+      }
+      if (!['Menunggu Rekan', 'Menunggu Admin'].includes(target.status)) {
+        res.status(400).json({ error: 'Pengajuan yang sudah diputuskan tidak dapat dibatalkan.' });
+        return;
+      }
+    } else if (user.role === 'admin_kelurahan') {
+      if ((target.kelurahan || target.unitTugas) !== user.kelurahan) {
+        res.status(403).json({ error: 'Anda hanya dapat menghapus data kelurahan Anda.' });
+        return;
+      }
+    } else if (user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Akses ditolak.' });
+      return;
+    }
+    db.shiftSwapRequests!.splice(idx, 1);
+    saveDatabase();
+    res.json({ ok: true });
   });
 
   app.patch('/api/shift-swaps/:id/peer', requireAuth, (req: AuthedRequest, res) => {
@@ -20530,6 +20633,42 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.status(201).json({ item });
   });
 
+  app.patch('/api/chat/quick-replies/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah template jawaban cepat.' });
+      return;
+    }
+    ensureDefaultQuickReplies();
+    const item = db.quickReplies!.find((q) => q.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Template jawaban cepat tidak ditemukan.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (typeof body.title === 'string') {
+      const nextTitle = body.title.trim().slice(0, 60);
+      if (!nextTitle) {
+        res.status(400).json({ error: 'Judul template wajib diisi.' });
+        return;
+      }
+      item.title = nextTitle;
+    }
+    if (typeof body.message === 'string') {
+      const nextMsg = body.message.trim().slice(0, 600);
+      if (!nextMsg) {
+        res.status(400).json({ error: 'Isi pesan template wajib diisi.' });
+        return;
+      }
+      item.message = nextMsg;
+    }
+    if (typeof body.category === 'string') {
+      item.category = body.category.trim().slice(0, 40) || 'Umum';
+    }
+    saveDatabase();
+    res.json({ item });
+  });
+
   app.delete('/api/chat/quick-replies/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'super_admin') {
@@ -20751,6 +20890,16 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const waktuWib = `${String(wib.hour).padStart(2, '0')}:${String(wib.minute).padStart(2, '0')}`;
     const unitTugas: UnitAbsensi = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
     const kelurahan = KELURAHAN_LIST.includes(unitTugas as Kelurahan) ? (unitTugas as Kelurahan) : user.kelurahan;
+    const rawLat = Number(body.latitude);
+    const rawLng = Number(body.longitude);
+    const hasCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && Math.abs(rawLat) <= 90 && Math.abs(rawLng) <= 180;
+    const rawFoto = typeof body.fotoUrl === 'string' ? body.fotoUrl.trim() : '';
+    const safeFoto =
+      rawFoto && (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawFoto) && rawFoto.length <= 2_500_000)
+        ? rawFoto
+        : rawFoto && /^\/uploads\//.test(rawFoto)
+          ? rawFoto.slice(0, 300)
+          : undefined;
     const log = {
       id: `plog-${crypto.randomUUID().slice(0, 8)}`,
       checkpointId: cp.id,
@@ -20763,6 +20912,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       tanggal,
       waktuWib,
       catatan: String(body.catatan || '').trim().slice(0, 300) || undefined,
+      fotoUrl: safeFoto,
+      latitude: hasCoords ? rawLat : undefined,
+      longitude: hasCoords ? rawLng : undefined,
       createdAt: new Date().toISOString(),
     };
     if (!Array.isArray(db.patrolLogs)) db.patrolLogs = [];
@@ -20937,9 +21089,152 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.json({ ok: true });
   });
 
+  app.post('/api/inventory/:id/loans', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mencatat peminjaman barang.' });
+      return;
+    }
+    const item = (db.inventoryItems || []).find((i) => i.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Barang inventaris tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && item.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat mengelola inventaris kelurahan Anda.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const borrowerName = String(body.borrowerName || '').trim().slice(0, 100);
+    const quantity = Math.max(1, Math.round(Number(body.quantity) || 1));
+    const notes = String(body.notes || '').trim().slice(0, 200) || undefined;
+    if (!borrowerName) {
+      res.status(400).json({ error: 'Nama peminjam wajib diisi.' });
+      return;
+    }
+    const loan = {
+      id: `loan-${crypto.randomUUID().slice(0, 8)}`,
+      borrowerName,
+      quantity,
+      borrowedAt: new Date().toISOString(),
+      notes,
+      recordedBy: user.namaLengkap,
+    };
+    if (!Array.isArray(item.loans)) item.loans = [];
+    item.loans.unshift(loan);
+    item.updatedAt = new Date().toISOString();
+    item.updatedBy = user.namaLengkap;
+    saveDatabase();
+    res.status(201).json({ item, loan });
+  });
+
+  app.patch('/api/inventory/:id/loans/:loanId/return', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mencatat pengembalian barang.' });
+      return;
+    }
+    const item = (db.inventoryItems || []).find((i) => i.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Barang inventaris tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && item.kelurahan !== user.kelurahan) {
+      res.status(403).json({ error: 'Anda hanya dapat mengelola inventaris kelurahan Anda.' });
+      return;
+    }
+    const loan = (item.loans || []).find((l) => l.id === req.params.loanId);
+    if (!loan) {
+      res.status(404).json({ error: 'Catatan peminjaman tidak ditemukan.' });
+      return;
+    }
+    loan.returnedAt = new Date().toISOString();
+    item.updatedAt = new Date().toISOString();
+    item.updatedBy = user.namaLengkap;
+    saveDatabase();
+    res.json({ item, loan });
+  });
+
   // Unknown /api/* JSON 404 fallback (must stay after all /api/* routes and before Vite / SPA HTML catch-all)
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
+  });
+
+  // Dynamic SEO sitemap.xml & robots.txt (auto-adapts to APP_URL / active domain + published posts)
+  const resolveSeoBaseUrl = (req: express.Request): string => {
+    const envUrl = String(process.env.APP_URL || '').trim().replace(/\/+$/, '');
+    if (envUrl && /^https?:\/\//i.test(envUrl)) return envUrl;
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
+    return `${proto}://${host}`.replace(/\/+$/, '');
+  };
+
+  app.get('/robots.txt', (req, res) => {
+    const base = resolveSeoBaseUrl(req);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(
+      [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /api/',
+        'Disallow: /admin',
+        'Disallow: /admin-kelurahan',
+        'Disallow: /anggota',
+        'Disallow: /dashboard',
+        'Disallow: /pengaturan',
+        '',
+        `Sitemap: ${base}/sitemap.xml`,
+        '',
+      ].join('\n')
+    );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const base = resolveSeoBaseUrl(req);
+    const xmlEsc = (s: string) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    const today = getTodayWibIsoDate();
+    const staticPages = [
+      { loc: '/', priority: '1.0', changefreq: 'daily' },
+      { loc: '/lapor', priority: '0.9', changefreq: 'weekly' },
+      { loc: '/cek-status', priority: '0.9', changefreq: 'daily' },
+      { loc: '/statistik', priority: '0.8', changefreq: 'daily' },
+      { loc: '/informasi', priority: '0.8', changefreq: 'daily' },
+      { loc: '/peta-rawan-bencana', priority: '0.8', changefreq: 'weekly' },
+      { loc: '/tentang', priority: '0.7', changefreq: 'monthly' },
+      { loc: '/kontak', priority: '0.7', changefreq: 'monthly' },
+      { loc: '/live-agent', priority: '0.6', changefreq: 'weekly' },
+    ];
+    const postUrls = (db.posts || [])
+      .filter((p) => Boolean(p.slug))
+      .slice(0, 200)
+      .map((p) => ({
+        loc: `/informasi/${encodeURIComponent(p.slug)}`,
+        lastmod: String(p.createdAt || today).slice(0, 10),
+        priority: '0.7',
+        changefreq: 'weekly',
+      }));
+    const entries = [
+      ...staticPages.map(
+        (u) =>
+          `  <url>\n    <loc>${xmlEsc(`${base}${u.loc}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+      ),
+      ...postUrls.map(
+        (u) =>
+          `  <url>\n    <loc>${xmlEsc(`${base}${u.loc}`)}</loc>\n    <lastmod>${xmlEsc(u.lastmod)}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+      ),
+    ];
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`
+    );
   });
 
   // Direct download route for PDF Panduan Penggunaan (tidak ditampilkan di UI website/dashboard)

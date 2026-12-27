@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, Zap } from 'lucide-react';
+import { Edit3, Plus, Trash2, Zap } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import type { ChatQuickReply } from '../types';
 
@@ -11,8 +11,10 @@ interface Props {
 export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
   const [items, setItems] = useState<ChatQuickReply[]>([]);
   const [openAdd, setOpenAdd] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [err, setErr] = useState('');
 
   useEffect(() => {
     void (async () => {
@@ -25,27 +27,52 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
     })();
   }, []);
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const closeForm = () => {
+    setOpenAdd(false);
+    setEditingId(null);
+    setTitle('');
+    setMessage('');
+    setErr('');
+  };
+
+  const startEdit = (qr: ChatQuickReply) => {
+    setEditingId(qr.id);
+    setTitle(qr.title);
+    setMessage(qr.message);
+    setErr('');
+    setOpenAdd(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !message.trim()) return;
+    setErr('');
     try {
-      const res = await apiFetch<{ item: ChatQuickReply }>('/api/chat/quick-replies', {
-        method: 'POST',
-        body: JSON.stringify({ title: title.trim(), message: message.trim() }),
-      });
-      setItems((prev) => [res.item, ...prev]);
-      setTitle('');
-      setMessage('');
-      setOpenAdd(false);
-    } catch {
-      // handled silently
+      if (editingId) {
+        const res = await apiFetch<{ item: ChatQuickReply }>(`/api/chat/quick-replies/${editingId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title: title.trim(), message: message.trim() }),
+        });
+        setItems((prev) => prev.map((x) => (x.id === editingId ? res.item : x)));
+      } else {
+        const res = await apiFetch<{ item: ChatQuickReply }>('/api/chat/quick-replies', {
+          method: 'POST',
+          body: JSON.stringify({ title: title.trim(), message: message.trim() }),
+        });
+        setItems((prev) => [res.item, ...prev]);
+      }
+      closeForm();
+    } catch (e) {
+      setErr((e as Error).message || 'Gagal menyimpan template.');
     }
   };
 
   const handleDelete = async (id: string) => {
+    if (!window.confirm('Hapus template jawaban cepat ini?')) return;
     try {
       await apiFetch(`/api/chat/quick-replies/${id}`, { method: 'DELETE' });
       setItems((prev) => prev.filter((x) => x.id !== id));
+      if (editingId === id) closeForm();
     } catch {
       // handled silently
     }
@@ -68,21 +95,41 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
               {qr.title}
             </button>
             {canManage && (
-              <button
-                type="button"
-                onClick={() => handleDelete(qr.id)}
-                className="pr-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
-                title="Hapus template"
-              >
-                <Trash2 className="w-2.5 h-2.5" />
-              </button>
+              <div className="inline-flex items-center gap-1 pr-1.5">
+                <button
+                  type="button"
+                  onClick={() => startEdit(qr)}
+                  className="text-slate-400 hover:text-blue-600 cursor-pointer"
+                  title="Edit template"
+                >
+                  <Edit3 className="w-2.5 h-2.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete(qr.id)}
+                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                  title="Hapus template"
+                >
+                  <Trash2 className="w-2.5 h-2.5" />
+                </button>
+              </div>
             )}
           </div>
         ))}
         {canManage && (
           <button
             type="button"
-            onClick={() => setOpenAdd((v) => !v)}
+            onClick={() => {
+              if (openAdd && !editingId) {
+                closeForm();
+              } else {
+                setEditingId(null);
+                setTitle('');
+                setMessage('');
+                setErr('');
+                setOpenAdd(true);
+              }
+            }}
             className="inline-flex items-center gap-0.5 shrink-0 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700 cursor-pointer"
           >
             <Plus className="w-3 h-3" /> Template
@@ -91,7 +138,11 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
       </div>
 
       {openAdd && canManage && (
-        <form onSubmit={handleAdd} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+        <form onSubmit={handleSubmit} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+          <div className="text-[10.5px] font-bold text-slate-600">
+            {editingId ? 'Edit Template Balasan Cepat' : 'Tambah Template Balasan Cepat'}
+          </div>
+          {err && <p className="text-[11px] font-semibold text-rose-600">{err}</p>}
           <input
             required
             value={title}
@@ -108,8 +159,10 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
             className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
           />
           <div className="flex items-center gap-2 justify-end">
-            <button type="button" onClick={() => setOpenAdd(false)} className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 cursor-pointer">Batal</button>
-            <button type="submit" className="rounded-lg bg-ink-900 px-3 py-1 text-[11px] font-bold text-white cursor-pointer">Simpan</button>
+            <button type="button" onClick={closeForm} className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 cursor-pointer">Batal</button>
+            <button type="submit" className="rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1 text-[11px] font-bold text-white cursor-pointer">
+              {editingId ? 'Simpan Perubahan' : 'Simpan'}
+            </button>
           </div>
         </form>
       )}
