@@ -393,15 +393,6 @@ export function LoginPage() {
             </span>
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 text-[11px] text-emerald-950">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-            <p className="leading-relaxed">
-              Akun dilindungi penguncian otomatis setelah 5× salah sandi dan sesi terenkripsi{' '}
-              <strong>HttpOnly</strong>. Centang <strong>Ingat saya</strong> untuk menjaga sesi
-              aktif hingga 7 hari.
-            </p>
-          </div>
-
           {(turnstileCfgLoading || (turnstileCfg.enabled && turnstileCfg.siteKey)) && (
             <div className="space-y-1.5">
               {turnstileCfgLoading ? (

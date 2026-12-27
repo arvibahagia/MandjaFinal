@@ -421,24 +421,24 @@ export function RegisterPage() {
           </aside>
 
           {/* Form panel */}
-          <div className="relative min-w-0 p-4 sm:p-5 lg:p-6 xl:p-7">
-            <div className="mb-3.5 flex items-center justify-between gap-3 lg:hidden">
-              <Link to="/" className="inline-flex min-w-0 max-w-full">
+          <div className="relative min-w-0 p-6 sm:p-8 lg:p-10">
+            <div className="mb-7 flex min-w-0 items-center justify-between gap-3 lg:hidden">
+              <Link to="/" className="inline-flex min-w-0 max-w-[calc(100%-44px)] overflow-hidden">
                 <HorizontalLogo />
               </Link>
               <Link
                 to="/"
                 aria-label="Kembali ke beranda"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink-950"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink-950"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-4 w-4" />
               </Link>
             </div>
 
             <div className="hidden lg:block">
               <Link
                 to="/"
-                className="group mb-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 transition-colors hover:text-ink-950"
+                className="group mb-8 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 transition-colors hover:text-ink-950"
               >
                 <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
                 Kembali ke beranda
@@ -450,21 +450,21 @@ export function RegisterPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: EASE_OUT }}
             >
-              <p className="eyebrow text-[10px] text-emerald-700">
-                <span aria-hidden="true" className="h-px w-4 bg-emerald-500/70" />
+              <p className="eyebrow text-emerald-700">
+                <span aria-hidden="true" className="h-px w-5 bg-emerald-500/70" />
                 Registrasi Pelapor Resmi
               </p>
-              <h1 className="font-display mt-1.5 text-[1.2rem] leading-tight font-extrabold tracking-tight text-ink-950 sm:text-[1.35rem] lg:text-[1.45rem]">
+              <h1 className="font-display mt-2.5 text-2xl leading-tight font-extrabold tracking-tight text-ink-950 sm:text-[1.75rem]">
                 Buat akun, mulai{' '}
                 <span className="text-gradient-ink">berkontribusi.</span>
               </h1>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-[13px]">
+              <p className="mt-2 text-sm leading-relaxed text-slate-500">
                 Lengkapi data akun Anda dan selesaikan verifikasi keamanan singkat —
                 akun langsung aktif siap digunakan untuk melapor.
               </p>
             </motion.div>
 
-            <div className="mt-3.5 space-y-3 sm:mt-4">
+            <div className="mt-7 space-y-5">
               {error && (
                 <div className="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 sm:text-[13px]">
                   <div className="flex items-start gap-2">
