@@ -196,39 +196,45 @@ export async function parseSchedulePhotoLocal(
 
   onProgress?.({ stage: 'Mendeteksi area tabel & warna shift...', percent: 22 });
 
-  // 1. Hitung kepadatan piksel berwarna shift per baris dan per kolom
+  // 1. Hitung kepadatan piksel berwarna shift per baris (scan tiap baris y agar garis tipis 1px tidak terlewat)
   const rowColoredCount = new Array<number>(height).fill(0);
   const colColoredCount = new Array<number>(width).fill(0);
-  const stepX = width > 1400 ? 2 : 1;
-  const stepY = height > 1000 ? 2 : 1;
+  const stepX = width > 1600 ? 2 : 1;
 
-  for (let y = 0; y < height; y += stepY) {
+  for (let y = 0; y < height; y++) {
     const rowOffset = y * width * 4;
     for (let x = 0; x < width; x += stepX) {
       const idx = rowOffset + x * 4;
       const code = classifyShiftPixel(data[idx], data[idx + 1], data[idx + 2]);
       if (code) {
         rowColoredCount[y] += stepX;
-        colColoredCount[x] += stepY;
+        colColoredCount[x] += 1;
       }
     }
-  }
-  // Isi sel yang dilompati step agar deteksi band mulus
-  if (stepY === 2) {
-    for (let y = 1; y < height; y += 2) rowColoredCount[y] = rowColoredCount[y - 1];
   }
   if (stepX === 2) {
     for (let x = 1; x < width; x += 2) colColoredCount[x] = colColoredCount[x - 1];
   }
 
-  const maxRowColor = Math.max(...rowColoredCount, 1);
-  const rowThreshold = Math.max(width * 0.14, maxRowColor * 0.34);
-  let rowBands = findContiguousBands(rowColoredCount, rowThreshold, Math.max(6, Math.round(height * 0.012)), 3);
-
   // Cari batas horizontal grid warna (kolom tanggal 1..N)
   const maxColColor = Math.max(...colColoredCount, 1);
   const colThreshold = Math.max(height * 0.08, maxColColor * 0.28);
-  const colBands = findContiguousBands(colColoredCount, colThreshold, Math.max(8, Math.round(width * 0.01)), 8);
+  const colBands = findContiguousBands(
+    colColoredCount,
+    colThreshold,
+    Math.max(8, Math.round(width * 0.01)),
+    8
+  );
+
+  // Cari batas vertikal area berwarna (dengan maxGap = 0 agar garis border 1-2px langsung memisah baris)
+  const maxRowColor = Math.max(...rowColoredCount, 1);
+  const rowThreshold = Math.max(width * 0.14, maxRowColor * 0.34);
+  let rowBands = findContiguousBands(
+    rowColoredCount,
+    rowThreshold,
+    Math.max(6, Math.round(height * 0.012)),
+    0
+  );
 
   if (rowBands.length === 0 || colBands.length === 0) {
     throw new Error(
@@ -246,12 +252,35 @@ export async function parseSchedulePhotoLocal(
     );
   }
 
-  // Filter out potential thin legend/header bands at very top/bottom that have much less height or width
+  // 1b. Pecah band yang tergabung (karena garis border antar baris sangat tipis 1px / terkompresi JPEG)
+  // menggunakan tinggi baris satuan (unit row height = persentil terbawah dari band yang terdeteksi).
+  const sortedHeights = rowBands
+    .map((b) => b.end - b.start + 1)
+    .sort((a, b) => a - b);
+  const unitH = sortedHeights[0] || 16;
+
+  const splitRows: Band[] = [];
+  for (const band of rowBands) {
+    const bh = band.end - band.start + 1;
+    const count = Math.max(1, Math.round(bh / unitH));
+    if (count === 1 || bh < unitH * 1.6) {
+      splitRows.push(band);
+    } else {
+      const subH = bh / count;
+      for (let j = 0; j < count; j++) {
+        const s = Math.round(band.start + j * subH);
+        const e = Math.round(band.start + (j + 1) * subH) - 1;
+        if (e >= s) splitRows.push({ start: s, end: e });
+      }
+    }
+  }
+  rowBands = splitRows;
+
+  // Filter band anomali yang terlalu tipis (noise/legend) atau jauh lebih tebal dari baris normal
   const heights = rowBands.map((b) => b.end - b.start + 1).sort((a, b) => a - b);
   const medianRowH = heights[Math.floor(heights.length / 2)] || 16;
   rowBands = rowBands.filter((b) => {
     const bh = b.end - b.start + 1;
-    // Buang band terlalu tipis (garis/legenda) atau jauh lebih tebal dari baris biasa
     return bh >= Math.max(6, medianRowH * 0.45) && bh <= medianRowH * 2.2;
   });
 
