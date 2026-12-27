@@ -240,6 +240,9 @@ export function AnggotaDashboardPage() {
   const [reportPhotoPreview, setReportPhotoPreview] = useState<{ src: string; caption: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [stageUpdating, setStageUpdating] = useState<OfficerStage | null>(null);
+  const [dispositionActionLoading, setDispositionActionLoading] = useState(false);
+  const [showRejectDisposisiForm, setShowRejectDisposisiForm] = useState(false);
+  const [rejectDisposisiReason, setRejectDisposisiReason] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -1306,6 +1309,43 @@ export function AnggotaDashboardPage() {
       setPatrolFotoUrl(compressed);
     } catch {
       setPatrolError('Gagal memproses foto temuan patroli. Coba pilih foto lain.');
+    }
+  };
+
+  const handleRespondDisposition = async (decision: 'Diterima' | 'Ditolak') => {
+    if (!selectedReport || dispositionActionLoading) return;
+    const trimmedReason = rejectDisposisiReason.trim();
+    if (decision === 'Ditolak' && trimmedReason.length < 3) {
+      setError('Alasan penolakan disposisi wajib diisi (minimal 3 karakter).');
+      return;
+    }
+    setDispositionActionLoading(true);
+    setMessage('');
+    setError('');
+    try {
+      const res = await apiFetch<{ report: Report }>(
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/assign/respond`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            decision,
+            reason: decision === 'Ditolak' ? trimmedReason : undefined,
+          }),
+        }
+      );
+      setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
+      setSelectedReport(res.report);
+      setShowRejectDisposisiForm(false);
+      setRejectDisposisiReason('');
+      setMessage(
+        decision === 'Diterima'
+          ? `Disposisi tiket ${res.report.ticketNumber} telah Anda terima. Silakan lanjutkan tindak lanjut lapangan.`
+          : `Disposisi tiket ${res.report.ticketNumber} telah ditolak dan Admin telah diberi notifikasi.`
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setDispositionActionLoading(false);
     }
   };
 
@@ -2781,6 +2821,101 @@ export function AnggotaDashboardPage() {
                   </div>
                 ) : (
                 <>
+                {/* Konfirmasi Terima / Tolak Disposisi Tugas */}
+                {(() => {
+                  const myResp = selectedReport.dispositionResponses?.[user.id];
+                  const isAccepted = myResp?.status === 'Diterima';
+                  return (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-amber-950">
+                            Konfirmasi Disposisi Tugas
+                          </p>
+                          <p className="text-[11px] text-amber-900">
+                            {isAccepted
+                              ? 'Anda telah menerima disposisi tugas untuk tiket ini.'
+                              : 'Konfirmasikan apakah Anda siap menerima atau perlu menolak disposisi ini beserta alasannya.'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isAccepted ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-900">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Disposisi Diterima
+                              </span>
+                              <button
+                                type="button"
+                                disabled={dispositionActionLoading}
+                                onClick={() => setShowRejectDisposisiForm((v) => !v)}
+                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                              >
+                                {showRejectDisposisiForm ? 'Batal' : 'Tolak / Lepas Tugas'}
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                disabled={dispositionActionLoading}
+                                onClick={() => handleRespondDisposition('Diterima')}
+                                className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                              >
+                                {dispositionActionLoading ? 'Memproses...' : 'Terima Disposisi'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={dispositionActionLoading}
+                                onClick={() => setShowRejectDisposisiForm((v) => !v)}
+                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                              >
+                                {showRejectDisposisiForm ? 'Batal' : 'Tolak Disposisi'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {showRejectDisposisiForm && (
+                        <div className="rounded-xl border border-rose-200 bg-white p-3 space-y-2">
+                          <label className="block text-[11px] font-bold text-rose-900">
+                            Alasan Penolakan Disposisi (Wajib)
+                          </label>
+                          <textarea
+                            rows={2}
+                            maxLength={300}
+                            value={rejectDisposisiReason}
+                            onChange={(e) => setRejectDisposisiReason(e.target.value)}
+                            placeholder="Contoh: Sedang menangani kejadian darurat lain di lokasi berbeda / sedang sakit / di luar jangkauan."
+                            className="w-full rounded-lg border border-rose-200 px-3 py-2 text-xs text-slate-800 focus:border-rose-400 focus:outline-none"
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowRejectDisposisiForm(false);
+                                setRejectDisposisiReason('');
+                              }}
+                              className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Tutup
+                            </button>
+                            <button
+                              type="button"
+                              disabled={dispositionActionLoading || rejectDisposisiReason.trim().length < 3}
+                              onClick={() => handleRespondDisposition('Ditolak')}
+                              className="cursor-pointer rounded-full bg-rose-600 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                            >
+                              {dispositionActionLoading ? 'Mengirim...' : 'Kirim Penolakan'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Tombol Alur Cepat 1x Tekan: Menuju Lokasi -> Sedang Ditangani -> Selesai */}
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">

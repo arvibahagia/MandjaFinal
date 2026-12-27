@@ -8,7 +8,9 @@ import type {
   PatrolCheckpoint,
   PatrolLog,
   InventoryItem,
+  DispositionResponse,
 } from '../src/types';
+export type { DispositionResponse };
 
 export type Kelurahan = 'Jatihandap' | 'Pasir Impun' | 'Sindangjaya' | 'Karangpamulang';
 export type UnitAbsensi = 'Satgas Linmas Kecamatan' | Kelurahan;
@@ -891,6 +893,7 @@ export interface DatabaseSchema {
     updatedAt?: string;
     updatedBy?: string;
   };
+  reportDispositionResponses?: Record<string, Record<string, DispositionResponse>>;
   ticketCounter: number;
   maintenance?: MaintenanceConfig;
   tteSettings?: TteSettings;
@@ -2131,6 +2134,18 @@ function hydrateFromRows(rows: {
       whatsappSettings = undefined;
     }
   }
+  let reportDispositionResponses: Record<string, Record<string, DispositionResponse>> = {};
+  const dispMeta = rows.meta.find((m) => String(m.meta_key) === 'reportDispositionResponses');
+  if (dispMeta && typeof dispMeta.meta_value === 'string') {
+    try {
+      const parsed = JSON.parse(dispMeta.meta_value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        reportDispositionResponses = parsed as Record<string, Record<string, DispositionResponse>>;
+      }
+    } catch {
+      reportDispositionResponses = {};
+    }
+  }
 
   const appliedMigrationsMeta = rows.meta.find((m) => String(m.meta_key) === 'appliedMigrations');
   const appliedMigrations = parseJsonArray(appliedMigrationsMeta?.meta_value) || [];
@@ -2592,6 +2607,7 @@ function hydrateFromRows(rows: {
     inventoryItems,
     smtpSettings,
     whatsappSettings,
+    reportDispositionResponses,
     ticketCounter,
     maintenance,
     tteSettings,
@@ -2649,6 +2665,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       inventoryItems: data.inventoryItems ?? [],
       smtpSettings: data.smtpSettings ?? null,
       whatsappSettings: data.whatsappSettings ?? null,
+      reportDispositionResponses: data.reportDispositionResponses ?? {},
     }),
   };
 }
@@ -3263,6 +3280,9 @@ function writeSqliteSchemaData(
           .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
           .run('whatsappSettings', JSON.stringify(data.whatsappSettings));
       }
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('reportDispositionResponses', JSON.stringify(data.reportDispositionResponses ?? {}));
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run(
@@ -3881,6 +3901,7 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       ['inventoryItems', data.inventoryItems ?? []],
       ...(data.smtpSettings ? [['smtpSettings', data.smtpSettings] as [string, unknown]] : []),
       ...(data.whatsappSettings ? [['whatsappSettings', data.whatsappSettings] as [string, unknown]] : []),
+      ['reportDispositionResponses', data.reportDispositionResponses ?? {}],
     ];
     for (const [k, v] of extraMetaEntries) {
       await conn.execute(
@@ -4154,6 +4175,7 @@ export function generateMysqlDumpSql(
           `INSERT INTO app_meta (meta_key, meta_value) VALUES ('whatsappSettings', ${sqlVal(JSON.stringify(data.whatsappSettings))});`,
         ]
       : []),
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('reportDispositionResponses', ${sqlVal(JSON.stringify(data.reportDispositionResponses ?? {}))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('faceVerificationSettings', ${sqlVal(JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)))});`,
     ``,
     `SET FOREIGN_KEY_CHECKS = 1;`

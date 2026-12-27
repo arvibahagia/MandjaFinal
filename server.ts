@@ -92,6 +92,7 @@ import {
   type UnitShiftSchedule,
   type Urgensi,
   type UserRole,
+  type DispositionResponse,
 } from './server/db.ts';
 import { getScheduledChatStatus } from './src/lib/serviceSchedule.ts';
 
@@ -2951,6 +2952,12 @@ function sanitizeUser(u: StoredUser, opts?: { includeFaceSample?: boolean }) {
   };
 }
 
+function attachDispositionResponses<T extends { id: string }>(r: T): T & { dispositionResponses?: Record<string, DispositionResponse> } {
+  const map = db.reportDispositionResponses?.[r.id];
+  if (!map || Object.keys(map).length === 0) return r;
+  return { ...r, dispositionResponses: map };
+}
+
 function sanitizeReportForPublic(r: Report) {
   return {
     id: r.id,
@@ -5097,9 +5104,13 @@ function broadcastReportScoped(report: Report) {
     type: 'report:updated',
     payload: sanitizeReportForPublic(report),
   });
+  const adminData = JSON.stringify({
+    type: 'report:updated',
+    payload: attachDispositionResponses(sanitizeReportForPublic(report)),
+  });
   const officerData = JSON.stringify({
     type: 'report:updated',
-    payload: sanitizeReportForTracking(report),
+    payload: attachDispositionResponses(sanitizeReportForTracking(report)),
   });
   const trackedTicketPing = JSON.stringify({
     type: 'report:updated',
@@ -5127,6 +5138,8 @@ function broadcastReportScoped(report: Report) {
     if (usr && canUserViewReport(usr, report)) {
       if (usr.role === 'anggota') {
         client.ws.send(officerData);
+      } else if (usr.role === 'super_admin' || usr.role === 'admin_kelurahan') {
+        client.ws.send(adminData);
       } else {
         client.ws.send(fullData);
       }
@@ -7706,10 +7719,10 @@ async function startServer() {
 
     const result = list.map((r) => {
       if (user.role === 'super_admin' || user.role === 'admin_kelurahan') {
-        return r;
+        return attachDispositionResponses(r);
       }
       if (user.role === 'anggota') {
-        return sanitizeReportForTracking(r);
+        return attachDispositionResponses(sanitizeReportForTracking(r));
       }
       return sanitizeReportForPublic(r);
     });
@@ -8184,6 +8197,30 @@ async function startServer() {
     report.assignedAt = validAnggota.length > 0 ? new Date().toISOString() : undefined;
     report.updatedAt = new Date().toISOString();
 
+    if (!db.reportDispositionResponses) db.reportDispositionResponses = {};
+    if (validAnggota.length === 0) {
+      delete db.reportDispositionResponses[report.id];
+    } else {
+      const existingMap = db.reportDispositionResponses[report.id] || {};
+      const nextMap: Record<string, DispositionResponse> = {};
+      for (const ag of validAnggota) {
+        if (existingMap[ag.id] && existingMap[ag.id].status === 'Diterima') {
+          nextMap[ag.id] = existingMap[ag.id];
+        }
+      }
+      // Preserve rejection history for audit visibility in admin view
+      for (const [uid, resp] of Object.entries(existingMap)) {
+        if (resp.status === 'Ditolak' && !nextMap[uid]) {
+          nextMap[uid] = resp;
+        }
+      }
+      if (Object.keys(nextMap).length > 0) {
+        db.reportDispositionResponses[report.id] = nextMap;
+      } else {
+        delete db.reportDispositionResponses[report.id];
+      }
+    }
+
     if (validAnggota.length > 0) {
       if (report.tahap === 'Tulis Laporan') {
         report.tahap = 'Proses Verifikasi';
@@ -8285,7 +8322,223 @@ async function startServer() {
       }
     }
 
-    res.json({ report });
+    res.json({ report: attachDispositionResponses(report) });
+  });
+
+  // Cancel active disposition (Super Admin / scoped Admin Kelurahan)
+  app.patch('/api/reports/:id/assign/cancel', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+      res.status(403).json({
+        error: 'Hanya Super Admin atau Admin Kelurahan yang berwenang membatalkan disposisi.',
+      });
+      return;
+    }
+
+    const report = db.reports.find((r) => r.id === req.params.id);
+    if (!report) {
+      res.status(404).json({ error: 'Laporan pengaduan tidak ditemukan.' });
+      return;
+    }
+    if (report.kasusDitutup) {
+      res.status(400).json({
+        error: 'Kasus laporan ini telah ditutup resmi sehingga disposisi tidak dapat dibatalkan.',
+      });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && (!user.kelurahan || report.kelurahan !== user.kelurahan)) {
+      res.status(403).json({
+        error: user.kelurahan
+          ? `Admin Kelurahan ${user.kelurahan} hanya dapat membatalkan disposisi wilayah ${user.kelurahan}.`
+          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+      });
+      return;
+    }
+
+    const prevIds = Array.isArray(report.assignedUserIds) ? report.assignedUserIds.slice() : [];
+    const prevNames = Array.isArray(report.assignedNames) ? report.assignedNames.slice() : [];
+    if (prevIds.length === 0) {
+      res.status(400).json({ error: 'Tidak ada disposisi aktif pada laporan ini untuk dibatalkan.' });
+      return;
+    }
+
+    const reasonRaw = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+
+    report.assignedUserIds = [];
+    report.assignedNames = [];
+    report.assignedBy = undefined;
+    report.assignedAt = undefined;
+    report.updatedAt = new Date().toISOString();
+
+    if (db.reportDispositionResponses && db.reportDispositionResponses[report.id]) {
+      delete db.reportDispositionResponses[report.id];
+    }
+
+    report.progressHistory.push({
+      id: `prg-${crypto.randomUUID().slice(0, 8)}`,
+      tahap: report.tahap,
+      catatan: `Disposisi kepada ${prevNames.join(', ') || 'petugas'} dibatalkan oleh ${user.namaLengkap}.${reasonRaw ? ` Alasan: ${reasonRaw}` : ''}`,
+      updatedBy: user.namaLengkap,
+      updatedByRole: user.role,
+      timestamp: report.updatedAt,
+    });
+
+    const anggotaNotifs: ReportNotification[] = [];
+    for (const uid of prevIds) {
+      const agNotif = createReportNotification({
+        report,
+        targetUserId: uid,
+        message: `Disposisi tiket ${report.ticketNumber} (${report.kelurahan}) telah dibatalkan oleh ${user.namaLengkap}.${reasonRaw ? ` Alasan: ${reasonRaw}` : ''}`,
+        actorName: user.namaLengkap,
+        type: 'assign',
+      });
+      anggotaNotifs.push(agNotif);
+    }
+
+    recordAuditLog(user, {
+      action: 'Batalkan Disposisi Laporan',
+      category: 'laporan',
+      targetId: report.id,
+      targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
+      details: `Membatalkan disposisi (${prevNames.join(', ') || '-'}) pada tiket ${report.ticketNumber}.${reasonRaw ? ` Alasan: ${reasonRaw}` : ''}`,
+    });
+
+    const takeoverNotifs = notifySuperAdminsKelurahanTakeover(
+      user,
+      report,
+      'Pembatalan Disposisi',
+      `Membatalkan disposisi (${prevNames.join(', ') || '-'}).${reasonRaw ? ` Alasan: ${reasonRaw}` : ''}`
+    );
+
+    saveDatabase();
+    broadcastReportScoped(report);
+    for (const n of anggotaNotifs) {
+      broadcastToUser(n.userId, { type: 'notification:created', payload: n });
+    }
+    for (const n of takeoverNotifs) {
+      broadcastToUser(n.userId, { type: 'notification:created', payload: n });
+    }
+
+    res.json({ report: attachDispositionResponses(report) });
+  });
+
+  // Anggota accept or reject an assigned disposition
+  app.patch('/api/reports/:id/assign/respond', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({
+        error: 'Hanya anggota yang dapat menerima atau menolak disposisi tugas.',
+      });
+      return;
+    }
+
+    const report = db.reports.find((r) => r.id === req.params.id);
+    if (!report) {
+      res.status(404).json({ error: 'Laporan pengaduan tidak ditemukan.' });
+      return;
+    }
+    if (report.kasusDitutup) {
+      res.status(400).json({ error: 'Kasus laporan ini telah ditutup resmi.' });
+      return;
+    }
+    const isAssigned = Array.isArray(report.assignedUserIds) && report.assignedUserIds.includes(user.id);
+    if (!isAssigned) {
+      res.status(403).json({
+        error: 'Anda tidak termasuk dalam daftar petugas disposisi aktif untuk laporan ini.',
+      });
+      return;
+    }
+
+    const decision = req.body?.decision === 'Diterima' ? 'Diterima' : req.body?.decision === 'Ditolak' ? 'Ditolak' : null;
+    if (!decision) {
+      res.status(400).json({ error: 'Keputusan harus Diterima atau Ditolak.' });
+      return;
+    }
+
+    const reasonRaw = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    if (decision === 'Ditolak' && reasonRaw.length < 3) {
+      res.status(400).json({ error: 'Alasan penolakan disposisi wajib diisi (minimal 3 karakter).' });
+      return;
+    }
+
+    if (!db.reportDispositionResponses) db.reportDispositionResponses = {};
+    if (!db.reportDispositionResponses[report.id]) db.reportDispositionResponses[report.id] = {};
+
+    const now = new Date().toISOString();
+    const responseEntry: DispositionResponse = {
+      userId: user.id,
+      userName: user.namaLengkap,
+      status: decision,
+      reason: reasonRaw || undefined,
+      respondedAt: now,
+    };
+    db.reportDispositionResponses[report.id][user.id] = responseEntry;
+    report.updatedAt = now;
+
+    if (decision === 'Ditolak') {
+      report.assignedUserIds = (report.assignedUserIds || []).filter((id) => id !== user.id);
+      report.assignedNames = (report.assignedNames || []).filter((name) => name !== user.namaLengkap);
+      if (report.assignedUserIds.length === 0) {
+        report.assignedBy = undefined;
+        report.assignedAt = undefined;
+      }
+      report.progressHistory.push({
+        id: `prg-${crypto.randomUUID().slice(0, 8)}`,
+        tahap: report.tahap,
+        catatan: `Disposisi DITOLAK oleh ${user.namaLengkap}. Alasan: ${reasonRaw}`,
+        updatedBy: user.namaLengkap,
+        updatedByRole: user.role,
+        timestamp: now,
+      });
+    } else {
+      report.progressHistory.push({
+        id: `prg-${crypto.randomUUID().slice(0, 8)}`,
+        tahap: report.tahap,
+        catatan: `Disposisi DITERIMA oleh ${user.namaLengkap}.${reasonRaw ? ` Catatan: ${reasonRaw}` : ' Siap menindaklanjuti.'}`,
+        updatedBy: user.namaLengkap,
+        updatedByRole: user.role,
+        timestamp: now,
+      });
+    }
+
+    const adminTargets = db.users.filter(
+      (u) =>
+        (u.role === 'super_admin' || (u.role === 'admin_kelurahan' && u.kelurahan === report.kelurahan)) &&
+        (u.status || 'Aktif') === 'Aktif'
+    );
+    const adminNotifs: ReportNotification[] = [];
+    for (const adm of adminTargets) {
+      const n = createReportNotification({
+        report,
+        targetUserId: adm.id,
+        message:
+          decision === 'Ditolak'
+            ? `${user.namaLengkap} MENOLAK disposisi tiket ${report.ticketNumber} (${report.kelurahan}). Alasan: ${reasonRaw}`
+            : `${user.namaLengkap} MENERIMA disposisi tiket ${report.ticketNumber} (${report.kelurahan}).${reasonRaw ? ` Catatan: ${reasonRaw}` : ''}`,
+        actorName: user.namaLengkap,
+        type: 'assign',
+      });
+      adminNotifs.push(n);
+    }
+
+    recordAuditLog(user, {
+      action: decision === 'Ditolak' ? 'Tolak Disposisi Tugas' : 'Terima Disposisi Tugas',
+      category: 'laporan',
+      targetId: report.id,
+      targetLabel: `${report.ticketNumber} (${report.kelurahan})`,
+      details:
+        decision === 'Ditolak'
+          ? `Menolak disposisi tiket ${report.ticketNumber}. Alasan: ${reasonRaw}`
+          : `Menerima disposisi tiket ${report.ticketNumber}.${reasonRaw ? ` Catatan: ${reasonRaw}` : ''}`,
+    });
+
+    saveDatabase();
+    broadcastReportScoped(report);
+    for (const n of adminNotifs) {
+      broadcastToUser(n.userId, { type: 'notification:created', payload: n });
+    }
+
+    res.json({ report: attachDispositionResponses(report), response: responseEntry });
   });
 
   // Update Report Progress (Admin / Designated On-Duty Anggota)

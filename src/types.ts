@@ -426,6 +426,16 @@ export interface ReportNotification {
   createdAt: string;
 }
 
+export type DispositionDecisionStatus = 'Menunggu' | 'Diterima' | 'Ditolak';
+
+export interface DispositionResponse {
+  userId: string;
+  userName: string;
+  status: DispositionDecisionStatus;
+  reason?: string;
+  respondedAt: string;
+}
+
 export interface Report {
   id: string;
   ticketNumber: string;
@@ -461,6 +471,7 @@ export interface Report {
   assignedNames?: string[];
   assignedBy?: string;
   assignedAt?: string;
+  dispositionResponses?: Record<string, DispositionResponse>;
   reviews?: ReportReview[];
   kasusDitutup?: boolean;
   kasusDitutupAt?: string;

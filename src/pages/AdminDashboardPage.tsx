@@ -314,6 +314,9 @@ export function AdminDashboardPage() {
   const [assignedIds, setAssignedIds] = useState<string[]>([]);
   const [assignSaving, setAssignSaving] = useState(false);
   const [showDisposisiPicker, setShowDisposisiPicker] = useState(false);
+  const [showCancelDisposisi, setShowCancelDisposisi] = useState(false);
+  const [cancelDisposisiReason, setCancelDisposisiReason] = useState('');
+  const [cancelDisposisiSaving, setCancelDisposisiSaving] = useState(false);
   const [showReviewsPanel, setShowReviewsPanel] = useState(false);
   const [reportPhotoPreview, setReportPhotoPreview] = useState<{ src: string; caption: string } | null>(null);
 
@@ -1989,6 +1992,33 @@ export function AdminDashboardPage() {
       setErrorMsg((err as Error).message);
     } finally {
       setAssignSaving(false);
+    }
+  };
+
+  const handleCancelAssignment = async () => {
+    if (!selectedReport || cancelDisposisiSaving) return;
+    setCancelDisposisiSaving(true);
+    setStatusMsg('');
+    setErrorMsg('');
+    try {
+      const res = await apiFetch<{ report: Report }>(
+        `/api/reports/${encodeURIComponent(selectedReport.id)}/assign/cancel`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ reason: cancelDisposisiReason.trim() || undefined }),
+        }
+      );
+      setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
+      setSelectedReport(res.report);
+      setAssignedIds([]);
+      setShowDisposisiPicker(false);
+      setShowCancelDisposisi(false);
+      setCancelDisposisiReason('');
+      setStatusMsg(`Disposisi pada tiket ${res.report.ticketNumber} telah dibatalkan.`);
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setCancelDisposisiSaving(false);
     }
   };
 
@@ -4973,10 +5003,28 @@ export function AdminDashboardPage() {
                               Klik tombol di samping untuk memilih siapa yang akan ditugaskan.
                             </p>
                           </div>
-                          <div className="flex shrink-0 items-center gap-2">
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            {Array.isArray(selectedReport.assignedUserIds) &&
+                              selectedReport.assignedUserIds.length > 0 &&
+                              !selectedReport.kasusDitutup && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowCancelDisposisi((v) => !v);
+                                    setShowDisposisiPicker(false);
+                                  }}
+                                  disabled={cancelDisposisiSaving || (!isSuperAdmin && !user.kelurahan)}
+                                  className="cursor-pointer rounded-full border border-rose-300 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-60"
+                                >
+                                  {showCancelDisposisi ? 'Batal' : 'Batalkan Disposisi'}
+                                </button>
+                              )}
                             <button
                               type="button"
-                              onClick={() => setShowDisposisiPicker((v) => !v)}
+                              onClick={() => {
+                                setShowDisposisiPicker((v) => !v);
+                                setShowCancelDisposisi(false);
+                              }}
                               className="cursor-pointer rounded-full border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
                             >
                               {showDisposisiPicker ? 'Tutup Pilihan' : 'Pilih Disposisi'}
@@ -4993,6 +5041,80 @@ export function AdminDashboardPage() {
                             )}
                           </div>
                         </div>
+
+                        {showCancelDisposisi && (
+                          <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50/90 p-3 space-y-2">
+                            <p className="text-[11px] font-bold text-rose-900">
+                              Konfirmasi Pembatalan Disposisi
+                            </p>
+                            <input
+                              type="text"
+                              value={cancelDisposisiReason}
+                              onChange={(e) => setCancelDisposisiReason(e.target.value)}
+                              maxLength={300}
+                              placeholder="Alasan pembatalan (opsional, mis. alih tugas ke petugas lain)"
+                              className="w-full rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-rose-400 focus:outline-none"
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowCancelDisposisi(false);
+                                  setCancelDisposisiReason('');
+                                }}
+                                className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                              >
+                                Tutup
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleCancelAssignment}
+                                disabled={cancelDisposisiSaving}
+                                className="cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                              >
+                                {cancelDisposisiSaving ? 'Membatalkan...' : 'Ya, Batalkan Disposisi'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {selectedReport.dispositionResponses &&
+                          Object.keys(selectedReport.dispositionResponses).length > 0 && (
+                            <div className="mt-2 space-y-1.5">
+                              {Object.values(selectedReport.dispositionResponses).map((resp) => (
+                                <div
+                                  key={`${resp.userId}-${resp.respondedAt}`}
+                                  className={`flex flex-wrap items-start justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                                    resp.status === 'Ditolak'
+                                      ? 'border-rose-200 bg-rose-50 text-rose-900'
+                                      : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                                  }`}
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <span className="font-bold">{resp.userName}</span>{' '}
+                                    <span
+                                      className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                        resp.status === 'Ditolak'
+                                          ? 'bg-rose-200/80 text-rose-900'
+                                          : 'bg-emerald-200/80 text-emerald-900'
+                                      }`}
+                                    >
+                                      {resp.status}
+                                    </span>
+                                    {resp.reason && (
+                                      <p className="mt-0.5 text-[11px] opacity-90">
+                                        {resp.status === 'Ditolak' ? 'Alasan: ' : 'Catatan: '}
+                                        {resp.reason}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <span className="shrink-0 text-[10px] opacity-70">
+                                    {formatDateIndo(resp.respondedAt, true)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
 
                         {showDisposisiPicker && (
                           <div className="grid max-h-[260px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
