@@ -5796,7 +5796,7 @@ async function startServer() {
       "img-src 'self' data: blob: https: https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.openstreetmap.org",
       "media-src 'self' blob: mediastream:",
       "worker-src 'self' blob:",
-      "connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://challenges.cloudflare.com data: blob:",
+      "connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://challenges.cloudflare.com data: blob:",
       "frame-src 'self' https://challenges.cloudflare.com",
       "object-src 'none'",
       "base-uri 'self'",
