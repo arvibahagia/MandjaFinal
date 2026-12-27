@@ -158,7 +158,8 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
                       alt="Lambang Pemerintah Kota Bandung"
                       width="42"
                       height="36"
-                      style="display:block;width:42px;height:36px;border:0;background:transparent;"
+                      draggable="false"
+                      style="display:block;width:42px;height:36px;border:0;background:transparent;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;outline:none;text-decoration:none;"
                     />
                   </td>
                   <td valign="middle" align="left">

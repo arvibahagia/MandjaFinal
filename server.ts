@@ -15457,48 +15457,89 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         greetingTimeout: 10000,
         socketTimeout: 15000,
       });
+      const rawAppUrl = (process.env.APP_URL || process.env.SHARED_APP_URL || '').trim().replace(/\/+$/, '');
+      const hasPublicHttpsUrl =
+        /^https:\/\/[^/]+/i.test(rawAppUrl) &&
+        !/^https:\/\/(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:\d+)?(\/|$)/i.test(rawAppUrl);
+
+      let finalHtml = opts.html || '';
       const crestAttachments: Array<{
         filename: string;
         path: string;
         cid: string;
         contentType: string;
+        contentDisposition: 'inline';
+        headers: Record<string, string>;
       }> = [];
-      if (opts.html && opts.html.includes('cid:kota-bandung-logo')) {
-        const bdgCandidates = [
-          path.join(process.cwd(), 'public', 'assets', 'logo-kota-bandung.png'),
-          path.join(process.cwd(), 'dist', 'assets', 'logo-kota-bandung.png'),
-        ];
-        const bdgPath = bdgCandidates.find((p) => fs.existsSync(p));
-        if (bdgPath) {
-          crestAttachments.push({
-            filename: 'logo-kota-bandung.png',
-            path: bdgPath,
-            cid: 'kota-bandung-logo',
-            contentType: 'image/png',
-          });
+
+      const inlineLogos: Array<{
+        cid: string;
+        assetFile: string;
+        attachmentName: string;
+        alt: string;
+        width: number;
+        height: number;
+      }> = [
+        {
+          cid: 'kota-bandung-logo',
+          assetFile: 'logo-kota-bandung.png',
+          attachmentName: 'kota-bandung-logo.png',
+          alt: 'Lambang Pemerintah Kota Bandung',
+          width: 42,
+          height: 36,
+        },
+        {
+          cid: 'simandja-crest',
+          assetFile: 'logo-simandja-crest.png',
+          attachmentName: 'simandja-crest.png',
+          alt: 'Logo Satgas Linmas Mandalajati',
+          width: 42,
+          height: 42,
+        },
+      ];
+
+      for (const logo of inlineLogos) {
+        const cidRef = `cid:${logo.cid}`;
+        if (!finalHtml || !finalHtml.includes(cidRef)) continue;
+
+        if (hasPublicHttpsUrl) {
+          // Render sebagai background-image non-interaktif agar tidak muncul sebagai lampiran
+          // dan tidak dapat diklik/diunduh sebagai file gambar di Gmail.
+          const publicLogoUrl = `${rawAppUrl}/assets/${logo.assetFile}`;
+          const imgRegex = new RegExp(`<img\\b[^>]*src=["']cid:${logo.cid}["'][^>]*\\/?>`, 'gi');
+          finalHtml = finalHtml.replace(
+            imgRegex,
+            `<div role="img" aria-label="${logo.alt}" style="display:block;width:${logo.width}px;height:${logo.height}px;background-image:url('${publicLogoUrl}');background-size:contain;background-repeat:no-repeat;background-position:center;pointer-events:none;-webkit-user-select:none;user-select:none;font-size:0;line-height:0;">&nbsp;</div>`
+          );
+        } else {
+          // Fallback lokal/non-HTTPS: tetap inline (bukan attachment unduhan)
+          const candidates = [
+            path.join(process.cwd(), 'public', 'assets', logo.assetFile),
+            path.join(process.cwd(), 'dist', 'assets', logo.assetFile),
+          ];
+          const logoPath = candidates.find((p) => fs.existsSync(p));
+          if (logoPath) {
+            crestAttachments.push({
+              filename: logo.attachmentName,
+              path: logoPath,
+              cid: logo.cid,
+              contentType: 'image/png',
+              contentDisposition: 'inline',
+              headers: {
+                'Content-ID': `<${logo.cid}>`,
+                'X-Attachment-Id': logo.cid,
+              },
+            });
+          }
         }
       }
-      if (opts.html && opts.html.includes('cid:simandja-crest')) {
-        const crestCandidates = [
-          path.join(process.cwd(), 'public', 'assets', 'logo-simandja-crest.png'),
-          path.join(process.cwd(), 'dist', 'assets', 'logo-simandja-crest.png'),
-        ];
-        const crestPath = crestCandidates.find((p) => fs.existsSync(p));
-        if (crestPath) {
-          crestAttachments.push({
-            filename: 'logo-mandalajati-bandung.png',
-            path: crestPath,
-            cid: 'simandja-crest',
-            contentType: 'image/png',
-          });
-        }
-      }
+
       await transporter.sendMail({
         from: cfg.from || `LAPOR SiMandja <${cfg.user}>`,
         to: opts.to,
         subject: opts.subject,
         text: opts.text,
-        html: opts.html,
+        html: finalHtml,
         ...(crestAttachments.length > 0 ? { attachments: crestAttachments } : {}),
       });
       return { ok: true };
