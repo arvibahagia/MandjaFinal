@@ -35,6 +35,7 @@ import {
   ImageIcon,
   Inbox,
   ListChecks,
+  ArrowRightLeft,
   Lock,
   LogOut,
   Map as MapIcon,
@@ -67,6 +68,13 @@ import {
 } from 'lucide-react';
 import { AdminFaceSettingsPanel } from '../components/AdminFaceSettingsPanel';
 import LiveChatQuickReplies from '../components/LiveChatQuickReplies';
+import {
+  ChatLockBanner,
+  ChatTransferModal,
+  getChatHandlerBadgeLabel,
+  isChatSessionLockedForUser,
+  type ChatTransferTargetRole,
+} from '../components/ChatTransferModal';
 import OperationalToolsPanel from '../components/OperationalToolsPanel';
 import {
   DashboardMenuDropdown,
@@ -392,6 +400,8 @@ export function AdminDashboardPage() {
   const [togglingPresence, setTogglingPresence] = useState(false);
   const [chatView, setChatView] = useState<'masuk' | 'arsip'>('masuk');
   const [acceptingChatId, setAcceptingChatId] = useState<string | null>(null);
+  const [showTransferChatModal, setShowTransferChatModal] = useState(false);
+  const [transferringChat, setTransferringChat] = useState(false);
   const [confirmCloseChat, setConfirmCloseChat] = useState<ChatSessionSummary | null>(null);
   const [closingChat, setClosingChat] = useState(false);
   const [confirmDeleteChat, setConfirmDeleteChat] = useState<ChatSessionSummary | null>(null);
@@ -2380,6 +2390,54 @@ export function AdminDashboardPage() {
       setErrorMsg(errText);
     } finally {
       setAcceptingChatId(null);
+    }
+  };
+
+  const handleTransferChat = async (payload: {
+    targetRole: ChatTransferTargetRole;
+    targetKelurahan?: string;
+    note?: string;
+  }) => {
+    if (!selectedChatSession || transferringChat) return;
+    setTransferringChat(true);
+    setChatError('');
+    try {
+      const res = await apiFetch<{ session: ChatSessionSummary; message?: ChatMessage }>(
+        `/api/chat/sessions/${encodeURIComponent(selectedChatSession.sessionId)}/transfer`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+      if (res.session) {
+        setChatSessions((prev) =>
+          prev.map((s) => (s.sessionId === res.session.sessionId ? res.session : s))
+        );
+      }
+      if (res.message) {
+        setChatMessages((prev) =>
+          prev.some((m) => m.id === res.message!.id) ? prev : [...prev, res.message!]
+        );
+      }
+      setShowTransferChatModal(false);
+      void fetchChatSessions();
+      const targetText =
+        payload.targetRole === 'super_admin'
+          ? 'Admin Kecamatan'
+          : payload.targetRole === 'admin_kelurahan'
+            ? `Admin Kelurahan ${payload.targetKelurahan || ''}`
+            : 'Customer Service Lapor Simandja';
+      showAuthToast({
+        type: 'success',
+        title: 'Chat Dialihkan',
+        message: `Percakapan berhasil dialihkan ke ${targetText}.`,
+      });
+    } catch (err) {
+      const errText = (err as Error).message || 'Gagal mengalihkan percakapan.';
+      setChatError(errText);
+      setErrorMsg(errText);
+    } finally {
+      setTransferringChat(false);
     }
   };
 
@@ -7248,6 +7306,20 @@ export function AdminDashboardPage() {
                                   ? `Aktif${selectedChatSession.acceptedBy ? ` · ${selectedChatSession.acceptedBy}` : ''}`
                                   : 'Menunggu'}
                             </span>
+                            {getChatHandlerBadgeLabel(selectedChatSession) && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ring-1 ${
+                                  isChatSessionLockedForUser(selectedChatSession, user)
+                                    ? 'bg-amber-100 text-amber-900 ring-amber-300'
+                                    : 'bg-indigo-100 text-indigo-900 ring-indigo-200'
+                                }`}
+                              >
+                                {isChatSessionLockedForUser(selectedChatSession, user) && (
+                                  <Lock className="w-2.5 h-2.5" />
+                                )}
+                                Ditangani: {getChatHandlerBadgeLabel(selectedChatSession)}
+                              </span>
+                            )}
                           </div>
                           {selectedChatSession.wargaEmail && (
                             <p className="text-[10px] font-mono text-emerald-800 truncate">
@@ -7257,17 +7329,31 @@ export function AdminDashboardPage() {
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        {selectedChatSession.status !== 'ditutup' && selectedChatSession.status !== 'aktif' && (
-                          <button
-                            type="button"
-                            disabled={acceptingChatId === selectedChatSession.sessionId}
-                            onClick={() => handleAcceptChat(selectedChatSession)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-3 h-3" />
-                            {acceptingChatId === selectedChatSession.sessionId ? '...' : 'Terima'}
-                          </button>
-                        )}
+                        {!isChatSessionLockedForUser(selectedChatSession, user) &&
+                          selectedChatSession.status !== 'ditutup' &&
+                          selectedChatSession.status !== 'aktif' && (
+                            <button
+                              type="button"
+                              disabled={acceptingChatId === selectedChatSession.sessionId}
+                              onClick={() => handleAcceptChat(selectedChatSession)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3 h-3" />
+                              {acceptingChatId === selectedChatSession.sessionId ? '...' : 'Terima'}
+                            </button>
+                          )}
+                        {!isChatSessionLockedForUser(selectedChatSession, user) &&
+                          selectedChatSession.status !== 'ditutup' && (
+                            <button
+                              type="button"
+                              onClick={() => setShowTransferChatModal(true)}
+                              title="Alihkan percakapan ini ke CS, Admin Kecamatan, atau Admin Kelurahan lain"
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              <ArrowRightLeft className="w-3 h-3" />
+                              <span>Alihkan Chat</span>
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={openFollowUpModal}
@@ -7286,16 +7372,17 @@ export function AdminDashboardPage() {
                           <FilePlus2 className="w-3 h-3" />
                           <span>Jadikan Tiket</span>
                         </button>
-                        {selectedChatSession.status !== 'ditutup' && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmCloseChat(selectedChatSession)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
-                          >
-                            <XCircle className="w-3 h-3" />
-                            Akhiri
-                          </button>
-                        )}
+                        {!isChatSessionLockedForUser(selectedChatSession, user) &&
+                          selectedChatSession.status !== 'ditutup' && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCloseChat(selectedChatSession)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <XCircle className="w-3 h-3" />
+                              Akhiri
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteChat(selectedChatSession)}
@@ -7390,6 +7477,8 @@ export function AdminDashboardPage() {
                           {selectedChatSession.closedBy ? ` (${selectedChatSession.closedBy})` : ''} dan tersimpan di Arsip Chat.
                         </span>
                       </div>
+                    ) : isChatSessionLockedForUser(selectedChatSession, user) ? (
+                      <ChatLockBanner session={selectedChatSession} />
                     ) : (
                       <>
                         {chatPendingImage && (
@@ -11042,6 +11131,15 @@ export function AdminDashboardPage() {
           </div>
         </ModalPortal>
       )}
+
+      <ChatTransferModal
+        open={showTransferChatModal}
+        session={selectedChatSession}
+        currentUser={user}
+        busy={transferringChat}
+        onClose={() => setShowTransferChatModal(false)}
+        onSubmit={handleTransferChat}
+      />
       </div>
     </div>
   );

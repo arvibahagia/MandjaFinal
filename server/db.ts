@@ -902,7 +902,21 @@ export interface DatabaseSchema {
     updatedBy?: string;
   };
   reportDispositionResponses?: Record<string, Record<string, DispositionResponse>>;
-  chatSessionTargets?: Record<string, { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan }>;
+  chatSessionTargets?: Record<
+    string,
+    {
+      targetType: 'kecamatan' | 'kelurahan';
+      targetKelurahan?: Kelurahan;
+      handlerRole?: 'cs' | 'super_admin' | 'admin_kelurahan';
+      handlerUserId?: string;
+      handlerName?: string;
+      handlerKelurahan?: Kelurahan;
+      handledAt?: string;
+      transferredFromRole?: 'cs' | 'super_admin' | 'admin_kelurahan';
+      transferredFromName?: string;
+      transferredAt?: string;
+    }
+  >;
   ticketCounter: number;
   maintenance?: MaintenanceConfig;
   tteSettings?: TteSettings;
@@ -2165,13 +2179,13 @@ function hydrateFromRows(rows: {
       reportDispositionResponses = {};
     }
   }
-  let chatSessionTargets: Record<string, { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan }> = {};
+  let chatSessionTargets: NonNullable<DatabaseSchema['chatSessionTargets']> = {};
   const chatTargetMeta = rows.meta.find((m) => String(m.meta_key) === 'chatSessionTargets');
   if (chatTargetMeta && typeof chatTargetMeta.meta_value === 'string') {
     try {
       const parsed = JSON.parse(chatTargetMeta.meta_value);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        chatSessionTargets = parsed as Record<string, { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan }>;
+        chatSessionTargets = parsed as NonNullable<DatabaseSchema['chatSessionTargets']>;
       }
     } catch {
       chatSessionTargets = {};

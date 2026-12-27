@@ -15,6 +15,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmProvider';
+import {
+  CitizenChatConnectionBanner,
+  type CitizenChatSessionInfo,
+} from '../components/ChatTransferModal';
 import { apiFetch, compressImageFile } from '../lib/api';
 import { ChatMessage } from '../types';
 
@@ -73,6 +77,7 @@ export function LiveAgentPage() {
   const [adminTypingLabel, setAdminTypingLabel] = useState('Petugas');
   const confirmAction = useConfirm();
   const [chatStatus, setChatStatus] = useState<'menunggu' | 'aktif' | 'ditutup' | null>(null);
+  const [chatSessionInfo, setChatSessionInfo] = useState<CitizenChatSessionInfo>({});
   const [closingSession, setClosingSession] = useState(false);
   const [isFullSize, setIsFullSize] = useState(false);
 
@@ -178,7 +183,7 @@ export function LiveAgentPage() {
     let active = true;
     const pullMessages = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      apiFetch<{ messages: ChatMessage[]; session?: { status?: 'menunggu' | 'aktif' | 'ditutup' } | null }>(
+      apiFetch<{ messages: ChatMessage[]; session?: CitizenChatSessionInfo | null }>(
         `/api/chat/messages/${encodeURIComponent(sessionId)}`,
         { cache: 'no-store', headers: { 'x-chat-key': chatKey } }
       )
@@ -186,6 +191,7 @@ export function LiveAgentPage() {
           if (active) {
             setMessages(res.messages);
             setChatStatus(res.session?.status ?? null);
+            setChatSessionInfo(res.session ?? {});
           }
         })
         .catch(() => null);
@@ -211,13 +217,14 @@ export function LiveAgentPage() {
         const skey = chatKeyRef.current;
         if (sid && skey) {
           sendWsJoin(sid, skey);
-          apiFetch<{ messages: ChatMessage[]; session?: { status?: 'menunggu' | 'aktif' | 'ditutup' } | null }>(
+          apiFetch<{ messages: ChatMessage[]; session?: CitizenChatSessionInfo | null }>(
             `/api/chat/messages/${encodeURIComponent(sid)}`,
             { headers: { 'x-chat-key': skey } }
           )
             .then((res) => {
               setMessages(res.messages);
               setChatStatus(res.session?.status ?? null);
+              setChatSessionInfo(res.session ?? {});
             })
             .catch(() => null);
         }
@@ -233,9 +240,10 @@ export function LiveAgentPage() {
         }
       }
       if (evt.type === 'chat:session_updated') {
-        const sess = evt.payload as { sessionId?: string; status?: 'menunggu' | 'aktif' | 'ditutup' };
+        const sess = evt.payload as CitizenChatSessionInfo & { sessionId?: string };
         if (sess?.sessionId === sessionIdRef.current) {
           setChatStatus(sess.status ?? null);
+          setChatSessionInfo((prev) => ({ ...prev, ...sess }));
           if (sess.status === 'ditutup') setAdminTyping(false);
         }
       }
@@ -244,6 +252,7 @@ export function LiveAgentPage() {
         if (payload?.sessionId === sessionIdRef.current) {
           setMessages([]);
           setChatStatus(null);
+          setChatSessionInfo({});
           setAdminTyping(false);
         }
       }
@@ -756,6 +765,18 @@ export function LiveAgentPage() {
             </div>
           </div>
 
+          <CitizenChatConnectionBanner
+            info={{
+              ...chatSessionInfo,
+              status: chatStatus,
+              targetType: chatSessionInfo.targetType || targetType,
+              targetKelurahan:
+                chatSessionInfo.targetKelurahan ||
+                (targetKelurahan as CitizenChatSessionInfo['targetKelurahan']),
+            }}
+            hasMessages={messages.length > 0}
+          />
+
           {/* Messages Canvas */}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-[#f4f7f5] [background-size:18px_18px] p-4 sm:p-6">
             {messages.length === 0 && (
@@ -912,6 +933,7 @@ export function LiveAgentPage() {
                     setSendError('');
                     setMessages([]);
                     setChatStatus(null);
+                    setChatSessionInfo({});
                     setPendingImageUrl('');
                     setInputText('');
                     ensureSession(true)

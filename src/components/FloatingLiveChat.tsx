@@ -19,6 +19,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from './ConfirmProvider';
+import {
+  CitizenChatConnectionBanner,
+  type CitizenChatSessionInfo,
+} from './ChatTransferModal';
 import { apiFetch, compressImageFile } from '../lib/api';
 import { ChatMessage } from '../types';
 
@@ -83,6 +87,7 @@ export function FloatingLiveChat() {
   const [adminTyping, setAdminTyping] = useState(false);
   const confirmAction = useConfirm();
   const [chatStatus, setChatStatus] = useState<'menunggu' | 'aktif' | 'ditutup' | null>(null);
+  const [chatSessionInfo, setChatSessionInfo] = useState<CitizenChatSessionInfo>({});
   const [closingSession, setClosingSession] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -162,7 +167,7 @@ export function FloatingLiveChat() {
     let active = true;
     const pullMessages = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      apiFetch<{ messages: ChatMessage[]; session?: { status?: 'menunggu' | 'aktif' | 'ditutup' } | null }>(
+      apiFetch<{ messages: ChatMessage[]; session?: CitizenChatSessionInfo | null }>(
         `/api/chat/messages/${encodeURIComponent(sessionId)}`,
         { cache: 'no-store', headers: { 'x-chat-key': chatKey } }
       )
@@ -170,6 +175,7 @@ export function FloatingLiveChat() {
           if (active) {
             setMessages(res.messages);
             setChatStatus(res.session?.status ?? null);
+            setChatSessionInfo(res.session ?? {});
           }
         })
         .catch(() => null);
@@ -196,13 +202,14 @@ export function FloatingLiveChat() {
         if (sid && skey) {
           sendWsJoin(sid, skey);
           if (openRef.current) {
-            apiFetch<{ messages: ChatMessage[]; session?: { status?: 'menunggu' | 'aktif' | 'ditutup' } | null }>(
+            apiFetch<{ messages: ChatMessage[]; session?: CitizenChatSessionInfo | null }>(
               `/api/chat/messages/${encodeURIComponent(sid)}`,
               { headers: { 'x-chat-key': skey } }
             )
               .then((res) => {
                 setMessages(res.messages);
                 setChatStatus(res.session?.status ?? null);
+                setChatSessionInfo(res.session ?? {});
               })
               .catch(() => null);
           }
@@ -220,9 +227,10 @@ export function FloatingLiveChat() {
         }
       }
       if (evt.type === 'chat:session_updated') {
-        const sess = evt.payload as { sessionId?: string; status?: 'menunggu' | 'aktif' | 'ditutup' };
+        const sess = evt.payload as CitizenChatSessionInfo & { sessionId?: string };
         if (sess?.sessionId === sessionIdRef.current) {
           setChatStatus(sess.status ?? null);
+          setChatSessionInfo((prev) => ({ ...prev, ...sess }));
           if (sess.status === 'ditutup') setAdminTyping(false);
         }
       }
@@ -231,6 +239,7 @@ export function FloatingLiveChat() {
         if (payload?.sessionId === sessionIdRef.current) {
           setMessages([]);
           setChatStatus(null);
+          setChatSessionInfo({});
           setAdminTyping(false);
         }
       }
@@ -614,6 +623,14 @@ export function FloatingLiveChat() {
               </div>
             ) : (
               <>
+                <CitizenChatConnectionBanner
+                  compact
+                  info={{
+                    ...chatSessionInfo,
+                    status: chatStatus,
+                  }}
+                  hasMessages={messages.length > 0}
+                />
                 {/* Message Thread */}
                 <div className="bg-chat-dots flex-1 overflow-y-auto px-3 py-2.5 sm:px-3.5 sm:py-3 space-y-2">
                   {messages.length === 0 ? (
@@ -732,6 +749,7 @@ export function FloatingLiveChat() {
                           setSendError('');
                           setMessages([]);
                           setChatStatus(null);
+                          setChatSessionInfo({});
                           setPendingImageUrl('');
                           setInputText('');
                           ensureSession(true)

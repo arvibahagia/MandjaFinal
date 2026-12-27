@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive,
+  ArrowRightLeft,
   CheckCircle2,
   Download,
   FilePlus2,
   Headset,
   ImagePlus,
   Inbox,
+  Lock,
   LogOut,
   Maximize2,
   Minimize2,
@@ -24,6 +26,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import LiveChatQuickReplies from '../components/LiveChatQuickReplies';
+import {
+  ChatLockBanner,
+  ChatTransferModal,
+  getChatHandlerBadgeLabel,
+  isChatSessionLockedForUser,
+  type ChatTransferTargetRole,
+} from '../components/ChatTransferModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -111,6 +120,10 @@ export function CsDashboardPage() {
   const [followUpTicket, setFollowUpTicket] = useState('');
   const [followUpNote, setFollowUpNote] = useState('');
   const [followUpBusy, setFollowUpBusy] = useState(false);
+
+  // Transfer chat modal
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [transferBusy, setTransferBusy] = useState(false);
 
   // Reports state
   const [reports, setReports] = useState<Report[]>([]);
@@ -550,6 +563,45 @@ export function CsDashboardPage() {
       notifyErr((err as Error).message);
     } finally {
       setChatBusy(false);
+    }
+  };
+
+  const handleTransferChat = async (payload: {
+    targetRole: ChatTransferTargetRole;
+    targetKelurahan?: string;
+    note?: string;
+  }) => {
+    if (!selectedSession || transferBusy) return;
+    setTransferBusy(true);
+    try {
+      const res = await apiFetch<{ session: ChatSessionSummary; message?: ChatMessage }>(
+        `/api/chat/sessions/${encodeURIComponent(selectedSession.sessionId)}/transfer`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+      setChatSessions((prev) =>
+        prev.map((s) => (s.sessionId === res.session.sessionId ? res.session : s))
+      );
+      if (res.message) {
+        setChatMessages((prev) =>
+          prev.some((m) => m.id === res.message!.id) ? prev : [...prev, res.message!]
+        );
+      }
+      setShowTransferModal(false);
+      await fetchChatSessions();
+      const targetText =
+        payload.targetRole === 'super_admin'
+          ? 'Admin Kecamatan'
+          : payload.targetRole === 'admin_kelurahan'
+            ? `Admin Kelurahan ${payload.targetKelurahan || ''}`
+            : 'Customer Service';
+      notifyOk(`Percakapan berhasil dialihkan ke ${targetText}.`);
+    } catch (err) {
+      notifyErr((err as Error).message);
+    } finally {
+      setTransferBusy(false);
     }
   };
 
@@ -1255,6 +1307,20 @@ export function CsDashboardPage() {
                               ? `Kel. ${selectedSession.targetKelurahan}`
                               : 'Kecamatan Mandalajati'}
                           </span>
+                          {getChatHandlerBadgeLabel(selectedSession) && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 ${
+                                isChatSessionLockedForUser(selectedSession, user)
+                                  ? 'bg-amber-100 text-amber-900 ring-amber-300'
+                                  : 'bg-indigo-100 text-indigo-900 ring-indigo-200'
+                              }`}
+                            >
+                              {isChatSessionLockedForUser(selectedSession, user) && (
+                                <Lock className="h-2.5 w-2.5" />
+                              )}
+                              Ditangani: {getChatHandlerBadgeLabel(selectedSession)}
+                            </span>
+                          )}
                         </div>
                         <p className="truncate text-[11px] text-slate-500">
                           {selectedSession.wargaEmail || 'Pengunjung tanpa email'} ·{' '}
@@ -1266,46 +1332,56 @@ export function CsDashboardPage() {
                     </div>
 
                     <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-                      {selectedSession.status === 'menunggu' && (
-                        <button
-                          type="button"
-                          disabled={chatBusy}
-                          onClick={() => void handleAcceptChat()}
-                          className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
-                        >
-                          Terima Chat
-                        </button>
-                      )}
-                      {selectedSession.status !== 'ditutup' && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConvertKel(selectedSession.targetKelurahan || 'Jatihandap');
-                              setShowConvertModal(true);
-                            }}
-                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
-                          >
-                            <FilePlus2 className="h-3.5 w-3.5" />
-                            Jadikan Laporan
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowFollowUpModal(true)}
-                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
-                          >
-                            Follow Up
-                          </button>
+                      {!isChatSessionLockedForUser(selectedSession, user) &&
+                        selectedSession.status === 'menunggu' && (
                           <button
                             type="button"
                             disabled={chatBusy}
-                            onClick={() => void handleCloseChat()}
-                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
+                            onClick={() => void handleAcceptChat()}
+                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
                           >
-                            Tutup
+                            Terima Chat
                           </button>
-                        </>
-                      )}
+                        )}
+                      {selectedSession.status !== 'ditutup' &&
+                        !isChatSessionLockedForUser(selectedSession, user) && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setShowTransferModal(true)}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 transition-colors hover:bg-indigo-100"
+                            >
+                              <ArrowRightLeft className="h-3.5 w-3.5" />
+                              Alihkan Chat
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConvertKel(selectedSession.targetKelurahan || 'Jatihandap');
+                                setShowConvertModal(true);
+                              }}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                            >
+                              <FilePlus2 className="h-3.5 w-3.5" />
+                              Jadikan Laporan
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowFollowUpModal(true)}
+                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
+                            >
+                              Follow Up
+                            </button>
+                            <button
+                              type="button"
+                              disabled={chatBusy}
+                              onClick={() => void handleCloseChat()}
+                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
+                            >
+                              Tutup
+                            </button>
+                          </>
+                        )}
                       <button
                         type="button"
                         onClick={() => setChatFullscreen((v) => !v)}
@@ -1430,6 +1506,10 @@ export function CsDashboardPage() {
                       }`}
                     >
                       Percakapan telah ditutup dan tersimpan di arsip.
+                    </div>
+                  ) : isChatSessionLockedForUser(selectedSession, user) ? (
+                    <div className={chatFullscreen ? 'pb-[env(safe-area-inset-bottom)]' : ''}>
+                      <ChatLockBanner session={selectedSession} />
                     </div>
                   ) : (
                     <div
@@ -2172,6 +2252,15 @@ export function CsDashboardPage() {
           </form>
         </div>
       )}
+
+      <ChatTransferModal
+        open={showTransferModal}
+        session={selectedSession}
+        currentUser={user}
+        busy={transferBusy}
+        onClose={() => setShowTransferModal(false)}
+        onSubmit={handleTransferChat}
+      />
     </div>
   );
 }

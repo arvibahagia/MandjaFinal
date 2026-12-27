@@ -541,6 +541,14 @@ export interface ChatSessionSummary {
   closedAt?: string;
   targetType?: 'kecamatan' | 'kelurahan';
   targetKelurahan?: Kelurahan;
+  handlerRole?: 'cs' | 'super_admin' | 'admin_kelurahan';
+  handlerUserId?: string;
+  handlerName?: string;
+  handlerKelurahan?: Kelurahan;
+  handledAt?: string;
+  transferredFromRole?: 'cs' | 'super_admin' | 'admin_kelurahan';
+  transferredFromName?: string;
+  transferredAt?: string;
 }
 
 export interface AttendanceRecord {

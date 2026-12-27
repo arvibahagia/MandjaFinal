@@ -27,27 +27,77 @@ const TURNSTILE_SCRIPT_SRC =
 
 let scriptPromise: Promise<void> | null = null;
 
+function waitForTurnstileReady(timeoutMs = 5000): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (window.turnstile && typeof window.turnstile.render === 'function') {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve, reject) => {
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      if (window.turnstile && typeof window.turnstile.render === 'function') {
+        window.clearInterval(timer);
+        resolve();
+      } else if (Date.now() - start >= timeoutMs) {
+        window.clearInterval(timer);
+        reject(new Error('Layanan Cloudflare Turnstile belum merespons. Silakan muat ulang.'));
+      }
+    }, 50);
+  });
+}
+
 function loadTurnstileScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
-  if (window.turnstile) return Promise.resolve();
+  if (window.turnstile && typeof window.turnstile.render === 'function') {
+    return Promise.resolve();
+  }
   if (scriptPromise) return scriptPromise;
 
   scriptPromise = new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finishOk = () => {
+      if (settled) return;
+      waitForTurnstileReady(5000)
+        .then(() => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(hardTimeout);
+          resolve();
+        })
+        .catch((err) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(hardTimeout);
+          scriptPromise = null;
+          reject(err);
+        });
+    };
+    const finishErr = (message: string) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(hardTimeout);
+      scriptPromise = null;
+      reject(new Error(message));
+    };
+
+    const hardTimeout = window.setTimeout(() => {
+      finishErr(
+        'Gagal memuat verifikasi Cloudflare (waktu habis). Periksa koneksi internet, ad-blocker, atau izin domain.'
+      );
+    }, 10000);
+
     const existing = document.querySelector<HTMLScriptElement>(
       `script[src="${TURNSTILE_SCRIPT_SRC}"]`
     );
     if (existing) {
       if (window.turnstile) {
-        resolve();
+        finishOk();
         return;
       }
-      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('load', finishOk, { once: true });
       existing.addEventListener(
         'error',
-        () => {
-          scriptPromise = null;
-          reject(new Error('Gagal memuat script Cloudflare Turnstile.'));
-        },
+        () => finishErr('Gagal memuat script Cloudflare Turnstile.'),
         { once: true }
       );
       return;
@@ -57,11 +107,11 @@ function loadTurnstileScript(): Promise<void> {
     script.src = TURNSTILE_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      scriptPromise = null;
-      reject(new Error('Gagal memuat script Cloudflare Turnstile.'));
-    };
+    script.onload = finishOk;
+    script.onerror = () =>
+      finishErr(
+        'Gagal memuat script Cloudflare Turnstile (mungkin diblokir ekstensi/jaringan).'
+      );
     document.head.appendChild(script);
   });
 

@@ -5464,6 +5464,68 @@ const VALID_KELURAHAN_CHAT: Set<string> = new Set([
   'Karangpamulang',
 ]);
 
+type ChatHandlerRole = 'cs' | 'super_admin' | 'admin_kelurahan';
+
+function getChatHandlerLabel(role: ChatHandlerRole, kelurahan?: string): string {
+  if (role === 'cs') return 'Customer Service Lapor Simandja';
+  if (role === 'super_admin') return 'Admin Kecamatan';
+  return kelurahan ? `Admin Kelurahan ${kelurahan}` : 'Admin Kelurahan';
+}
+
+function getChatOwnership(sessionId: string): {
+  handlerRole?: ChatHandlerRole;
+  handlerUserId?: string;
+  handlerName?: string;
+  handlerKelurahan?: Kelurahan;
+  handledAt?: string;
+  transferredFromRole?: ChatHandlerRole;
+  transferredFromName?: string;
+  transferredAt?: string;
+} {
+  const saved = db.chatSessionTargets?.[sessionId];
+  if (!saved) return {};
+  return {
+    ...(saved.handlerRole ? { handlerRole: saved.handlerRole } : {}),
+    ...(saved.handlerUserId ? { handlerUserId: saved.handlerUserId } : {}),
+    ...(saved.handlerName ? { handlerName: saved.handlerName } : {}),
+    ...(saved.handlerKelurahan ? { handlerKelurahan: saved.handlerKelurahan } : {}),
+    ...(saved.handledAt ? { handledAt: saved.handledAt } : {}),
+    ...(saved.transferredFromRole ? { transferredFromRole: saved.transferredFromRole } : {}),
+    ...(saved.transferredFromName ? { transferredFromName: saved.transferredFromName } : {}),
+    ...(saved.transferredAt ? { transferredAt: saved.transferredAt } : {}),
+  };
+}
+
+function isUserChatHandlerOwner(user: StoredUser | undefined, sessionId: string): boolean {
+  if (!user) return false;
+  if (user.role !== 'cs' && user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+    return false;
+  }
+  const own = getChatOwnership(sessionId);
+  if (!own.handlerRole) return true;
+  if (user.role !== own.handlerRole) return false;
+  if (user.role === 'admin_kelurahan') {
+    return Boolean(user.kelurahan) && (!own.handlerKelurahan || own.handlerKelurahan === user.kelurahan);
+  }
+  return true;
+}
+
+function claimChatOwnership(sessionId: string, user: StoredUser, nowIso: string) {
+  if (user.role !== 'cs' && user.role !== 'super_admin' && user.role !== 'admin_kelurahan') return;
+  if (!db.chatSessionTargets) db.chatSessionTargets = {};
+  const existing = db.chatSessionTargets[sessionId] || getChatTarget(sessionId);
+  db.chatSessionTargets[sessionId] = {
+    ...existing,
+    handlerRole: user.role,
+    handlerUserId: user.id,
+    handlerName: user.namaLengkap || getChatHandlerLabel(user.role, user.kelurahan),
+    ...(user.role === 'admin_kelurahan' && user.kelurahan
+      ? { handlerKelurahan: user.kelurahan }
+      : { handlerKelurahan: undefined }),
+    handledAt: nowIso,
+  };
+}
+
 function getChatTarget(sessionId: string): { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan } {
   const saved = db.chatSessionTargets?.[sessionId];
   if (saved && saved.targetType === 'kelurahan' && saved.targetKelurahan && VALID_KELURAHAN_CHAT.has(saved.targetKelurahan)) {
@@ -5472,9 +5534,28 @@ function getChatTarget(sessionId: string): { targetType: 'kecamatan' | 'keluraha
   return { targetType: 'kecamatan' };
 }
 
-function attachChatTarget<T extends { sessionId: string }>(sess: T): T & { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan } {
+function attachChatTarget<T extends { sessionId: string }>(
+  sess: T
+): T & {
+  targetType: 'kecamatan' | 'kelurahan';
+  targetKelurahan?: Kelurahan;
+  handlerRole?: ChatHandlerRole;
+  handlerUserId?: string;
+  handlerName?: string;
+  handlerKelurahan?: Kelurahan;
+  handledAt?: string;
+  transferredFromRole?: ChatHandlerRole;
+  transferredFromName?: string;
+  transferredAt?: string;
+} {
   const target = getChatTarget(sess.sessionId);
-  return { ...sess, targetType: target.targetType, ...(target.targetKelurahan ? { targetKelurahan: target.targetKelurahan } : {}) };
+  const own = getChatOwnership(sess.sessionId);
+  return {
+    ...sess,
+    targetType: target.targetType,
+    ...(target.targetKelurahan ? { targetKelurahan: target.targetKelurahan } : {}),
+    ...own,
+  };
 }
 
 function canAdminAccessChatSession(user: StoredUser | undefined, sessionId: string): boolean {
@@ -5482,16 +5563,37 @@ function canAdminAccessChatSession(user: StoredUser | undefined, sessionId: stri
   if (user.role === 'super_admin' || user.role === 'cs') return true;
   if (user.role === 'admin_kelurahan') {
     const target = getChatTarget(sessionId);
-    return target.targetType === 'kelurahan' && Boolean(user.kelurahan) && target.targetKelurahan === user.kelurahan;
+    const own = getChatOwnership(sessionId);
+    const ownsSession =
+      own.handlerRole === 'admin_kelurahan' &&
+      Boolean(user.kelurahan) &&
+      own.handlerKelurahan === user.kelurahan;
+    return (
+      ownsSession ||
+      (target.targetType === 'kelurahan' && Boolean(user.kelurahan) && target.targetKelurahan === user.kelurahan)
+    );
   }
   return false;
 }
 
-function broadcastToSessionAndAdmins(sessionId: string, event: Record<string, unknown>) {
+function broadcastToSessionAndAdmins(
+  sessionId: string,
+  event: Record<string, unknown>,
+  extraKelurahan?: Kelurahan
+) {
   const target = getChatTarget(sessionId);
+  const own = getChatOwnership(sessionId);
   const enrichedEvent =
     event.type === 'chat:session_updated' && event.payload && typeof event.payload === 'object'
-      ? { ...event, payload: { ...(event.payload as Record<string, unknown>), targetType: target.targetType, ...(target.targetKelurahan ? { targetKelurahan: target.targetKelurahan } : {}) } }
+      ? {
+          ...event,
+          payload: {
+            ...(event.payload as Record<string, unknown>),
+            targetType: target.targetType,
+            ...(target.targetKelurahan ? { targetKelurahan: target.targetKelurahan } : {}),
+            ...own,
+          },
+        }
       : event;
   const adminData = JSON.stringify(enrichedEvent);
   let nonAdminData = adminData;
@@ -5508,7 +5610,11 @@ function broadcastToSessionAndAdmins(sessionId: string, event: Record<string, un
       client.ws.send(adminData);
     } else if (client.role === 'admin_kelurahan' && client.userId) {
       const usr = db.users.find((u) => u.id === client.userId);
-      if (usr && canAdminAccessChatSession(usr, sessionId)) {
+      if (
+        usr &&
+        (canAdminAccessChatSession(usr, sessionId) ||
+          (extraKelurahan && usr.kelurahan === extraKelurahan))
+      ) {
         client.ws.send(adminData);
       }
     } else if (client.sessionId === sessionId) {
@@ -5644,14 +5750,14 @@ async function startServer() {
     }
     const cspDirectives = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https: https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.openstreetmap.org",
       "media-src 'self' blob: mediastream:",
       "worker-src 'self' blob:",
-      "connect-src 'self' ws: wss: https://cdn.jsdelivr.net data: blob:",
-      "frame-src 'self'",
+      "connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://challenges.cloudflare.com data: blob:",
+      "frame-src 'self' https://challenges.cloudflare.com",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -18067,7 +18173,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.post('/api/chat/sessions/:sessionId/accept', requireAuth, (req: AuthedRequest, res) => {
     const targetSessionId = String(req.params.sessionId ?? '').trim();
-    if (!canAdminAccessChatSession(req.currentUser, targetSessionId)) {
+    const user = req.currentUser!;
+    if (!canAdminAccessChatSession(user, targetSessionId)) {
       res.status(403).json({
         error: 'Anda tidak memiliki kewenangan menerima percakapan ini.',
       });
@@ -18082,19 +18189,141 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(409).json({ error: 'Percakapan ini sudah ditutup dan berada di arsip.' });
       return;
     }
+    const own = getChatOwnership(targetSessionId);
+    if (own.handlerRole && !isUserChatHandlerOwner(user, targetSessionId)) {
+      const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+      res.status(409).json({
+        error: `Percakapan ini sudah diterima oleh ${ownerLabel}. Anda tidak dapat membalas kecuali chat dialihkan kepada Anda.`,
+        code: 'CHAT_LOCKED',
+        handlerRole: own.handlerRole,
+        handlerName: own.handlerName || ownerLabel,
+      });
+      return;
+    }
     const nowIso = new Date().toISOString();
-    const adminName = req.currentUser!.namaLengkap || 'Super Admin Satgas Linmas';
+    const adminName = user.namaLengkap || getChatHandlerLabel(user.role as ChatHandlerRole, user.kelurahan);
     session.status = 'aktif';
     session.acceptedBy = adminName;
     session.acceptedAt = nowIso;
     session.unreadByAdmin = 0;
+    claimChatOwnership(targetSessionId, user, nowIso);
     saveDatabase();
 
+    const enriched = attachChatTarget(session);
     broadcastToSessionAndAdmins(targetSessionId, {
       type: 'chat:session_updated',
-      payload: session,
+      payload: enriched,
     });
-    res.json({ session });
+    res.json({ session: enriched });
+  });
+
+  app.post('/api/chat/sessions/:sessionId/transfer', requireAuth, (req: AuthedRequest, res) => {
+    const targetSessionId = String(req.params.sessionId ?? '').trim();
+    const user = req.currentUser!;
+    if (!canAdminAccessChatSession(user, targetSessionId)) {
+      res.status(403).json({
+        error: 'Anda tidak memiliki kewenangan mengalihkan percakapan ini.',
+      });
+      return;
+    }
+    const session = db.chatSessions.find((s) => s.sessionId === targetSessionId);
+    if (!session) {
+      res.status(404).json({ error: 'Sesi percakapan tidak ditemukan.' });
+      return;
+    }
+    if (session.status === 'ditutup') {
+      res.status(409).json({ error: 'Percakapan ini sudah ditutup dan berada di arsip.' });
+      return;
+    }
+    const own = getChatOwnership(targetSessionId);
+    if (own.handlerRole && !isUserChatHandlerOwner(user, targetSessionId)) {
+      const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+      res.status(403).json({
+        error: `Hanya pemegang percakapan (${ownerLabel}) yang dapat mengalihkan chat ini.`,
+        code: 'CHAT_LOCKED',
+      });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawRole = String(body.targetRole || '').trim();
+    if (rawRole !== 'cs' && rawRole !== 'super_admin' && rawRole !== 'admin_kelurahan') {
+      res.status(400).json({ error: 'Tujuan pengalihan chat tidak valid.' });
+      return;
+    }
+    const targetRole = rawRole as ChatHandlerRole;
+    const rawKel = String(body.targetKelurahan || '').trim();
+    if (targetRole === 'admin_kelurahan' && (!rawKel || !VALID_KELURAHAN_CHAT.has(rawKel))) {
+      res.status(400).json({ error: 'Pilih kelurahan tujuan pengalihan yang valid.' });
+      return;
+    }
+    if (
+      targetRole === user.role &&
+      (targetRole !== 'admin_kelurahan' || rawKel === user.kelurahan)
+    ) {
+      res.status(400).json({ error: 'Tidak dapat mengalihkan chat ke unit Anda sendiri.' });
+      return;
+    }
+    const note = String(body.note || '').trim().slice(0, 300);
+    const prevTarget = getChatTarget(targetSessionId);
+    const prevKel = prevTarget.targetKelurahan;
+    const targetKelurahan =
+      targetRole === 'admin_kelurahan' ? (rawKel as Kelurahan) : undefined;
+    const fromLabel = getChatHandlerLabel(user.role as ChatHandlerRole, user.kelurahan);
+    const toLabel = getChatHandlerLabel(targetRole, targetKelurahan);
+    const nowIso = new Date().toISOString();
+
+    if (!db.chatSessionTargets) db.chatSessionTargets = {};
+    const existingTarget = db.chatSessionTargets[targetSessionId] || prevTarget;
+    db.chatSessionTargets[targetSessionId] = {
+      ...existingTarget,
+      targetType: targetRole === 'admin_kelurahan' ? 'kelurahan' : 'kecamatan',
+      ...(targetRole === 'admin_kelurahan' && targetKelurahan
+        ? { targetKelurahan }
+        : { targetKelurahan: undefined }),
+      handlerRole: targetRole,
+      handlerUserId: undefined,
+      handlerName: toLabel,
+      ...(targetRole === 'admin_kelurahan' && targetKelurahan
+        ? { handlerKelurahan: targetKelurahan }
+        : { handlerKelurahan: undefined }),
+      handledAt: nowIso,
+      transferredFromRole: user.role as ChatHandlerRole,
+      transferredFromName: user.namaLengkap || fromLabel,
+      transferredAt: nowIso,
+    };
+
+    const transferText = `Percakapan dialihkan dari ${fromLabel} (${user.namaLengkap}) ke ${toLabel}${
+      note ? ` — Catatan: ${note}` : ''
+    }.`;
+    const transferMsg: ChatMessage = {
+      id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+      sessionId: targetSessionId,
+      senderName: 'Sistem Lapor Simandja',
+      senderRole: 'admin',
+      text: transferText,
+      timestamp: nowIso,
+    };
+    db.chatMessages.push(transferMsg);
+    session.status = 'aktif';
+    session.acceptedBy = toLabel;
+    session.acceptedAt = nowIso;
+    session.lastMessageAt = nowIso;
+    session.lastMessageText = `Dialihkan ke ${toLabel}`;
+    session.unreadByAdmin = 1;
+    saveDatabase();
+
+    const enriched = attachChatTarget(session);
+    broadcastToSessionAndAdmins(
+      targetSessionId,
+      { type: 'chat:message', payload: transferMsg },
+      prevKel
+    );
+    broadcastToSessionAndAdmins(
+      targetSessionId,
+      { type: 'chat:session_updated', payload: enriched },
+      prevKel
+    );
+    res.json({ session: enriched, message: transferMsg });
   });
 
   app.post('/api/chat/sessions/:sessionId/close', (req, res) => {
@@ -18121,8 +18350,19 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     if (session.status === 'ditutup') {
-      res.json({ session });
+      res.json({ session: attachChatTarget(session) });
       return;
+    }
+    if (isSuperAdmin && !hasValidKey) {
+      const own = getChatOwnership(targetSessionId);
+      if (own.handlerRole && !isUserChatHandlerOwner(authUser, targetSessionId)) {
+        const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+        res.status(403).json({
+          error: `Percakapan sedang ditangani oleh ${ownerLabel}. Hanya pemegang chat yang dapat menutupnya.`,
+          code: 'CHAT_LOCKED',
+        });
+        return;
+      }
     }
     const nowIso = new Date().toISOString();
     const closerName = isSuperAdmin
@@ -18284,13 +18524,15 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     const senderRole: 'admin' | 'warga' = isAuthorizedAdmin ? 'admin' : 'warga';
     if (senderRole === 'warga' && body.targetType) {
       if (!db.chatSessionTargets) db.chatSessionTargets = {};
+      const prevMeta = db.chatSessionTargets[targetSessionId] || {};
       if (body.targetType === 'kelurahan' && typeof body.targetKelurahan === 'string' && VALID_KELURAHAN_CHAT.has(body.targetKelurahan)) {
         db.chatSessionTargets[targetSessionId] = {
+          ...prevMeta,
           targetType: 'kelurahan',
           targetKelurahan: body.targetKelurahan as Kelurahan,
         };
       } else if (body.targetType === 'kecamatan') {
-        db.chatSessionTargets[targetSessionId] = { targetType: 'kecamatan' };
+        db.chatSessionTargets[targetSessionId] = { ...prevMeta, targetType: 'kecamatan' };
       }
     }
     const cleanText = rawText.slice(0, 2000);
@@ -18312,6 +18554,23 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         code: 'CHAT_CLOSED',
       });
       return;
+    }
+
+    if (senderRole === 'admin' && user) {
+      const own = getChatOwnership(targetSessionId);
+      if (own.handlerRole && !isUserChatHandlerOwner(user, targetSessionId)) {
+        const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+        res.status(403).json({
+          error: `Percakapan sedang ditangani oleh ${ownerLabel}. Anda tidak dapat membalas kecuali chat dialihkan kepada Anda.`,
+          code: 'CHAT_LOCKED',
+          handlerRole: own.handlerRole,
+          handlerName: own.handlerName || ownerLabel,
+        });
+        return;
+      }
+      if (!own.handlerRole) {
+        claimChatOwnership(targetSessionId, user, nowIso);
+      }
     }
 
     const newMsg: ChatMessage = {
