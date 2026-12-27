@@ -89,6 +89,7 @@ export function CsDashboardPage() {
   const [showQuickReplies, setShowQuickReplies] = useState(true);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const msgsEndRef = useRef<HTMLDivElement | null>(null);
+  const msgsContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Convert chat to report modal
   const [showConvertModal, setShowConvertModal] = useState(false);
@@ -305,7 +306,10 @@ export function CsDashboardPage() {
   }, [selectedSessionId, fetchChatMessages]);
 
   useEffect(() => {
-    msgsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = msgsContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
   }, [chatMessages.length]);
 
   useEffect(() => {
@@ -752,7 +756,7 @@ export function CsDashboardPage() {
     <div className="min-h-screen bg-[#eef2f0] pb-12">
       {/* Dedicated CS Command Top Header */}
       <header className="border-b border-emerald-900/20 bg-gradient-to-r from-[#071f1a] via-[#0b2f26] to-[#114235] text-white">
-        <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
+        <div className="w-full px-3 py-4 sm:px-5 lg:px-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/20 ring-1 ring-emerald-300/40">
@@ -883,7 +887,7 @@ export function CsDashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] px-4 pt-5 sm:px-6">
+      <main className="w-full px-3 pt-4 sm:px-5 lg:px-6">
         {(statusNotice || errorNotice) && (
           <div
             className={`mb-4 flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-semibold ${
@@ -910,8 +914,19 @@ export function CsDashboardPage() {
         {view === 'chat' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Chat Queue */}
-            <aside className="flex flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm lg:col-span-4 lg:max-h-[760px]">
-              <div className="space-y-2.5 pb-3 border-b border-slate-100">
+            <aside className="flex max-h-[380px] min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_20px_50px_-32px_rgba(4,35,27,0.22)] backdrop-blur-sm lg:col-span-4 lg:h-[calc(100vh-230px)] lg:max-h-none lg:min-h-[600px]">
+              <div className="space-y-2.5 border-b border-slate-100 bg-gradient-to-b from-slate-50/90 to-white p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.18)]" />
+                    <h2 className="text-xs font-black tracking-wider text-slate-900 uppercase">
+                      Kotak Masuk Live Chat
+                    </h2>
+                  </div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 ring-1 ring-emerald-200/70">
+                    {filteredSessions.length} sesi
+                  </span>
+                </div>
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
@@ -919,14 +934,14 @@ export function CsDashboardPage() {
                     value={chatSearch}
                     onChange={(e) => setChatSearch(e.target.value)}
                     placeholder="Cari nama pelapor, pesan, kelurahan..."
-                    className="field py-2 pl-9 text-xs"
+                    className="w-full rounded-2xl border border-slate-200/90 bg-slate-50/80 py-2 pr-3 pl-9 text-xs text-slate-800 transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15 focus:outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={chatFilterStatus}
                     onChange={(e) => setChatFilterStatus(e.target.value as typeof chatFilterStatus)}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                    className="rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors focus:border-emerald-500 focus:outline-none"
                   >
                     <option value="aktif_all">Menunggu &amp; Aktif</option>
                     <option value="menunggu">Menunggu</option>
@@ -936,7 +951,7 @@ export function CsDashboardPage() {
                   <select
                     value={chatFilterTarget}
                     onChange={(e) => setChatFilterTarget(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                    className="rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors focus:border-emerald-500 focus:outline-none"
                   >
                     <option value="Semua">Semua Tujuan</option>
                     <option value="Kecamatan">Kecamatan</option>
@@ -949,68 +964,106 @@ export function CsDashboardPage() {
                 </div>
               </div>
 
-              <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-auto p-3">
                 {filteredSessions.length === 0 ? (
-                  <p className="py-10 text-center text-xs text-slate-500">
-                    Belum ada percakapan sesuai filter.
-                  </p>
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                      <MessageSquare className="h-5 w-5" />
+                    </div>
+                    <p className="mt-2.5 text-xs font-semibold text-slate-600">
+                      Belum ada percakapan sesuai filter.
+                    </p>
+                  </div>
                 ) : (
                   filteredSessions.map((sess) => {
                     const active = selectedSessionId === sess.sessionId;
                     const st = sess.status || 'menunggu';
+                    const initials = (sess.wargaName || 'W')
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0]?.toUpperCase() || '')
+                      .join('');
                     return (
                       <button
                         key={sess.sessionId}
                         type="button"
                         onClick={() => setSelectedSessionId(sess.sessionId)}
-                        className={`w-full cursor-pointer rounded-2xl border p-3 text-left transition-all ${
+                        className={`group relative flex w-full cursor-pointer items-start gap-3 overflow-hidden rounded-2xl border p-3 text-left transition-all ${
                           active
-                            ? 'border-emerald-500 bg-emerald-50/80 shadow-sm'
-                            : 'border-slate-200/80 bg-slate-50/60 hover:bg-white'
+                            ? 'border-emerald-400/90 bg-gradient-to-r from-emerald-50/90 via-teal-50/50 to-white shadow-[0_12px_28px_-18px_rgba(4,120,87,0.45)]'
+                            : 'border-slate-200/75 bg-white hover:border-emerald-200 hover:bg-slate-50/80'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className={`absolute inset-y-2 left-0 w-1 rounded-r-full transition-all ${
+                            active ? 'bg-gradient-to-b from-emerald-500 to-teal-500' : 'bg-transparent'
+                          }`}
+                        />
+                        <div className="relative shrink-0">
+                          <div
+                            className={`flex h-9 w-9 items-center justify-center rounded-2xl text-[11px] font-black shadow-xs ${
+                              active
+                                ? 'bg-gradient-to-br from-emerald-700 to-teal-600 text-white'
+                                : 'bg-gradient-to-br from-slate-100 to-slate-200 text-slate-700 group-hover:from-emerald-100 group-hover:to-teal-100 group-hover:text-emerald-900'
+                            }`}
+                          >
+                            {initials || 'W'}
+                          </div>
+                          <span
+                            className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full ring-2 ring-white ${
+                              st === 'menunggu'
+                                ? 'bg-amber-400'
+                                : st === 'ditutup'
+                                  ? 'bg-slate-300'
+                                  : 'bg-emerald-500'
+                            }`}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
                             <p className="truncate text-xs font-extrabold text-slate-900">
                               {sess.wargaName}
                             </p>
-                            <div className="mt-1 flex flex-wrap items-center gap-1">
-                              <span
-                                className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                                  sess.targetType === 'kelurahan'
-                                    ? 'bg-emerald-100 text-emerald-900'
-                                    : 'bg-slate-200 text-slate-700'
-                                }`}
-                              >
-                                {sess.targetType === 'kelurahan' && sess.targetKelurahan
-                                  ? `Kel. ${sess.targetKelurahan}`
-                                  : 'Kecamatan'}
+                            {sess.unreadByAdmin > 0 ? (
+                              <span className="shrink-0 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-2 py-0.5 text-[10px] font-black text-white shadow-sm">
+                                {sess.unreadByAdmin}
                               </span>
-                              <span
-                                className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                                  st === 'menunggu'
-                                    ? 'bg-amber-100 text-amber-900'
-                                    : st === 'ditutup'
-                                      ? 'bg-slate-200 text-slate-600'
-                                      : 'bg-sky-100 text-sky-900'
-                                }`}
-                              >
-                                {st}
+                            ) : (
+                              <span className="shrink-0 text-[9px] font-medium text-slate-400">
+                                {formatDateIndo(sess.lastMessageAt, true)}
                               </span>
-                            </div>
+                            )}
                           </div>
-                          {sess.unreadByAdmin > 0 && (
-                            <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">
-                              {sess.unreadByAdmin}
+                          <p className="mt-1 line-clamp-1 text-[11px] text-slate-600">
+                            {sess.lastMessageText || 'Belum ada pesan'}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                                sess.targetType === 'kelurahan'
+                                  ? 'bg-emerald-100/90 text-emerald-900'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {sess.targetType === 'kelurahan' && sess.targetKelurahan
+                                ? `Kel. ${sess.targetKelurahan}`
+                                : 'Kecamatan'}
                             </span>
-                          )}
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
+                                st === 'menunggu'
+                                  ? 'bg-amber-100 text-amber-900'
+                                  : st === 'ditutup'
+                                    ? 'bg-slate-200/80 text-slate-600'
+                                    : 'bg-sky-100 text-sky-900'
+                              }`}
+                            >
+                              {st}
+                            </span>
+                          </div>
                         </div>
-                        <p className="mt-1.5 line-clamp-2 text-[11px] text-slate-600">
-                          {sess.lastMessageText || 'Belum ada pesan'}
-                        </p>
-                        <p className="mt-1 text-[10px] text-slate-400">
-                          {formatDateIndo(sess.lastMessageAt, true)}
-                        </p>
                       </button>
                     );
                   })
@@ -1019,44 +1072,72 @@ export function CsDashboardPage() {
             </aside>
 
             {/* Chat Conversation Pane */}
-            <section className="flex flex-col rounded-3xl border border-slate-200/80 bg-white shadow-sm lg:col-span-8 lg:min-h-[680px] lg:max-h-[760px]">
+            <section className="flex h-[70vh] min-h-[460px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_60px_-34px_rgba(4,35,27,0.28)] lg:col-span-8 lg:h-[calc(100vh-230px)] lg:min-h-[600px]">
               {!selectedSession ? (
-                <div className="flex flex-1 flex-col items-center justify-center p-10 text-center text-slate-500">
-                  <Headset className="h-12 w-12 text-emerald-300" />
-                  <p className="mt-3 text-sm font-bold text-slate-800">
-                    Pilih percakapan di sebelah kiri
+                <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-slate-50/70 [background-size:18px_18px] p-10 text-center">
+                  <div className="pointer-events-none absolute h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
+                  <div className="relative flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white shadow-lg shadow-emerald-900/20">
+                    <Headset className="h-8 w-8" />
+                  </div>
+                  <p className="relative mt-4 text-base font-black tracking-tight text-slate-900">
+                    Ruang Layanan Live Chat CS
                   </p>
-                  <p className="mt-1 text-xs">
-                    Semua pesan warga untuk Kecamatan maupun 4 Kelurahan masuk langsung ke meja CS ini.
+                  <p className="relative mt-1 max-w-sm text-xs leading-relaxed text-slate-600">
+                    Pilih salah satu percakapan di sebelah kiri untuk membalas warga, melampirkan foto,
+                    menggunakan template jawaban cepat, atau mengonversi pesan menjadi tiket laporan resmi.
                   </p>
                 </div>
               ) : (
                 <>
                   {/* Conversation Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-3.5">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          {selectedSession.wargaName}
-                        </h2>
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                          {selectedSession.targetType === 'kelurahan' && selectedSession.targetKelurahan
-                            ? `Kel. ${selectedSession.targetKelurahan}`
-                            : 'Kecamatan Mandalajati'}
-                        </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/35 to-white px-4 py-3 sm:px-5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="relative shrink-0">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-600 text-xs font-black text-white shadow-sm">
+                          {(selectedSession.wargaName || 'W')
+                            .trim()
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((w) => w[0]?.toUpperCase() || '')
+                            .join('') || 'W'}
+                        </div>
+                        <span
+                          className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full ring-2 ring-white ${
+                            selectedSession.status === 'menunggu'
+                              ? 'bg-amber-400'
+                              : selectedSession.status === 'ditutup'
+                                ? 'bg-slate-300'
+                                : 'bg-emerald-500'
+                          }`}
+                        />
                       </div>
-                      <p className="text-[11px] text-slate-500">
-                        {selectedSession.wargaEmail || 'Pengunjung tanpa email'} · Status:{' '}
-                        <strong className="uppercase">{selectedSession.status || 'menunggu'}</strong>
-                      </p>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h2 className="truncate text-sm font-black text-slate-900">
+                            {selectedSession.wargaName}
+                          </h2>
+                          <span className="rounded-full bg-emerald-100/90 px-2.5 py-0.5 text-[10px] font-bold text-emerald-900 ring-1 ring-emerald-200/80">
+                            {selectedSession.targetType === 'kelurahan' && selectedSession.targetKelurahan
+                              ? `Kel. ${selectedSession.targetKelurahan}`
+                              : 'Kecamatan Mandalajati'}
+                          </span>
+                        </div>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {selectedSession.wargaEmail || 'Pengunjung tanpa email'} ·{' '}
+                          <span className="font-bold text-slate-700 uppercase">
+                            {selectedSession.status || 'menunggu'}
+                          </span>
+                        </p>
+                      </div>
                     </div>
+
                     <div className="flex flex-wrap items-center gap-1.5">
                       {selectedSession.status === 'menunggu' && (
                         <button
                           type="button"
                           disabled={chatBusy}
                           onClick={() => void handleAcceptChat()}
-                          className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800"
+                          className="cursor-pointer rounded-full bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
                         >
                           Terima Chat
                         </button>
@@ -1069,7 +1150,7 @@ export function CsDashboardPage() {
                               setConvertKel(selectedSession.targetKelurahan || 'Jatihandap');
                               setShowConvertModal(true);
                             }}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                           >
                             <FilePlus2 className="h-3.5 w-3.5" />
                             Jadikan Laporan
@@ -1077,7 +1158,7 @@ export function CsDashboardPage() {
                           <button
                             type="button"
                             onClick={() => setShowFollowUpModal(true)}
-                            className="cursor-pointer rounded-full border border-sky-300 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
+                            className="cursor-pointer rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
                           >
                             Follow Up
                           </button>
@@ -1085,7 +1166,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={chatBusy}
                             onClick={() => void handleCloseChat()}
-                            className="cursor-pointer rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                            className="cursor-pointer rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
                           >
                             Tutup
                           </button>
@@ -1096,55 +1177,80 @@ export function CsDashboardPage() {
                         disabled={chatBusy}
                         onClick={() => void handleDeleteChatSession()}
                         title="Hapus sesi chat"
-                        className="cursor-pointer rounded-full border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
+                        className="cursor-pointer rounded-full border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition-colors hover:bg-rose-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Messages */}
-                  <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
+                  {/* Messages Canvas */}
+                  <div
+                    ref={msgsContainerRef}
+                    className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-slate-50/80 [background-size:18px_18px] p-4 sm:p-5"
+                  >
                     {chatMessages.map((msg) => {
                       const isCsMsg = msg.senderRole === 'admin';
                       return (
                         <div
                           key={msg.id}
-                          className={`flex ${isCsMsg ? 'justify-end' : 'justify-start'}`}
+                          className={`flex items-end gap-2 ${isCsMsg ? 'justify-end' : 'justify-start'}`}
                         >
+                          {!isCsMsg && (
+                            <div className="mb-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-black text-slate-700">
+                              {(msg.senderName || 'W')[0]?.toUpperCase()}
+                            </div>
+                          )}
                           <div
-                            className={`group relative max-w-[82%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
+                            className={`group relative max-w-[82%] px-4 py-2.5 text-xs leading-relaxed transition-all sm:max-w-[74%] ${
                               isCsMsg
-                                ? 'bg-emerald-800 text-white'
-                                : 'border border-slate-200 bg-white text-slate-800'
+                                ? 'rounded-2xl rounded-br-sm bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white shadow-[0_10px_24px_-12px_rgba(4,120,87,0.55)]'
+                                : 'rounded-2xl rounded-bl-sm border border-slate-200/90 bg-white text-slate-800 shadow-[0_8px_20px_-14px_rgba(15,23,42,0.2)]'
                             }`}
                           >
                             <p
-                              className={`text-[10px] font-bold ${
+                              className={`text-[10px] font-bold tracking-tight ${
                                 isCsMsg ? 'text-emerald-200' : 'text-emerald-800'
                               }`}
                             >
                               {msg.senderName}
                             </p>
                             {msg.imageUrl && (
-                              <img
-                                src={msg.imageUrl}
-                                alt="Lampiran chat"
-                                className="mt-1.5 max-h-56 rounded-xl object-cover"
-                              />
+                              <a
+                                href={msg.imageUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-1.5 block overflow-hidden rounded-xl"
+                              >
+                                <img
+                                  src={msg.imageUrl}
+                                  alt="Lampiran chat"
+                                  className="max-h-60 rounded-xl object-cover transition-transform hover:scale-[1.02]"
+                                />
+                              </a>
                             )}
-                            {msg.text && <p className="mt-1 whitespace-pre-line leading-relaxed">{msg.text}</p>}
-                            <div className="mt-1 flex items-center justify-end gap-2 text-[9px] opacity-70">
+                            {msg.text && <p className="mt-1 whitespace-pre-line">{msg.text}</p>}
+                            <div
+                              className={`mt-1.5 flex items-center justify-end gap-2 text-[9px] ${
+                                isCsMsg ? 'text-emerald-100/80' : 'text-slate-400'
+                              }`}
+                            >
                               <span>{formatDateIndo(msg.timestamp, true)}</span>
+                              {isCsMsg && <CheckCircle2 className="h-2.5 w-2.5 text-mint-300" />}
                               <button
                                 type="button"
                                 onClick={() => void handleDeleteChatMessage(msg.id)}
-                                className="cursor-pointer opacity-0 group-hover:opacity-100 hover:underline"
+                                className="cursor-pointer opacity-0 transition-opacity group-hover:opacity-100 hover:underline"
                               >
                                 Hapus
                               </button>
                             </div>
                           </div>
+                          {isCsMsg && (
+                            <div className="mb-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-[9px] font-black text-mint-200">
+                              CS
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1153,18 +1259,19 @@ export function CsDashboardPage() {
 
                   {/* Reply Composer */}
                   {selectedSession.status === 'ditutup' ? (
-                    <div className="border-t border-slate-200 px-5 py-3 text-center text-xs font-semibold text-slate-500">
-                      Percakapan telah ditutup dan masuk arsip.
+                    <div className="border-t border-slate-200/80 bg-slate-50 px-5 py-3.5 text-center text-xs font-semibold text-slate-500">
+                      Percakapan telah ditutup dan tersimpan di arsip.
                     </div>
                   ) : (
-                    <div className="border-t border-slate-200 p-3 sm:p-4 space-y-2.5">
-                      <div className="flex items-center justify-between">
+                    <div className="space-y-2.5 border-t border-slate-200/80 bg-white p-3 sm:p-4">
+                      <div className="flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => setShowQuickReplies((v) => !v)}
-                          className="cursor-pointer text-[11px] font-bold text-emerald-800 hover:underline"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/70 transition-colors hover:bg-emerald-100"
                         >
-                          {showQuickReplies ? 'Sembunyikan Template Jawaban Cepat' : 'Tampilkan Template Jawaban Cepat'}
+                          <Sparkles className="h-3 w-3" />
+                          {showQuickReplies ? 'Sembunyikan Template' : 'Template Jawaban Cepat'}
                         </button>
                         {chatImage && (
                           <button
@@ -1183,13 +1290,26 @@ export function CsDashboardPage() {
                         />
                       )}
                       {chatImage && (
-                        <img
-                          src={chatImage}
-                          alt="Pratinjau lampiran"
-                          className="h-16 w-16 rounded-xl border border-slate-200 object-cover"
-                        />
+                        <div className="relative inline-block">
+                          <img
+                            src={chatImage}
+                            alt="Pratinjau lampiran"
+                            className="h-16 w-16 rounded-2xl border border-slate-200 object-cover shadow-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setChatImage('')}
+                            aria-label="Hapus pratinjau foto"
+                            className="absolute -top-1.5 -right-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-sm"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
                       )}
-                      <form onSubmit={(e) => void handleSendChat(e)} className="flex items-center gap-2">
+                      <form
+                        onSubmit={(e) => void handleSendChat(e)}
+                        className="flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-1.5 transition-all focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/15"
+                      >
                         <input
                           ref={fileRef}
                           type="file"
@@ -1200,7 +1320,7 @@ export function CsDashboardPage() {
                         <button
                           type="button"
                           onClick={() => fileRef.current?.click()}
-                          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-emerald-800 hover:bg-emerald-50"
+                          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white text-emerald-800 shadow-xs ring-1 ring-slate-200/80 transition-colors hover:bg-emerald-50"
                           title="Lampirkan foto"
                         >
                           <ImagePlus className="h-4 w-4" />
@@ -1210,15 +1330,15 @@ export function CsDashboardPage() {
                           value={chatInput}
                           onChange={(e) => setChatInput(e.target.value)}
                           placeholder="Tulis balasan resmi Customer Service..."
-                          className="field flex-1 py-2 text-xs"
+                          className="min-w-0 flex-1 bg-transparent px-2 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         />
                         <button
                           type="submit"
                           disabled={chatSending || (!chatInput.trim() && !chatImage)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-50"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-800 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-900/25 transition-all hover:brightness-110 disabled:opacity-45"
                         >
                           <Send className="h-3.5 w-3.5" />
-                          Kirim
+                          <span className="hidden sm:inline">{chatSending ? 'Mengirim...' : 'Kirim'}</span>
                         </button>
                       </form>
                     </div>
@@ -1233,7 +1353,7 @@ export function CsDashboardPage() {
         {view === 'laporan' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Reports Queue */}
-            <aside className="flex flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm lg:col-span-4 lg:max-h-[780px]">
+            <aside className="flex max-h-[380px] min-h-0 flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm lg:col-span-4 lg:sticky lg:top-4 lg:h-[calc(100vh-140px)] lg:max-h-none lg:min-h-[580px]">
               <div className="space-y-2 pb-3 border-b border-slate-100">
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1288,7 +1408,7 @@ export function CsDashboardPage() {
                 </select>
               </div>
 
-              <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+              <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-auto pr-1">
                 {filteredReports.length === 0 ? (
                   <p className="py-10 text-center text-xs text-slate-500">
                     Tidak ada laporan sesuai filter.
