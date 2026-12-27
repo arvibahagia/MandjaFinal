@@ -20820,7 +20820,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       const myUnit = user.unitTugas || user.kelurahan || 'Satgas Linmas Kecamatan';
       items = items.filter((c) => c.active && (c.unitScope === myUnit || c.unitScope === 'Satgas Linmas Kecamatan'));
     }
-    res.json({ items });
+    const responseItems =
+      user.role === 'super_admin'
+        ? items
+        : items.map((c) => ({ ...c, code: '' }));
+    res.json({ items: responseItems });
   });
 
   app.post('/api/patrol-checkpoints', requireAuth, (req: AuthedRequest, res) => {
@@ -20843,7 +20847,9 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
           ? (String(body.unitScope) as UnitAbsensi)
           : 'Satgas Linmas Kecamatan';
     const kelurahan = KELURAHAN_LIST.includes(unitScope as Kelurahan) ? (unitScope as Kelurahan) : undefined;
-    const code = `PTR-${(kelurahan || 'KEC').slice(0, 3).toUpperCase()}-${crypto.randomInt(100, 999)}`;
+    const randSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const code = `PTR-${(kelurahan || 'KEC').slice(0, 3).toUpperCase()}-${randSuffix}`;
+    const nowIso = new Date().toISOString();
     const item = {
       id: `cp-${crypto.randomUUID().slice(0, 8)}`,
       code,
@@ -20853,13 +20859,16 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       kelurahan,
       description: String(body.description || '').trim().slice(0, 300) || undefined,
       active: true,
-      createdAt: new Date().toISOString(),
+      lastRotatedAt: nowIso,
+      createdAt: nowIso,
       createdBy: user.namaLengkap,
     };
     if (!Array.isArray(db.patrolCheckpoints)) db.patrolCheckpoints = [];
     db.patrolCheckpoints.unshift(item);
     saveDatabase();
-    res.status(201).json({ item });
+    res.status(201).json({
+      item: user.role === 'super_admin' ? item : { ...item, code: '' },
+    });
   });
 
   app.patch('/api/patrol-checkpoints/:id', requireAuth, (req: AuthedRequest, res) => {
@@ -20931,14 +20940,37 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.json({ ok: true });
   });
 
+  app.post('/api/patrol-checkpoints/:id/rotate', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat memutar ulang kode QR patroli.' });
+      return;
+    }
+    const cp = (db.patrolCheckpoints || []).find((c) => c.id === req.params.id);
+    if (!cp) {
+      res.status(404).json({ error: 'Titik patroli tidak ditemukan.' });
+      return;
+    }
+    const prefix = (cp.kelurahan || 'KEC').slice(0, 3).toUpperCase();
+    let nextCode = `PTR-${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    while (nextCode === cp.code) {
+      nextCode = `PTR-${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    }
+    cp.code = nextCode;
+    cp.lastRotatedAt = new Date().toISOString();
+    saveDatabase();
+    res.json({ item: cp });
+  });
+
   app.post('/api/patrol-checkpoints/:id/checkin', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'anggota') {
       res.status(403).json({ error: 'Check-in patroli khusus akun Anggota.' });
       return;
     }
+    const submitted = String(req.params.id || '').trim().toUpperCase();
     const cp = (db.patrolCheckpoints || []).find(
-      (c) => c.id === req.params.id || c.code.toUpperCase() === req.params.id.toUpperCase()
+      (c) => c.id === req.params.id || c.code.toUpperCase() === submitted
     );
     if (!cp || !cp.active) {
       res.status(404).json({ error: 'Titik patroli tidak ditemukan atau tidak aktif.' });
@@ -20960,11 +20992,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         : rawFoto && /^\/uploads\//.test(rawFoto)
           ? rawFoto.slice(0, 300)
           : undefined;
+    const compactDate = tanggal.replace(/-/g, '').slice(2);
+    const scanCode = `SCN-${compactDate}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const log = {
       id: `plog-${crypto.randomUUID().slice(0, 8)}`,
       checkpointId: cp.id,
       checkpointCode: cp.code,
       checkpointName: cp.name,
+      scanCode,
       userId: user.id,
       namaAnggota: user.namaLengkap,
       unitTugas,
@@ -20980,7 +21015,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     if (!Array.isArray(db.patrolLogs)) db.patrolLogs = [];
     db.patrolLogs.unshift(log);
     saveDatabase();
-    res.status(201).json({ log });
+    res.status(201).json({ log, scanCode });
   });
 
   app.get('/api/patrol-logs', requireAuth, (req: AuthedRequest, res) => {

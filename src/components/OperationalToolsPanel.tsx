@@ -302,13 +302,17 @@ export default function OperationalToolsPanel({
     }
   };
 
-  // Generate small QR thumbnails for patrol checkpoints
+  // Generate small QR thumbnails strictly for Super Admin
   useEffect(() => {
     let cancelled = false;
-    if (tab !== 'patroli' || checkpoints.length === 0) return;
+    if (!isSuperAdmin || tab !== 'patroli' || checkpoints.length === 0) {
+      setQrThumbs({});
+      return;
+    }
     void (async () => {
       const next: Record<string, string> = {};
       for (const cp of checkpoints) {
+        if (!cp.code) continue;
         try {
           next[cp.id] = await QRCode.toDataURL(cp.code, {
             width: 160,
@@ -324,9 +328,10 @@ export default function OperationalToolsPanel({
     return () => {
       cancelled = true;
     };
-  }, [tab, checkpoints]);
+  }, [isSuperAdmin, tab, checkpoints]);
 
   const openQrPreview = async (cp: PatrolCheckpoint) => {
+    if (!isSuperAdmin || !cp.code) return;
     setQrPreviewCp(cp);
     try {
       const url = await QRCode.toDataURL(cp.code, {
@@ -601,28 +606,63 @@ export default function OperationalToolsPanel({
     }
   };
 
+  const rotateCheckpointCode = async (cp: PatrolCheckpoint) => {
+    setErr('');
+    try {
+      const res = await apiFetch<{ item: PatrolCheckpoint }>(
+        `/api/patrol-checkpoints/${cp.id}/rotate`,
+        { method: 'POST' }
+      );
+      const updated = res.item;
+      setCheckpoints((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      if (qrPreviewCp?.id === updated.id) {
+        setQrPreviewCp(updated);
+        try {
+          const url = await QRCode.toDataURL(updated.code, {
+            width: 420,
+            margin: 2,
+            color: { dark: '#051611', light: '#ffffff' },
+          });
+          setQrPreviewUrl(url);
+        } catch {
+          // ignore
+        }
+      }
+      flash(`Kode QR baru dibuat: ${updated.code} (kode lama langsung hangus).`);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
   const submitPatrolCheckin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkinCode.trim()) return;
     setErr('');
     try {
-      await apiFetch(`/api/patrol-checkpoints/${encodeURIComponent(checkinCode.trim())}/checkin`, {
-        method: 'POST',
-        body: JSON.stringify({
-          catatan: checkinNote,
-          ...(typeof checkinLat === 'number' && typeof checkinLng === 'number'
-            ? { latitude: checkinLat, longitude: checkinLng }
-            : {}),
-          ...(checkinPhoto ? { fotoUrl: checkinPhoto } : {}),
-        }),
-      });
+      const res = await apiFetch<{ scanCode?: string }>(
+        `/api/patrol-checkpoints/${encodeURIComponent(checkinCode.trim())}/checkin`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            catatan: checkinNote,
+            ...(typeof checkinLat === 'number' && typeof checkinLng === 'number'
+              ? { latitude: checkinLat, longitude: checkinLng }
+              : {}),
+            ...(checkinPhoto ? { fotoUrl: checkinPhoto } : {}),
+          }),
+        }
+      );
       setCheckinCode('');
       setCheckinNote('');
       setCheckinLat(undefined);
       setCheckinLng(undefined);
       setCheckinGpsMsg('');
       setCheckinPhoto(undefined);
-      flash('Check-in patroli berhasil dicatat.');
+      flash(
+        res?.scanCode
+          ? `Check-in patroli tercatat! Kode unik bukti scan: ${res.scanCode}`
+          : 'Check-in patroli berhasil dicatat.'
+      );
       await loadActiveTab('patroli');
     } catch (e) {
       setErr((e as Error).message);
@@ -801,6 +841,7 @@ export default function OperationalToolsPanel({
       (l) =>
         l.checkpointName.toLowerCase().includes(q) ||
         l.checkpointCode.toLowerCase().includes(q) ||
+        (l.scanCode || '').toLowerCase().includes(q) ||
         l.namaAnggota.toLowerCase().includes(q) ||
         l.tanggal.includes(q) ||
         (l.catatan || '').toLowerCase().includes(q)
@@ -1380,23 +1421,38 @@ export default function OperationalToolsPanel({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {filteredCheckpoints.map((cp) => (
                 <div key={cp.id} className={`rounded-2xl border bg-white p-3.5 flex items-start gap-3 transition-colors ${cp.active ? 'border-slate-200' : 'border-slate-200 bg-slate-50/70 opacity-80'}`}>
-                  <button
-                    type="button"
-                    onClick={() => void openQrPreview(cp)}
-                    className="shrink-0 w-16 h-16 rounded-xl border border-slate-200 bg-white p-1 flex items-center justify-center hover:border-emerald-400 cursor-pointer"
-                    title="Lihat / cetak QR Code"
-                  >
-                    {qrThumbs[cp.id] ? (
-                      <img src={qrThumbs[cp.id]} alt={`QR ${cp.code}`} className="w-full h-full object-contain" />
-                    ) : (
-                      <QrCode className="w-6 h-6 text-slate-400" />
-                    )}
-                  </button>
+                  {isSuperAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => void openQrPreview(cp)}
+                      className="shrink-0 w-16 h-16 rounded-xl border border-slate-200 bg-white p-1 flex items-center justify-center hover:border-emerald-400 cursor-pointer"
+                      title="Lihat / cetak QR Code"
+                    >
+                      {qrThumbs[cp.id] ? (
+                        <img src={qrThumbs[cp.id]} alt={`QR ${cp.code}`} className="w-full h-full object-contain" />
+                      ) : (
+                        <QrCode className="w-6 h-6 text-slate-400" />
+                      )}
+                    </button>
+                  ) : (
+                    <div
+                      className="shrink-0 w-14 h-14 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-400"
+                      title="QR Code hanya dapat dilihat Super Admin"
+                    >
+                      <QrCode className="w-6 h-6" />
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex rounded-lg bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
-                        {cp.code}
-                      </span>
+                      {isSuperAdmin && cp.code ? (
+                        <span className="inline-flex rounded-lg bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+                          {cp.code}
+                        </span>
+                      ) : (
+                        <span className="inline-flex rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                          QR Khusus Super Admin
+                        </span>
+                      )}
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold border ${cp.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
                         {cp.active ? 'Aktif' : 'Nonaktif'}
                       </span>
@@ -1405,20 +1461,13 @@ export default function OperationalToolsPanel({
                     <p className="text-xs text-slate-600">{cp.lokasi}</p>
                     <p className="text-[11px] text-slate-500">{cp.unitScope}{cp.description ? ` · ${cp.description}` : ''}</p>
                     <div className="pt-1 flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void openQrPreview(cp)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 px-2 py-1 text-[11px] font-bold text-slate-700 cursor-pointer"
-                      >
-                        <QrCode className="w-3 h-3" /> QR / Cetak
-                      </button>
-                      {isAnggota && cp.active && (
+                      {isSuperAdmin && cp.code && (
                         <button
                           type="button"
-                          onClick={() => setCheckinCode(cp.code)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2 py-1 text-[11px] font-bold text-white cursor-pointer"
+                          onClick={() => void openQrPreview(cp)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 px-2 py-1 text-[11px] font-bold text-slate-700 cursor-pointer"
                         >
-                          Pilih Kode
+                          <QrCode className="w-3 h-3" /> QR / Cetak
                         </button>
                       )}
                       {isAdmin && (
@@ -1484,9 +1533,17 @@ export default function OperationalToolsPanel({
                 {filteredPatrolLogs.map((l) => (
                   <div key={l.id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="min-w-0 space-y-1">
-                      <div>
-                        <span className="font-bold text-ink-900">{l.checkpointName}</span>{' '}
-                        <span className="font-mono text-[11px] text-slate-500">({l.checkpointCode})</span> — {l.namaAnggota}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-ink-900">{l.checkpointName}</span>
+                        {isSuperAdmin && (
+                          <span className="font-mono text-[11px] text-slate-500">({l.checkpointCode})</span>
+                        )}
+                        {l.scanCode && (
+                          <span className="inline-flex rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700">
+                            {l.scanCode}
+                          </span>
+                        )}
+                        <span>— {l.namaAnggota}</span>
                       </div>
                       {l.catatan ? <span className="block text-[11px] text-slate-500">{l.catatan}</span> : null}
                       <div className="flex flex-wrap items-center gap-2">
@@ -1726,8 +1783,8 @@ export default function OperationalToolsPanel({
         </div>
       )}
 
-      {/* MODAL: QR CODE PREVIEW, DOWNLOAD & CETAK */}
-      {qrPreviewCp && (
+      {/* MODAL: QR CODE PREVIEW, DOWNLOAD & CETAK (KHUSUS SUPER ADMIN) */}
+      {isSuperAdmin && qrPreviewCp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-2">
@@ -1767,6 +1824,16 @@ export default function OperationalToolsPanel({
                 <Printer className="w-3.5 h-3.5" /> Cetak Kartu
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => void rotateCheckpointCode(qrPreviewCp)}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 px-3 py-2 text-xs font-bold text-amber-800 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Ganti Kode QR (Jika Bocor)
+            </button>
+            <p className="text-[10.5px] text-center text-slate-500 leading-relaxed">
+              Stiker QR di lokasi tetap sama (tidak perlu cetak ulang). Setiap kali anggota berhasil scan, sistem otomatis membuat kode bukti scan unik baru (<span className="font-mono font-bold">SCN-...</span>) di dashboard anggota.
+            </p>
           </div>
         </div>
       )}
@@ -1776,7 +1843,9 @@ export default function OperationalToolsPanel({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <form onSubmit={saveEditCheckpoint} className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-base font-extrabold text-ink-900">Edit Titik Patroli ({editingCp.code})</h4>
+              <h4 className="text-base font-extrabold text-ink-900">
+                Edit Titik Patroli{editingCp.code ? ` (${editingCp.code})` : ''}
+              </h4>
               <button type="button" onClick={() => setEditingCp(null)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">
                 <X className="w-4 h-4" />
               </button>

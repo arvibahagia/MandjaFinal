@@ -956,6 +956,7 @@ export interface PatrolCheckpoint {
   kelurahan?: Kelurahan;
   description?: string;
   active: boolean;
+  lastRotatedAt?: string;
   createdAt: string;
   createdBy?: string;
 }
@@ -965,6 +966,7 @@ export interface PatrolLog {
   checkpointId: string;
   checkpointCode: string;
   checkpointName: string;
+  scanCode?: string;
   userId: string;
   namaAnggota: string;
   unitTugas: UnitAbsensi;
