@@ -183,9 +183,10 @@ export function CloudflareTurnstileWidget({
     return () => ro.disconnect();
   }, []);
 
-  // Pure CSS scaling only when container < 300px — never destroys or re-mounts the Turnstile iframe!
-  const needsScale = containerWidth > 0 && containerWidth < NORMAL_WIDTH;
-  const scale = needsScale ? Math.max(0.72, Math.min(1, containerWidth / NORMAL_WIDTH)) : 1;
+  // Pure CSS scaling — compact, proportional on both desktop & mobile without re-mounting the iframe!
+  const targetMaxScale = containerWidth < 400 ? 0.84 : 0.88;
+  const fitScale = containerWidth > 0 ? Math.max(0.72, (containerWidth - 4) / NORMAL_WIDTH) : targetMaxScale;
+  const scale = Number(Math.min(targetMaxScale, fitScale).toFixed(3));
   const scaledHeight = Math.ceil(NORMAL_HEIGHT * scale);
 
   // Load script & explicitly render Turnstile widget EXACTLY ONCE per siteKey/theme/retry
@@ -289,7 +290,7 @@ export function CloudflareTurnstileWidget({
           style={{
             width: `${NORMAL_WIDTH}px`,
             height: `${NORMAL_HEIGHT}px`,
-            transform: needsScale ? `scale(${scale})` : undefined,
+            transform: scale < 1 ? `scale(${scale})` : undefined,
             transformOrigin: 'top center',
           }}
         />
