@@ -343,11 +343,16 @@ export function CsDashboardPage() {
 
   useEffect(() => {
     if (!chatFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setChatFullscreen(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [chatFullscreen]);
 
   useEffect(() => {
@@ -1124,7 +1129,13 @@ export function CsDashboardPage() {
             </aside>
 
             {/* Chat Conversation Pane */}
-            <section className={chatFullscreen ? "fixed inset-0 z-50 flex h-screen w-screen flex-col overflow-hidden bg-white" : "flex h-[70vh] min-h-[460px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_60px_-34px_rgba(4,35,27,0.28)] lg:col-span-8 lg:h-[calc(100vh-230px)] lg:min-h-[600px]"}>
+            <section
+              className={
+                chatFullscreen
+                  ? 'fixed inset-0 z-[70] flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-white'
+                  : 'flex h-[70dvh] min-h-[460px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_60px_-34px_rgba(4,35,27,0.28)] lg:col-span-8 lg:h-[calc(100dvh-230px)] lg:min-h-[600px]'
+              }
+            >
               {!selectedSession ? (
                 <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-slate-50/70 [background-size:18px_18px] p-10 text-center">
                   <div className="pointer-events-none absolute h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
@@ -1142,7 +1153,11 @@ export function CsDashboardPage() {
               ) : (
                 <>
                   {/* Conversation Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/35 to-white px-4 py-3 sm:px-5">
+                  <div
+                    className={`flex shrink-0 flex-col gap-2 border-b border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/35 to-white px-3.5 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:px-5 sm:py-3 ${
+                      chatFullscreen ? 'pt-[max(0.625rem,env(safe-area-inset-top))]' : ''
+                    }`}
+                  >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="relative shrink-0">
                         <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-600 text-xs font-black text-white shadow-sm">
@@ -1183,13 +1198,13 @@ export function CsDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
                       {selectedSession.status === 'menunggu' && (
                         <button
                           type="button"
                           disabled={chatBusy}
                           onClick={() => void handleAcceptChat()}
-                          className="cursor-pointer rounded-full bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
+                          className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
                         >
                           Terima Chat
                         </button>
@@ -1202,7 +1217,7 @@ export function CsDashboardPage() {
                               setConvertKel(selectedSession.targetKelurahan || 'Jatihandap');
                               setShowConvertModal(true);
                             }}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                           >
                             <FilePlus2 className="h-3.5 w-3.5" />
                             Jadikan Laporan
@@ -1210,7 +1225,7 @@ export function CsDashboardPage() {
                           <button
                             type="button"
                             onClick={() => setShowFollowUpModal(true)}
-                            className="cursor-pointer rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
+                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
                           >
                             Follow Up
                           </button>
@@ -1218,7 +1233,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={chatBusy}
                             onClick={() => void handleCloseChat()}
-                            className="cursor-pointer rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
+                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
                           >
                             Tutup
                           </button>
@@ -1228,17 +1243,17 @@ export function CsDashboardPage() {
                         type="button"
                         onClick={() => setChatFullscreen((v) => !v)}
                         title={chatFullscreen ? 'Keluar layar penuh (Esc)' : 'Perbesar layar penuh'}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                       >
                         {chatFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-                        <span className="hidden sm:inline">{chatFullscreen ? 'Kecilkan' : 'Full-Size'}</span>
+                        <span>{chatFullscreen ? 'Kecilkan' : 'Full-Size'}</span>
                       </button>
                       <button
                         type="button"
                         disabled={chatBusy}
                         onClick={() => void handleDeleteChatSession()}
                         title="Hapus sesi chat"
-                        className="cursor-pointer rounded-full border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition-colors hover:bg-rose-100"
+                        className="shrink-0 cursor-pointer rounded-full border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition-colors hover:bg-rose-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1248,7 +1263,9 @@ export function CsDashboardPage() {
                   {/* Messages Canvas */}
                   <div
                     ref={msgsContainerRef}
-                    className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-slate-50/80 [background-size:18px_18px] p-4 sm:p-5"
+                    className={`min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-slate-50/80 [background-size:18px_18px] p-3.5 sm:p-5 ${
+                      chatFullscreen ? 'overscroll-y-contain' : 'overscroll-y-auto'
+                    }`}
                   >
                     {chatMessages.map((msg) => {
                       const isCsMsg = msg.senderRole === 'admin';
@@ -1340,11 +1357,19 @@ export function CsDashboardPage() {
 
                   {/* Reply Composer */}
                   {selectedSession.status === 'ditutup' ? (
-                    <div className="border-t border-slate-200/80 bg-slate-50 px-5 py-3.5 text-center text-xs font-semibold text-slate-500">
+                    <div
+                      className={`shrink-0 border-t border-slate-200/80 bg-slate-50 px-5 py-3.5 text-center text-xs font-semibold text-slate-500 ${
+                        chatFullscreen ? 'pb-[max(0.875rem,env(safe-area-inset-bottom))]' : ''
+                      }`}
+                    >
                       Percakapan telah ditutup dan tersimpan di arsip.
                     </div>
                   ) : (
-                    <div className="space-y-2.5 border-t border-slate-200/80 bg-white p-3 sm:p-4">
+                    <div
+                      className={`shrink-0 space-y-2 border-t border-slate-200/80 bg-white p-3 sm:space-y-2.5 sm:p-4 ${
+                        chatFullscreen ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <button
                           type="button"
@@ -1365,10 +1390,12 @@ export function CsDashboardPage() {
                         )}
                       </div>
                       {showQuickReplies && (
-                        <LiveChatQuickReplies
-                          canManage
-                          onSelect={(txt) => setChatInput((prev) => (prev ? `${prev}\n${txt}` : txt))}
-                        />
+                        <div className="max-h-28 overflow-y-auto sm:max-h-none sm:overflow-visible">
+                          <LiveChatQuickReplies
+                            canManage
+                            onSelect={(txt) => setChatInput((prev) => (prev ? `${prev}\n${txt}` : txt))}
+                          />
+                        </div>
                       )}
                       {chatImage && (
                         <div className="relative inline-block">
@@ -1422,12 +1449,12 @@ export function CsDashboardPage() {
                             }
                           }}
                           placeholder="Tulis balasan resmi Customer Service..."
-                          className="min-w-0 flex-1 bg-transparent px-2 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                          className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-xs"
                         />
                         <button
                           type="submit"
                           disabled={chatSending || (!chatInput.trim() && !chatImage)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-800 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-900/25 transition-all hover:brightness-110 disabled:opacity-45"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-800 to-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-900/25 transition-all hover:brightness-110 disabled:opacity-45 sm:px-4"
                         >
                           <Send className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">{chatSending ? 'Mengirim...' : 'Kirim'}</span>
@@ -1968,7 +1995,7 @@ export function CsDashboardPage() {
 
       {/* Modal: Convert Live Chat to Report */}
       {showConvertModal && selectedSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4">
           <form
             onSubmit={(e) => void handleConvertChat(e)}
             className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-3"
@@ -2037,7 +2064,7 @@ export function CsDashboardPage() {
 
       {/* Modal: Follow Up Report from Chat */}
       {showFollowUpModal && selectedSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4">
           <form
             onSubmit={(e) => void handleFollowUp(e)}
             className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-3"
