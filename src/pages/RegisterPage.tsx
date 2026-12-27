@@ -1,14 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Calculator,
   CheckCircle2,
   Eye,
   EyeOff,
   Radio,
-  RefreshCw,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -19,18 +18,18 @@ import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { HorizontalLogo } from '../components/LinmasLogo';
+import { CloudflareTurnstileWidget } from '../components/CloudflareTurnstileWidget';
 import { EASE_OUT } from '../components/ui/motion';
 import { KELURAHAN_LIST, type Kelurahan } from '../types';
 
-interface MathChallenge {
-  challengeId: string;
-  a: number;
-  b: number;
-  operator: '+';
+interface TurnstileConfig {
+  enabled: boolean;
+  siteKey: string;
+  theme?: 'auto' | 'light' | 'dark';
 }
 
 const REGISTER_FEATURES = [
-  'Verifikasi cepat dengan soal matematika pertambahan saat daftar',
+  'Verifikasi keamanan anti-bot Cloudflare saat daftar',
   'Opsi laporan anonim tersedia',
   'Riwayat laporan tersimpan permanen',
 ];
@@ -47,18 +46,22 @@ export function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Server-verified addition math verification (registration only)
-  const [mathChallenge, setMathChallenge] = useState<MathChallenge | null>(null);
-  const [mathLoading, setMathLoading] = useState(true);
-  const [mathAnswer, setMathAnswer] = useState('');
-  const [mathError, setMathError] = useState('');
+  // Cloudflare Turnstile verification (registration)
+  const [turnstileCfg, setTurnstileCfg] = useState<TurnstileConfig>({
+    enabled: false,
+    siteKey: '',
+    theme: 'auto',
+  });
+  const [turnstileCfgLoading, setTurnstileCfgLoading] = useState(true);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileError, setTurnstileError] = useState('');
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
   const [error, setError] = useState('');
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const [usernameWarning, setUsernameWarning] = useState('');
   const [emailWarning, setEmailWarning] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const mathReqSeqRef = useRef(0);
 
   // Email OTP Verification Step (required for new pelapor accounts)
   const initialVerifyEmail = (() => {
@@ -82,28 +85,28 @@ export function RegisterPage() {
     return () => window.clearTimeout(t);
   }, [resendCooldown]);
 
-  const loadMathChallenge = useCallback(async (clearInput = true) => {
-    const reqId = ++mathReqSeqRef.current;
-    setMathLoading(true);
-    setMathError('');
-    if (clearInput) setMathAnswer('');
-    try {
-      const res = await apiFetch<MathChallenge>(`/api/auth/math-challenge?_t=${Date.now()}`, {
-        cache: 'no-store',
-      });
-      if (reqId !== mathReqSeqRef.current) return;
-      setMathChallenge(res);
-    } catch (err) {
-      if (reqId !== mathReqSeqRef.current) return;
-      setMathChallenge(null);
-      setMathError(
-        (err as Error).message || 'Gagal memuat soal verifikasi matematika. Silakan muat ulang.'
-      );
-    } finally {
-      if (reqId === mathReqSeqRef.current) {
-        setMathLoading(false);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<TurnstileConfig>('/api/auth/turnstile-config', {
+          cache: 'no-store',
+        });
+        if (!active) return;
+        setTurnstileCfg({
+          enabled: Boolean(res.enabled && res.siteKey),
+          siteKey: res.siteKey || '',
+          theme: res.theme || 'auto',
+        });
+      } catch {
+        if (active) setTurnstileCfg({ enabled: false, siteKey: '', theme: 'auto' });
+      } finally {
+        if (active) setTurnstileCfgLoading(false);
       }
-    }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -111,10 +114,6 @@ export function RegisterPage() {
       navigate(getDashboardRouteForRole(user.role), { replace: true });
     }
   }, [user, navigate]);
-
-  useEffect(() => {
-    void loadMathChallenge(true);
-  }, [loadMathChallenge]);
 
   const usernameValid = /^[a-z0-9_]{4,24}$/.test(username.trim().toLowerCase());
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim().toLowerCase());
@@ -195,12 +194,11 @@ export function RegisterPage() {
     passwordWithinLimit;
   const passwordsMatch = password.length > 0 && password === confirmPassword;
   const strengthScore = Object.values(passChecks).filter(Boolean).length;
-  const mathAnswerFilled = /^\d{1,4}$/.test(mathAnswer.trim());
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setMathError('');
+    setTurnstileError('');
     setAlreadyRegistered(false);
     setUsernameWarning('');
     setEmailWarning('');
@@ -237,12 +235,8 @@ export function RegisterPage() {
       setError('Kata Sandi dan Ulangi Kata Sandi harus sama.');
       return;
     }
-    if (!mathChallenge?.challengeId) {
-      setMathError('Soal verifikasi belum siap. Klik "Soal Baru" untuk memuat soal pertambahan.');
-      return;
-    }
-    if (!mathAnswerFilled) {
-      setMathError('Masukkan hasil pertambahan dalam bentuk angka terlebih dahulu.');
+    if (turnstileCfg.enabled && !turnstileToken) {
+      setTurnstileError('Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.');
       return;
     }
 
@@ -265,8 +259,7 @@ export function RegisterPage() {
           kelurahan,
           password,
           confirmPassword,
-          mathChallengeId: mathChallenge.challengeId,
-          mathAnswer: mathAnswer.trim(),
+          ...(turnstileCfg.enabled ? { turnstileToken } : {}),
         }),
       });
 
@@ -307,8 +300,7 @@ export function RegisterPage() {
           alreadyRegistered?: boolean;
           usernameTaken?: boolean;
           emailTaken?: boolean;
-          mathError?: boolean;
-          challengeExpired?: boolean;
+          turnstileError?: boolean;
         };
       };
       if (errObj.status === 409 || errObj.data?.alreadyRegistered) {
@@ -329,15 +321,16 @@ export function RegisterPage() {
           title: 'Username / Email Sudah Terdaftar',
           message: dupMsg,
         });
-      } else if (errObj.data?.mathError) {
-        const msg = errObj.message || 'Jawaban verifikasi matematika pertambahan belum tepat.';
-        setMathError(msg);
-        if (errObj.data.challengeExpired) {
-          void loadMathChallenge(true);
-        }
+      } else if (errObj.data?.turnstileError) {
+        const msg = errObj.message || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.';
+        setTurnstileError(msg);
+        setTurnstileResetSignal((s) => s + 1);
       } else {
         const fallbackErr = errObj.message || 'Gagal memproses pendaftaran. Silakan coba lagi.';
         setError(fallbackErr);
+        if (turnstileCfg.enabled) {
+          setTurnstileResetSignal((s) => s + 1);
+        }
         showAuthToast({
           type: 'error',
           title: errObj.status === 429 ? 'Batas Pendaftaran Tercapai' : 'Pendaftaran Gagal',
@@ -467,7 +460,7 @@ export function RegisterPage() {
                 <span className="text-gradient-ink">berkontribusi.</span>
               </h1>
               <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-[13px]">
-                Lengkapi data akun Anda dan selesaikan verifikasi matematika pertambahan singkat —
+                Lengkapi data akun Anda dan selesaikan verifikasi keamanan Cloudflare singkat —
                 akun langsung aktif siap digunakan untuk melapor.
               </p>
             </motion.div>
@@ -884,118 +877,67 @@ export function RegisterPage() {
                   )}
                 </div>
 
-                {/* Verifikasi Matematika Pertambahan — Responsif Mobile & Desktop */}
+                {/* Verifikasi Keamanan Cloudflare Turnstile — Responsif Mobile & Desktop */}
                 <div
                   className={`space-y-2 rounded-xl border p-2.5 transition-colors sm:p-3 ${
-                    mathError
+                    turnstileError
                       ? 'border-red-300 bg-red-50/60'
                       : 'border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white shadow-xs sm:h-8 sm:w-8">
-                        <Calculator className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-xs sm:h-8 sm:w-8">
+                      <Shield className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] leading-snug font-extrabold text-ink-950 sm:text-xs">
+                        Verifikasi Keamanan Cloudflare
+                      </p>
+                      <p className="text-[10px] leading-snug text-slate-600 sm:text-[11px]">
+                        Pastikan Anda bukan robot sebelum menyelesaikan pendaftaran
+                      </p>
+                    </div>
+                  </div>
+
+                  {turnstileCfgLoading ? (
+                    <div className="flex min-h-[58px] w-full items-center justify-center rounded-lg border border-emerald-200/70 bg-white px-3 py-2.5 text-xs font-medium text-slate-500">
+                      Memeriksa konfigurasi verifikasi keamanan...
+                    </div>
+                  ) : turnstileCfg.enabled && turnstileCfg.siteKey ? (
+                    <CloudflareTurnstileWidget
+                      siteKey={turnstileCfg.siteKey}
+                      theme={turnstileCfg.theme || 'auto'}
+                      resetSignal={turnstileResetSignal}
+                      onToken={(tok) => {
+                        setTurnstileToken(tok);
+                        if (tok) setTurnstileError('');
+                      }}
+                      onExpire={() => {
+                        setTurnstileToken('');
+                        setTurnstileError('Verifikasi Cloudflare kedaluwarsa. Silakan ulangi.');
+                      }}
+                      onError={(msg) => {
+                        setTurnstileToken('');
+                        setTurnstileError(msg);
+                      }}
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-lg border border-emerald-200/70 bg-white px-3 py-2.5 text-[11px] font-medium text-emerald-900">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
+                      <span>
+                        Proteksi pendaftaran aktif. Cloudflare Turnstile belum diaktifkan oleh Super Admin.
                       </span>
-                      <div className="min-w-0">
-                        <p className="text-[11px] leading-snug font-extrabold text-ink-950 sm:text-xs">
-                          Verifikasi jika kamu bukan robot
-                        </p>
-                        <p className="text-[10px] leading-snug text-slate-600 sm:text-[11px]">
-                          Hitung hasil penjumlahan untuk menyelesaikan pendaftaran
-                        </p>
-                      </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={mathLoading}
-                      onClick={() => void loadMathChallenge(true)}
-                      aria-label="Muat soal matematika baru"
-                      className="inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 py-1 text-[11px] font-bold whitespace-nowrap text-emerald-900 shadow-2xs transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 sm:px-2.5"
-                    >
-                      <RefreshCw className={`h-3 w-3 shrink-0 ${mathLoading ? 'animate-spin' : ''}`} />
-                      <span>Soal Baru</span>
-                    </button>
-                  </div>
+                  )}
 
-                  <div
-                    className={
-                      mathChallenge && !mathLoading
-                        ? 'grid grid-cols-[minmax(0,1fr)_96px] items-stretch gap-2 sm:grid-cols-[minmax(0,1fr)_124px]'
-                        : 'flex flex-col gap-2 sm:flex-row sm:items-stretch'
-                    }
-                  >
-                    {/* Equation Display */}
-                    <div
-                      aria-live="polite"
-                      className="flex min-h-[40px] min-w-0 items-center justify-center rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 shadow-inner sm:flex-1 sm:px-3"
-                    >
-                      {mathLoading ? (
-                        <span className="text-center text-xs font-semibold text-slate-400">
-                          Menyiapkan soal pertambahan...
-                        </span>
-                      ) : mathChallenge ? (
-                        <div className="flex items-center justify-center gap-2 font-mono text-base font-extrabold tracking-wider text-ink-950 select-none sm:gap-2.5 sm:text-xl">
-                          <span>{mathChallenge.a}</span>
-                          <span className="text-emerald-700">+</span>
-                          <span>{mathChallenge.b}</span>
-                          <span className="text-slate-400">=</span>
-                          <span className="text-emerald-700">?</span>
-                        </div>
-                      ) : (
-                        <span className="text-center text-xs font-semibold text-red-600">
-                          Soal tidak tersedia — klik Soal Baru
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Numeric Answer Input */}
-                    <div
-                      className={
-                        mathChallenge && !mathLoading
-                          ? 'min-w-0'
-                          : 'w-full sm:w-[124px] sm:shrink-0'
-                      }
-                    >
-                      <label htmlFor="reg-math-answer" className="sr-only">
-                        Jawaban hasil pertambahan
-                      </label>
-                      <input
-                        id="reg-math-answer"
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={4}
-                        autoComplete="off"
-                        required
-                        disabled={mathLoading || !mathChallenge}
-                        aria-invalid={Boolean(mathError)}
-                        value={mathAnswer}
-                        onChange={(e) => {
-                          setMathError('');
-                          setMathAnswer(e.target.value.replace(/\D/g, '').slice(0, 4));
-                        }}
-                        placeholder="Hasil"
-                        className={`h-full min-h-[40px] w-full rounded-lg border bg-white px-2.5 text-center font-mono text-base font-extrabold tracking-wider text-ink-950 outline-none transition-all placeholder:font-sans placeholder:text-xs placeholder:font-medium placeholder:tracking-normal placeholder:text-slate-400 focus:ring-2 ${
-                          mathError
-                            ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
-                            : mathAnswerFilled
-                              ? 'border-emerald-400 focus:border-emerald-600 focus:ring-emerald-200'
-                              : 'border-slate-300 focus:border-emerald-600 focus:ring-emerald-200'
-                        }`}
-                      />
-                    </div>
-                  </div>
-
-                  {mathError ? (
+                  {turnstileError ? (
                     <p className="flex items-start gap-1.5 text-xs font-semibold text-red-700">
                       <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span className="min-w-0 break-words">{mathError}</span>
+                      <span className="min-w-0 break-words">{turnstileError}</span>
                     </p>
                   ) : (
                     <p className="text-[11px] leading-relaxed text-slate-600">
-                      Verifikasi ini hanya diperlukan saat mendaftar akun baru. Saat masuk (login),
-                      Anda tidak perlu mengisi verifikasi lagi.
+                      Verifikasi ini hanya diperlukan saat mendaftar akun baru dan lupa kata sandi.
                     </p>
                   )}
                 </div>

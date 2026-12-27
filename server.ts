@@ -6828,6 +6828,7 @@ async function startServer() {
         confirmPassword,
         mathChallengeId,
         mathAnswer,
+        turnstileToken,
       } = body;
 
       if (
@@ -6906,120 +6907,144 @@ async function startServer() {
         return;
       }
 
-      // Server-side addition math verification (HMAC-signed token + single-use TTL replay guard)
+      // Cloudflare Turnstile verification (active when configured & enabled in Super Admin / env)
+      const turnstileCfg = getEffectiveTurnstileConfig();
+      if (turnstileCfg.activeForPublic) {
+        const cleanTurnstileToken = typeof turnstileToken === 'string' ? turnstileToken.trim() : '';
+        if (!cleanTurnstileToken) {
+          res.status(400).json({
+            error: 'Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.',
+            turnstileError: true,
+          });
+          return;
+        }
+        const tsCheck = await verifyTurnstileToken(cleanTurnstileToken, ip);
+        if (!tsCheck.ok) {
+          res.status(400).json({
+            error: tsCheck.error || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.',
+            turnstileError: true,
+          });
+          return;
+        }
+      }
+
+      // Legacy math verification kept only when a client explicitly submits mathChallengeId while Turnstile is inactive
       const cleanChallengeId = typeof mathChallengeId === 'string' ? mathChallengeId.trim() : '';
       const rawAnswerStr =
         typeof mathAnswer === 'string' || typeof mathAnswer === 'number'
           ? String(mathAnswer).trim()
           : '';
-      if (!cleanChallengeId || cleanChallengeId.length > 512 || !/^\d{1,4}$/.test(rawAnswerStr)) {
-        res.status(400).json({
-          error: 'Harap isi jawaban verifikasi matematika pertambahan dengan angka yang benar.',
-          mathError: true,
-        });
-        return;
-      }
-
-      pruneExpiredMathNonces(now);
-
-      let challenge = mathChallengeStore.get(cleanChallengeId);
       let verifiedNonce: string | undefined;
-      if (!challenge && cleanChallengeId.startsWith('mcs.')) {
-        const parts = cleanChallengeId.split('.');
-        if (parts.length === 3 && parts[1] && parts[2]) {
-          const expectedSig = crypto
-            .createHmac('sha256', getMathChallengeSecret())
-            .update(parts[1])
-            .digest('base64url');
-          const sigBuf = Buffer.from(parts[2]);
-          const expectedBuf = Buffer.from(expectedSig);
-          if (sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+      let challenge: MathChallengeRecord | undefined;
+      if (!turnstileCfg.activeForPublic && cleanChallengeId) {
+        if (cleanChallengeId.length > 512 || !/^\d{1,4}$/.test(rawAnswerStr)) {
+          res.status(400).json({
+            error: 'Harap isi jawaban verifikasi matematika pertambahan dengan angka yang benar.',
+            mathError: true,
+          });
+          return;
+        }
+
+        pruneExpiredMathNonces(now);
+
+        challenge = mathChallengeStore.get(cleanChallengeId);
+        if (!challenge && cleanChallengeId.startsWith('mcs.')) {
+          const parts = cleanChallengeId.split('.');
+          if (parts.length === 3 && parts[1] && parts[2]) {
+            const expectedSig = crypto
+              .createHmac('sha256', getMathChallengeSecret())
+              .update(parts[1])
+              .digest('base64url');
+            const sigBuf = Buffer.from(parts[2]);
+            const expectedBuf = Buffer.from(expectedSig);
+            if (sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+              try {
+                const parsed = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+                  a?: number;
+                  b?: number;
+                  exp?: number;
+                  n?: string;
+                };
+                if (
+                  typeof parsed.a === 'number' &&
+                  Number.isInteger(parsed.a) &&
+                  parsed.a >= 1 &&
+                  parsed.a <= 100 &&
+                  typeof parsed.b === 'number' &&
+                  Number.isInteger(parsed.b) &&
+                  parsed.b >= 1 &&
+                  parsed.b <= 100 &&
+                  typeof parsed.exp === 'number' &&
+                  parsed.exp <= now + MATH_CHALLENGE_TTL_MS + 60_000 &&
+                  typeof parsed.n === 'string' &&
+                  parsed.n.length >= 16 &&
+                  !usedMathChallengeNonces.has(parsed.n)
+                ) {
+                  verifiedNonce = parsed.n;
+                  challenge = {
+                    a: parsed.a,
+                    b: parsed.b,
+                    answer: parsed.a + parsed.b,
+                    expiresAt: parsed.exp,
+                    attempts: 0,
+                    ip,
+                  };
+                  mathChallengeStore.set(cleanChallengeId, challenge);
+                }
+              } catch {
+                challenge = undefined;
+              }
+            }
+          }
+        } else if (challenge && cleanChallengeId.startsWith('mcs.')) {
+          const parts = cleanChallengeId.split('.');
+          if (parts.length === 3 && parts[1]) {
             try {
               const parsed = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
-                a?: number;
-                b?: number;
-                exp?: number;
                 n?: string;
               };
-              if (
-                typeof parsed.a === 'number' &&
-                Number.isInteger(parsed.a) &&
-                parsed.a >= 1 &&
-                parsed.a <= 100 &&
-                typeof parsed.b === 'number' &&
-                Number.isInteger(parsed.b) &&
-                parsed.b >= 1 &&
-                parsed.b <= 100 &&
-                typeof parsed.exp === 'number' &&
-                parsed.exp <= now + MATH_CHALLENGE_TTL_MS + 60_000 &&
-                typeof parsed.n === 'string' &&
-                parsed.n.length >= 16 &&
-                !usedMathChallengeNonces.has(parsed.n)
-              ) {
-                verifiedNonce = parsed.n;
-                challenge = {
-                  a: parsed.a,
-                  b: parsed.b,
-                  answer: parsed.a + parsed.b,
-                  expiresAt: parsed.exp,
-                  attempts: 0,
-                  ip,
-                };
-                mathChallengeStore.set(cleanChallengeId, challenge);
+              if (typeof parsed.n === 'string') {
+                if (usedMathChallengeNonces.has(parsed.n)) {
+                  challenge = undefined;
+                } else {
+                  verifiedNonce = parsed.n;
+                }
               }
             } catch {
               challenge = undefined;
             }
           }
         }
-      } else if (challenge && cleanChallengeId.startsWith('mcs.')) {
-        const parts = cleanChallengeId.split('.');
-        if (parts.length === 3 && parts[1]) {
-          try {
-            const parsed = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
-              n?: string;
-            };
-            if (typeof parsed.n === 'string') {
-              if (usedMathChallengeNonces.has(parsed.n)) {
-                challenge = undefined;
-              } else {
-                verifiedNonce = parsed.n;
-              }
-            }
-          } catch {
-            challenge = undefined;
-          }
-        }
-      }
 
-      if (!challenge || challenge.expiresAt <= now) {
-        if (challenge) mathChallengeStore.delete(cleanChallengeId);
-        res.status(400).json({
-          error: 'Soal verifikasi matematika sudah kedaluwarsa. Silakan muat soal baru.',
-          mathError: true,
-          challengeExpired: true,
-        });
-        return;
-      }
-      const parsedAnswer = Number.parseInt(rawAnswerStr, 10);
-      if (!Number.isInteger(parsedAnswer) || parsedAnswer !== challenge.answer) {
-        challenge.attempts += 1;
-        if (challenge.attempts >= 3) {
-          mathChallengeStore.delete(cleanChallengeId);
-          if (verifiedNonce) usedMathChallengeNonces.set(verifiedNonce, challenge.expiresAt);
+        if (!challenge || challenge.expiresAt <= now) {
+          if (challenge) mathChallengeStore.delete(cleanChallengeId);
           res.status(400).json({
-            error:
-              'Jawaban verifikasi matematika salah 3 kali. Soal baru telah disiapkan, silakan hitung ulang.',
+            error: 'Soal verifikasi matematika sudah kedaluwarsa. Silakan muat soal baru.',
             mathError: true,
             challengeExpired: true,
           });
           return;
         }
-        res.status(400).json({
-          error: `Jawaban pertambahan belum tepat. Silakan periksa kembali hasil ${challenge.a} + ${challenge.b}.`,
-          mathError: true,
-        });
-        return;
+        const parsedAnswer = Number.parseInt(rawAnswerStr, 10);
+        if (!Number.isInteger(parsedAnswer) || parsedAnswer !== challenge.answer) {
+          challenge.attempts += 1;
+          if (challenge.attempts >= 3) {
+            mathChallengeStore.delete(cleanChallengeId);
+            if (verifiedNonce) usedMathChallengeNonces.set(verifiedNonce, challenge.expiresAt);
+            res.status(400).json({
+              error:
+                'Jawaban verifikasi matematika salah 3 kali. Soal baru telah disiapkan, silakan hitung ulang.',
+              mathError: true,
+              challengeExpired: true,
+            });
+            return;
+          }
+          res.status(400).json({
+            error: `Jawaban pertambahan belum tepat. Silakan periksa kembali hasil ${challenge.a} + ${challenge.b}.`,
+            mathError: true,
+          });
+          return;
+        }
       }
 
       const usernameTaken = db.users.some((u) => u.username.trim().toLowerCase() === cleanUsername);
@@ -7046,9 +7071,11 @@ async function startServer() {
         return;
       }
 
-      // Consume single-use math challenge so it cannot be replayed
-      mathChallengeStore.delete(cleanChallengeId);
-      if (verifiedNonce) {
+      // Consume single-use math challenge so it cannot be replayed (when legacy math challenge used)
+      if (cleanChallengeId) {
+        mathChallengeStore.delete(cleanChallengeId);
+      }
+      if (verifiedNonce && challenge) {
         usedMathChallengeNonces.set(verifiedNonce, challenge.expiresAt);
       }
 
@@ -15746,6 +15773,199 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     });
   });
 
+  // =========================================================================
+  // CLOUDFLARE TURNSTILE (Anti-Bot Verification for Register & Forgot Password)
+  // =========================================================================
+  function getEffectiveTurnstileConfig() {
+    const saved = db.turnstileSettings;
+    const envSiteKey = (process.env.TURNSTILE_SITE_KEY || '').trim();
+    const envSecretKey = (process.env.TURNSTILE_SECRET_KEY || '').trim();
+
+    if (saved) {
+      const decryptedSecret = saved.secretKeyEnc
+        ? decryptSecretValue({
+            name: 'TURNSTILE_SECRET_KEY',
+            label: 'Cloudflare Turnstile Secret Key',
+            ...saved.secretKeyEnc,
+            updatedAt: saved.updatedAt || '',
+            updatedBy: saved.updatedBy || '',
+          })
+        : null;
+      const siteKey = (saved.siteKey || '').trim() || envSiteKey;
+      const secretKey = decryptedSecret || envSecretKey;
+      const themeRaw = String(saved.theme || 'auto').toLowerCase();
+      const theme: 'auto' | 'light' | 'dark' =
+        themeRaw === 'light' || themeRaw === 'dark' ? themeRaw : 'auto';
+      const hasSecretKey = Boolean(secretKey);
+      const configured = Boolean(siteKey) && hasSecretKey;
+      const enabled = Boolean(saved.enabled);
+      const secretKeyLast4 = saved.secretKeyEnc?.last4 || (secretKey ? secretKey.slice(-4) : '');
+      const source: 'dashboard' | 'env' | 'none' =
+        saved.siteKey || saved.secretKeyEnc ? 'dashboard' : envSiteKey || envSecretKey ? 'env' : 'none';
+      return {
+        enabled,
+        siteKey,
+        secretKey,
+        hasSecretKey,
+        secretKeyLast4,
+        theme,
+        source,
+        configured,
+        activeForPublic: enabled && configured,
+        updatedAt: saved.updatedAt,
+        updatedBy: saved.updatedBy,
+      };
+    }
+
+    const configured = Boolean(envSiteKey) && Boolean(envSecretKey);
+    return {
+      enabled: configured,
+      siteKey: envSiteKey,
+      secretKey: envSecretKey,
+      hasSecretKey: Boolean(envSecretKey),
+      secretKeyLast4: envSecretKey ? envSecretKey.slice(-4) : '',
+      theme: 'auto' as const,
+      source: (envSiteKey || envSecretKey ? 'env' : 'none') as 'dashboard' | 'env' | 'none',
+      configured,
+      activeForPublic: configured,
+      updatedAt: undefined,
+      updatedBy: undefined,
+    };
+  }
+
+  async function verifyTurnstileToken(
+    token: string,
+    remoteIp?: string
+  ): Promise<{ ok: boolean; error?: string; errorCodes?: string[] }> {
+    const cfg = getEffectiveTurnstileConfig();
+    if (!cfg.activeForPublic || !cfg.secretKey) {
+      return { ok: true };
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const form = new URLSearchParams();
+      form.append('secret', cfg.secretKey);
+      form.append('response', token);
+      if (remoteIp && remoteIp !== 'unknown') {
+        form.append('remoteip', remoteIp);
+      }
+      const resp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString(),
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        return {
+          ok: false,
+          error: 'Gagal menghubungi server verifikasi Cloudflare. Silakan coba beberapa saat lagi.',
+        };
+      }
+      const data = (await resp.json()) as { success?: boolean; 'error-codes'?: string[] };
+      if (data.success === true) {
+        return { ok: true };
+      }
+      const codes = Array.isArray(data['error-codes']) ? data['error-codes'] : [];
+      const expired = codes.includes('timeout-or-duplicate');
+      return {
+        ok: false,
+        error: expired
+          ? 'Verifikasi Cloudflare kedaluwarsa. Silakan centang ulang verifikasi.'
+          : 'Verifikasi keamanan Cloudflare gagal. Silakan coba ulangi.',
+        errorCodes: codes,
+      };
+    } catch (err) {
+      console.error('[turnstile] siteverify error:', err);
+      return {
+        ok: false,
+        error: 'Koneksi ke layanan verifikasi Cloudflare terputus. Silakan coba lagi.',
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  app.get('/api/auth/turnstile-config', (_req, res) => {
+    const cfg = getEffectiveTurnstileConfig();
+    res.json({
+      enabled: cfg.activeForPublic,
+      siteKey: cfg.activeForPublic ? cfg.siteKey : '',
+      theme: cfg.theme,
+    });
+  });
+
+  app.get('/api/admin/turnstile-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses pengaturan Cloudflare Turnstile.' });
+      return;
+    }
+    const cfg = getEffectiveTurnstileConfig();
+    res.json({
+      enabled: cfg.enabled,
+      siteKey: cfg.siteKey,
+      hasSecretKey: cfg.hasSecretKey,
+      secretKeyLast4: cfg.secretKeyLast4,
+      theme: cfg.theme,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.put('/api/admin/turnstile-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan Cloudflare Turnstile.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const prev = db.turnstileSettings;
+    const enabled = body.enabled !== undefined ? Boolean(body.enabled) : Boolean(prev?.enabled);
+    const siteKey = String(body.siteKey ?? prev?.siteKey ?? '').trim().slice(0, 200);
+    const themeRaw = String(body.theme || prev?.theme || 'auto').trim().toLowerCase();
+    const theme: 'auto' | 'light' | 'dark' =
+      themeRaw === 'light' || themeRaw === 'dark' ? themeRaw : 'auto';
+    const clearSecretKey = Boolean(body.clearSecretKey);
+    const rawSecret = typeof body.secretKey === 'string' ? body.secretKey.trim() : '';
+
+    let secretKeyEnc = clearSecretKey ? undefined : prev?.secretKeyEnc;
+    if (rawSecret) {
+      const enc = encryptSecretValue(rawSecret);
+      secretKeyEnc = {
+        ciphertext: enc.ciphertext,
+        iv: enc.iv,
+        authTag: enc.authTag,
+        last4: enc.last4,
+      };
+    }
+
+    db.turnstileSettings = {
+      enabled,
+      siteKey,
+      secretKeyEnc,
+      theme,
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.currentUser!.namaLengkap,
+    };
+    saveDatabase();
+    const cfg = getEffectiveTurnstileConfig();
+    res.json({
+      ok: true,
+      enabled: cfg.enabled,
+      siteKey: cfg.siteKey,
+      hasSecretKey: cfg.hasSecretKey,
+      secretKeyLast4: cfg.secretKeyLast4,
+      theme: cfg.theme,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
   app.post('/api/admin/whatsapp-settings/test', requireAuth, async (req: AuthedRequest, res) => {
     if (req.currentUser!.role !== 'super_admin') {
       res.status(403).json({ error: 'Hanya Super Admin yang dapat menguji pengiriman WhatsApp API.' });
@@ -21412,6 +21632,26 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     if (!email || !email.includes('@')) {
       res.status(400).json({ error: 'Masukkan alamat email yang valid.' });
       return;
+    }
+    const turnstileCfg = getEffectiveTurnstileConfig();
+    if (turnstileCfg.activeForPublic) {
+      const rawToken = (req.body || {}).turnstileToken;
+      const cleanToken = typeof rawToken === 'string' ? rawToken.trim() : '';
+      if (!cleanToken) {
+        res.status(400).json({
+          error: 'Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.',
+          turnstileError: true,
+        });
+        return;
+      }
+      const tsCheck = await verifyTurnstileToken(cleanToken, ip);
+      if (!tsCheck.ok) {
+        res.status(400).json({
+          error: tsCheck.error || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.',
+          turnstileError: true,
+        });
+        return;
+      }
     }
     const emailRate = forgotPasswordEmailRateStore.get(email);
     if (emailRate && emailRate.resetAt > now) {

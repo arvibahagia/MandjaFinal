@@ -21,6 +21,7 @@ import { useConfirm } from './ConfirmProvider';
 import { TelegramBotSettingsCard } from './TelegramBotSettingsCard';
 import { SmtpSettingsCard } from './SmtpSettingsCard';
 import { WhatsappSettingsCard } from './WhatsappSettingsCard';
+import { TurnstileSettingsCard } from './TurnstileSettingsCard';
 import {
   DEFAULT_SITE_CONFIG,
   notifySiteConfigUpdated,
@@ -1497,6 +1498,7 @@ export function SiteConfigManagerPanel({
           <TelegramBotSettingsCard />
           <SmtpSettingsCard />
           <WhatsappSettingsCard />
+          <TurnstileSettingsCard />
         </div>
       )}
 

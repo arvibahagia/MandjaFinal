@@ -1,0 +1,242 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { RefreshCw, ShieldCheck } from 'lucide-react';
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          theme?: 'auto' | 'light' | 'dark';
+          size?: 'normal' | 'compact' | 'flexible';
+          language?: string;
+          callback?: (token: string) => void;
+          'expired-callback'?: () => void;
+          'error-callback'?: (errorCode?: string) => void;
+        }
+      ) => string;
+      reset: (widgetId: string) => void;
+      remove: (widgetId: string) => void;
+    };
+  }
+}
+
+const TURNSTILE_SCRIPT_SRC =
+  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+let scriptPromise: Promise<void> | null = null;
+
+function loadTurnstileScript(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (window.turnstile) return Promise.resolve();
+  if (scriptPromise) return scriptPromise;
+
+  scriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${TURNSTILE_SCRIPT_SRC}"]`
+    );
+    if (existing) {
+      if (window.turnstile) {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener(
+        'error',
+        () => {
+          scriptPromise = null;
+          reject(new Error('Gagal memuat script Cloudflare Turnstile.'));
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = TURNSTILE_SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      scriptPromise = null;
+      reject(new Error('Gagal memuat script Cloudflare Turnstile.'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return scriptPromise;
+}
+
+export interface CloudflareTurnstileWidgetProps {
+  siteKey: string;
+  theme?: 'auto' | 'light' | 'dark';
+  resetSignal?: number;
+  onToken: (token: string) => void;
+  onExpire?: () => void;
+  onError?: (message: string) => void;
+  className?: string;
+}
+
+export function CloudflareTurnstileWidget({
+  siteKey,
+  theme = 'auto',
+  resetSignal = 0,
+  onToken,
+  onExpire,
+  onError,
+  className = '',
+}: CloudflareTurnstileWidgetProps) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const widgetIdRef = useRef<string | null>(null);
+  const onTokenRef = useRef(onToken);
+  const onExpireRef = useRef(onExpire);
+  const onErrorRef = useRef(onError);
+  const [size, setSize] = useState<'flexible' | 'compact'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 340 ? 'compact' : 'flexible'
+  );
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
+
+  onTokenRef.current = onToken;
+  onExpireRef.current = onExpire;
+  onErrorRef.current = onError;
+
+  // Measure available container width so widget fits tightly on narrow mobile & desktop
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updateSize = (width: number) => {
+      if (width <= 0) return;
+      setSize(width < 305 ? 'compact' : 'flexible');
+    };
+    updateSize(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width ?? 0;
+      updateSize(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Load script & explicitly render Turnstile widget
+  useEffect(() => {
+    if (!siteKey.trim()) return;
+    let cancelled = false;
+    setLoading(true);
+    setLoadError('');
+
+    loadTurnstileScript()
+      .then(() => {
+        if (cancelled || !mountRef.current || !window.turnstile) return;
+        if (widgetIdRef.current) {
+          try {
+            window.turnstile.remove(widgetIdRef.current);
+          } catch {
+            // ignore cleanup errors
+          }
+          widgetIdRef.current = null;
+        }
+        mountRef.current.innerHTML = '';
+        const id = window.turnstile.render(mountRef.current, {
+          sitekey: siteKey.trim(),
+          theme,
+          size,
+          language: 'id',
+          callback: (token: string) => {
+            if (!cancelled) {
+              setLoadError('');
+              onTokenRef.current(token);
+            }
+          },
+          'expired-callback': () => {
+            if (!cancelled) {
+              onTokenRef.current('');
+              onExpireRef.current?.();
+            }
+          },
+          'error-callback': () => {
+            if (!cancelled) {
+              onTokenRef.current('');
+              const msg =
+                'Verifikasi Cloudflare mengalami kendala. Silakan klik muat ulang atau coba lagi.';
+              setLoadError(msg);
+              onErrorRef.current?.(msg);
+            }
+          },
+        });
+        widgetIdRef.current = id;
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const msg =
+          (err as Error).message || 'Gagal memuat widget verifikasi keamanan Cloudflare.';
+        setLoadError(msg);
+        setLoading(false);
+        onErrorRef.current?.(msg);
+      });
+
+    return () => {
+      cancelled = true;
+      if (widgetIdRef.current && window.turnstile) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+        } catch {
+          // ignore
+        }
+        widgetIdRef.current = null;
+      }
+    };
+  }, [siteKey, theme, size, retryCount]);
+
+  // Reset widget token when parent increments resetSignal
+  useEffect(() => {
+    if (resetSignal === 0) return;
+    if (widgetIdRef.current && window.turnstile) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+      } catch {
+        setRetryCount((c) => c + 1);
+      }
+    }
+    onTokenRef.current('');
+  }, [resetSignal]);
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={`w-full min-w-0 max-w-full overflow-hidden ${className}`}
+    >
+      {loading && !loadError && (
+        <div className="flex min-h-[65px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-xs font-medium text-slate-600">
+          <ShieldCheck className="h-4 w-4 shrink-0 animate-pulse text-emerald-700" />
+          <span>Memuat verifikasi keamanan Cloudflare...</span>
+        </div>
+      )}
+
+      <div
+        ref={mountRef}
+        className={`flex w-full min-w-0 max-w-full justify-center overflow-hidden [&_iframe]:max-w-full ${
+          loading ? 'hidden' : ''
+        }`}
+      />
+
+      {loadError && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+          <span className="min-w-0 flex-1">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setRetryCount((c) => c + 1)}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 transition-colors hover:bg-red-100"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Muat Ulang
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
