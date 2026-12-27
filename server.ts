@@ -5417,37 +5417,82 @@ function createReportNotification(params: {
   return notif;
 }
 
+const VALID_KELURAHAN_CHAT: Set<string> = new Set([
+  'Jatihandap',
+  'Pasir Impun',
+  'Sindangjaya',
+  'Karangpamulang',
+]);
+
+function getChatTarget(sessionId: string): { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan } {
+  const saved = db.chatSessionTargets?.[sessionId];
+  if (saved && saved.targetType === 'kelurahan' && saved.targetKelurahan && VALID_KELURAHAN_CHAT.has(saved.targetKelurahan)) {
+    return { targetType: 'kelurahan', targetKelurahan: saved.targetKelurahan };
+  }
+  return { targetType: 'kecamatan' };
+}
+
+function attachChatTarget<T extends { sessionId: string }>(sess: T): T & { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan } {
+  const target = getChatTarget(sess.sessionId);
+  return { ...sess, targetType: target.targetType, ...(target.targetKelurahan ? { targetKelurahan: target.targetKelurahan } : {}) };
+}
+
+function canAdminAccessChatSession(user: StoredUser | undefined, sessionId: string): boolean {
+  if (!user) return false;
+  if (user.role === 'super_admin') return true;
+  if (user.role === 'admin_kelurahan') {
+    const target = getChatTarget(sessionId);
+    return target.targetType === 'kelurahan' && Boolean(user.kelurahan) && target.targetKelurahan === user.kelurahan;
+  }
+  return false;
+}
+
 function broadcastToSessionAndAdmins(sessionId: string, event: Record<string, unknown>) {
-  const adminData = JSON.stringify(event);
+  const target = getChatTarget(sessionId);
+  const enrichedEvent =
+    event.type === 'chat:session_updated' && event.payload && typeof event.payload === 'object'
+      ? { ...event, payload: { ...(event.payload as Record<string, unknown>), targetType: target.targetType, ...(target.targetKelurahan ? { targetKelurahan: target.targetKelurahan } : {}) } }
+      : event;
+  const adminData = JSON.stringify(enrichedEvent);
   let nonAdminData = adminData;
-  if (event.type === 'chat:message' && event.payload && typeof event.payload === 'object') {
-    const { senderEmail: _email, ...publicMsg } = event.payload as Record<string, unknown>;
-    nonAdminData = JSON.stringify({ ...event, payload: publicMsg });
-  } else if (event.type === 'chat:session_updated' && event.payload && typeof event.payload === 'object') {
-    const { wargaEmail: _email, ...publicSess } = event.payload as Record<string, unknown>;
-    nonAdminData = JSON.stringify({ ...event, payload: publicSess });
+  if (enrichedEvent.type === 'chat:message' && enrichedEvent.payload && typeof enrichedEvent.payload === 'object') {
+    const { senderEmail: _email, ...publicMsg } = enrichedEvent.payload as Record<string, unknown>;
+    nonAdminData = JSON.stringify({ ...enrichedEvent, payload: publicMsg });
+  } else if (enrichedEvent.type === 'chat:session_updated' && enrichedEvent.payload && typeof enrichedEvent.payload === 'object') {
+    const { wargaEmail: _email, ...publicSess } = enrichedEvent.payload as Record<string, unknown>;
+    nonAdminData = JSON.stringify({ ...enrichedEvent, payload: publicSess });
   }
   for (const client of wsClients) {
     if (client.ws.readyState !== WebSocket.OPEN) continue;
     if (client.role === 'super_admin') {
       client.ws.send(adminData);
+    } else if (client.role === 'admin_kelurahan' && client.userId) {
+      const usr = db.users.find((u) => u.id === client.userId);
+      if (usr && canAdminAccessChatSession(usr, sessionId)) {
+        client.ws.send(adminData);
+      }
     } else if (client.sessionId === sessionId) {
       client.ws.send(nonAdminData);
     }
   }
   if (
-    event.type === 'chat:message' &&
-    event.payload &&
-    typeof event.payload === 'object' &&
-    (event.payload as { senderRole?: string }).senderRole === 'warga'
+    enrichedEvent.type === 'chat:message' &&
+    enrichedEvent.payload &&
+    typeof enrichedEvent.payload === 'object' &&
+    (enrichedEvent.payload as { senderRole?: string }).senderRole === 'warga'
   ) {
-    const p = event.payload as { senderName?: string; text?: string; id?: string };
-    const superAdmins = db.users.filter((u) => u.role === 'super_admin' && (u.status || 'Aktif') === 'Aktif');
-    for (const sa of superAdmins) {
-      void sendWebPushToUser(sa.id, {
-        title: `Pesan Warga · ${p.senderName || 'Pengunjung'}`,
+    const p = enrichedEvent.payload as { senderName?: string; text?: string; id?: string };
+    const pushTargets = db.users.filter((u) => {
+      if ((u.status || 'Aktif') !== 'Aktif') return false;
+      if (u.role === 'super_admin') return true;
+      return target.targetType === 'kelurahan' && Boolean(target.targetKelurahan) && u.role === 'admin_kelurahan' && u.kelurahan === target.targetKelurahan;
+    });
+    const targetTag = target.targetType === 'kelurahan' && target.targetKelurahan ? `Kel. ${target.targetKelurahan}` : 'Kecamatan';
+    for (const adm of pushTargets) {
+      void sendWebPushToUser(adm.id, {
+        title: `Pesan (${targetTag}) · ${p.senderName || 'Pengunjung'}`,
         body: p.text ? p.text.slice(0, 140) : 'Mengirim foto lampiran di Layanan Pengaduan Langsung.',
-        url: '/admin?tab=chat',
+        url: adm.role === 'admin_kelurahan' ? '/admin-kelurahan?tab=chat' : '/admin?tab=chat',
         tag: `livechat-${sessionId}`,
         urgent: false,
         sound: 'default',
@@ -17542,9 +17587,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   app.get('/api/chat/sessions', requireAuth, (req: AuthedRequest, res) => {
-    if (req.currentUser!.role !== 'super_admin') {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
       res.status(403).json({
-        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin Kecamatan.',
+        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin Kecamatan atau Admin Kelurahan.',
       });
       return;
     }
@@ -17552,7 +17598,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
     const sessions = db.chatSessions
-      .slice()
+      .filter((s) => canAdminAccessChatSession(user, s.sessionId))
+      .map((s) => attachChatTarget(s))
       .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
     res.json({ sessions });
   });
@@ -17574,7 +17621,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         return;
       }
     }
-    const { sessionId, sessionKey, forceNew } = req.body ?? {};
+    const { sessionId, sessionKey, forceNew, targetType, targetKelurahan } = req.body ?? {};
+    const resolvedTarget: { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan } | null =
+      targetType === 'kelurahan' && typeof targetKelurahan === 'string' && VALID_KELURAHAN_CHAT.has(targetKelurahan)
+        ? { targetType: 'kelurahan', targetKelurahan: targetKelurahan as Kelurahan }
+        : targetType === 'kecamatan'
+          ? { targetType: 'kecamatan' }
+          : null;
     const cookies = parseCookies(req.headers.cookie);
     const candidateId =
       (typeof sessionId === 'string' && sessionId.trim()) ||
@@ -17585,14 +17638,26 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       cookies[CHAT_KEY_COOKIE_NAME]?.trim() ||
       '';
     if (!forceNew && candidateId && candidateKey && verifyChatSessionKey(candidateId, candidateKey)) {
+      if (resolvedTarget) {
+        if (!db.chatSessionTargets) db.chatSessionTargets = {};
+        db.chatSessionTargets[candidateId] = resolvedTarget;
+        saveDatabase();
+      }
+      const eff = getChatTarget(candidateId);
       setChatCookies(res, req, candidateId, candidateKey);
-      res.json({ sessionId: candidateId, sessionKey: candidateKey });
+      res.json({ sessionId: candidateId, sessionKey: candidateKey, ...eff });
       return;
     }
     const freshId = `chat-${crypto.randomUUID()}`;
     const freshKey = signChatSession(freshId);
+    if (resolvedTarget) {
+      if (!db.chatSessionTargets) db.chatSessionTargets = {};
+      db.chatSessionTargets[freshId] = resolvedTarget;
+      saveDatabase();
+    }
+    const eff = getChatTarget(freshId);
     setChatCookies(res, req, freshId, freshKey);
-    res.json({ sessionId: freshId, sessionKey: freshKey });
+    res.json({ sessionId: freshId, sessionKey: freshKey, ...eff });
   });
 
   app.get('/api/chat/messages/:sessionId', (req, res) => {
@@ -17602,7 +17667,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     const { user } = getUserFromRequest(req);
-    const isSuperAdmin = user?.role === 'super_admin';
+    const isSuperAdmin = canAdminAccessChatSession(user, targetSessionId);
     const cookies = parseCookies(req.headers.cookie);
     const headerKey = typeof req.headers['x-chat-key'] === 'string' ? req.headers['x-chat-key'] : '';
     const cookieKey =
@@ -17625,11 +17690,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         return publicMsg;
       });
     const rawSession = db.chatSessions.find((s) => s.sessionId === targetSessionId) || null;
-    const session = rawSession
+    const enrichedSession = rawSession ? attachChatTarget(rawSession) : null;
+    const session = enrichedSession
       ? isSuperAdmin
-        ? rawSession
+        ? enrichedSession
         : (() => {
-            const { wargaEmail: _email, ...publicSess } = rawSession;
+            const { wargaEmail: _email, ...publicSess } = enrichedSession;
             return publicSess;
           })()
       : null;
@@ -17637,13 +17703,14 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   app.post('/api/chat/sessions/:sessionId/read', requireAuth, (req: AuthedRequest, res) => {
-    if (req.currentUser!.role !== 'super_admin') {
+    const targetSessionId = String(req.params.sessionId ?? '').trim();
+    if (!canAdminAccessChatSession(req.currentUser, targetSessionId)) {
       res.status(403).json({
-        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin Kecamatan.',
+        error: 'Anda tidak memiliki akses ke percakapan ini.',
       });
       return;
     }
-    const session = db.chatSessions.find((s) => s.sessionId === req.params.sessionId);
+    const session = db.chatSessions.find((s) => s.sessionId === targetSessionId);
     if (session) {
       session.unreadByAdmin = 0;
       saveDatabase();
@@ -17652,13 +17719,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   app.post('/api/chat/sessions/:sessionId/accept', requireAuth, (req: AuthedRequest, res) => {
-    if (req.currentUser!.role !== 'super_admin') {
+    const targetSessionId = String(req.params.sessionId ?? '').trim();
+    if (!canAdminAccessChatSession(req.currentUser, targetSessionId)) {
       res.status(403).json({
-        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin Kecamatan.',
+        error: 'Anda tidak memiliki kewenangan menerima percakapan ini.',
       });
       return;
     }
-    const targetSessionId = String(req.params.sessionId ?? '').trim();
     const session = db.chatSessions.find((s) => s.sessionId === targetSessionId);
     if (!session) {
       res.status(404).json({ error: 'Sesi percakapan tidak ditemukan.' });
@@ -17686,7 +17753,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   app.post('/api/chat/sessions/:sessionId/close', (req, res) => {
     const targetSessionId = String(req.params.sessionId ?? '').trim();
     const { user: authUser } = getUserFromRequest(req);
-    const isSuperAdmin = authUser?.role === 'super_admin';
+    const isSuperAdmin = canAdminAccessChatSession(authUser, targetSessionId);
     const cookies = parseCookies(req.headers.cookie);
     const bodyKey = typeof req.body?.sessionKey === 'string' ? req.body.sessionKey.trim() : '';
     const headerKey = String(req.headers['x-chat-key'] || '').trim();
@@ -17748,13 +17815,13 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   app.delete('/api/chat/sessions/:sessionId', requireAuth, (req: AuthedRequest, res) => {
-    if (req.currentUser!.role !== 'super_admin') {
+    const targetSessionId = String(req.params.sessionId ?? '').trim();
+    if (!canAdminAccessChatSession(req.currentUser, targetSessionId)) {
       res.status(403).json({
-        error: 'Layanan Pengaduan Langsung hanya dapat diakses oleh Super Admin Kecamatan.',
+        error: 'Anda tidak memiliki kewenangan menghapus percakapan ini.',
       });
       return;
     }
-    const targetSessionId = String(req.params.sessionId ?? '').trim();
     if (!targetSessionId) {
       res.status(400).json({ error: 'ID sesi percakapan tidak valid.' });
       return;
@@ -17779,12 +17846,6 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
   });
 
   app.delete('/api/chat/messages/:id', requireAuth, (req: AuthedRequest, res) => {
-    if (req.currentUser!.role !== 'super_admin') {
-      res.status(403).json({
-        error: 'Hanya Super Admin Kecamatan yang dapat menghapus pesan layanan pengaduan.',
-      });
-      return;
-    }
     const targetId = String(req.params.id ?? '').trim();
     const idx = db.chatMessages.findIndex((m) => m.id === targetId);
     if (idx === -1) {
@@ -17792,6 +17853,12 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       return;
     }
     const removed = db.chatMessages[idx];
+    if (!canAdminAccessChatSession(req.currentUser, removed.sessionId)) {
+      res.status(403).json({
+        error: 'Anda tidak memiliki kewenangan menghapus pesan pada percakapan ini.',
+      });
+      return;
+    }
     db.chatMessages.splice(idx, 1);
 
     const sess = db.chatSessions.find((s) => s.sessionId === removed.sessionId);
@@ -17853,7 +17920,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
 
     const { user } = getUserFromRequest(req);
-    const isSuperAdmin = user?.role === 'super_admin';
+    const isAuthorizedAdmin = canAdminAccessChatSession(user, targetSessionId);
     const cookies = parseCookies(req.headers.cookie);
     const bodyKey = typeof body.sessionKey === 'string' ? body.sessionKey : '';
     const headerKey = typeof req.headers['x-chat-key'] === 'string' ? req.headers['x-chat-key'] : '';
@@ -17861,12 +17928,24 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       cookies[CHAT_SID_COOKIE_NAME] === targetSessionId ? cookies[CHAT_KEY_COOKIE_NAME] || '' : '';
     const hasValidKey = verifyChatSessionKey(targetSessionId, bodyKey || headerKey || cookieKey);
 
-    if (!isSuperAdmin && !hasValidKey) {
-      res.status(403).json({ error: 'Sesi percakapan tidak sah atau telah berakhir.' });
+    if (!isAuthorizedAdmin && !hasValidKey) {
+      res.status(403).json({ error: 'Sesi percakapan tidak sah atau Anda tidak berwenang membalas tujuan chat ini.' });
       return;
     }
 
-    const senderRole: 'admin' | 'warga' = isSuperAdmin ? 'admin' : 'warga';
+    const isSuperAdmin = isAuthorizedAdmin;
+    const senderRole: 'admin' | 'warga' = isAuthorizedAdmin ? 'admin' : 'warga';
+    if (senderRole === 'warga' && body.targetType) {
+      if (!db.chatSessionTargets) db.chatSessionTargets = {};
+      if (body.targetType === 'kelurahan' && typeof body.targetKelurahan === 'string' && VALID_KELURAHAN_CHAT.has(body.targetKelurahan)) {
+        db.chatSessionTargets[targetSessionId] = {
+          targetType: 'kelurahan',
+          targetKelurahan: body.targetKelurahan as Kelurahan,
+        };
+      } else if (body.targetType === 'kecamatan') {
+        db.chatSessionTargets[targetSessionId] = { targetType: 'kecamatan' };
+      }
+    }
     const cleanText = rawText.slice(0, 2000);
     const sessionPreview = cleanText || '[Foto Lampiran]';
     const nowIso = new Date().toISOString();
@@ -17931,16 +18010,31 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     }
     const liveChatNotifs: ReportNotification[] = [];
     if (senderRole === 'warga') {
-      const superAdmins = db.users.filter(
-        (u) => (u.status || 'Aktif') === 'Aktif' && u.role === 'super_admin'
-      );
-      for (const adm of superAdmins) {
+      const chatTarget = getChatTarget(targetSessionId);
+      const notifyAdmins = db.users.filter((u) => {
+        if ((u.status || 'Aktif') !== 'Aktif') return false;
+        if (u.role === 'super_admin') return true;
+        if (
+          chatTarget.targetType === 'kelurahan' &&
+          chatTarget.targetKelurahan &&
+          u.role === 'admin_kelurahan' &&
+          u.kelurahan === chatTarget.targetKelurahan
+        ) {
+          return true;
+        }
+        return false;
+      });
+      const targetLabel =
+        chatTarget.targetType === 'kelurahan' && chatTarget.targetKelurahan
+          ? `Kel. ${chatTarget.targetKelurahan}`
+          : 'Kecamatan';
+      for (const adm of notifyAdmins) {
         const nf: ReportNotification = {
           id: `notif-${crypto.randomUUID().slice(0, 8)}`,
           userId: adm.id,
           reportId: targetSessionId,
           ticketNumber: 'LIVE CHAT',
-          judul: `Live Chat · ${cleanSenderName}`,
+          judul: `Live Chat (${targetLabel}) · ${cleanSenderName}`,
           tahap: 'Proses Verifikasi',
           message: sessionPreview.slice(0, 140),
           actorName: cleanSenderName,

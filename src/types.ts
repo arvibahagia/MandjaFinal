@@ -539,6 +539,8 @@ export interface ChatSessionSummary {
   acceptedAt?: string;
   closedBy?: string;
   closedAt?: string;
+  targetType?: 'kecamatan' | 'kelurahan';
+  targetKelurahan?: Kelurahan;
 }
 
 export interface AttendanceRecord {

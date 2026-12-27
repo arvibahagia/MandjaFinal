@@ -688,7 +688,7 @@ export function AdminDashboardPage() {
   };
 
   const fetchChatSessions = () => {
-    if (!isSuperAdmin) return;
+    if (!user || !['super_admin', 'admin_kelurahan'].includes(user.role)) return;
     apiFetch<{ sessions: ChatSessionSummary[] }>('/api/chat/sessions', { cache: 'no-store' })
       .then((res) => setChatSessions(res.sessions))
       .catch(() => null);
@@ -1046,9 +1046,9 @@ export function AdminDashboardPage() {
       fetchAttendance();
       fetchPatrolFindings();
       void fetchAuditLogs();
+      fetchChatSessions();
       if (isSuperAdmin) {
         fetchSpecialAnnouncements();
-        fetchChatSessions();
         fetchDbStatus();
         fetchKtaList();
       }
@@ -1068,7 +1068,6 @@ export function AdminDashboardPage() {
         'peta',
         'popup_home',
         'darurat',
-        'chat',
         'kta',
         'site_config',
         'maintenance',
@@ -3693,19 +3692,19 @@ export function AdminDashboardPage() {
                 variant: 'danger' as const,
                 onClick: () => selectTab('darurat'),
               },
-              {
-                id: 'chat',
-                label: 'Layanan Pengaduan Langsung',
-                icon: MessageSquare,
-                badge:
-                  totalUnreadChats > 0
-                    ? `${totalUnreadChats} baru`
-                    : activeChatSessions.length,
-                badgeTone: totalUnreadChats > 0 ? ('amber' as const) : ('default' as const),
-                onClick: () => selectTab('chat'),
-              },
             ]
           : []),
+        {
+          id: 'chat',
+          label: isSuperAdmin ? 'Layanan Pengaduan Langsung' : `Live Chat Kel. ${user.kelurahan || ''}`.trim(),
+          icon: MessageSquare,
+          badge:
+            totalUnreadChats > 0
+              ? `${totalUnreadChats} baru`
+              : activeChatSessions.length,
+          badgeTone: totalUnreadChats > 0 ? ('amber' as const) : ('default' as const),
+          onClick: () => selectTab('chat'),
+        },
       ],
     },
     {
@@ -7051,7 +7050,18 @@ export function AdminDashboardPage() {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-xs text-slate-900 truncate">
-                              {sess.wargaName}
+                              <span>{sess.wargaName}</span>
+                              <span
+                                className={`ml-1.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                                  sess.targetType === 'kelurahan' && sess.targetKelurahan
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200 text-slate-700'
+                                }`}
+                              >
+                                {sess.targetType === 'kelurahan' && sess.targetKelurahan
+                                  ? `Kel. ${sess.targetKelurahan}`
+                                  : 'Kecamatan'}
+                              </span>
                             </span>
                             {!isClosed && sess.unreadByAdmin > 0 && (
                               <span className="text-[10px] font-bold text-amber-700 font-mono tabular-nums shrink-0">

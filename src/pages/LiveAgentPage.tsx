@@ -58,6 +58,8 @@ export function LiveAgentPage() {
   const [hasEnteredChat, setHasEnteredChat] = useState<boolean>(() => Boolean(existingIdentity));
   const [senderName, setSenderName] = useState<string>(existingIdentity?.name || '');
   const [senderEmail, setSenderEmail] = useState<string>(existingIdentity?.email || '');
+  const [targetType, setTargetType] = useState<'kecamatan' | 'kelurahan'>('kecamatan');
+  const [targetKelurahan, setTargetKelurahan] = useState<string>(user?.kelurahan || 'Jatihandap');
   const [gateError, setGateError] = useState('');
   const [sendError, setSendError] = useState('');
   const [sending, setSending] = useState(false);
@@ -113,12 +115,14 @@ export function LiveAgentPage() {
     if (!forceFresh && sessionPromiseRef.current) {
       return sessionPromiseRef.current;
     }
-    const reqPromise = apiFetch<{ sessionId: string; sessionKey: string }>('/api/chat/session', {
+    const reqPromise = apiFetch<{ sessionId: string; sessionKey: string; targetType?: 'kecamatan' | 'kelurahan'; targetKelurahan?: string }>('/api/chat/session', {
       method: 'POST',
       body: JSON.stringify({
         sessionId: forceFresh ? undefined : sessionIdRef.current || undefined,
         sessionKey: forceFresh ? undefined : chatKeyRef.current || undefined,
         ...(forceFresh ? { forceNew: true } : {}),
+        targetType,
+        ...(targetType === 'kelurahan' ? { targetKelurahan } : {}),
       }),
     }).then((res) => {
       sessionIdRef.current = res.sessionId;
@@ -367,6 +371,8 @@ export function LiveAgentPage() {
           senderEmail: activeEmail || undefined,
           senderRole: 'warga',
           text: clean,
+          targetType,
+          ...(targetType === 'kelurahan' ? { targetKelurahan } : {}),
           ...(imgToSend ? { imageUrl: imgToSend } : {}),
         }),
       });
@@ -557,6 +563,47 @@ export function LiveAgentPage() {
                     className="auth-input pl-10"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="field-label">Tujuan Layanan</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTargetType('kecamatan')}
+                    className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                      targetType === 'kecamatan'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    Kecamatan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTargetType('kelurahan')}
+                    className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                      targetType === 'kelurahan'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    Kelurahan
+                  </button>
+                </div>
+                {targetType === 'kelurahan' && (
+                  <select
+                    value={targetKelurahan}
+                    onChange={(e) => setTargetKelurahan(e.target.value)}
+                    className="auth-input text-xs"
+                    aria-label="Pilih Kelurahan Tujuan"
+                  >
+                    <option value="Jatihandap">Kelurahan Jatihandap</option>
+                    <option value="Pasir Impun">Kelurahan Pasir Impun</option>
+                    <option value="Sindangjaya">Kelurahan Sindangjaya</option>
+                    <option value="Karangpamulang">Kelurahan Karangpamulang</option>
+                  </select>
+                )}
               </div>
 
               <button
@@ -817,6 +864,45 @@ export function LiveAgentPage() {
                 </button>
               </div>
             ) : (
+              <>
+              <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-semibold text-slate-500">Tujuan:</span>
+                <button
+                  type="button"
+                  onClick={() => setTargetType('kecamatan')}
+                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition-colors ${
+                    targetType === 'kecamatan'
+                      ? 'border-emerald-600 bg-emerald-700 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Kecamatan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetType('kelurahan')}
+                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition-colors ${
+                    targetType === 'kelurahan'
+                      ? 'border-emerald-600 bg-emerald-700 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Kelurahan
+                </button>
+                {targetType === 'kelurahan' && (
+                  <select
+                    value={targetKelurahan}
+                    onChange={(e) => setTargetKelurahan(e.target.value)}
+                    aria-label="Pilih Kelurahan Tujuan Chat"
+                    className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 focus:outline-none"
+                  >
+                    <option value="Jatihandap">Jatihandap</option>
+                    <option value="Pasir Impun">Pasir Impun</option>
+                    <option value="Sindangjaya">Sindangjaya</option>
+                    <option value="Karangpamulang">Karangpamulang</option>
+                  </select>
+                )}
+              </div>
               <form onSubmit={handleSend} className="flex items-center gap-2 sm:gap-2.5">
                 <input
                   ref={fileInputRef}
@@ -856,6 +942,7 @@ export function LiveAgentPage() {
                   <span className="hidden sm:inline">{sending ? 'Mengirim...' : 'Kirim'}</span>
                 </button>
               </form>
+              </>
             )}
           </div>
         </div>

@@ -894,6 +894,7 @@ export interface DatabaseSchema {
     updatedBy?: string;
   };
   reportDispositionResponses?: Record<string, Record<string, DispositionResponse>>;
+  chatSessionTargets?: Record<string, { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan }>;
   ticketCounter: number;
   maintenance?: MaintenanceConfig;
   tteSettings?: TteSettings;
@@ -2146,6 +2147,18 @@ function hydrateFromRows(rows: {
       reportDispositionResponses = {};
     }
   }
+  let chatSessionTargets: Record<string, { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan }> = {};
+  const chatTargetMeta = rows.meta.find((m) => String(m.meta_key) === 'chatSessionTargets');
+  if (chatTargetMeta && typeof chatTargetMeta.meta_value === 'string') {
+    try {
+      const parsed = JSON.parse(chatTargetMeta.meta_value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        chatSessionTargets = parsed as Record<string, { targetType: 'kecamatan' | 'kelurahan'; targetKelurahan?: Kelurahan }>;
+      }
+    } catch {
+      chatSessionTargets = {};
+    }
+  }
 
   const appliedMigrationsMeta = rows.meta.find((m) => String(m.meta_key) === 'appliedMigrations');
   const appliedMigrations = parseJsonArray(appliedMigrationsMeta?.meta_value) || [];
@@ -2608,6 +2621,7 @@ function hydrateFromRows(rows: {
     smtpSettings,
     whatsappSettings,
     reportDispositionResponses,
+    chatSessionTargets,
     ticketCounter,
     maintenance,
     tteSettings,
@@ -2666,6 +2680,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       smtpSettings: data.smtpSettings ?? null,
       whatsappSettings: data.whatsappSettings ?? null,
       reportDispositionResponses: data.reportDispositionResponses ?? {},
+      chatSessionTargets: data.chatSessionTargets ?? {},
     }),
   };
 }
@@ -3285,6 +3300,9 @@ function writeSqliteSchemaData(
         .run('reportDispositionResponses', JSON.stringify(data.reportDispositionResponses ?? {}));
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('chatSessionTargets', JSON.stringify(data.chatSessionTargets ?? {}));
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
         .run(
           'faceVerificationSettings',
           JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings))
@@ -3902,6 +3920,7 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       ...(data.smtpSettings ? [['smtpSettings', data.smtpSettings] as [string, unknown]] : []),
       ...(data.whatsappSettings ? [['whatsappSettings', data.whatsappSettings] as [string, unknown]] : []),
       ['reportDispositionResponses', data.reportDispositionResponses ?? {}],
+      ['chatSessionTargets', data.chatSessionTargets ?? {}],
     ];
     for (const [k, v] of extraMetaEntries) {
       await conn.execute(
@@ -4176,6 +4195,7 @@ export function generateMysqlDumpSql(
         ]
       : []),
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('reportDispositionResponses', ${sqlVal(JSON.stringify(data.reportDispositionResponses ?? {}))});`,
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('chatSessionTargets', ${sqlVal(JSON.stringify(data.chatSessionTargets ?? {}))});`,
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('faceVerificationSettings', ${sqlVal(JSON.stringify(normalizeFaceVerificationSettings(data.faceVerificationSettings)))});`,
     ``,
     `SET FOREIGN_KEY_CHECKS = 1;`

@@ -5,11 +5,11 @@ import { PageHero } from '../components/ui/PageHero';
 import { EMERGENCY_CONTACTS } from '../lib/emergencyContacts';
 
 const KELURAHAN_POSKO = [
-  { name: 'Posko Kecamatan Mandalajati', area: 'Jl. Pasir Impun No. 34, Kota Bandung', note: 'Koordinasi Lintas Kelurahan 24 Jam' },
-  { name: 'Posko Kel. Jatihandap', area: 'Wilayah Kelurahan Jatihandap', note: 'Kasi Trantib & Satlinmas Jatihandap' },
-  { name: 'Posko Kel. Pasir Impun', area: 'Wilayah Kelurahan Pasir Impun', note: 'Kasi Trantib & Satlinmas Pasir Impun' },
-  { name: 'Posko Kel. Sindangjaya', area: 'Wilayah Kelurahan Sindangjaya', note: 'Kasi Trantib & Satlinmas Sindangjaya' },
-  { name: 'Posko Kel. Karangpamulang', area: 'Wilayah Kelurahan Karangpamulang', note: 'Kasi Trantib & Satlinmas Karangpamulang' },
+  { name: 'Posko Kecamatan Mandalajati', area: 'Jl. Pasir Impun No. 33, Kota Bandung', note: 'Koordinasi Lintas Kelurahan 24 Jam' },
+  { name: 'Posko Kel. Jatihandap', area: 'Wilayah Kelurahan Jatihandap', note: 'Kasi Pemerintahan & Satlinmas Jatihandap' },
+  { name: 'Posko Kel. Pasir Impun', area: 'Wilayah Kelurahan Pasir Impun', note: 'Kasi Pemerintahan & Satlinmas Pasir Impun' },
+  { name: 'Posko Kel. Sindangjaya', area: 'Wilayah Kelurahan Sindangjaya', note: 'Kasi Pemerintahan & Satlinmas Sindangjaya' },
+  { name: 'Posko Kel. Karangpamulang', area: 'Wilayah Kelurahan Karangpamulang', note: 'Kasi Pemerintahan & Satlinmas Karangpamulang' },
 ];
 
 export function EmergencyPage() {
