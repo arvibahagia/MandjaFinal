@@ -319,6 +319,18 @@ export function AdminDashboardPage() {
   const [cancelDisposisiSaving, setCancelDisposisiSaving] = useState(false);
   const [rejectDecisionLoadingId, setRejectDecisionLoadingId] = useState<string | null>(null);
   const [rejectDecisionNotes, setRejectDecisionNotes] = useState<Record<string, string>>({});
+  const [showDispStatsPanel, setShowDispStatsPanel] = useState(false);
+  const [dispStatsLoading, setDispStatsLoading] = useState(false);
+  const [dispStatsOfficers, setDispStatsOfficers] = useState<
+    Array<{
+      userId: string;
+      userName: string;
+      diterima: number;
+      ajukanTolak: number;
+      tolakDisetujui: number;
+      menungguKonfirmasi: number;
+    }>
+  >([]);
   const [showReviewsPanel, setShowReviewsPanel] = useState(false);
   const [reportPhotoPreview, setReportPhotoPreview] = useState<{ src: string; caption: string } | null>(null);
 
@@ -1202,6 +1214,49 @@ export function AdminDashboardPage() {
   }, [selectedReport?.id, selectedReport?.assignedUserIds]);
 
   useEffect(() => {
+    setShowCancelDisposisi(false);
+    setCancelDisposisiReason('');
+    setRejectDecisionNotes({});
+  }, [selectedReport?.id]);
+
+  const loadDispositionStats = async () => {
+    setDispStatsLoading(true);
+    try {
+      const res = await apiFetch<{
+        officers?: Array<{
+          userId: string;
+          userName: string;
+          diterima: number;
+          ajukanTolak: number;
+          tolakDisetujui: number;
+          menungguKonfirmasi: number;
+        }>;
+      }>('/api/reports/disposition-stats');
+      setDispStatsOfficers(Array.isArray(res.officers) ? res.officers : []);
+    } catch {
+      setDispStatsOfficers([]);
+    } finally {
+      setDispStatsLoading(false);
+    }
+  };
+
+  const handleExportDispositionStatsCsv = () => {
+    const headers = ['Nama Anggota', 'Diterima', 'Menunggu Konfirmasi', 'Ajukan Tolak', 'Tolak Disetujui'];
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = dispStatsOfficers.map((r) =>
+      [r.userName, r.diterima, r.menungguKonfirmasi, r.ajukanTolak, r.tolakDisetujui].map(esc).join(',')
+    );
+    const csv = `\uFEFF${[headers.map(esc).join(','), ...rows].join('\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rekap-disposisi-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => {
     if (selectedActivity) {
       setActAdminNote(selectedActivity.catatanAdmin || '');
     }
@@ -2029,6 +2084,7 @@ export function AdminDashboardPage() {
           ? `Tiket ${res.report.ticketNumber} ditunjuk kepada ${res.report.assignedNames.join(', ')}.`
           : `Penunjukan anggota pada tiket ${res.report.ticketNumber} telah dikosongkan.`
       );
+      if (showDispStatsPanel) void loadDispositionStats();
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -2056,6 +2112,7 @@ export function AdminDashboardPage() {
       setShowCancelDisposisi(false);
       setCancelDisposisiReason('');
       setStatusMsg(`Disposisi pada tiket ${res.report.ticketNumber} telah dibatalkan.`);
+      if (showDispStatsPanel) void loadDispositionStats();
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -2102,6 +2159,7 @@ export function AdminDashboardPage() {
             : `Penolakan disposisi disetujui. Status disposisi anggota telah dilepas.`
           : `Pengajuan penolakan ditolak. Anggota tetap berstatus ditugaskan.`
       );
+      if (showDispStatsPanel) void loadDispositionStats();
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -4140,7 +4198,7 @@ export function AdminDashboardPage() {
                           ))}
                         </select>
 
-                        {pendingRejectionCount > 0 && (
+                        {(pendingRejectionCount > 0 || filterTahap === 'MenungguTolak') && (
                           <button
                             type="button"
                             onClick={() =>
@@ -4152,19 +4210,32 @@ export function AdminDashboardPage() {
                                 : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
                             }`}
                           >
-                            Tolak Disposisi ({pendingRejectionCount})
+                            {filterTahap === 'MenungguTolak'
+                              ? `Tolak Disposisi (${pendingRejectionCount}) ×`
+                              : `Tolak Disposisi (${pendingRejectionCount})`}
                           </button>
                         )}
                         {(dispositionSummaryStats.diterima > 0 ||
                           dispositionSummaryStats.menungguKonfirmasi > 0 ||
-                          dispositionSummaryStats.menungguTolak > 0) && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                          dispositionSummaryStats.menungguTolak > 0 ||
+                          showDispStatsPanel) && (
+                          <button
+                            type="button"
+                            title="Lihat Rekap Respon Disposisi per Anggota"
+                            onClick={() => {
+                              const next = !showDispStatsPanel;
+                              setShowDispStatsPanel(next);
+                              if (next) void loadDispositionStats();
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50"
+                          >
                             <span className="text-emerald-700">✓ {dispositionSummaryStats.diterima}</span>
                             <span className="text-slate-300">|</span>
                             <span className="text-slate-600">⏳ {dispositionSummaryStats.menungguKonfirmasi}</span>
                             <span className="text-slate-300">|</span>
                             <span className="text-amber-700">⚠ {dispositionSummaryStats.menungguTolak}</span>
-                          </span>
+                            <span className="ml-0.5 text-[10px] text-emerald-800 underline">Rekap</span>
+                          </button>
                         )}
                         <select
                           value={filterSpam}
@@ -4190,6 +4261,64 @@ export function AdminDashboardPage() {
                     )}
                   </div>
                 </div>
+
+                {showDispStatsPanel && (
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-extrabold text-emerald-950">
+                        Rekap Respon Disposisi per Anggota
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        {dispStatsOfficers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleExportDispositionStatsCsv}
+                            className="cursor-pointer rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-50"
+                          >
+                            Export CSV
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowDispStatsPanel(false)}
+                          className="cursor-pointer rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Tutup
+                        </button>
+                      </div>
+                    </div>
+                    {dispStatsLoading ? (
+                      <p className="text-[11px] text-slate-600">Memuat rekap disposisi...</p>
+                    ) : dispStatsOfficers.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">Belum ada data respons disposisi.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[420px] text-left text-[11px]">
+                          <thead>
+                            <tr className="border-b border-emerald-200/80 text-[10px] font-bold uppercase text-emerald-900">
+                              <th className="py-1 pr-2">Nama Anggota</th>
+                              <th className="py-1 px-2 text-center">Diterima</th>
+                              <th className="py-1 px-2 text-center">Menunggu</th>
+                              <th className="py-1 px-2 text-center">Ajukan Tolak</th>
+                              <th className="py-1 pl-2 text-center">Tolak Disetujui</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {dispStatsOfficers.map((row) => (
+                              <tr key={row.userId} className="border-b border-emerald-100/80 last:border-0">
+                                <td className="py-1.5 pr-2 font-semibold text-slate-800">{row.userName}</td>
+                                <td className="py-1.5 px-2 text-center font-bold text-emerald-700">{row.diterima}</td>
+                                <td className="py-1.5 px-2 text-center text-slate-700">{row.menungguKonfirmasi}</td>
+                                <td className="py-1.5 px-2 text-center text-amber-800">{row.ajukanTolak}</td>
+                                <td className="py-1.5 pl-2 text-center text-rose-700">{row.tolakDisetujui}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Row 2: Rentang Tanggal, Filter SLA & Export Excel/CSV */}
                 <div className="flex flex-col gap-2 border-t border-slate-100 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

@@ -36,6 +36,7 @@ import { ReceiptModal } from '../components/ReceiptModal';
 import { ModalPortal } from '../components/ModalPortal';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
+import { computeReportSla } from '../lib/sla';
 import { Report, TAHAPAN_TRANSPARANSI, Urgensi } from '../types';
 
 const URGENCY_STYLES: Record<
@@ -878,6 +879,24 @@ export function UserDashboardPage() {
                               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                                 Kel. {rep.kelurahan}
                               </span>
+                              {!rep.kasusDitutup && rep.tahap !== 'Selesai' && (() => {
+                                const sla = computeReportSla(rep);
+                                if (sla.state === 'completed') return null;
+                                return (
+                                  <span
+                                    title={sla.label}
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                                      sla.state === 'overdue'
+                                        ? 'border-red-300 bg-red-50 text-red-800'
+                                        : sla.state === 'warning'
+                                          ? 'border-amber-300 bg-amber-50 text-amber-900'
+                                          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                    }`}
+                                  >
+                                    {sla.shortLabel}
+                                  </span>
+                                );
+                              })()}
                               {rep.isAnonim && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-bold text-white">
                                   <Lock className="h-2.5 w-2.5 text-mint-300" />

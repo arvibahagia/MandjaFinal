@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -170,8 +170,88 @@ export function CreateReportPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  const REPORT_DRAFT_KEY = 'simandja_report_draft_v1';
+  const [savedDraftBanner, setSavedDraftBanner] = useState<{
+    judul?: string;
+    kelurahan?: Kelurahan;
+    jenisLaporan?: string;
+    isiLaporan?: string;
+    lokasi?: string;
+    urgensi?: Urgensi;
+    updatedAt?: string;
+  } | null>(null);
+  const [publicActiveReports, setPublicActiveReports] = useState<
+    Array<{ ticketNumber?: string; judul?: string; kelurahan?: string; lokasi?: string; tahap?: string }>
+  >([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Load saved draft & recent public reports for gentle duplicate check
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(REPORT_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.judul || parsed.isiLaporan || parsed.lokasi)) {
+          setSavedDraftBanner(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    let active = true;
+    fetch('/api/reports/public-map')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        const list = Array.isArray(data.reports) ? data.reports : Array.isArray(data.items) ? data.items : [];
+        setPublicActiveReports(list);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auto-save form text draft to localStorage
+  useEffect(() => {
+    if (!judul.trim() && !isiLaporan.trim() && !lokasi.trim()) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          REPORT_DRAFT_KEY,
+          JSON.stringify({
+            judul,
+            kelurahan,
+            jenisLaporan,
+            isiLaporan,
+            lokasi,
+            urgensi,
+            updatedAt: new Date().toISOString(),
+          })
+        );
+      } catch {
+        // ignore quota errors
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [judul, kelurahan, jenisLaporan, isiLaporan, lokasi, urgensi]);
+
+  const similarReports = useMemo(() => {
+    const words = judul
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 4);
+    if (words.length === 0 || publicActiveReports.length === 0) return [];
+    return publicActiveReports
+      .filter((r) => {
+        if (r.tahap === 'Selesai') return false;
+        if (r.kelurahan && r.kelurahan !== kelurahan) return false;
+        const hay = `${r.judul || ''} ${r.lokasi || ''}`.toLowerCase();
+        return words.some((w) => hay.includes(w));
+      })
+      .slice(0, 2);
+  }, [judul, kelurahan, publicActiveReports]);
   const [dailyQuota, setDailyQuota] = useState<{
     limit: number;
     used: number;
@@ -510,6 +590,11 @@ export function CreateReportPage() {
           urgensi,
         }),
       });
+      try {
+        window.localStorage.removeItem(REPORT_DRAFT_KEY);
+      } catch {
+        // ignore storage errors
+      }
       if (res.quota) setDailyQuota(res.quota);
       navigate('/dashboard', { state: { newTicket: res.report.ticketNumber } });
     } catch (err) {
@@ -726,6 +811,67 @@ export function CreateReportPage() {
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
+                  {savedDraftBanner && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
+                      <span>
+                        Draft laporan sebelumnya tersimpan otomatis
+                        {savedDraftBanner.judul ? `: "${savedDraftBanner.judul.slice(0, 40)}"` : ''}.
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (savedDraftBanner.judul) setJudul(savedDraftBanner.judul);
+                            if (savedDraftBanner.kelurahan) setKelurahan(savedDraftBanner.kelurahan);
+                            if (savedDraftBanner.jenisLaporan) setJenisLaporan(savedDraftBanner.jenisLaporan);
+                            if (savedDraftBanner.isiLaporan) setIsiLaporan(savedDraftBanner.isiLaporan);
+                            if (savedDraftBanner.lokasi) setLokasi(savedDraftBanner.lokasi);
+                            if (savedDraftBanner.urgensi) setUrgensi(savedDraftBanner.urgensi);
+                            setSavedDraftBanner(null);
+                          }}
+                          className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
+                        >
+                          Pulihkan Draft
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              window.localStorage.removeItem(REPORT_DRAFT_KEY);
+                            } catch {
+                              // ignore
+                            }
+                            setSavedDraftBanner(null);
+                          }}
+                          className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {similarReports.length > 0 && (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 space-y-1">
+                      <p className="font-bold">Periksa — ada laporan aktif serupa di Kel. {kelurahan}:</p>
+                      <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                        {similarReports.map((sr, idx) => (
+                          <li key={sr.ticketNumber || idx}>
+                            {sr.ticketNumber ? <span className="font-mono font-bold">{sr.ticketNumber}</span> : null}{' '}
+                            {sr.judul || sr.lokasi}
+                            {sr.ticketNumber ? (
+                              <Link
+                                to={`/cek-status/${encodeURIComponent(sr.ticketNumber)}`}
+                                className="ml-1.5 font-semibold text-emerald-800 underline"
+                              >
+                                Cek
+                              </Link>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <FormSection
                     step="01"
                     title="Identitas Pelapor"

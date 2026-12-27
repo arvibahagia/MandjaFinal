@@ -121,6 +121,18 @@ const UserDashboardPage = lazyWithRetry(() =>
 const NotFoundPage = lazyWithRetry(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
+const LegalPage = lazyWithRetry(() =>
+  import('./pages/LegalPage').then((m) => ({ default: m.LegalPage }))
+);
+const EmergencyPage = lazyWithRetry(() =>
+  import('./pages/EmergencyPage').then((m) => ({ default: m.EmergencyPage }))
+);
+const VerifyDocPage = lazyWithRetry(() =>
+  import('./pages/VerifyDocPage').then((m) => ({ default: m.VerifyDocPage }))
+);
+const GuidePage = lazyWithRetry(() =>
+  import('./pages/GuidePage').then((m) => ({ default: m.GuidePage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -253,6 +265,12 @@ function AppRoutes() {
         <Route path="/admin/tambah-postingan" element={<AdminCreatePostPage />} />
         <Route path="/admin/edit-postingan/:id" element={<AdminEditPostPage />} />
         <Route path="/absensi" element={<AttendancePage />} />
+        <Route path="/privasi" element={<LegalPage mode="privasi" />} />
+        <Route path="/syarat-ketentuan" element={<LegalPage mode="syarat" />} />
+        <Route path="/darurat" element={<EmergencyPage />} />
+        <Route path="/verifikasi" element={<VerifyDocPage />} />
+        <Route path="/verifikasi/:kode" element={<VerifyDocPage />} />
+        <Route path="/panduan" element={<GuidePage />} />
         <Route path="/halaman/:slug" element={<CustomPageView />} />
         <Route path="/maintenance" element={<MaintenancePage />} />
         <Route path="*" element={<NotFoundPage />} />

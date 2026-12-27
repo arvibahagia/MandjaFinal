@@ -259,6 +259,33 @@ export function PublicInfoPage() {
                       <MessageSquare className="h-3.5 w-3.5 text-emerald-700" />
                       {comments.length} Komentar
                     </span>
+                    <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(`${activePost.judul}\n${window.location.href}`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100"
+                      >
+                        Bagikan WA
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(window.location.href);
+                          const btn = document.getElementById('copy-article-link-btn');
+                          if (btn) {
+                            btn.textContent = 'Tersalin!';
+                            window.setTimeout(() => {
+                              btn.textContent = 'Salin Tautan';
+                            }, 1800);
+                          }
+                        }}
+                        id="copy-article-link-btn"
+                        className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-50"
+                      >
+                        Salin Tautan
+                      </button>
+                    </div>
                   </div>
 
                   <h1 className="font-display mt-3 text-2xl leading-[1.15] font-extrabold tracking-tight text-ink-950 text-balance sm:text-[2.35rem]">

@@ -1694,6 +1694,51 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           Pusat Bantuan
                         </Link>
                       </li>
+                      <li>
+                        <Link
+                          to="/darurat"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Nomor Darurat
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/panduan"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Panduan Warga
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/verifikasi"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Verifikasi QR
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/privasi"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Kebijakan Privasi
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/syarat-ketentuan"
+                          className="group inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
+                        >
+                          <span className="h-px w-0 bg-mint-400 transition-all group-hover:w-3" />
+                          Syarat &amp; Ketentuan
+                        </Link>
+                      </li>
                     </>
                   )}
                   {customFooterPages.map((pg) => (

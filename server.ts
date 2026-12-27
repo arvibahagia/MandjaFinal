@@ -3648,6 +3648,9 @@ function buildTelegramMainMenuButtons(): TelegramInlineButton[][] {
       { text: '📦 Inventaris', callback_data: '/inventaris' },
     ],
     [
+      { text: '📋 Status Disposisi', callback_data: '/disposisi' },
+    ],
+    [
       { text: '📍 Jatihandap', callback_data: '/kelurahan Jatihandap' },
       { text: '📍 Pasir Impun', callback_data: '/kelurahan Pasir Impun' },
     ],
@@ -4262,6 +4265,56 @@ function buildTelegramResponse(
       ],
     };
   }
+  if (cmd === '/disposisi') {
+    const activeDispReports = db.reports.filter(
+      (r) => !r.isSpam && !r.kasusDitutup && r.tahap !== 'Selesai'
+    );
+    const pendingRejectLines: string[] = [];
+    const pendingConfirmLines: string[] = [];
+    let acceptedCount = 0;
+
+    for (const r of activeDispReports) {
+      const respMap = db.reportDispositionResponses?.[r.id] || {};
+      for (const resp of Object.values(respMap)) {
+        if (resp.status === 'Diterima') acceptedCount++;
+        else if (resp.status === 'Ditolak' && (!resp.approvalStatus || resp.approvalStatus === 'Menunggu')) {
+          pendingRejectLines.push(
+            `• ${r.ticketNumber} (Kel. ${r.kelurahan}) — ${resp.userName}${resp.reason ? `: ${resp.reason.slice(0, 60)}` : ''}`
+          );
+        }
+      }
+      if (Array.isArray(r.assignedUserIds) && r.assignedUserIds.length > 0) {
+        const waiting = r.assignedUserIds
+          .filter((uid) => !respMap[uid])
+          .map((uid) => db.users.find((u) => u.id === uid)?.namaLengkap || uid);
+        if (waiting.length > 0) {
+          pendingConfirmLines.push(`• ${r.ticketNumber} (Kel. ${r.kelurahan}) — ${waiting.join(', ')}`);
+        }
+      }
+    }
+
+    return {
+      text: [
+        `📋 STATUS DISPOSISI — LAPOR SiMandja`,
+        `✅ Diterima (aktif): ${acceptedCount}`,
+        `⏳ Menunggu Konfirmasi Anggota: ${pendingConfirmLines.length}`,
+        `⚠️ Menunggu Persetujuan Tolak: ${pendingRejectLines.length}`,
+        ``,
+        `⚠️ Pengajuan Tolak (Perlu Keputusan):`,
+        pendingRejectLines.length > 0 ? pendingRejectLines.slice(0, 6).join('\n') : 'Tidak ada pengajuan tolak.',
+        ``,
+        `⏳ Belum Konfirmasi:`,
+        pendingConfirmLines.length > 0 ? pendingConfirmLines.slice(0, 6).join('\n') : 'Semua disposisi sudah direspons.',
+      ].join('\n'),
+      buttons: [
+        [
+          { text: '🔄 Refresh', callback_data: '/disposisi' },
+          { text: '📊 Rekap', callback_data: '/rekap' },
+        ],
+        [{ text: '📋 Menu Utama', callback_data: '/menu' }],
+      ],
+    };
+  }
   if (cmd === '/patroli') {
     const cps = db.patrolCheckpoints || [];
     const activeCps = cps.filter((c) => c.active !== false);
@@ -4335,6 +4388,7 @@ function buildTelegramResponse(
         `• /patroli — Info titik & log Patroli QR`,
         `• /inventaris — Rekap sarpras Linmas`,
         `• /kpi — Top 5 kinerja personel`,
+        `• /disposisi — Status konfirmasi & pengajuan tolak disposisi`,
         `• /ping — Cek status server bot online`,
       ].join('\n'),
       buttons: [
@@ -4758,6 +4812,17 @@ function runSlaEscalationSweep() {
             report,
             targetUserId: adm.id,
             message: `Pengingat Disposisi: ${pendingNames.join(', ')} belum mengonfirmasi (Terima/Tolak) tiket ${report.ticketNumber} (${report.kelurahan}) setelah ${elapsedAssignMins} menit.`,
+            actorName: 'Pengingat Disposisi Otomatis',
+            type: 'assign',
+          })
+        );
+      }
+      for (const uid of unrespondedIds) {
+        pushedNotifs.push(
+          createReportNotification({
+            report,
+            targetUserId: uid,
+            message: `Pengingat: Tiket ${report.ticketNumber} (${report.kelurahan}) menunggu konfirmasi Terima / Ajukan Tolak Anda (sudah ${elapsedAssignMins} menit).`,
             actorName: 'Pengingat Disposisi Otomatis',
             type: 'assign',
           })
@@ -7704,6 +7769,61 @@ async function startServer() {
   });
 
   // Public Ticket Tracking (Rate-limited + strips reporter internal userId)
+  app.get('/api/verify/:kode', (req, res) => {
+    const raw = String(req.params.kode || '').trim();
+    if (!raw || raw.length > 80) {
+      res.status(400).json({ valid: false, message: 'Format kode verifikasi tidak valid.' });
+      return;
+    }
+    const upper = raw.toUpperCase();
+
+    const matchedReport = db.reports.find((r) => r.ticketNumber.toUpperCase() === upper);
+    if (matchedReport) {
+      res.json({
+        valid: true,
+        type: 'ticket',
+        code: matchedReport.ticketNumber,
+        label: 'Resi Laporan Terverifikasi Resmi',
+        message: 'Nomor tiket tercatat aktif dalam sistem LAPOR SiMandja Kecamatan Mandalajati.',
+        details: {
+          'Nomor Tiket': matchedReport.ticketNumber,
+          Kelurahan: matchedReport.kelurahan,
+          Kategori: matchedReport.jenisLaporan,
+          Urgensi: matchedReport.urgensi,
+          'Status Saat Ini': matchedReport.kasusDitutup ? 'Selesai & Ditutup' : matchedReport.tahap,
+          'Tanggal Lapor': String(matchedReport.createdAt || '').slice(0, 10),
+        },
+      });
+      return;
+    }
+
+    const matchedKta = (db.ktaCards || []).find((c) => {
+      const ktaNum = String(c.nomorKta || '').toUpperCase();
+      return ktaNum && ktaNum === upper;
+    });
+    if (matchedKta) {
+      res.json({
+        valid: true,
+        type: 'kta',
+        code: matchedKta.nomorKta,
+        label: 'KTA Satgas Linmas Terverifikasi Resmi',
+        message: 'Kartu Tanda Anggota terdaftar resmi pada Kecamatan Mandalajati.',
+        details: {
+          'Nomor KTA': matchedKta.nomorKta,
+          'Nama Anggota': matchedKta.namaLengkap || '-',
+          'Jabatan / Unit': matchedKta.unitTugas || matchedKta.jabatan || 'Satgas Linmas',
+          Status: matchedKta.status || 'Aktif',
+        },
+      });
+      return;
+    }
+
+    res.status(404).json({
+      valid: false,
+      message: 'Nomor tiket atau Nomor KTA tidak ditemukan pada database resmi Kecamatan Mandalajati.',
+    });
+  });
+
   app.get('/api/reports/track/:ticketNumber', (req, res) => {
     const ip = getClientIp(req);
     const now = Date.now();
@@ -21926,6 +22046,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       { loc: '/tentang', priority: '0.7', changefreq: 'monthly' },
       { loc: '/kontak', priority: '0.7', changefreq: 'monthly' },
       { loc: '/live-agent', priority: '0.6', changefreq: 'weekly' },
+      { loc: '/darurat', priority: '0.9', changefreq: 'monthly' },
+      { loc: '/panduan', priority: '0.8', changefreq: 'monthly' },
+      { loc: '/verifikasi', priority: '0.7', changefreq: 'monthly' },
+      { loc: '/privasi', priority: '0.5', changefreq: 'yearly' },
+      { loc: '/syarat-ketentuan', priority: '0.5', changefreq: 'yearly' },
     ];
     const postUrls = (db.posts || [])
       .filter((p) => Boolean(p.slug))

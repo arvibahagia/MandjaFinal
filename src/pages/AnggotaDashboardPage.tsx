@@ -605,6 +605,11 @@ export function AnggotaDashboardPage() {
     }
   }, [activeMode, filteredReports, selectedReport]);
 
+  useEffect(() => {
+    setShowRejectDisposisiForm(false);
+    setRejectDisposisiReason('');
+  }, [selectedReport?.id]);
+
   const filteredActivities = useMemo(() => {
     if (actFilterUnit === 'Semua') return activities;
     if (actFilterUnit === 'Satlinmas Kelurahan') {
