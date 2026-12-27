@@ -148,7 +148,7 @@ export function CloudflareTurnstileWidget({
   const onErrorRef = useRef(onError);
 
   const [containerWidth, setContainerWidth] = useState<number>(() =>
-    typeof window !== 'undefined' ? Math.min(window.innerWidth - 64, 420) : NORMAL_WIDTH
+    typeof window !== 'undefined' ? Math.max(240, window.innerWidth - 64) : NORMAL_WIDTH
   );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -158,13 +158,15 @@ export function CloudflareTurnstileWidget({
   onExpireRef.current = onExpire;
   onErrorRef.current = onError;
 
-  // Measure real container width so widget fits mobile (even 320px) and desktop seamlessly
+  // Measure real container width with a 2px deadband so sub-pixel shifts never trigger re-renders
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el) return;
     const measure = () => {
       const w = Math.floor(el.getBoundingClientRect().width);
-      if (w > 0) setContainerWidth(w);
+      if (w > 0) {
+        setContainerWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
+      }
     };
     measure();
     if (typeof ResizeObserver === 'undefined') {
@@ -173,19 +175,20 @@ export function CloudflareTurnstileWidget({
     }
     const ro = new ResizeObserver((entries) => {
       const w = Math.floor(entries[0]?.contentRect?.width ?? 0);
-      if (w > 0) setContainerWidth(w);
+      if (w > 0) {
+        setContainerWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  // Use Cloudflare's official flexible mode when >= 300px; on narrow phones scale 300x65 bar cleanly
+  // Pure CSS scaling only when container < 300px — never destroys or re-mounts the Turnstile iframe!
   const needsScale = containerWidth > 0 && containerWidth < NORMAL_WIDTH;
-  const widgetMode: 'flexible' | 'normal' = needsScale ? 'normal' : 'flexible';
   const scale = needsScale ? Math.max(0.72, Math.min(1, containerWidth / NORMAL_WIDTH)) : 1;
   const scaledHeight = Math.ceil(NORMAL_HEIGHT * scale);
 
-  // Load script & explicitly render Turnstile widget
+  // Load script & explicitly render Turnstile widget EXACTLY ONCE per siteKey/theme/retry
   useEffect(() => {
     if (!siteKey.trim()) return;
     let cancelled = false;
@@ -207,7 +210,7 @@ export function CloudflareTurnstileWidget({
         const id = window.turnstile.render(mountRef.current, {
           sitekey: siteKey.trim(),
           theme,
-          size: widgetMode,
+          size: 'normal',
           language: 'id',
           callback: (token: string) => {
             if (!cancelled) {
@@ -254,7 +257,7 @@ export function CloudflareTurnstileWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, theme, widgetMode, retryCount]);
+  }, [siteKey, theme, retryCount]);
 
   // Reset widget token when parent increments resetSignal
   useEffect(() => {
@@ -275,26 +278,20 @@ export function CloudflareTurnstileWidget({
       className={`relative w-full min-w-0 max-w-full overflow-hidden ${className}`}
     >
       <div
-        className="relative mx-auto w-full overflow-hidden"
+        className="relative flex w-full items-start justify-center overflow-hidden"
         style={{ height: `${scaledHeight}px` }}
       >
         <div
           ref={mountRef}
-          className={`transition-opacity duration-200 ${
+          className={`shrink-0 transition-opacity duration-200 ${
             loading ? 'pointer-events-none opacity-0' : 'opacity-100'
-          } ${
-            needsScale
-              ? 'w-[300px] origin-top-left'
-              : 'w-full min-w-0 [&_div]:w-full [&_iframe]:!w-full [&_iframe]:!max-w-full'
           }`}
-          style={
-            needsScale
-              ? {
-                  transform: `scale(${scale})`,
-                  width: `${NORMAL_WIDTH}px`,
-                }
-              : undefined
-          }
+          style={{
+            width: `${NORMAL_WIDTH}px`,
+            height: `${NORMAL_HEIGHT}px`,
+            transform: needsScale ? `scale(${scale})` : undefined,
+            transformOrigin: 'top center',
+          }}
         />
 
         {loading && !loadError && (
