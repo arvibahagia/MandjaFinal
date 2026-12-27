@@ -416,6 +416,7 @@ export function AdminDashboardPage() {
   const savedLiveChatMsgTopRef = useRef<number | null>(null);
   const savedLiveChatListTopRef = useRef<number | null>(null);
   const chatFileInputRef = useRef<HTMLInputElement | null>(null);
+  const appliedChatFocusKeyRef = useRef<string | null>(null);
 
   const switchLiveChatScrollMode = useCallback((nextMode: 'chat' | 'web') => {
     if (nextMode === 'web') {
@@ -703,7 +704,34 @@ export function AdminDashboardPage() {
   const fetchChatSessions = () => {
     if (!user || !['super_admin', 'cs', 'admin_kelurahan'].includes(user.role)) return;
     apiFetch<{ sessions: ChatSessionSummary[] }>('/api/chat/sessions', { cache: 'no-store' })
-      .then((res) => setChatSessions(res.sessions))
+      .then((res) => {
+        const incoming = Array.isArray(res.sessions) ? res.sessions : [];
+        setChatSessions((prev) => {
+          if (
+            prev.length === incoming.length &&
+            prev.every((p, idx) => {
+              const n = incoming[idx];
+              return (
+                p.sessionId === n.sessionId &&
+                p.status === n.status &&
+                p.lastMessageAt === n.lastMessageAt &&
+                p.lastMessageText === n.lastMessageText &&
+                p.unreadByAdmin === n.unreadByAdmin &&
+                p.acceptedBy === n.acceptedBy &&
+                p.handlerRole === n.handlerRole &&
+                p.handlerKelurahan === n.handlerKelurahan &&
+                p.handlerName === n.handlerName &&
+                p.targetType === n.targetType &&
+                p.targetKelurahan === n.targetKelurahan &&
+                p.transferredAt === n.transferredAt
+              );
+            })
+          ) {
+            return prev;
+          }
+          return incoming;
+        });
+      })
       .catch(() => null);
   };
 
@@ -1298,12 +1326,19 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     if (!isSuperAdmin || focusTab !== 'chat' || !focusItemId) return;
+    const focusKey = `${focusItemId}:${navNonce ?? ''}`;
+    if (appliedChatFocusKeyRef.current === focusKey) return;
     const matched = chatSessions.find((s) => s.sessionId === focusItemId);
     if (matched) {
+      appliedChatFocusKeyRef.current = focusKey;
       setChatView(matched.status === 'ditutup' ? 'arsip' : 'masuk');
       setActiveChatSession(matched.sessionId);
       setMobileChatOpen(true);
+    } else if (chatSessions.length === 0) {
+      setActiveChatSession(focusItemId);
+      setMobileChatOpen(true);
     } else {
+      appliedChatFocusKeyRef.current = focusKey;
       setActiveChatSession(focusItemId);
       setMobileChatOpen(true);
     }
@@ -1322,14 +1357,23 @@ export function AdminDashboardPage() {
       }
       return;
     }
-    if (focusItemId && list.some((s) => s.sessionId === focusItemId)) {
+    const focusKey = focusItemId ? `${focusItemId}:${navNonce ?? ''}` : null;
+    if (
+      focusItemId &&
+      focusKey &&
+      appliedChatFocusKeyRef.current !== focusKey &&
+      list.some((s) => s.sessionId === focusItemId)
+    ) {
+      appliedChatFocusKeyRef.current = focusKey;
       if (activeChatSession !== focusItemId) {
         setActiveChatSession(focusItemId);
       }
       return;
     }
     if (!activeChatSession || !list.some((s) => s.sessionId === activeChatSession)) {
-      if (focusItemId && activeChatSession === focusItemId) return;
+      if (focusItemId && activeChatSession === focusItemId && appliedChatFocusKeyRef.current !== focusKey) {
+        return;
+      }
       if (typeof window === 'undefined' || window.innerWidth >= 1024) {
         setActiveChatSession(list[0].sessionId);
       } else {
@@ -1337,7 +1381,7 @@ export function AdminDashboardPage() {
         setMobileChatOpen(false);
       }
     }
-  }, [isSuperAdmin, activeTab, chatView, chatSessions, activeChatSession, focusItemId]);
+  }, [isSuperAdmin, activeTab, chatView, chatSessions, activeChatSession, focusItemId, navNonce]);
 
   useEffect(() => {
     if (!activeChatSession) return;
@@ -1487,8 +1531,24 @@ export function AdminDashboardPage() {
         )
           .then((res) => {
             if (Array.isArray(res.messages)) {
-              setChatMessages(res.messages);
-              const lastMsg = res.messages[res.messages.length - 1];
+              const incoming = res.messages;
+              setChatMessages((prev) => {
+                if (
+                  prev.length === incoming.length &&
+                  prev.every((m, idx) => {
+                    const n = incoming[idx];
+                    return (
+                      m.id === n.id &&
+                      m.text === n.text &&
+                      m.imageUrl === n.imageUrl
+                    );
+                  })
+                ) {
+                  return prev;
+                }
+                return incoming;
+              });
+              const lastMsg = incoming[incoming.length - 1];
               if (lastMsg?.senderRole === 'warga') {
                 apiFetch(`/api/chat/sessions/${encodeURIComponent(activeChatSession)}/read`, {
                   method: 'POST',
@@ -2481,9 +2541,12 @@ export function AdminDashboardPage() {
     setChatError('');
     const targetId = confirmDeleteChat.sessionId;
     try {
-      await apiFetch(`/api/chat/sessions/${encodeURIComponent(targetId)}`, {
-        method: 'DELETE',
-      });
+      const res = await apiFetch<{ hiddenOnly?: boolean; message?: string }>(
+        `/api/chat/sessions/${encodeURIComponent(targetId)}`,
+        {
+          method: 'DELETE',
+        }
+      );
       setChatSessions((prev) => prev.filter((s) => s.sessionId !== targetId));
       if (activeChatSession === targetId) {
         setActiveChatSession(null);
@@ -2492,6 +2555,14 @@ export function AdminDashboardPage() {
       }
       setConfirmDeleteChat(null);
       void fetchChatSessions();
+      showAuthToast({
+        type: 'success',
+        title: res?.hiddenOnly ? 'Dihapus dari Dashboard Anda' : 'Chat Dihapus',
+        message: res?.hiddenOnly
+          ? res.message ||
+            'Percakapan disembunyikan dari dashboard Anda. Petugas tujuan tetap menangani chat ini.'
+          : 'Sesi percakapan berhasil dihapus.',
+      });
     } catch (err) {
       const status = (err as Error & { status?: number }).status;
       if (status === 404) {
@@ -10486,8 +10557,19 @@ export function AdminDashboardPage() {
                 </button>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Sesi percakapan bersama <strong>{confirmDeleteChat.wargaName}</strong> beserta seluruh
-                riwayat pesannya akan dihapus permanen.
+                {isChatSessionLockedForUser(confirmDeleteChat, user) ? (
+                  <>
+                    Percakapan bersama <strong>{confirmDeleteChat.wargaName}</strong> sudah dialihkan
+                    dan sedang ditangani unit lain. Menghapus hanya akan{' '}
+                    <strong>menghilangkan chat dari dashboard Anda</strong> — petugas tujuan tetap
+                    menangani percakapan bersama warga.
+                  </>
+                ) : (
+                  <>
+                    Sesi percakapan bersama <strong>{confirmDeleteChat.wargaName}</strong> beserta
+                    seluruh riwayat pesannya akan dihapus permanen.
+                  </>
+                )}
               </p>
               {chatError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">

@@ -607,9 +607,12 @@ export function CsDashboardPage() {
 
   const handleDeleteChatSession = async () => {
     if (!selectedSession) return;
+    const isLockedByOther = isChatSessionLockedForUser(selectedSession, user);
     const ok = await confirm({
-      title: 'Hapus Sesi Live Chat?',
-      message: `Apakah Anda yakin ingin menghapus permanen seluruh percakapan dengan ${selectedSession.wargaName}? Tindakan ini tidak dapat dibatalkan.`,
+      title: isLockedByOther ? 'Hapus dari Dashboard Anda?' : 'Hapus Sesi Live Chat?',
+      message: isLockedByOther
+        ? `Percakapan dengan ${selectedSession.wargaName} sudah dialihkan dan sedang ditangani unit lain. Menghapus hanya akan menghilangkan chat ini dari dashboard Anda — petugas tujuan tetap menangani percakapan.`
+        : `Apakah Anda yakin ingin menghapus permanen seluruh percakapan dengan ${selectedSession.wargaName}? Tindakan ini tidak dapat dibatalkan.`,
       confirmLabel: 'Yakin, Hapus',
       cancelLabel: 'Tidak',
       variant: 'danger',
@@ -617,13 +620,21 @@ export function CsDashboardPage() {
     if (!ok) return;
     setChatBusy(true);
     try {
-      await apiFetch(`/api/chat/sessions/${encodeURIComponent(selectedSession.sessionId)}`, {
-        method: 'DELETE',
-      });
+      const res = await apiFetch<{ hiddenOnly?: boolean; message?: string }>(
+        `/api/chat/sessions/${encodeURIComponent(selectedSession.sessionId)}`,
+        {
+          method: 'DELETE',
+        }
+      );
       setSelectedSessionId(null);
       setChatMessages([]);
       await fetchChatSessions();
-      notifyOk('Sesi percakapan dihapus.');
+      notifyOk(
+        res?.hiddenOnly
+          ? res.message ||
+              'Chat dihapus dari dashboard Anda. Petugas tujuan tetap menangani percakapan ini.'
+          : 'Sesi percakapan dihapus.'
+      );
     } catch (err) {
       notifyErr((err as Error).message);
     } finally {

@@ -925,7 +925,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const parsed = JSON.parse(evt.data) as { type: string; payload: unknown };
           if (parsed.type === 'presence:update') {
-            setPresence(parsed.payload as AdminPresence);
+            const next = parsed.payload as AdminPresence;
+            setPresence((prev) =>
+              prev.adminOnline === next.adminOnline &&
+              prev.statusLabel === next.statusLabel &&
+              prev.connectedAdmins === next.connectedAdmins &&
+              prev.manualStandby === next.manualStandby &&
+              prev.mode === next.mode &&
+              prev.reason === next.reason &&
+              prev.scheduleWindow === next.scheduleWindow
+                ? prev
+                : next
+            );
           }
           if (parsed.type === 'maintenance:updated' && parsed.payload) {
             const nextMaint = parsed.payload as MaintenanceConfig;

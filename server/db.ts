@@ -914,7 +914,9 @@ export interface DatabaseSchema {
       handledAt?: string;
       transferredFromRole?: 'cs' | 'super_admin' | 'admin_kelurahan';
       transferredFromName?: string;
+      transferredFromKelurahan?: Kelurahan;
       transferredAt?: string;
+      hiddenForKeys?: string[];
     }
   >;
   ticketCounter: number;

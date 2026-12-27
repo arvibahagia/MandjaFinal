@@ -5472,6 +5472,43 @@ function getChatHandlerLabel(role: ChatHandlerRole, kelurahan?: string): string 
   return kelurahan ? `Admin Kelurahan ${kelurahan}` : 'Admin Kelurahan';
 }
 
+function getChatUnitKeyForUser(user: StoredUser | undefined): string {
+  if (!user) return '';
+  if (user.role === 'cs') return 'cs';
+  if (user.role === 'super_admin') return 'super_admin';
+  if (user.role === 'admin_kelurahan' && user.kelurahan) {
+    return `admin_kelurahan:${user.kelurahan}`;
+  }
+  return '';
+}
+
+function getChatUnitKey(role: ChatHandlerRole, kelurahan?: string): string {
+  if (role === 'cs') return 'cs';
+  if (role === 'super_admin') return 'super_admin';
+  if (role === 'admin_kelurahan' && kelurahan) {
+    return `admin_kelurahan:${kelurahan}`;
+  }
+  return '';
+}
+
+function isChatHiddenForUser(user: StoredUser | undefined, sessionId: string): boolean {
+  const key = getChatUnitKeyForUser(user);
+  if (!key) return false;
+  const hidden = db.chatSessionTargets?.[sessionId]?.hiddenForKeys;
+  return Array.isArray(hidden) && hidden.includes(key);
+}
+
+function wasChatTransferredFromUser(user: StoredUser | undefined, sessionId: string): boolean {
+  if (!user) return false;
+  const saved = db.chatSessionTargets?.[sessionId];
+  if (!saved?.transferredFromRole) return false;
+  if (user.role !== saved.transferredFromRole) return false;
+  if (user.role === 'admin_kelurahan') {
+    return Boolean(user.kelurahan) && saved.transferredFromKelurahan === user.kelurahan;
+  }
+  return true;
+}
+
 function getChatOwnership(sessionId: string): {
   handlerRole?: ChatHandlerRole;
   handlerUserId?: string;
@@ -5480,6 +5517,7 @@ function getChatOwnership(sessionId: string): {
   handledAt?: string;
   transferredFromRole?: ChatHandlerRole;
   transferredFromName?: string;
+  transferredFromKelurahan?: Kelurahan;
   transferredAt?: string;
 } {
   const saved = db.chatSessionTargets?.[sessionId];
@@ -5492,6 +5530,9 @@ function getChatOwnership(sessionId: string): {
     ...(saved.handledAt ? { handledAt: saved.handledAt } : {}),
     ...(saved.transferredFromRole ? { transferredFromRole: saved.transferredFromRole } : {}),
     ...(saved.transferredFromName ? { transferredFromName: saved.transferredFromName } : {}),
+    ...(saved.transferredFromKelurahan
+      ? { transferredFromKelurahan: saved.transferredFromKelurahan }
+      : {}),
     ...(saved.transferredAt ? { transferredAt: saved.transferredAt } : {}),
   };
 }
@@ -5546,6 +5587,7 @@ function attachChatTarget<T extends { sessionId: string }>(
   handledAt?: string;
   transferredFromRole?: ChatHandlerRole;
   transferredFromName?: string;
+  transferredFromKelurahan?: Kelurahan;
   transferredAt?: string;
 } {
   const target = getChatTarget(sess.sessionId);
@@ -18298,6 +18340,10 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     if (!db.chatSessionTargets) db.chatSessionTargets = {};
     const existingTarget = db.chatSessionTargets[targetSessionId] || prevTarget;
+    const targetUnitKey = getChatUnitKey(targetRole, targetKelurahan);
+    const nextHiddenForKeys = Array.isArray(existingTarget.hiddenForKeys)
+      ? existingTarget.hiddenForKeys.filter((k) => k !== targetUnitKey)
+      : [];
     db.chatSessionTargets[targetSessionId] = {
       ...existingTarget,
       targetType: targetRole === 'admin_kelurahan' ? 'kelurahan' : 'kecamatan',
@@ -18313,7 +18359,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       handledAt: nowIso,
       transferredFromRole: user.role as ChatHandlerRole,
       transferredFromName: user.namaLengkap || fromLabel,
+      ...(user.role === 'admin_kelurahan' && user.kelurahan
+        ? { transferredFromKelurahan: user.kelurahan }
+        : { transferredFromKelurahan: undefined }),
       transferredAt: nowIso,
+      hiddenForKeys: nextHiddenForKeys,
     };
 
     const transferText = `Percakapan dialihkan dari ${fromLabel} (${user.namaLengkap}) ke ${toLabel}${
@@ -18427,7 +18477,8 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
   app.delete('/api/chat/sessions/:sessionId', requireAuth, (req: AuthedRequest, res) => {
     const targetSessionId = String(req.params.sessionId ?? '').trim();
-    if (!canAdminAccessChatSession(req.currentUser, targetSessionId)) {
+    const user = req.currentUser;
+    if (!canAdminAccessChatSession(user, targetSessionId) && !wasChatTransferredFromUser(user, targetSessionId)) {
       res.status(403).json({
         error: 'Anda tidak memiliki kewenangan menghapus percakapan ini.',
       });
@@ -18443,17 +18494,46 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
       res.status(404).json({ error: 'Sesi percakapan tidak ditemukan.' });
       return;
     }
+
+    const own = getChatOwnership(targetSessionId);
+    const callerKey = getChatUnitKeyForUser(user);
+    // Jika chat sudah dialihkan/ditangani oleh unit lain, cukup sembunyikan dari dashboard pengalih
+    // agar unit penerima pengalihan tetap menangani percakapan bersama warga.
+    if (own.handlerRole && !isUserChatHandlerOwner(user, targetSessionId) && callerKey) {
+      if (!db.chatSessionTargets) db.chatSessionTargets = {};
+      const existing = db.chatSessionTargets[targetSessionId] || getChatTarget(targetSessionId);
+      const prevHidden = Array.isArray(existing.hiddenForKeys) ? existing.hiddenForKeys : [];
+      if (!prevHidden.includes(callerKey)) {
+        db.chatSessionTargets[targetSessionId] = {
+          ...existing,
+          hiddenForKeys: [...prevHidden, callerKey],
+        };
+        saveDatabase();
+      }
+      const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+      res.json({
+        ok: true,
+        sessionId: targetSessionId,
+        hiddenOnly: true,
+        message: `Chat dihapus dari dashboard Anda. ${ownerLabel} tetap menangani percakapan ini.`,
+      });
+      return;
+    }
+
     if (idx !== -1) {
       db.chatSessions.splice(idx, 1);
     }
     db.chatMessages = db.chatMessages.filter((m) => m.sessionId !== targetSessionId);
+    if (db.chatSessionTargets?.[targetSessionId]) {
+      delete db.chatSessionTargets[targetSessionId];
+    }
     saveDatabase();
 
     broadcastToSessionAndAdmins(targetSessionId, {
       type: 'chat:session_deleted',
       payload: { sessionId: targetSessionId },
     });
-    res.json({ ok: true, sessionId: targetSessionId });
+    res.json({ ok: true, sessionId: targetSessionId, hiddenOnly: false });
   });
 
   app.delete('/api/chat/messages/:id', requireAuth, (req: AuthedRequest, res) => {
@@ -23152,8 +23232,11 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
         if (msg.type === 'chat:panel_state') {
           if (meta.role === 'super_admin' || meta.role === 'admin_kelurahan' || meta.role === 'cs') {
-            meta.chatPanelOpen = Boolean((msg as { open?: unknown }).open);
-            broadcastAll({ type: 'presence:update', payload: getPresencePayload() });
+            const nextOpen = Boolean((msg as { open?: unknown }).open);
+            if (meta.chatPanelOpen !== nextOpen) {
+              meta.chatPanelOpen = nextOpen;
+              broadcastAll({ type: 'presence:update', payload: getPresencePayload() });
+            }
           }
           return;
         }
