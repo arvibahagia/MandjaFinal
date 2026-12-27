@@ -1082,6 +1082,22 @@ export function AdminDashboardPage() {
   );
 
   useEffect(() => {
+    if (!user || !['super_admin', 'admin_kelurahan'].includes(user.role)) return;
+    const sendPanelState = (open: boolean) => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'chat:panel_state', open }));
+      }
+    };
+    const isOpen = activeTab === 'chat';
+    sendPanelState(isOpen);
+    const heartbeat = window.setInterval(() => sendPanelState(isOpen), 10_000);
+    return () => {
+      window.clearInterval(heartbeat);
+      sendPanelState(false);
+    };
+  }, [activeTab, user?.role, wsRef]);
+
+  useEffect(() => {
     if (isCs && activeTab !== 'chat' && activeTab !== 'laporan' && activeTab !== 'arsip') {
       setActiveTab('chat');
       return;
@@ -1430,7 +1446,7 @@ export function AdminDashboardPage() {
       if (evt.type === 'face_settings:updated' && evt.payload) {
         setFaceSettings(evt.payload as FaceVerificationSettings);
       }
-      if (isSuperAdmin && evt.type === 'chat:typing') {
+      if ((isSuperAdmin || user?.role === 'admin_kelurahan') && evt.type === 'chat:typing') {
         const p = evt.payload as { sessionId: string; senderRole: string; isTyping: boolean };
         if (p.sessionId === activeChatSession && p.senderRole === 'warga') {
           setWargaTyping(p.isTyping);

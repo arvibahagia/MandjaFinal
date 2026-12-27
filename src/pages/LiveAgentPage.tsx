@@ -70,6 +70,7 @@ export function LiveAgentPage() {
   const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [adminTyping, setAdminTyping] = useState(false);
+  const [adminTypingLabel, setAdminTypingLabel] = useState('Petugas');
   const confirmAction = useConfirm();
   const [chatStatus, setChatStatus] = useState<'menunggu' | 'aktif' | 'ditutup' | null>(null);
   const [closingSession, setClosingSession] = useState(false);
@@ -256,10 +257,17 @@ export function LiveAgentPage() {
         const payload = evt.payload as {
           sessionId: string;
           senderRole: string;
+          senderName?: string;
+          senderRoleLabel?: string;
           isTyping: boolean;
         };
         if (payload.sessionId === sessionIdRef.current && payload.senderRole === 'admin') {
           setAdminTyping(payload.isTyping);
+          if (payload.isTyping) {
+            setAdminTypingLabel(
+              payload.senderRoleLabel || payload.senderName || 'Petugas Layanan'
+            );
+          }
         }
       }
     });
@@ -631,50 +639,69 @@ export function LiveAgentPage() {
         className={
           isFullSize
             ? 'h-[100dvh] w-full'
-            : 'relative container-shell max-w-4xl py-5 sm:py-8'
+            : 'relative container-shell max-w-5xl py-4 sm:py-7'
         }
       >
         <div
           className={
             isFullSize
               ? 'flex h-full w-full flex-col overflow-hidden bg-white'
-              : 'flex h-[calc(100dvh-10.5rem)] min-h-[500px] max-h-[780px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.45)]'
+              : 'flex h-[calc(100dvh-9.5rem)] min-h-[540px] max-h-[820px] flex-col overflow-hidden rounded-[28px] border border-emerald-200/70 bg-white shadow-[0_32px_90px_-40px_rgba(4,47,36,0.45)]'
           }
         >
-          {/* Header */}
-          <div className="relative overflow-hidden bg-ink-950 px-5 py-4 text-white sm:px-6">
+          {/* Ultra-Modern Ambient Header */}
+          <div className="relative overflow-hidden bg-gradient-to-r from-[#051d17] via-[#0b352b] to-[#0f4a3c] px-5 py-4 text-white sm:px-6">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-20 right-0 h-48 w-48 rounded-full bg-emerald-500/25 blur-[70px]"
+              className="pointer-events-none absolute -top-24 -left-10 h-56 w-56 rounded-full bg-mint-400/20 blur-[80px]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 right-0 h-56 w-56 rounded-full bg-emerald-400/25 blur-[80px]"
             />
             <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-20" />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint-400/15 text-mint-300 ring-1 ring-mint-400/25">
+              <div className="flex items-center gap-3.5">
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/25 to-mint-300/15 text-mint-200 ring-1 ring-mint-300/35 shadow-inner">
                   <ShieldCheck className="h-5 w-5" />
                   <span
-                    className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-ink-950 ${
-                      presence.adminOnline ? 'bg-mint-400' : 'bg-amber-400'
+                    className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-[#082c23] ${
+                      presence.adminOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                     }`}
                   />
                 </span>
                 <div>
-                  <h1 className="font-display text-sm leading-tight font-bold sm:text-base">
-                    Layanan Pengaduan Langsung
-                  </h1>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="font-display text-sm leading-tight font-black tracking-tight sm:text-base">
+                      Layanan Pengaduan Langsung
+                    </h1>
                     <span
-                      className={`font-semibold ${
-                        presence.adminOnline ? 'text-mint-300' : 'text-amber-300'
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide ring-1 ${
+                        presence.adminOnline
+                          ? 'bg-emerald-400/20 text-mint-200 ring-emerald-300/40'
+                          : 'bg-amber-400/20 text-amber-200 ring-amber-300/40'
                       }`}
                     >
-                      {presence.statusLabel}
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          presence.adminOnline ? 'bg-mint-300' : 'bg-amber-300'
+                        }`}
+                      />
+                      {presence.adminOnline ? 'Online' : 'Siap Siaga'}
                     </span>
-                    <span aria-hidden="true" className="text-slate-600">
-                      ·
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-100/80">
+                    <span className="font-medium">
+                      Tujuan:{' '}
+                      <strong className="text-white">
+                        {targetType === 'kelurahan' ? `Kel. ${targetKelurahan}` : 'Kecamatan Mandalajati'}
+                      </strong>
                     </span>
-                    <span className="truncate text-slate-400">
-                      {activeName} ({activeEmail})
+                    <span aria-hidden="true" className="text-emerald-300/40">
+                      •
+                    </span>
+                    <span className="truncate text-emerald-100/70">
+                      {activeName}
                     </span>
                   </div>
                 </div>
@@ -729,21 +756,37 @@ export function LiveAgentPage() {
             </div>
           </div>
 
-          {/* Messages */}
-          <div className="flex-1 space-y-4 overflow-y-auto bg-[#f6f9f6] p-5 sm:p-6">
+          {/* Messages Canvas */}
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-[#f4f7f5] [background-size:18px_18px] p-4 sm:p-6">
             {messages.length === 0 && (
-              <div className="mx-auto max-w-md space-y-3 py-12 text-center">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
-                  <MessageSquare className="h-6 w-6" />
+              <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-3xl border border-emerald-200/70 bg-white/90 p-6 text-center shadow-[0_20px_60px_-35px_rgba(4,47,36,0.28)] backdrop-blur-sm sm:p-8 my-6">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white shadow-lg shadow-emerald-900/20">
+                  <MessageSquare className="h-7 w-7" />
                 </span>
-                <p className="font-display font-bold text-ink-950">
-                  Selamat datang di layanan langsung SiMandja
+                <p className="font-display mt-4 text-base font-black tracking-tight text-ink-950">
+                  Halo, ada yang bisa kami bantu?
                 </p>
-                <p className="text-xs leading-relaxed text-slate-500">
-                  Kirim pesan untuk terhubung langsung secara real-time dengan Admin Mako Satgas
-                  Linmas Kecamatan Mandalajati. Saat dalam mode Siap Siaga, pesan tetap tercatat
-                  untuk segera ditanggapi.
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Sampaikan keluhan, pertanyaan, atau nomor tiket laporan Anda untuk terhubung
+                  langsung dengan <strong>CS / Admin {targetType === 'kelurahan' ? `Kel. ${targetKelurahan}` : 'Kecamatan Mandalajati'}</strong>.
                 </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {[
+                    'Halo, saya ingin menanyakan status laporan saya.',
+                    'Saya ingin melaporkan gangguan ketertiban di sekitar lokasi.',
+                    'Ada kondisi darurat yang perlu segera ditindaklanjuti.',
+                    'Info layanan & prosedur pengaduan Kecamatan Mandalajati.',
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setInputText(chip)}
+                      className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 transition-all hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-100"
+                    >
+                      {chip.slice(0, 34)}{chip.length > 34 ? '…' : ''}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -752,26 +795,32 @@ export function LiveAgentPage() {
               return (
                 <div
                   key={msg.id}
-                  className={`flex flex-col ${isWarga ? 'items-end' : 'items-start'}`}
+                  className={`flex items-end gap-2 ${isWarga ? 'justify-end' : 'justify-start'}`}
                 >
-                  <div className="mb-1 px-1 text-[10px] text-slate-500">
-                    {msg.senderName} ·{' '}
-                    <span className="font-mono tabular-nums">
-                      {new Date(msg.timestamp).toLocaleTimeString('id-ID', {
-                        timeZone: 'Asia/Jakarta',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false,
-                      })}
-                    </span>
-                  </div>
-                  <div
-                    className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm sm:max-w-[72%] space-y-2 ${
-                      isWarga
-                        ? 'rounded-br-md bg-ink-950 text-white'
-                        : 'rounded-bl-md border border-slate-200 bg-white text-slate-900'
-                    }`}
-                  >
+                  {!isWarga && (
+                    <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-800 to-teal-600 text-[9px] font-black text-white shadow-xs">
+                      CS
+                    </div>
+                  )}
+                  <div className={`flex max-w-[82%] flex-col sm:max-w-[72%] ${isWarga ? 'items-end' : 'items-start'}`}>
+                    <div className="mb-1 px-1 text-[10px] font-medium text-slate-500">
+                      {msg.senderName} ·{' '}
+                      <span className="font-mono tabular-nums">
+                        {new Date(msg.timestamp).toLocaleTimeString('id-ID', {
+                          timeZone: 'Asia/Jakarta',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })}
+                      </span>
+                    </div>
+                    <div
+                      className={`w-full space-y-2 px-4 py-2.5 text-sm leading-relaxed ${
+                        isWarga
+                          ? 'rounded-2xl rounded-br-sm bg-gradient-to-br from-[#082f26] via-emerald-800 to-teal-700 text-white shadow-[0_12px_28px_-14px_rgba(4,47,36,0.55)]'
+                          : 'rounded-2xl rounded-bl-sm border border-slate-200/90 bg-white text-slate-900 shadow-[0_10px_24px_-16px_rgba(15,23,42,0.22)]'
+                      }`}
+                    >
                     {msg.imageUrl && (
                       <button
                         type="button"
@@ -787,19 +836,30 @@ export function LiveAgentPage() {
                       </button>
                     )}
                     {msg.text && <p className="whitespace-pre-line break-words">{msg.text}</p>}
+                    </div>
                   </div>
+                  {isWarga && (
+                    <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[10px] font-black text-slate-700">
+                      {(activeName || 'W')[0]?.toUpperCase()}
+                    </div>
+                  )}
                 </div>
               );
             })}
 
             {adminTyping && (
-              <div className="flex items-center gap-2 px-1 text-[11px] font-medium text-emerald-800">
-                <span className="flex gap-1">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-600" />
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-600" />
-                </span>
-                Admin Satgas Linmas sedang mengetik...
+              <div className="flex items-end gap-2 justify-start">
+                <div className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-800 to-teal-600 text-[9px] font-black text-white shadow-xs">
+                  CS
+                </div>
+                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-emerald-200/80 bg-white px-4 py-2.5 text-xs font-medium text-emerald-900 shadow-xs">
+                  <span>{adminTypingLabel} sedang mengetik</span>
+                  <span className="inline-flex gap-0.5">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:0ms]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:150ms]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:300ms]" />
+                  </span>
+                </div>
               </div>
             )}
 

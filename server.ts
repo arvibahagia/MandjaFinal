@@ -16,6 +16,7 @@ import {
   buildSmtpTestEmailTemplate,
   buildVerifyEmailTemplate,
   buildReportReceiptEmailTemplate,
+  buildReportStatusUpdateEmailTemplate,
 } from './server/emailTemplates';
 const webpush = (
   (webpushNamespace as unknown as { default?: typeof webpushNamespace }).default || webpushNamespace
@@ -3118,6 +3119,7 @@ interface WsClientMeta {
   trackedTicket?: string;
   name?: string;
   email?: string;
+  chatPanelOpen?: boolean;
   msgTimestamps: number[];
 }
 
@@ -3125,29 +3127,42 @@ const wsClients = new Set<WsClientMeta>();
 
 function getPresencePayload() {
   let connectedAdmins = 0;
+  let openChatStaff = 0;
   for (const client of wsClients) {
-    if (client.ws.readyState === WebSocket.OPEN && client.role === 'super_admin') {
+    if (
+      client.ws.readyState === WebSocket.OPEN &&
+      (client.role === 'super_admin' || client.role === 'admin_kelurahan' || client.role === 'cs')
+    ) {
       connectedAdmins += 1;
+      if (client.chatPanelOpen) {
+        openChatStaff += 1;
+      }
     }
   }
   const scheduled = getScheduledChatStatus();
   const mode = db.chatPresenceMode || 'auto';
+  // Aturan: jika mode 'auto', otomatis Online (walaupun hari libur/di luar jam kerja)
+  // HANYA saat ada Admin Kec / Admin Kel / CS yang sedang membuka halaman/tab Live Chat.
+  // Jika tidak ada yang membuka Live Chat, otomatis Siap Siaga.
   const adminOnline =
     mode === 'online'
       ? true
       : mode === 'standby'
         ? false
-        : scheduled.adminOnline;
+        : openChatStaff > 0;
   const reason =
     mode === 'online'
-      ? 'Mode Online manual diaktifkan oleh Super Admin'
+      ? 'Mode Online manual diaktifkan oleh petugas'
       : mode === 'standby'
-        ? 'Mode Siap Siaga manual diaktifkan oleh Super Admin'
-        : scheduled.reason;
+        ? 'Mode Siap Siaga manual diaktifkan oleh petugas'
+        : openChatStaff > 0
+          ? `${openChatStaff} petugas (CS / Admin) sedang membuka Live Chat`
+          : 'Belum ada petugas yang membuka Live Chat — pesan Anda tetap tersimpan';
   return {
     adminOnline,
-    statusLabel: adminOnline ? 'Online' : 'Siap Siaga Untuk Anda',
-    connectedAdmins: adminOnline ? Math.max(connectedAdmins, 1) : connectedAdmins,
+    statusLabel: adminOnline ? 'Online' : 'Siap Siaga',
+    connectedAdmins: openChatStaff,
+    totalConnectedStaff: connectedAdmins,
     manualStandby: !adminOnline,
     mode,
     reason,
@@ -8392,6 +8407,46 @@ async function startServer() {
     return created;
   };
 
+  const formatActorRoleLabel = (role?: string) => {
+    if (role === 'cs') return 'CS Layanan Pengaduan';
+    if (role === 'admin_kelurahan') return 'Admin Kelurahan';
+    if (role === 'super_admin') return 'Admin Kecamatan';
+    if (role === 'anggota') return 'Petugas Lapangan';
+    return 'Petugas';
+  };
+
+  const notifyReporterStatusEmail = (
+    report: Report,
+    opts: {
+      status: string;
+      catatan: string;
+      actor: StoredUser;
+      disposisiKe?: string;
+      disposisiOleh?: string;
+    }
+  ) => {
+    const reporter = db.users.find((u) => u.id === report.userId);
+    const toEmail = String(reporter?.email || '').trim();
+    if (!toEmail || !toEmail.includes('@') || toEmail.toLowerCase().endsWith('.local')) return;
+    if (!getEffectiveSmtpConfig().enabled) return;
+    const tpl = buildReportStatusUpdateEmailTemplate({
+      namaPelapor: report.isAnonim ? 'Pelapor Anonim' : report.namaPelapor,
+      ticketNumber: report.ticketNumber,
+      judul: report.judul,
+      kelurahan: report.kelurahan,
+      status: opts.status,
+      catatan: opts.catatan,
+      updatedBy: opts.actor.namaLengkap,
+      updatedByRoleLabel: formatActorRoleLabel(opts.actor.role),
+      disposisiKe: opts.disposisiKe,
+      disposisiOleh: opts.disposisiOleh,
+      urgensi: report.urgensi,
+    });
+    void sendEmailViaSmtp({ to: toEmail, ...tpl }).catch((err) => {
+      console.warn('[SMTP] Gagal mengirim email update status laporan:', err?.message || err);
+    });
+  };
+
   app.patch('/api/reports/:id/assign', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'super_admin' && user.role !== 'cs' && user.role !== 'admin_kelurahan') {
@@ -8436,7 +8491,7 @@ async function startServer() {
 
     report.assignedUserIds = validAnggota.map((u) => u.id);
     report.assignedNames = validAnggota.map((u) => u.namaLengkap);
-    report.assignedBy = validAnggota.length > 0 ? user.namaLengkap : undefined;
+    report.assignedBy = validAnggota.length > 0 ? `${user.namaLengkap} (${formatActorRoleLabel(user.role)})` : undefined;
     report.assignedAt = validAnggota.length > 0 ? new Date().toISOString() : undefined;
     report.updatedAt = new Date().toISOString();
 
@@ -8471,7 +8526,7 @@ async function startServer() {
       report.progressHistory.push({
         id: `prg-${crypto.randomUUID().slice(0, 8)}`,
         tahap: report.tahap,
-        catatan: `Laporan didisposisikan kepada ${report.assignedNames.join(', ')} oleh ${user.namaLengkap}. Status otomatis: ${report.tahap}.`,
+        catatan: `Laporan didisposisikan kepada ${report.assignedNames.join(', ')} oleh ${user.namaLengkap} (${formatActorRoleLabel(user.role)}). Status otomatis: ${report.tahap}.`,
         updatedBy: user.namaLengkap,
         updatedByRole: user.role,
         timestamp: report.updatedAt,
@@ -8563,6 +8618,16 @@ async function startServer() {
           { buttons: buildTelegramReportButtons(report) }
         );
       }
+    }
+
+    if (validAnggota.length > 0) {
+      notifyReporterStatusEmail(report, {
+        status: report.tahap,
+        catatan: `Laporan didisposisikan kepada ${report.assignedNames?.join(', ') || '-'} oleh ${user.namaLengkap} (${formatActorRoleLabel(user.role)}).`,
+        actor: user,
+        disposisiKe: report.assignedNames?.join(', '),
+        disposisiOleh: `${user.namaLengkap} (${formatActorRoleLabel(user.role)})`,
+      });
     }
 
     res.json({ report: attachDispositionResponses(report) });
@@ -8685,6 +8750,12 @@ async function startServer() {
         { buttons: buildTelegramReportButtons(report) }
       );
     }
+
+    notifyReporterStatusEmail(report, {
+      status: report.tahap,
+      catatan: `Disposisi sebelumnya (${prevNames.join(', ') || '-'}) dibatalkan oleh ${user.namaLengkap} (${formatActorRoleLabel(user.role)}).${reasonRaw ? ` Alasan: ${reasonRaw}` : ''}`,
+      actor: user,
+    });
 
     res.json({ report: attachDispositionResponses(report) });
   });
@@ -9290,6 +9361,13 @@ async function startServer() {
       'Ada *pembaruan status* pada laporan Anda.',
       typeof catatan === 'string' ? catatan : undefined
     );
+    notifyReporterStatusEmail(report, {
+      status: report.tahap,
+      catatan: typeof catatan === 'string' && catatan.trim() ? catatan.trim() : `Status laporan diperbarui menjadi ${report.tahap}.`,
+      actor: user,
+      disposisiKe: report.assignedNames?.length ? report.assignedNames.join(', ') : undefined,
+      disposisiOleh: report.assignedBy,
+    });
     for (const agNotif of dispatchAnggotaNotifs) {
       broadcastToUser(agNotif.userId, { type: 'notification:created', payload: agNotif });
     }
@@ -9586,6 +9664,13 @@ async function startServer() {
       report,
       'Laporan Anda telah *selesai dan ditutup*. Terima kasih atas partisipasi Anda.'
     );
+    notifyReporterStatusEmail(report, {
+      status: 'Selesai & Ditutup',
+      catatan: closingNote,
+      actor: user,
+      disposisiKe: report.assignedNames?.length ? report.assignedNames.join(', ') : undefined,
+      disposisiOleh: report.assignedBy,
+    });
 
     res.json({ report });
   });
@@ -9906,6 +9991,15 @@ async function startServer() {
       'Petugas lapangan telah *memperbarui tahap penanganan* laporan Anda.',
       report.officerStage ? `Tahap petugas: ${report.officerStage}` : undefined
     );
+    notifyReporterStatusEmail(report, {
+      status: report.officerStage ? `${report.tahap} (${report.officerStage})` : report.tahap,
+      catatan: report.officerStage
+        ? `Petugas lapangan memperbarui tahap penanganan menjadi: ${report.officerStage}.`
+        : 'Petugas lapangan memperbarui tahap penanganan laporan Anda.',
+      actor: user,
+      disposisiKe: report.assignedNames?.length ? report.assignedNames.join(', ') : undefined,
+      disposisiOleh: report.assignedBy,
+    });
 
     res.json({ report: responseReport });
   });
@@ -22533,10 +22627,22 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
             ? upgradeCookies[CHAT_KEY_COOKIE_NAME]
             : undefined);
 
+        if (msg.type === 'chat:panel_state') {
+          if (meta.role === 'super_admin' || meta.role === 'admin_kelurahan' || meta.role === 'cs') {
+            meta.chatPanelOpen = Boolean((msg as { open?: unknown }).open);
+            broadcastAll({ type: 'presence:update', payload: getPresencePayload() });
+          }
+          return;
+        }
+
+        const wsUser = meta.userId ? db.users.find((u) => u.id === meta.userId) : undefined;
+        const isWsAuthorizedAdmin = Boolean(
+          msg.sessionId && wsUser && canAdminAccessChatSession(wsUser, msg.sessionId)
+        );
         const isAuthorizedSession =
           Boolean(msg.sessionId) &&
           isValidChatSessionId(msg.sessionId!) &&
-          (meta.role === 'super_admin' || verifyChatSessionKey(msg.sessionId!, effectiveChatKey));
+          (isWsAuthorizedAdmin || verifyChatSessionKey(msg.sessionId!, effectiveChatKey));
 
         if (msg.type === 'chat:join') {
           if (!isAuthorizedSession) return;
@@ -22548,13 +22654,27 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
         if (msg.type === 'chat:typing' && msg.sessionId) {
           if (!isAuthorizedSession) return;
-          const safeTypingRole = meta.role === 'super_admin' ? 'admin' : 'warga';
+          const isStaffTyping =
+            meta.role === 'super_admin' || meta.role === 'admin_kelurahan' || meta.role === 'cs';
+          const safeTypingRole = isStaffTyping ? 'admin' : 'warga';
+          const typingRoleLabel =
+            meta.role === 'cs'
+              ? 'CS Layanan Pengaduan'
+              : meta.role === 'admin_kelurahan'
+                ? 'Admin Kelurahan'
+                : meta.role === 'super_admin'
+                  ? 'Admin Kecamatan'
+                  : 'Warga';
           broadcastToSessionAndAdmins(msg.sessionId, {
             type: 'chat:typing',
             payload: {
               sessionId: msg.sessionId,
               senderRole: safeTypingRole,
-              senderName: meta.name || String(msg.senderName || 'Warga').slice(0, 80),
+              senderName:
+                meta.name ||
+                wsUser?.namaLengkap ||
+                String(msg.senderName || typingRoleLabel).slice(0, 80),
+              senderRoleLabel: typingRoleLabel,
               isTyping: Boolean(msg.isTyping),
             },
           });
@@ -22570,8 +22690,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
           if (!cleanText && !cleanImageUrl) return;
           const sessionPreview = cleanText || '[Foto Lampiran]';
 
-          // Only Super Admin Kecamatan can reply as Admin on Layanan Pengaduan Langsung
-          const senderRole: 'admin' | 'warga' = meta.role === 'super_admin' ? 'admin' : 'warga';
+          const senderRole: 'admin' | 'warga' = isWsAuthorizedAdmin ? 'admin' : 'warga';
 
           const nowIso = new Date().toISOString();
           const rawResolvedEmail = String(msg.senderEmail || meta.email || '').trim().slice(0, 120);
@@ -22697,7 +22816,7 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
     ws.on('close', () => {
       wsClients.delete(meta);
-      if (meta.role === 'super_admin') {
+      if (meta.role === 'super_admin' || meta.role === 'admin_kelurahan' || meta.role === 'cs') {
         broadcastAll({ type: 'presence:update', payload: getPresencePayload() });
       }
     });

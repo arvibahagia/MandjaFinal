@@ -9,6 +9,8 @@ import {
   ImagePlus,
   Inbox,
   LogOut,
+  Maximize2,
+  Minimize2,
   MessageSquare,
   RefreshCw,
   Search,
@@ -56,7 +58,7 @@ interface DispositionOfficerStat {
 const CS_STATUS_LABEL = 'CUSTOMER SERVICE LAPOR SIMANDJA';
 
 export function CsDashboardPage() {
-  const { user, loading, logout, subscribeWsEvent, showAuthToast } = useAuth();
+  const { user, loading, logout, subscribeWsEvent, showAuthToast, wsRef } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -87,6 +89,9 @@ export function CsDashboardPage() {
   const [chatSending, setChatSending] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const [showQuickReplies, setShowQuickReplies] = useState(true);
+  const [chatFullscreen, setChatFullscreen] = useState(false);
+  const [typingBySession, setTypingBySession] = useState<Record<string, string>>({});
+  const typingTimerRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const msgsEndRef = useRef<HTMLDivElement | null>(null);
   const msgsContainerRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +264,23 @@ export function CsDashboardPage() {
     selectedSessionId,
   ]);
 
+  // Auto-broadcast panel presence so Live Chat is Online (even on holidays) ONLY when CS/Admin opens Live Chat
+  useEffect(() => {
+    if (user?.role !== 'cs') return;
+    const sendPanelState = (open: boolean) => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'chat:panel_state', open }));
+      }
+    };
+    const isOpen = view === 'chat';
+    sendPanelState(isOpen);
+    const heartbeat = window.setInterval(() => sendPanelState(isOpen), 10_000);
+    return () => {
+      window.clearInterval(heartbeat);
+      sendPanelState(false);
+    };
+  }, [view, user?.role, wsRef]);
+
   useEffect(() => {
     if (user?.role === 'cs') {
       void fetchPresence();
@@ -281,6 +303,20 @@ export function CsDashboardPage() {
         void fetchChatSessions();
       } else if (ev.type === 'chat:session_updated' || ev.type === 'chat:session_deleted') {
         void fetchChatSessions();
+      } else if (ev.type === 'presence:update' && ev.payload) {
+        const pr = ev.payload as { adminOnline?: boolean; mode?: 'auto' | 'online' | 'standby' };
+        if (typeof pr.adminOnline === 'boolean') setAdminOnline(pr.adminOnline);
+        if (pr.mode) setPresenceMode(pr.mode);
+      } else if (ev.type === 'chat:typing' && ev.payload) {
+        const tp = ev.payload as { sessionId?: string; senderRole?: string; senderName?: string; isTyping?: boolean };
+        if (tp.sessionId && tp.senderRole === 'warga') {
+          setTypingBySession((prev) => {
+            const next = { ...prev };
+            if (tp.isTyping) next[tp.sessionId!] = tp.senderName || 'Pelapor';
+            else delete next[tp.sessionId!];
+            return next;
+          });
+        }
       } else if (ev.type === 'chat:message_deleted' && ev.payload) {
         const d = ev.payload as { id?: string; sessionId?: string };
         if (d.sessionId === selectedSessionId && d.id) {
@@ -304,6 +340,15 @@ export function CsDashboardPage() {
       setChatMessages([]);
     }
   }, [selectedSessionId, fetchChatMessages]);
+
+  useEffect(() => {
+    if (!chatFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setChatFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [chatFullscreen]);
 
   useEffect(() => {
     const el = msgsContainerRef.current;
@@ -452,6 +497,9 @@ export function CsDashboardPage() {
       );
       setChatInput('');
       setChatImage('');
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'chat:typing', sessionId: selectedSession.sessionId, isTyping: false }));
+      }
       await fetchChatSessions();
     } catch (err) {
       notifyErr((err as Error).message);
@@ -1037,7 +1085,11 @@ export function CsDashboardPage() {
                             )}
                           </div>
                           <p className="mt-1 line-clamp-1 text-[11px] text-slate-600">
-                            {sess.lastMessageText || 'Belum ada pesan'}
+                            {typingBySession[sess.sessionId] ? (
+                              <span className="font-semibold text-emerald-700">sedang mengetik...</span>
+                            ) : (
+                              sess.lastMessageText || 'Belum ada pesan'
+                            )}
                           </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1">
                             <span
@@ -1072,7 +1124,7 @@ export function CsDashboardPage() {
             </aside>
 
             {/* Chat Conversation Pane */}
-            <section className="flex h-[70vh] min-h-[460px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_60px_-34px_rgba(4,35,27,0.28)] lg:col-span-8 lg:h-[calc(100vh-230px)] lg:min-h-[600px]">
+            <section className={chatFullscreen ? "fixed inset-0 z-50 flex h-screen w-screen flex-col overflow-hidden bg-white" : "flex h-[70vh] min-h-[460px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_60px_-34px_rgba(4,35,27,0.28)] lg:col-span-8 lg:h-[calc(100vh-230px)] lg:min-h-[600px]"}>
               {!selectedSession ? (
                 <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-slate-50/70 [background-size:18px_18px] p-10 text-center">
                   <div className="pointer-events-none absolute h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
@@ -1174,6 +1226,15 @@ export function CsDashboardPage() {
                       )}
                       <button
                         type="button"
+                        onClick={() => setChatFullscreen((v) => !v)}
+                        title={chatFullscreen ? 'Keluar layar penuh (Esc)' : 'Perbesar layar penuh'}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                      >
+                        {chatFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                        <span className="hidden sm:inline">{chatFullscreen ? 'Kecilkan' : 'Full-Size'}</span>
+                      </button>
+                      <button
+                        type="button"
                         disabled={chatBusy}
                         onClick={() => void handleDeleteChatSession()}
                         title="Hapus sesi chat"
@@ -1254,6 +1315,26 @@ export function CsDashboardPage() {
                         </div>
                       );
                     })}
+                    {selectedSession && typingBySession[selectedSession.sessionId] && (
+                      <div className="flex items-end gap-2 justify-start">
+                        <div className="mb-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-black text-slate-700">
+                          {(typingBySession[selectedSession.sessionId] || 'P')[0]?.toUpperCase()}
+                        </div>
+                        <div className="rounded-2xl rounded-bl-sm border border-emerald-200/80 bg-white px-4 py-2.5 text-xs text-slate-600 shadow-xs">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="font-semibold text-emerald-800">
+                              {typingBySession[selectedSession.sessionId]}
+                            </span>
+                            <span>sedang mengetik</span>
+                            <span className="inline-flex gap-0.5">
+                              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:0ms]" />
+                              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:150ms]" />
+                              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:300ms]" />
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                    )}
                     <div ref={msgsEndRef} />
                   </div>
 
@@ -1328,7 +1409,18 @@ export function CsDashboardPage() {
                         <input
                           type="text"
                           value={chatInput}
-                          onChange={(e) => setChatInput(e.target.value)}
+                          onChange={(e) => {
+                            setChatInput(e.target.value);
+                            if (selectedSession && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+                              wsRef.current.send(JSON.stringify({ type: 'chat:typing', sessionId: selectedSession.sessionId, isTyping: e.target.value.trim().length > 0 }));
+                              if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+                              typingTimerRef.current = window.setTimeout(() => {
+                                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && selectedSession) {
+                                  wsRef.current.send(JSON.stringify({ type: 'chat:typing', sessionId: selectedSession.sessionId, isTyping: false }));
+                                }
+                              }, 1800);
+                            }
+                          }}
                           placeholder="Tulis balasan resmi Customer Service..."
                           className="min-w-0 flex-1 bg-transparent px-2 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         />

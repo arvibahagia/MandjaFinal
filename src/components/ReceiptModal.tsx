@@ -165,6 +165,13 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadingPng, setDownloadingPng] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
+  const formatActorRole = (role?: string) => {
+    if (role === 'cs') return 'CS Layanan Pengaduan';
+    if (role === 'admin_kelurahan') return 'Admin Kelurahan';
+    if (role === 'super_admin') return 'Admin Kecamatan';
+    if (role === 'anggota') return 'Petugas Lapangan';
+    return 'Petugas';
+  };
   const statusUrl = `${window.location.origin}/cek-status/${report.ticketNumber}`;
 
   useEffect(() => {
@@ -246,7 +253,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
           progressLines.push({
             header: `${item.tahap} · ${formatDateIndo(item.timestamp, true)}`,
             notes: wrapCanvasText(mCtx, item.catatan, 772),
-            officer: `Petugas: ${item.updatedBy}`,
+            officer: `Diubah oleh: ${item.updatedBy} (${formatActorRole(item.updatedByRole)})`,
           });
         }
       }
@@ -652,7 +659,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
                   <span class="hist-date">${escapeHtml(formatDateIndo(item.timestamp, true))}</span>
                 </div>
                 <p style="margin:4px 0;color:#334155;">${escapeHtml(item.catatan)}</p>
-                <p style="margin:0;color:#64748b;font-size:11px;">Petugas: ${escapeHtml(item.updatedBy)}</p>
+                <p style="margin:0;color:#64748b;font-size:11px;">Diubah oleh: <strong>${escapeHtml(item.updatedBy)}</strong> (${escapeHtml(formatActorRole(item.updatedByRole))})</p>
               </div>`
             )
             .join('')}
@@ -1027,6 +1034,19 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
                   })()}
 
                   <div>
+                    {Array.isArray(report.assignedNames) && report.assignedNames.length > 0 && (
+                      <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-950">
+                        <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                          Status Disposisi Aktif
+                        </p>
+                        <p className="mt-0.5">
+                          Didisposisikan ke: <strong>{report.assignedNames.join(', ')}</strong>
+                          {report.assignedBy ? (
+                            <> · Oleh: <strong>{report.assignedBy}</strong></>
+                          ) : null}
+                        </p>
+                      </div>
+                    )}
                     <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-2.5">
                       Riwayat Penanganan
                     </p>
@@ -1043,7 +1063,12 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
                             </span>
                           </div>
                           <p className="text-slate-700 break-words">{item.catatan}</p>
-                          <p className="text-slate-500 text-[11px]">Petugas: {item.updatedBy}</p>
+                          <p className="text-slate-500 text-[11px]">
+                            Diubah oleh: <strong className="text-slate-700">{item.updatedBy}</strong>{' '}
+                            <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                              {formatActorRole(item.updatedByRole)}
+                            </span>
+                          </p>
                         </div>
                       ))}
                     </div>

@@ -411,3 +411,75 @@ export function buildReportReceiptEmailTemplate(params: {
     }),
   };
 }
+
+export function buildReportStatusUpdateEmailTemplate(params: {
+  namaPelapor: string;
+  ticketNumber: string;
+  judul: string;
+  kelurahan: string;
+  status: string;
+  catatan: string;
+  updatedBy: string;
+  updatedByRoleLabel: string;
+  disposisiKe?: string;
+  disposisiOleh?: string;
+  urgensi?: string;
+}) {
+  const wibNow = new Date().toLocaleString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const metaRows: Array<{ label: string; value: string }> = [
+    { label: 'Nomor Tiket', value: params.ticketNumber },
+    { label: 'Judul Laporan', value: params.judul },
+    { label: 'Wilayah', value: `Kelurahan ${params.kelurahan}` },
+    { label: 'Status Terbaru', value: params.status },
+    { label: 'Diperbarui Oleh', value: `${params.updatedBy} (${params.updatedByRoleLabel})` },
+    ...(params.disposisiKe
+      ? [{ label: 'Didisposisikan Ke', value: params.disposisiKe }]
+      : []),
+    ...(params.disposisiOleh
+      ? [{ label: 'Didisposisikan Oleh', value: params.disposisiOleh }]
+      : []),
+    { label: 'Catatan', value: params.catatan || '-' },
+    { label: 'Waktu Update', value: `${wibNow} WIB` },
+  ];
+  return {
+    subject: `Update Status [${params.ticketNumber}] — ${params.status}`,
+    text: [
+      `Halo ${params.namaPelapor},`,
+      ``,
+      `Ada pembaruan status pada laporan Anda (${params.ticketNumber}):`,
+      `Status Terbaru: ${params.status}`,
+      `Diperbarui Oleh: ${params.updatedBy} (${params.updatedByRoleLabel})`,
+      params.disposisiKe ? `Didisposisikan Ke: ${params.disposisiKe}` : null,
+      params.disposisiOleh ? `Didisposisikan Oleh: ${params.disposisiOleh}` : null,
+      `Catatan: ${params.catatan || '-'}`,
+      `Waktu: ${wibNow} WIB`,
+      ``,
+      `Pantau progres lengkap laporan Anda di menu Cek Status LAPOR SiMandja.`,
+    ]
+      .filter((line): line is string => line !== null)
+      .join('\n'),
+    html: buildCorporateEmailHtml({
+      preheader: `Update status tiket ${params.ticketNumber}: ${params.status} oleh ${params.updatedByRoleLabel}.`,
+      badgeText: 'Update Status',
+      badgeTone: params.urgensi === 'Darurat' ? 'amber' : 'emerald',
+      heading: `Status Laporan: ${params.status}`,
+      recipientName: params.namaPelapor,
+      introParagraphs: [
+        `Terdapat pembaruan terbaru pada laporan Anda dengan nomor resi <strong>${params.ticketNumber}</strong> oleh <strong>${params.updatedBy} (${params.updatedByRoleLabel})</strong>.`,
+      ],
+      otpCode: params.status,
+      otpLabel: `Status Terbaru · ${params.ticketNumber}`,
+      otpExpiryText: `Diperbarui pada ${wibNow} WIB`,
+      metaRows,
+      securityNotice:
+        'Pesan ini dikirim otomatis oleh sistem resmi LAPOR SiMandja Kecamatan Mandalajati. Anda dapat memantau riwayat lengkap di halaman Cek Status.',
+    }),
+  };
+}

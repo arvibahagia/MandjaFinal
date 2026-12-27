@@ -823,6 +823,20 @@ export function TrackStatusPage() {
                   Linimasa Penanganan Lapangan
                 </h3>
 
+                {Array.isArray(report.assignedNames) && report.assignedNames.length > 0 && (
+                  <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/75 px-4 py-3 text-xs text-emerald-950">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                      Status Disposisi Petugas
+                    </p>
+                    <p className="mt-0.5 leading-relaxed">
+                      Didisposisikan ke: <strong>{report.assignedNames.join(', ')}</strong>
+                      {report.assignedBy ? (
+                        <> · Oleh: <strong>{report.assignedBy}</strong></>
+                      ) : null}
+                    </p>
+                  </div>
+                )}
+
                 <div className="relative space-y-4 pl-6 before:absolute before:top-2 before:bottom-2 before:left-[9px] before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-emerald-600 before:via-mint-400 before:to-slate-200">
                   {report.progressHistory.map((item, idx) => (
                     <div key={item.id} className="relative">
@@ -847,7 +861,18 @@ export function TrackStatusPage() {
                         </div>
                         <p className="text-sm leading-relaxed text-slate-800">{item.catatan}</p>
                         <p className="text-[11px] font-medium text-slate-500">
-                          Petugas: <strong className="text-slate-700">{item.updatedBy}</strong>
+                          Diubah oleh: <strong className="text-slate-700">{item.updatedBy}</strong>{' '}
+                          <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                            {item.updatedByRole === 'cs'
+                              ? 'CS Layanan Pengaduan'
+                              : item.updatedByRole === 'admin_kelurahan'
+                                ? 'Admin Kelurahan'
+                                : item.updatedByRole === 'super_admin'
+                                  ? 'Admin Kecamatan'
+                                  : item.updatedByRole === 'anggota'
+                                    ? 'Petugas Lapangan'
+                                    : 'Petugas'}
+                          </span>
                         </p>
                         {item.fotoUrl && (
                           <button
