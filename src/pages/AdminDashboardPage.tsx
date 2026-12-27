@@ -1543,7 +1543,46 @@ export function AdminDashboardPage() {
     };
   }, [baseFilteredReports]);
 
+  const hasPendingRejection = (rep: Report) =>
+    !rep.kasusDitutup &&
+    Boolean(
+      rep.dispositionResponses &&
+        Object.values(rep.dispositionResponses).some(
+          (resp) => resp.status === 'Ditolak' && (!resp.approvalStatus || resp.approvalStatus === 'Menunggu')
+        )
+    );
+
+  const pendingRejectionCount = useMemo(
+    () => baseFilteredReports.filter((r) => hasPendingRejection(r)).length,
+    [baseFilteredReports]
+  );
+
+  const dispositionSummaryStats = useMemo(() => {
+    let diterima = 0;
+    let menungguTolak = 0;
+    let menungguKonfirmasi = 0;
+    for (const r of baseFilteredReports) {
+      if (r.isSpam || r.kasusDitutup || r.tahap === 'Selesai') continue;
+      const respMap = r.dispositionResponses || {};
+      for (const resp of Object.values(respMap)) {
+        if (resp.status === 'Diterima') diterima++;
+        else if (resp.status === 'Ditolak' && (!resp.approvalStatus || resp.approvalStatus === 'Menunggu')) {
+          menungguTolak++;
+        }
+      }
+      if (Array.isArray(r.assignedUserIds)) {
+        for (const uid of r.assignedUserIds) {
+          if (!respMap[uid]) menungguKonfirmasi++;
+        }
+      }
+    }
+    return { diterima, menungguTolak, menungguKonfirmasi };
+  }, [baseFilteredReports]);
+
   const filteredReports = useMemo(() => {
+    if (filterTahap === 'MenungguTolak') {
+      return baseFilteredReports.filter((r) => hasPendingRejection(r));
+    }
     if (filterTahap === 'SemuaTotal') {
       return [
         ...reportStatusSections.activeGroups.flatMap((g) => g.items),
@@ -2053,9 +2092,14 @@ export function AdminDashboardPage() {
         delete next[anggotaUserId];
         return next;
       });
+      if (decision === 'Setujui' && (!res.report.assignedUserIds || res.report.assignedUserIds.length === 0)) {
+        setShowDisposisiPicker(true);
+      }
       setStatusMsg(
         decision === 'Setujui'
-          ? `Penolakan disposisi disetujui. Status disposisi anggota telah dilepas.`
+          ? !res.report.assignedUserIds || res.report.assignedUserIds.length === 0
+            ? `Penolakan disposisi disetujui & petugas dilepas. Silakan pilih petugas pengganti.`
+            : `Penolakan disposisi disetujui. Status disposisi anggota telah dilepas.`
           : `Pengajuan penolakan ditolak. Anggota tetap berstatus ditugaskan.`
       );
     } catch (err) {
@@ -4086,6 +4130,9 @@ export function AdminDashboardPage() {
                           <option value="Semua">Semua Status Aktif</option>
                           <option value="SemuaTotal">Total Semua Aduan (Aktif &amp; Selesai)</option>
                           <option value="Perlu Tindakan">Perlu Tindakan (Masuk &amp; Verifikasi)</option>
+                          <option value="MenungguTolak">
+                            Menunggu Persetujuan Tolak ({pendingRejectionCount})
+                          </option>
                           {ACTIVE_REPORT_STATUSES.map((t) => (
                             <option key={t} value={t}>
                               {t}
@@ -4093,6 +4140,32 @@ export function AdminDashboardPage() {
                           ))}
                         </select>
 
+                        {pendingRejectionCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFilterTahap(filterTahap === 'MenungguTolak' ? 'Semua' : 'MenungguTolak')
+                            }
+                            className={`cursor-pointer rounded-full border px-3 py-2 text-xs font-bold transition-colors ${
+                              filterTahap === 'MenungguTolak'
+                                ? 'border-amber-500 bg-amber-500 text-white'
+                                : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                            }`}
+                          >
+                            Tolak Disposisi ({pendingRejectionCount})
+                          </button>
+                        )}
+                        {(dispositionSummaryStats.diterima > 0 ||
+                          dispositionSummaryStats.menungguKonfirmasi > 0 ||
+                          dispositionSummaryStats.menungguTolak > 0) && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                            <span className="text-emerald-700">✓ {dispositionSummaryStats.diterima}</span>
+                            <span className="text-slate-300">|</span>
+                            <span className="text-slate-600">⏳ {dispositionSummaryStats.menungguKonfirmasi}</span>
+                            <span className="text-slate-300">|</span>
+                            <span className="text-amber-700">⚠ {dispositionSummaryStats.menungguTolak}</span>
+                          </span>
+                        )}
                         <select
                           value={filterSpam}
                           onChange={(e) => {
@@ -4423,6 +4496,11 @@ export function AdminDashboardPage() {
                               {rep.isSpam && (
                                 <span className="rounded-full bg-red-600 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                                   SPAM
+                                </span>
+                              )}
+                              {!rep.isSpam && hasPendingRejection(rep) && (
+                                <span className="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-extrabold text-amber-950">
+                                  TOLAK DISPOSISI
                                 </span>
                               )}
                               {!rep.isSpam && !isCompleted && rep.lastFollowUpAt && (

@@ -4724,6 +4724,59 @@ function runSlaEscalationSweep() {
       });
     }
 
+    // Disposition confirmation SLA reminder (30 minutes without Terima / Ajukan Tolak)
+    const DISPOSITION_CONFIRM_SLA_MINS = 30;
+    for (const report of db.reports) {
+      if (report.isSpam || report.kasusDitutup || report.tahap === 'Selesai') continue;
+      if (!Array.isArray(report.assignedUserIds) || report.assignedUserIds.length === 0 || !report.assignedAt) continue;
+      const assignedMs = new Date(report.assignedAt).getTime();
+      if (!Number.isFinite(assignedMs)) continue;
+      const elapsedAssignMins = Math.floor((nowMs - assignedMs) / 60_000);
+      if (elapsedAssignMins < DISPOSITION_CONFIRM_SLA_MINS) continue;
+      const respMap = db.reportDispositionResponses?.[report.id] || {};
+      const unrespondedIds = report.assignedUserIds.filter((uid) => !respMap[uid]);
+      if (unrespondedIds.length === 0) continue;
+
+      const dedupKey = `disp-sla:${report.id}:${report.assignedAt}`;
+      if (db.slaAlertedKeys.includes(dedupKey)) continue;
+      db.slaAlertedKeys.push(dedupKey);
+      if (db.slaAlertedKeys.length > 500) db.slaAlertedKeys = db.slaAlertedKeys.slice(-500);
+      changed = true;
+
+      const pendingNames = unrespondedIds.map((uid) => {
+        const u = db.users.find((x) => x.id === uid);
+        return u?.namaLengkap || uid;
+      });
+      const admins = db.users.filter(
+        (u) =>
+          (u.status || 'Aktif') === 'Aktif' &&
+          (u.role === 'super_admin' || (u.role === 'admin_kelurahan' && u.kelurahan === report.kelurahan))
+      );
+      for (const adm of admins) {
+        pushedNotifs.push(
+          createReportNotification({
+            report,
+            targetUserId: adm.id,
+            message: `Pengingat Disposisi: ${pendingNames.join(', ')} belum mengonfirmasi (Terima/Tolak) tiket ${report.ticketNumber} (${report.kelurahan}) setelah ${elapsedAssignMins} menit.`,
+            actorName: 'Pengingat Disposisi Otomatis',
+            type: 'assign',
+          })
+        );
+      }
+      if (tgCfg.enabled && tgCfg.notifyDisposisi) {
+        void sendTelegramAlert(
+          [
+            `⏳ PENGINGAT KONFIRMASI DISPOSISI — LAPOR SiMandja`,
+            `Tiket: ${report.ticketNumber}`,
+            `Wilayah: Kel. ${report.kelurahan}`,
+            `Belum Konfirmasi: ${pendingNames.join(', ')}`,
+            `Waktu Tunggu: ${elapsedAssignMins} menit`,
+          ].join('\n'),
+          { buttons: buildTelegramReportButtons(report) }
+        );
+      }
+    }
+
     if (changed) {
       saveDatabase();
       for (const nf of pushedNotifs) {
@@ -8419,6 +8472,30 @@ async function startServer() {
       broadcastToUser(n.userId, { type: 'notification:created', payload: n });
     }
 
+    postReportToKelurahanGroup(
+      report,
+      'PEMBATALAN DISPOSISI',
+      `Petugas sebelumnya: ${prevNames.join(', ') || '-'}\nOleh: ${user.namaLengkap}${reasonRaw ? `\nAlasan: ${reasonRaw}` : ''}`,
+      user.namaLengkap,
+      user.role
+    );
+    const tgCfgCancel = getEffectiveTelegramConfig();
+    if (tgCfgCancel.enabled && tgCfgCancel.notifyDisposisi) {
+      void sendTelegramAlert(
+        [
+          `🚫 DISPOSISI DIBATALKAN — LAPOR SiMandja`,
+          `Tiket: ${report.ticketNumber}`,
+          `Wilayah: Kel. ${report.kelurahan}`,
+          `Petugas Sebelumnya: ${prevNames.join(', ') || '-'}`,
+          `Oleh: ${user.namaLengkap}`,
+          reasonRaw ? `Alasan: ${reasonRaw}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        { buttons: buildTelegramReportButtons(report) }
+      );
+    }
+
     res.json({ report: attachDispositionResponses(report) });
   });
 
@@ -8559,6 +8636,25 @@ async function startServer() {
     broadcastReportScoped(report);
     for (const n of adminNotifs) {
       broadcastToUser(n.userId, { type: 'notification:created', payload: n });
+    }
+
+    const tgCfgResp = getEffectiveTelegramConfig();
+    if (tgCfgResp.enabled && tgCfgResp.notifyDisposisi) {
+      void sendTelegramAlert(
+        [
+          decision === 'Ditolak'
+            ? `⚠️ PENGAJUAN TOLAK DISPOSISI — LAPOR SiMandja`
+            : `✅ DISPOSISI DITERIMA — LAPOR SiMandja`,
+          `Tiket: ${report.ticketNumber}`,
+          `Wilayah: Kel. ${report.kelurahan}`,
+          `Petugas: ${user.namaLengkap}`,
+          decision === 'Ditolak' ? `Status: Menunggu Persetujuan Atasan` : `Status: Diterima & Siap Jalan`,
+          reasonRaw ? `${decision === 'Ditolak' ? 'Alasan' : 'Catatan'}: ${reasonRaw}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        { buttons: buildTelegramReportButtons(report) }
+      );
     }
 
     res.json({ report: attachDispositionResponses(report), response: responseEntry });
@@ -8705,7 +8801,112 @@ async function startServer() {
       broadcastToUser(n.userId, { type: 'notification:created', payload: n });
     }
 
+    postReportToKelurahanGroup(
+      report,
+      decision === 'Setujui' ? 'TOLAK DISPOSISI DISETUJUI' : 'PENGAJUAN TOLAK DITOLAK',
+      `Petugas: ${existingResp.userName}\nDiputuskan oleh: ${user.namaLengkap}\nStatus: ${decision === 'Setujui' ? 'Disposisi dilepas' : 'Tetap ditugaskan'}${noteRaw ? `\nCatatan: ${noteRaw}` : ''}`,
+      user.namaLengkap,
+      user.role
+    );
+    const tgCfgDec = getEffectiveTelegramConfig();
+    if (tgCfgDec.enabled && tgCfgDec.notifyDisposisi) {
+      void sendTelegramAlert(
+        [
+          decision === 'Setujui'
+            ? `↩️ TOLAK DISPOSISI DISETUJUI — LAPOR SiMandja`
+            : `🔒 PENGAJUAN TOLAK DITOLAK — LAPOR SiMandja`,
+          `Tiket: ${report.ticketNumber}`,
+          `Wilayah: Kel. ${report.kelurahan}`,
+          `Petugas: ${existingResp.userName}`,
+          `Diputuskan: ${user.namaLengkap}`,
+          `Hasil: ${decision === 'Setujui' ? 'Disposisi dilepas' : 'Tetap ditugaskan'}`,
+          noteRaw ? `Catatan: ${noteRaw}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        { buttons: buildTelegramReportButtons(report) }
+      );
+    }
+
     res.json({ report: attachDispositionResponses(report), response: existingResp });
+  });
+
+  // Disposition response KPI summary (Super Admin / scoped Admin Kelurahan)
+  app.get('/api/reports/disposition-stats', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+      res.status(403).json({ error: 'Akses khusus Super Admin atau Admin Kelurahan.' });
+      return;
+    }
+    const scopedReports = db.reports.filter((r) =>
+      user.role === 'super_admin' ? true : Boolean(user.kelurahan) && r.kelurahan === user.kelurahan
+    );
+    let totalDiterima = 0;
+    let totalMenungguApprovalTolak = 0;
+    let totalTolakDisetujui = 0;
+    let totalTolakDitolak = 0;
+    let totalMenungguKonfirmasi = 0;
+    const byOfficer: Record<
+      string,
+      { userId: string; userName: string; diterima: number; ajukanTolak: number; tolakDisetujui: number; menungguKonfirmasi: number }
+    > = {};
+
+    const ensureOfficer = (uid: string, name?: string) => {
+      if (!byOfficer[uid]) {
+        const u = db.users.find((x) => x.id === uid);
+        byOfficer[uid] = {
+          userId: uid,
+          userName: name || u?.namaLengkap || uid,
+          diterima: 0,
+          ajukanTolak: 0,
+          tolakDisetujui: 0,
+          menungguKonfirmasi: 0,
+        };
+      }
+      return byOfficer[uid];
+    };
+
+    for (const r of scopedReports) {
+      const respMap = db.reportDispositionResponses?.[r.id] || {};
+      for (const resp of Object.values(respMap)) {
+        const row = ensureOfficer(resp.userId, resp.userName);
+        if (resp.status === 'Diterima') {
+          totalDiterima++;
+          row.diterima++;
+        } else if (resp.status === 'Ditolak') {
+          row.ajukanTolak++;
+          if (!resp.approvalStatus || resp.approvalStatus === 'Menunggu') {
+            totalMenungguApprovalTolak++;
+          } else if (resp.approvalStatus === 'Disetujui') {
+            totalTolakDisetujui++;
+            row.tolakDisetujui++;
+          } else if (resp.approvalStatus === 'Ditolak') {
+            totalTolakDitolak++;
+          }
+        }
+      }
+      if (!r.kasusDitutup && r.tahap !== 'Selesai' && Array.isArray(r.assignedUserIds)) {
+        for (const uid of r.assignedUserIds) {
+          if (!respMap[uid]) {
+            totalMenungguKonfirmasi++;
+            ensureOfficer(uid).menungguKonfirmasi++;
+          }
+        }
+      }
+    }
+
+    res.json({
+      summary: {
+        totalDiterima,
+        totalMenungguApprovalTolak,
+        totalTolakDisetujui,
+        totalTolakDitolak,
+        totalMenungguKonfirmasi,
+      },
+      officers: Object.values(byOfficer).sort(
+        (a, b) => b.diterima + b.ajukanTolak + b.menungguKonfirmasi - (a.diterima + a.ajukanTolak + a.menungguKonfirmasi)
+      ),
+    });
   });
 
   // Update Report Progress (Admin / Designated On-Duty Anggota)
@@ -21882,9 +22083,40 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     });
   }
 
-  // Centralized JSON error handler (never expose stack traces)
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const e = err as { type?: string; status?: number };
+  // Automated daily SQLite backup with 7-day retention (skips scratch/test DB paths)
+  const runDailySqliteBackup = () => {
+    try {
+      const dbPath = path.resolve(process.env.SQLITE_DB_PATH || path.join(__dirname, 'data', 'simandja.db'));
+      if (dbPath.includes('/scratch/') || process.env.DB_DRIVER === 'mysql') return;
+      if (!fs.existsSync(dbPath)) return;
+      const backupDir = path.join(path.dirname(dbPath), 'backups');
+      fs.mkdirSync(backupDir, { recursive: true });
+      const dateStr = getWibTodayIso();
+      const target = path.join(backupDir, `simandja-${dateStr}.db`);
+      if (!fs.existsSync(target)) {
+        fs.copyFileSync(dbPath, target);
+        console.log(`[Backup] Backup harian SQLite dibuat: ${target}`);
+      }
+      const cutoff = Date.now() - 7 * 24 * 3600 * 1000;
+      for (const file of fs.readdirSync(backupDir)) {
+        if (!/^simandja-\d{4}-\d{2}-\d{2}\.db$/.test(file)) continue;
+        const full = path.join(backupDir, file);
+        if (fs.statSync(full).mtimeMs < cutoff) {
+          fs.unlinkSync(full);
+        }
+      }
+    } catch (backupErr) {
+      console.warn('[Backup] Gagal membuat backup otomatis:', (backupErr as Error).message);
+    }
+  };
+  runDailySqliteBackup();
+  setInterval(runDailySqliteBackup, 6 * 3600 * 1000).unref();
+
+  // Centralized JSON error handler with rate-limited Telegram 5xx alert (never expose stack traces)
+  let lastErrorAlertAt = 0;
+  let errorAlertCount = 0;
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    const e = err as { type?: string; status?: number; message?: string };
     if (e?.type === 'entity.too.large') {
       res.status(413).json({ error: 'Ukuran berkas atau permintaan melebihi batas maksimum (25 MB).' });
       return;
@@ -21892,6 +22124,24 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
     if (err instanceof SyntaxError && e?.status === 400) {
       res.status(400).json({ error: 'Format data JSON tidak valid.' });
       return;
+    }
+    errorAlertCount++;
+    const nowMs = Date.now();
+    if (nowMs - lastErrorAlertAt > 5 * 60_000) {
+      lastErrorAlertAt = nowMs;
+      const countSnap = errorAlertCount;
+      errorAlertCount = 0;
+      const tgErrCfg = getEffectiveTelegramConfig();
+      if (tgErrCfg.enabled) {
+        void sendTelegramAlert(
+          [
+            `🚨 ERROR SERVER (500) — LAPOR SiMandja`,
+            `Endpoint: ${req.method} ${req.path}`,
+            `Total (5 mnt): ${countSnap} error`,
+            `Pesan: ${String(e?.message || 'Internal Error').slice(0, 180)}`,
+          ].join('\n')
+        );
+      }
     }
     res.status(500).json({ error: 'Terjadi kesalahan internal server. Silakan coba lagi.' });
   });

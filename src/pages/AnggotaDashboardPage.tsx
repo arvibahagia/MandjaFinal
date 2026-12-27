@@ -241,6 +241,7 @@ export function AnggotaDashboardPage() {
   const [submitting, setSubmitting] = useState(false);
   const [stageUpdating, setStageUpdating] = useState<OfficerStage | null>(null);
   const [dispositionActionLoading, setDispositionActionLoading] = useState(false);
+  const [onlyPendingConfirm, setOnlyPendingConfirm] = useState(false);
   const [showRejectDisposisiForm, setShowRejectDisposisiForm] = useState(false);
   const [rejectDisposisiReason, setRejectDisposisiReason] = useState('');
   const [message, setMessage] = useState('');
@@ -564,10 +565,24 @@ export function AnggotaDashboardPage() {
     };
   }, [reports]);
 
+  const isNeedsMyConfirmation = (rep: Report) =>
+    Boolean(
+      user?.id &&
+        Array.isArray(rep.assignedUserIds) &&
+        rep.assignedUserIds.includes(user.id) &&
+        !rep.dispositionResponses?.[user.id]
+    );
+
+  const pendingConfirmCount = useMemo(
+    () => activeReports.filter((r) => isNeedsMyConfirmation(r)).length,
+    [activeReports, user?.id]
+  );
+
   const filteredReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const source = activeMode === 'arsip' ? archivedReports : activeReports;
     return source.filter((rep) => {
+      if (activeMode !== 'arsip' && onlyPendingConfirm && !isNeedsMyConfirmation(rep)) return false;
       if (filterUrgensi !== 'Semua' && rep.urgensi !== filterUrgensi) return false;
       if (!q) return true;
       return (
@@ -577,7 +592,7 @@ export function AnggotaDashboardPage() {
         rep.kelurahan.toLowerCase().includes(q)
       );
     });
-  }, [activeMode, activeReports, archivedReports, searchQuery, filterUrgensi]);
+  }, [activeMode, activeReports, archivedReports, searchQuery, filterUrgensi, onlyPendingConfirm, user?.id]);
 
   useEffect(() => {
     if (activeMode !== 'pengaduan' && activeMode !== 'arsip') return;
@@ -2562,6 +2577,22 @@ export function AnggotaDashboardPage() {
               />
             </div>
 
+            {activeMode !== 'arsip' && (pendingConfirmCount > 0 || onlyPendingConfirm) && (
+              <button
+                type="button"
+                onClick={() => setOnlyPendingConfirm((v) => !v)}
+                className={`w-full cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                  onlyPendingConfirm
+                    ? 'border-amber-500 bg-amber-500 text-white'
+                    : 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
+                }`}
+              >
+                {onlyPendingConfirm
+                  ? `Menampilkan Menunggu Konfirmasi Saya (${pendingConfirmCount}) — Klik untuk Semua`
+                  : `Menunggu Konfirmasi Saya (${pendingConfirmCount})`}
+              </button>
+            )}
+
             <div className="max-h-[640px] space-y-2.5 overflow-y-auto pr-0.5">
               {filteredReports.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-500">
@@ -2623,6 +2654,20 @@ export function AnggotaDashboardPage() {
                         >
                           {isAssignedToMe ? 'Disposisi Anda' : 'Pantauan Piket'}
                         </span>
+                        {!isDone && isAssignedToMe && !rep.dispositionResponses?.[user.id] && (
+                          <span className="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[9px] font-extrabold uppercase text-amber-950">
+                            Belum Konfirmasi
+                          </span>
+                        )}
+                        {!isDone &&
+                          isAssignedToMe &&
+                          rep.dispositionResponses?.[user.id]?.status === 'Ditolak' &&
+                          (!rep.dispositionResponses[user.id].approvalStatus ||
+                            rep.dispositionResponses[user.id].approvalStatus === 'Menunggu') && (
+                            <span className="rounded-full border border-amber-500 bg-amber-200 px-2 py-0.5 text-[9px] font-extrabold uppercase text-amber-950">
+                              Menunggu Persetujuan
+                            </span>
+                          )}
                         {!isDone && (() => {
                           const sla = computeReportSla(rep);
                           return (
@@ -2957,6 +3002,14 @@ export function AnggotaDashboardPage() {
                       Status Saat Ini: {selectedReport.officerStage || 'Belum Dimulai'}
                     </span>
                   </div>
+
+                  {selectedReport.dispositionResponses?.[user.id]?.status === 'Ditolak' &&
+                    (!selectedReport.dispositionResponses[user.id].approvalStatus ||
+                      selectedReport.dispositionResponses[user.id].approvalStatus === 'Menunggu') && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950">
+                        Pengajuan penolakan disposisi Anda masih menunggu persetujuan atasan. Jika Anda tetap melanjutkan penanganan, tekan tombol <strong>Batalkan &amp; Terima</strong> di atas agar status tercatat jelas.
+                      </div>
+                    )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {OFFICER_STAGE_STEPS.map((item, idx) => {
