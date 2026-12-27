@@ -12339,14 +12339,59 @@ Kembalikan HANYA JSON valid dengan format:
 {"title":"string","year":2026,"month":12,"note":"string","signatoryTitle":"string","signatoryName":"string","signatoryNip":"string","members":[{"no":1,"nama":"NAMA","pppkPw":false,"days":["P","M","L","N"]}]}`;
 
       const configuredModel = getServerApiKey('GEMINI_MODEL') || process.env.GEMINI_MODEL?.trim() || '';
-      const candidateModels = Array.from(
+      const candidateModels: string[] = Array.from(
         new Set(
-          [configuredModel, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(Boolean)
+          [configuredModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'].filter(Boolean)
         )
       );
+      const triedModels = new Set<string>();
+
+      const discoverActiveGeminiModels = async (): Promise<string[]> => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 8_000);
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+            headers: { 'x-goog-api-key': apiKey },
+            signal: ctrl.signal,
+          });
+          if (!r.ok) return [];
+          const json = (await r.json()) as {
+            models?: Array<{
+              name?: string;
+              supportedGenerationMethods?: string[];
+            }>;
+          };
+          const list = Array.isArray(json.models) ? json.models : [];
+          return list
+            .filter((m) => {
+              const name = String(m.name || '');
+              const methods = Array.isArray(m.supportedGenerationMethods)
+                ? m.supportedGenerationMethods
+                : [];
+              if (!methods.includes('generateContent')) return false;
+              const shortName = name.replace(/^models\//, '');
+              if (!/^gemini-/i.test(shortName)) return false;
+              if (/(tts|image|embedding|audio|live|aqa|robotics|computer-use)/i.test(shortName)) {
+                return false;
+              }
+              return /flash|pro/i.test(shortName);
+            })
+            .map((m) => String(m.name || '').replace(/^models\//, ''))
+            .sort((a, b) => {
+              const aFlash = /flash/i.test(a) ? 1 : 0;
+              const bFlash = /flash/i.test(b) ? 1 : 0;
+              if (aFlash !== bFlash) return bFlash - aFlash;
+              return b.localeCompare(a, undefined, { numeric: true });
+            })
+            .slice(0, 8);
+        } catch {
+          return [];
+        } finally {
+          clearTimeout(t);
+        }
+      };
 
       const imageMime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1];
-      let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
       let lastErr: unknown = null;
 
       const contentsPayload = [
@@ -12388,83 +12433,94 @@ Kembalikan HANYA JSON valid dengan format:
         }
       };
 
-      for (const modelName of candidateModels) {
-        const is25Model = /^gemini-2\.5-/i.test(modelName);
-        const attempts: Array<Record<string, unknown>> = [
-          {
-            temperature: 0.1,
-            ...(is25Model ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                year: { type: Type.INTEGER },
-                month: { type: Type.INTEGER },
-                note: { type: Type.STRING },
-                signatoryTitle: { type: Type.STRING },
-                signatoryName: { type: Type.STRING },
-                signatoryNip: { type: Type.STRING },
-                members: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      no: { type: Type.INTEGER },
-                      nama: { type: Type.STRING },
-                      pppkPw: { type: Type.BOOLEAN },
-                      days: {
-                        type: Type.ARRAY,
-                        items: { type: Type.STRING },
+      const runCandidateList = async (models: string[]): Promise<string | null> => {
+        for (const modelName of models) {
+          if (triedModels.has(modelName)) continue;
+          triedModels.add(modelName);
+          const is25Model = /^gemini-2\.5-/i.test(modelName);
+          const attempts: Array<Record<string, unknown>> = [
+            {
+              temperature: 0.1,
+              ...(is25Model ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  year: { type: Type.INTEGER },
+                  month: { type: Type.INTEGER },
+                  note: { type: Type.STRING },
+                  signatoryTitle: { type: Type.STRING },
+                  signatoryName: { type: Type.STRING },
+                  signatoryNip: { type: Type.STRING },
+                  members: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        no: { type: Type.INTEGER },
+                        nama: { type: Type.STRING },
+                        pppkPw: { type: Type.BOOLEAN },
+                        days: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING },
+                        },
                       },
+                      required: ['no', 'nama', 'days'],
                     },
-                    required: ['no', 'nama', 'days'],
                   },
                 },
+                required: ['title', 'year', 'month', 'members'],
               },
-              required: ['title', 'year', 'month', 'members'],
             },
-          },
-          {
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-          },
-        ];
+            {
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+            },
+          ];
 
-        for (let aIdx = 0; aIdx < attempts.length; aIdx++) {
-          try {
-            response = await callModelWithTimeout(modelName, attempts[aIdx]);
-            if (response?.text?.trim()) break;
-          } catch (err) {
-            lastErr = err;
-            const msg = String(err instanceof Error ? err.message : err);
-            console.warn(
-              `[SiMandja] Schedule OCR model "${modelName}" attempt ${aIdx + 1} failed:`,
-              msg.slice(0, 260)
-            );
-            if (/API_KEY_INVALID|invalid api key|PERMISSION_DENIED|401|403/i.test(msg)) {
-              throw err;
-            }
-            // Jika model tidak ditemukan (404), langsung pindah ke model berikutnya
-            if (/NOT_FOUND|is not found|404/i.test(msg)) {
-              break;
-            }
-            // Jika gagal bukan karena schema/argumen, tidak perlu retry konfigurasi kedua
-            if (aIdx === 0 && !/INVALID_ARGUMENT|thinking|schema|400/i.test(msg)) {
-              break;
+          for (let aIdx = 0; aIdx < attempts.length; aIdx++) {
+            try {
+              const r = await callModelWithTimeout(modelName, attempts[aIdx]);
+              const text = r?.text?.trim();
+              if (text) return text;
+            } catch (err) {
+              lastErr = err;
+              const msg = String(err instanceof Error ? err.message : err);
+              console.warn(
+                `[SiMandja] Schedule OCR model "${modelName}" attempt ${aIdx + 1} failed:`,
+                msg.slice(0, 260)
+              );
+              if (/API_KEY_INVALID|invalid api key|PERMISSION_DENIED|401|403/i.test(msg)) {
+                throw err;
+              }
+              if (/NOT_FOUND|is not found|404/i.test(msg)) {
+                break;
+              }
+              if (aIdx === 0 && !/INVALID_ARGUMENT|thinking|schema|400/i.test(msg)) {
+                break;
+              }
             }
           }
         }
-        if (response?.text?.trim()) break;
+        return null;
+      };
+
+      let rawText = await runCandidateList(candidateModels);
+      if (!rawText) {
+        // Otomatis cari model aktif langsung dari Google Gemini sesuai API Key ini
+        const discovered = await discoverActiveGeminiModels();
+        if (discovered.length > 0) {
+          console.info('[SiMandja] Trying auto-discovered Gemini models:', discovered.join(', '));
+          rawText = await runCandidateList(discovered);
+        }
       }
 
-      if (!response || !response.text?.trim()) {
+      if (!rawText) {
         if (lastErr) throw lastErr;
         res.status(422).json({ error: 'Model AI tidak mengembalikan hasil pembacaan jadwal dari foto.' });
         return;
       }
-
-      let rawText = response.text.trim();
       // Bersihkan pembungkus markdown ```json ... ``` jika ada
       rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
       if (!rawText.startsWith('{')) {
