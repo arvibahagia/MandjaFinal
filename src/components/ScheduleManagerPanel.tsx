@@ -463,23 +463,61 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
     try {
       const imageDataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onload = () => {
+          const rawUrl = String(reader.result || '');
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const maxDim = 1800;
+              let { width, height } = img;
+              if (width > maxDim || height > maxDim) {
+                const ratio = Math.min(maxDim / width, maxDim / height);
+                width = Math.round(width * ratio);
+                height = Math.round(height * ratio);
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) {
+                resolve(rawUrl);
+                return;
+              }
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, width, height);
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL('image/jpeg', 0.86));
+            } catch {
+              resolve(rawUrl);
+            }
+          };
+          img.onerror = () => resolve(rawUrl);
+          img.src = rawUrl;
+        };
         reader.onerror = () => reject(new Error('Gagal membaca file foto jadwal.'));
         reader.readAsDataURL(file);
       });
-      const res = await apiFetch<{ schedule: UnitShiftSchedule }>(
-        '/api/schedules/extract-from-photo',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            unitTugas: selectedUnit,
-            year: targetYear,
-            month: targetMonth,
-            imageDataUrl,
-            autoSave: false,
-          }),
-        }
-      );
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 60_000);
+      let res: { schedule: UnitShiftSchedule };
+      try {
+        res = await apiFetch<{ schedule: UnitShiftSchedule }>(
+          '/api/schedules/extract-from-photo',
+          {
+            method: 'POST',
+            signal: controller.signal,
+            body: JSON.stringify({
+              unitTugas: selectedUnit,
+              year: targetYear,
+              month: targetMonth,
+              imageDataUrl,
+              autoSave: false,
+            }),
+          }
+        );
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
       const parsed = res.schedule;
       setDraft((prev) => ({
         ...prev,
@@ -499,9 +537,13 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
         `Berhasil membaca ${parsed.members.length} anggota dari foto (${file.name}). Silakan periksa tabel di bawah sebelum klik Simpan Jadwal Piket.`
       );
     } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const isAbort = err instanceof Error && err.name === 'AbortError';
       setErrorMsg(
-        (err as Error).message ||
-          'Gagal membaca foto jadwal piket. Pastikan foto jelas dan GEMINI_API_KEY sudah aktif.'
+        isAbort
+          ? 'Pembacaan foto melebihi batas waktu (60 detik). Coba gunakan foto lebih jelas/kecil atau Import Excel/CSV.'
+          : msg ||
+              'Gagal membaca foto jadwal piket. Pastikan foto jelas dan GEMINI_API_KEY sudah aktif.'
       );
     } finally {
       setScanningPhoto(false);

@@ -12336,63 +12336,99 @@ ${hintYear ? `Tahun referensi dari admin: ${hintYear}.` : ''}
 ${hintMonth ? `Bulan referensi dari admin: ${hintMonth}.` : ''}
 Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis pada foto.`;
 
-      const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
-      const response = await ai.models.generateContent({
-        model: geminiModel,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: promptText },
-              {
-                inlineData: {
-                  mimeType: match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1],
-                  data: match[2],
+      const configuredModel = getServerApiKey('GEMINI_MODEL') || process.env.GEMINI_MODEL?.trim() || '';
+      const candidateModels = Array.from(
+        new Set(
+          [configuredModel, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'].filter(Boolean)
+        )
+      );
+
+      const imageMime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1];
+      let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+      let lastErr: unknown = null;
+
+      for (const modelName of candidateModels) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          response = await Promise.race([
+            ai.models.generateContent({
+              model: modelName,
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    { text: promptText },
+                    {
+                      inlineData: {
+                        mimeType: imageMime,
+                        data: match[2],
+                      },
+                    },
+                  ],
                 },
-              },
-            ],
-          },
-        ],
-        config: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              year: { type: Type.INTEGER },
-              month: { type: Type.INTEGER },
-              note: { type: Type.STRING },
-              signatoryTitle: { type: Type.STRING },
-              signatoryName: { type: Type.STRING },
-              signatoryNip: { type: Type.STRING },
-              members: {
-                type: Type.ARRAY,
-                items: {
+              ],
+              config: {
+                temperature: 0.1,
+                responseMimeType: 'application/json',
+                responseSchema: {
                   type: Type.OBJECT,
                   properties: {
-                    no: { type: Type.INTEGER },
-                    nama: { type: Type.STRING },
-                    pppkPw: { type: Type.BOOLEAN },
-                    days: {
+                    title: { type: Type.STRING },
+                    year: { type: Type.INTEGER },
+                    month: { type: Type.INTEGER },
+                    note: { type: Type.STRING },
+                    signatoryTitle: { type: Type.STRING },
+                    signatoryName: { type: Type.STRING },
+                    signatoryNip: { type: Type.STRING },
+                    members: {
                       type: Type.ARRAY,
-                      items: { type: Type.STRING },
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          no: { type: Type.INTEGER },
+                          nama: { type: Type.STRING },
+                          pppkPw: { type: Type.BOOLEAN },
+                          days: {
+                            type: Type.ARRAY,
+                            items: { type: Type.STRING },
+                          },
+                        },
+                        required: ['no', 'nama', 'days'],
+                      },
                     },
                   },
-                  required: ['no', 'nama', 'days'],
+                  required: ['title', 'year', 'month', 'members'],
                 },
               },
-            },
-            required: ['title', 'year', 'month', 'members'],
-          },
-        },
-      });
+            }),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error(`TIMEOUT: Model ${modelName} melebihi batas 25 detik.`)),
+                25_000
+              );
+            }),
+          ]);
+          if (timer) clearTimeout(timer);
+          if (response?.text?.trim()) break;
+        } catch (err) {
+          if (timer) clearTimeout(timer);
+          lastErr = err;
+          const msg = String(err instanceof Error ? err.message : err);
+          // Jika API key jelas tidak valid, jangan buang waktu mencoba model lain
+          if (/API_KEY_INVALID|invalid api key|PERMISSION_DENIED|401|403/i.test(msg)) {
+            throw err;
+          }
+          continue;
+        }
+      }
 
-      const rawText = response.text?.trim() || '';
-      if (!rawText) {
+      if (!response || !response.text?.trim()) {
+        if (lastErr) throw lastErr;
         res.status(502).json({ error: 'Model AI tidak mengembalikan hasil pembacaan jadwal dari foto.' });
         return;
       }
+
+      const rawText = response.text.trim();
 
       const parsed = JSON.parse(rawText) as {
         title?: string;
@@ -12484,11 +12520,21 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
 
       res.json({ schedule });
     } catch (err) {
-      console.error('[SiMandja] Schedule OCR error:', err instanceof Error ? err.message : err);
-      res.status(502).json({
-        error:
-          'Gagal memproses foto jadwal piket. Pastikan foto jelas, format didukung, dan konfigurasi GEMINI_API_KEY aktif.',
-      });
+      const rawMsg = err instanceof Error ? err.message : String(err || '');
+      console.error('[SiMandja] Schedule OCR error:', rawMsg);
+      let userError =
+        'Gagal memproses foto jadwal piket. Pastikan foto jelas, format didukung, dan konfigurasi GEMINI_API_KEY aktif.';
+      if (/API_KEY_INVALID|invalid api key|PERMISSION_DENIED|401|403/i.test(rawMsg)) {
+        userError =
+          'GEMINI_API_KEY tidak valid atau belum memiliki izin. Periksa kembali API Key di Pengaturan Situs → API Key Server.';
+      } else if (/RESOURCE_EXHAUSTED|quota|429/i.test(rawMsg)) {
+        userError =
+          'Kuota Gemini API Key sedang habis/dibatasi. Tunggu beberapa saat atau gunakan fitur Import Excel/CSV.';
+      } else if (/TIMEOUT/i.test(rawMsg)) {
+        userError =
+          'Server AI terlalu lama merespons (timeout). Coba foto dengan resolusi lebih ringan atau gunakan Import Excel/CSV.';
+      }
+      res.status(502).json({ error: userError });
     }
   });
 
