@@ -375,7 +375,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
             <label
               htmlFor="login-remember"
               className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 select-none"

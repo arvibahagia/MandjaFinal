@@ -23,16 +23,16 @@ export function AuthShell({
   features: string[];
 }) {
   return (
-    <div className="page-canvas">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <div className="page-canvas overflow-x-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full bg-emerald-300/25 blur-[100px]" />
         <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
       </div>
 
-      <div className="relative container-shell py-8 sm:py-12 lg:py-16">
-        <div className="mx-auto grid max-w-5xl overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_50px_120px_-60px_rgba(4,35,27,0.45)] lg:grid-cols-2">
+      <div className="relative container-shell px-3 py-6 sm:px-6 sm:py-12 lg:py-16">
+        <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_50px_120px_-60px_rgba(4,35,27,0.45)] sm:rounded-[28px] lg:grid-cols-2">
           {/* Brand panel */}
-          <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink-950 p-10 text-white lg:flex">
+          <aside className="relative hidden min-w-0 flex-col justify-between overflow-hidden bg-ink-950 p-10 text-white lg:flex">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
               <div className="absolute -top-24 -left-16 h-72 w-72 animate-aurora rounded-full bg-emerald-500/25 blur-[90px]" />
               <div className="absolute right-[-20%] bottom-[-10%] h-80 w-80 animate-aurora-slow rounded-full bg-mint-400/15 blur-[100px]" />
@@ -98,15 +98,15 @@ export function AuthShell({
           </aside>
 
           {/* Form panel */}
-          <div className="relative p-6 sm:p-9 lg:p-10">
-            <div className="mb-7 flex items-center justify-between gap-3 lg:hidden">
-              <Link to="/" className="inline-flex">
+          <div className="relative w-full min-w-0 max-w-full p-4 sm:p-9 lg:p-10">
+            <div className="mb-6 flex min-w-0 items-center justify-between gap-2 lg:hidden">
+              <Link to="/" className="inline-flex min-w-0 max-w-[calc(100%-44px)] overflow-hidden">
                 <HorizontalLogo />
               </Link>
               <Link
                 to="/"
                 aria-label="Kembali ke beranda"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>

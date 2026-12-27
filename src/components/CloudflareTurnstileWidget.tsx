@@ -279,18 +279,21 @@ export function CloudflareTurnstileWidget({
       className={`relative w-full min-w-0 max-w-full overflow-hidden ${className}`}
     >
       <div
-        className="relative flex w-full items-start justify-center overflow-hidden"
+        className="relative w-full overflow-hidden rounded-xl"
         style={{ height: `${scaledHeight}px` }}
       >
         <div
           ref={mountRef}
-          className={`shrink-0 transition-opacity duration-200 ${
+          className={`transition-opacity duration-200 ${
             loading ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
           style={{
+            position: 'absolute',
+            top: 0,
+            left: '50%',
             width: `${NORMAL_WIDTH}px`,
             height: `${NORMAL_HEIGHT}px`,
-            transform: scale < 1 ? `scale(${scale})` : undefined,
+            transform: `translateX(-50%)${scale < 1 ? ` scale(${scale})` : ''}`,
             transformOrigin: 'top center',
           }}
         />
