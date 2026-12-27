@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   User as UserIcon,
@@ -14,6 +15,13 @@ import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { PublicUser } from '../types';
 import { AuthShell } from '../components/ui/AuthShell';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import { CloudflareTurnstileWidget } from '../components/CloudflareTurnstileWidget';
+
+interface TurnstileConfig {
+  enabled: boolean;
+  siteKey: string;
+  theme?: 'auto' | 'light' | 'dark';
+}
 
 const REMEMBER_ME_KEY = 'simandja_remember_me';
 const REMEMBERED_LOGIN_KEY = 'simandja_remembered_login';
@@ -86,6 +94,41 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
 
+  // Cloudflare Turnstile verification (login)
+  const [turnstileCfg, setTurnstileCfg] = useState<TurnstileConfig>({
+    enabled: false,
+    siteKey: '',
+    theme: 'auto',
+  });
+  const [turnstileCfgLoading, setTurnstileCfgLoading] = useState(true);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileError, setTurnstileError] = useState('');
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<TurnstileConfig>('/api/auth/turnstile-config', {
+          cache: 'no-store',
+        });
+        if (!active) return;
+        setTurnstileCfg({
+          enabled: Boolean(res.enabled && res.siteKey),
+          siteKey: res.siteKey || '',
+          theme: res.theme || 'auto',
+        });
+      } catch {
+        if (active) setTurnstileCfg({ enabled: false, siteKey: '', theme: 'auto' });
+      } finally {
+        if (active) setTurnstileCfgLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const routeAfterLogin = (loggedUser: PublicUser) => {
     const safeTarget = getSafeRedirectPath(redirectFrom, loggedUser.role);
     navigate(safeTarget || getDashboardRouteForRole(loggedUser.role), { replace: true });
@@ -114,12 +157,17 @@ export function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setTurnstileError('');
     setNotRegisteredError(false);
     setInfoNotice('');
 
     const cleanIdentifier = identifier.trim();
     if (!cleanIdentifier || !password) {
       setError('Username/Email dan Kata Sandi wajib diisi.');
+      return;
+    }
+    if (turnstileCfg.enabled && !turnstileToken) {
+      setTurnstileError('Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.');
       return;
     }
 
@@ -131,6 +179,7 @@ export function LoginPage() {
           identifier: cleanIdentifier,
           password,
           rememberMe,
+          ...(turnstileCfg.enabled ? { turnstileToken } : {}),
         }),
       });
       applyRememberPreference(cleanIdentifier);
@@ -146,9 +195,14 @@ export function LoginPage() {
         data?: {
           notRegistered?: boolean;
           maintenance?: boolean;
+          turnstileError?: boolean;
         };
       };
-      if (eObj.status === 503 || eObj.data?.maintenance) {
+      if (eObj.data?.turnstileError) {
+        const tsMsg = eObj.message || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.';
+        setTurnstileError(tsMsg);
+        setTurnstileResetSignal((s) => s + 1);
+      } else if (eObj.status === 503 || eObj.data?.maintenance) {
         const maintMsg =
           eObj.message ||
           'Portal sedang dalam pemeliharaan (Mode Maintenance). Saat ini hanya Super Admin yang dapat masuk.';
@@ -194,6 +248,9 @@ export function LoginPage() {
       } else if (eObj.status === 400 || eObj.status === 401 || eObj.status === 429) {
         const wrongCredMsg = eObj.message || 'Coba lagi, sandi atau username salah';
         setError(wrongCredMsg);
+        if (turnstileCfg.enabled) {
+          setTurnstileResetSignal((s) => s + 1);
+        }
         showAuthToast({
           type: 'error',
           title: eObj.status === 429 ? 'Akses Dikunci Sementara' : 'Login Gagal',
@@ -201,6 +258,9 @@ export function LoginPage() {
         });
       } else {
         setInfoNotice(eObj.message || 'Tidak dapat memproses permintaan masuk saat ini.');
+        if (turnstileCfg.enabled) {
+          setTurnstileResetSignal((s) => s + 1);
+        }
       }
     } finally {
       setSubmitting(false);
@@ -216,7 +276,11 @@ export function LoginPage() {
           <span className="text-gradient-ink">LAPOR SiMandja.</span>
         </>
       }
-      subtitle="Masuk langsung ke akun Anda tanpa perlu verifikasi tambahan."
+      subtitle={
+        turnstileCfg.enabled
+          ? 'Masuk ke akun Anda dengan verifikasi keamanan Cloudflare.'
+          : 'Masuk langsung ke akun Anda dengan aman.'
+      }
       sideTitle={
         <>
           Satu akun warga untuk{' '}
@@ -339,9 +403,64 @@ export function LoginPage() {
             </p>
           </div>
 
+          {(turnstileCfgLoading || (turnstileCfg.enabled && turnstileCfg.siteKey)) && (
+            <div
+              className={`space-y-2 rounded-xl border p-2.5 transition-colors sm:p-3 ${
+                turnstileError
+                  ? 'border-red-300 bg-red-50/60'
+                  : 'border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-xs">
+                  <Shield className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] leading-snug font-extrabold text-ink-950 sm:text-xs">
+                    Verifikasi Keamanan Cloudflare
+                  </p>
+                  <p className="text-[10px] leading-snug text-slate-600 sm:text-[11px]">
+                    Pastikan Anda bukan robot sebelum masuk ke akun
+                  </p>
+                </div>
+              </div>
+
+              {turnstileCfgLoading ? (
+                <div className="flex min-h-[58px] w-full items-center justify-center rounded-lg border border-emerald-200/70 bg-white px-3 py-2.5 text-xs font-medium text-slate-500">
+                  Memeriksa konfigurasi verifikasi keamanan...
+                </div>
+              ) : (
+                <CloudflareTurnstileWidget
+                  siteKey={turnstileCfg.siteKey}
+                  theme={turnstileCfg.theme || 'auto'}
+                  resetSignal={turnstileResetSignal}
+                  onToken={(tok) => {
+                    setTurnstileToken(tok);
+                    if (tok) setTurnstileError('');
+                  }}
+                  onExpire={() => {
+                    setTurnstileToken('');
+                    setTurnstileError('Verifikasi Cloudflare kedaluwarsa. Silakan ulangi.');
+                  }}
+                  onError={(msg) => {
+                    setTurnstileToken('');
+                    setTurnstileError(msg);
+                  }}
+                />
+              )}
+
+              {turnstileError && (
+                <p className="flex items-start gap-1.5 text-xs font-semibold text-red-700">
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0 break-words">{turnstileError}</span>
+                </p>
+              )}
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || (turnstileCfg.enabled && !turnstileToken)}
             className="btn-shine group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3.5 text-sm font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Memeriksa Akun...' : 'Masuk ke Akun'}

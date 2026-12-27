@@ -168,7 +168,7 @@ export function TurnstileSettingsCard() {
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
               Menggantikan verifikasi matematika di halaman <strong>Daftar</strong> dan melindungi
-              halaman <strong>Lupa Password</strong>.
+              halaman <strong>Masuk</strong> serta <strong>Lupa Password</strong>.
             </p>
           </div>
         </div>

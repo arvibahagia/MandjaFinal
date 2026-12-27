@@ -128,6 +128,9 @@ export interface CloudflareTurnstileWidgetProps {
   className?: string;
 }
 
+const NORMAL_WIDTH = 300;
+const NORMAL_HEIGHT = 65;
+
 export function CloudflareTurnstileWidget({
   siteKey,
   theme = 'auto',
@@ -143,8 +146,9 @@ export function CloudflareTurnstileWidget({
   const onTokenRef = useRef(onToken);
   const onExpireRef = useRef(onExpire);
   const onErrorRef = useRef(onError);
-  const [size, setSize] = useState<'flexible' | 'compact'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 340 ? 'compact' : 'flexible'
+
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.min(window.innerWidth - 64, 420) : NORMAL_WIDTH
   );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -154,22 +158,32 @@ export function CloudflareTurnstileWidget({
   onExpireRef.current = onExpire;
   onErrorRef.current = onError;
 
-  // Measure available container width so widget fits tightly on narrow mobile & desktop
+  // Measure real container width so widget fits mobile (even 320px) and desktop seamlessly
   useEffect(() => {
     const el = wrapperRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const updateSize = (width: number) => {
-      if (width <= 0) return;
-      setSize(width < 305 ? 'compact' : 'flexible');
+    if (!el) return;
+    const measure = () => {
+      const w = Math.floor(el.getBoundingClientRect().width);
+      if (w > 0) setContainerWidth(w);
     };
-    updateSize(el.getBoundingClientRect().width);
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
     const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect?.width ?? 0;
-      updateSize(w);
+      const w = Math.floor(entries[0]?.contentRect?.width ?? 0);
+      if (w > 0) setContainerWidth(w);
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Use Cloudflare's official flexible mode when >= 300px; on narrow phones scale 300x65 bar cleanly
+  const needsScale = containerWidth > 0 && containerWidth < NORMAL_WIDTH;
+  const widgetMode: 'flexible' | 'normal' = needsScale ? 'normal' : 'flexible';
+  const scale = needsScale ? Math.max(0.72, Math.min(1, containerWidth / NORMAL_WIDTH)) : 1;
+  const scaledHeight = Math.ceil(NORMAL_HEIGHT * scale);
 
   // Load script & explicitly render Turnstile widget
   useEffect(() => {
@@ -193,7 +207,7 @@ export function CloudflareTurnstileWidget({
         const id = window.turnstile.render(mountRef.current, {
           sitekey: siteKey.trim(),
           theme,
-          size,
+          size: widgetMode,
           language: 'id',
           callback: (token: string) => {
             if (!cancelled) {
@@ -240,7 +254,7 @@ export function CloudflareTurnstileWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, theme, size, retryCount]);
+  }, [siteKey, theme, widgetMode, retryCount]);
 
   // Reset widget token when parent increments resetSignal
   useEffect(() => {
@@ -258,21 +272,38 @@ export function CloudflareTurnstileWidget({
   return (
     <div
       ref={wrapperRef}
-      className={`w-full min-w-0 max-w-full overflow-hidden ${className}`}
+      className={`relative w-full min-w-0 max-w-full overflow-hidden ${className}`}
     >
-      {loading && !loadError && (
-        <div className="flex min-h-[65px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-xs font-medium text-slate-600">
-          <ShieldCheck className="h-4 w-4 shrink-0 animate-pulse text-emerald-700" />
-          <span>Memuat verifikasi keamanan Cloudflare...</span>
-        </div>
-      )}
-
       <div
-        ref={mountRef}
-        className={`flex w-full min-w-0 max-w-full justify-center overflow-hidden [&_iframe]:max-w-full ${
-          loading ? 'hidden' : ''
-        }`}
-      />
+        className="relative mx-auto w-full overflow-hidden"
+        style={{ height: `${scaledHeight}px` }}
+      >
+        <div
+          ref={mountRef}
+          className={`transition-opacity duration-200 ${
+            loading ? 'pointer-events-none opacity-0' : 'opacity-100'
+          } ${
+            needsScale
+              ? 'w-[300px] origin-top-left'
+              : 'w-full min-w-0 [&_div]:w-full [&_iframe]:!w-full [&_iframe]:!max-w-full'
+          }`}
+          style={
+            needsScale
+              ? {
+                  transform: `scale(${scale})`,
+                  width: `${NORMAL_WIDTH}px`,
+                }
+              : undefined
+          }
+        />
+
+        {loading && !loadError && (
+          <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-600">
+            <ShieldCheck className="h-4 w-4 shrink-0 animate-pulse text-emerald-700" />
+            <span className="truncate">Memuat verifikasi Cloudflare...</span>
+          </div>
+        )}
+      </div>
 
       {loadError && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">

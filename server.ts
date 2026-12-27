@@ -7435,7 +7435,7 @@ async function startServer() {
   app.post('/api/auth/login', async (req, res) => {
     try {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
-      const { identifier, password, rememberMe } = body;
+      const { identifier, password, rememberMe, turnstileToken } = body;
 
       if (typeof identifier !== 'string' || typeof password !== 'string') {
         res.status(400).json({ error: 'Format Username/Email atau Kata Sandi tidak valid.' });
@@ -7456,6 +7456,27 @@ async function startServer() {
       if (cleanId.length > 254 || rawPassword.length > 128) {
         res.status(400).json({ error: 'Panjang Username/Email atau Kata Sandi melebihi batas.' });
         return;
+      }
+
+      // Cloudflare Turnstile anti-bot check (when enabled & configured in Super Admin / env)
+      const turnstileCfg = getEffectiveTurnstileConfig();
+      if (turnstileCfg.activeForPublic) {
+        const cleanTurnstileToken = typeof turnstileToken === 'string' ? turnstileToken.trim() : '';
+        if (!cleanTurnstileToken) {
+          res.status(400).json({
+            error: 'Harap selesaikan verifikasi keamanan Cloudflare terlebih dahulu.',
+            turnstileError: true,
+          });
+          return;
+        }
+        const tsCheck = await verifyTurnstileToken(cleanTurnstileToken, ip);
+        if (!tsCheck.ok) {
+          res.status(400).json({
+            error: tsCheck.error || 'Verifikasi keamanan Cloudflare gagal. Silakan coba lagi.',
+            turnstileError: true,
+          });
+          return;
+        }
       }
 
       const user = db.users.find(

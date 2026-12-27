@@ -937,7 +937,7 @@ export function RegisterPage() {
                     </p>
                   ) : (
                     <p className="text-[11px] leading-relaxed text-slate-600">
-                      Verifikasi ini hanya diperlukan saat mendaftar akun baru dan lupa kata sandi.
+                      Verifikasi ini digunakan untuk keamanan saat mendaftar, masuk, dan lupa kata sandi.
                     </p>
                   )}
                 </div>
