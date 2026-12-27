@@ -45,23 +45,23 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
   const introHtml = opts.introParagraphs
     .map(
       (p) =>
-        `<p style="margin:0 0 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.65;color:#334155;">${p}</p>`
+        `<p style="margin:0 0 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.6;color:#334155;">${p}</p>`
     )
     .join('');
 
   const otpBlock = opts.otpCode
     ? `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 22px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 18px 0;">
         <tr>
-          <td align="center" style="background-color:#f0fdf7;border:1.5px solid #86efac;border-radius:14px;padding:24px 16px;">
-            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#047857;margin-bottom:10px;">
+          <td align="center" class="otp-box" style="background-color:#f0fdf7;border:1.5px solid #86efac;border-radius:12px;padding:18px 14px;">
+            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#047857;margin-bottom:8px;">
               ${escapeEmailHtml(opts.otpLabel || 'KODE VERIFIKASI SEKALI PAKAI (OTP)')}
             </div>
-            <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,Courier,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#052e16;padding-left:10px;line-height:1.2;">
+            <div class="otp-code" style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,Courier,monospace;font-size:28px;font-weight:800;letter-spacing:7px;color:#052e16;padding-left:7px;line-height:1.25;white-space:nowrap;">
               ${escapeEmailHtml(opts.otpCode)}
             </div>
-            <div style="margin-top:12px;">
-              <span style="display:inline-block;background-color:#dcfce7;border:1px solid #86efac;border-radius:999px;padding:4px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;color:#166534;">
+            <div style="margin-top:10px;">
+              <span style="display:inline-block;background-color:#dcfce7;border:1px solid #86efac;border-radius:999px;padding:3px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;color:#166534;">
                 &#9201; ${escapeEmailHtml(opts.otpExpiryText || 'Berlaku 30 menit · Sekali pakai')}
               </span>
             </div>
@@ -73,15 +73,15 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
   const metaBlock =
     opts.metaRows && opts.metaRows.length > 0
       ? `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
         ${opts.metaRows
           .map(
             (row, idx) => `
           <tr>
-            <td style="padding:10px 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#64748b;font-weight:600;width:38%;${idx > 0 ? 'border-top:1px solid #e2e8f0;' : ''}">
+            <td valign="top" style="padding:9px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#64748b;font-weight:600;width:36%;${idx > 0 ? 'border-top:1px solid #e2e8f0;' : ''}">
               ${escapeEmailHtml(row.label)}
             </td>
-            <td style="padding:10px 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#0f172a;font-weight:700;text-align:right;${idx > 0 ? 'border-top:1px solid #e2e8f0;' : ''}">
+            <td valign="top" style="padding:9px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#0f172a;font-weight:700;text-align:right;word-break:break-word;${idx > 0 ? 'border-top:1px solid #e2e8f0;' : ''}">
               ${escapeEmailHtml(row.value)}
             </td>
           </tr>`
@@ -92,13 +92,13 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
 
   const securityBlock = opts.securityNotice
     ? `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 0 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:14px 0 0 0;">
         <tr>
-          <td style="background-color:#fffbeb;border-left:4px solid #d97706;border-top:1px solid #fde68a;border-right:1px solid #fde68a;border-bottom:1px solid #fde68a;border-radius:0 10px 10px 0;padding:12px 14px;">
-            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#92400e;margin-bottom:4px;">
+          <td style="background-color:#fffbeb;border-left:3.5px solid #d97706;border-top:1px solid #fde68a;border-right:1px solid #fde68a;border-bottom:1px solid #fde68a;border-radius:0 10px 10px 0;padding:10px 12px;">
+            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10.5px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#92400e;margin-bottom:3px;">
               Peringatan Keamanan Resmi
             </div>
-            <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.55;color:#78350f;">
+            <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11.5px;line-height:1.5;color:#78350f;">
               ${escapeEmailHtml(opts.securityNotice)}
             </p>
           </td>
@@ -114,18 +114,32 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
   <meta name="color-scheme" content="light" />
   <meta name="supported-color-schemes" content="light" />
   <title>${safeHeading} — LAPOR SiMandja</title>
+  <style>
+    @media only screen and (max-width: 560px) {
+      .email-outer { padding: 14px 8px !important; }
+      .email-header { padding: 16px 18px !important; }
+      .email-body { padding: 20px 18px 18px 18px !important; }
+      .email-divider { padding: 0 18px !important; }
+      .email-footer { padding: 14px 18px 18px 18px !important; }
+      .email-title { font-size: 18px !important; }
+      .email-brand { font-size: 19px !important; }
+      .header-badge-cell { display: block !important; text-align: left !important; padding: 10px 0 0 0 !important; }
+      .otp-box { padding: 16px 10px !important; }
+      .otp-code { font-size: 25px !important; letter-spacing: 5px !important; padding-left: 5px !important; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#eaf0ec;-webkit-font-smoothing:antialiased;">
+<body style="margin:0;padding:0;background-color:#eaf0ec;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <!-- Hidden preheader preview text in Gmail inbox -->
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
     ${safePreheader}
   </div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eaf0ec;padding:28px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-outer" style="background-color:#eaf0ec;padding:22px 12px;">
     <tr>
       <td align="center">
-        <!-- Main Container 600px -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #d1dcd6;box-shadow:0 12px 32px rgba(4,11,9,0.08);">
+        <!-- Main Container 520px (proporsional di Gmail Desktop & Mobile) -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:520px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #d1dcd6;box-shadow:0 8px 24px rgba(4,11,9,0.07);">
           
           <!-- Accent Bar -->
           <tr>
@@ -134,22 +148,22 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
 
           <!-- Government / Corporate Header -->
           <tr>
-            <td style="background-color:#051611;padding:24px 28px;">
+            <td class="email-header" style="background-color:#051611;padding:18px 22px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td valign="middle">
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#6ee7b7;margin-bottom:4px;">
-                      PEMERINTAH KOTA BANDUNG &bull; KECAMATAN MANDALAJATI
+                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#6ee7b7;margin-bottom:3px;">
+                      PEMERINTAH KOTA BANDUNG &bull; MANDALAJATI
                     </div>
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;font-weight:800;letter-spacing:-0.4px;color:#ffffff;line-height:1.2;">
+                    <div class="email-brand" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#ffffff;line-height:1.2;">
                       LAPOR <span style="color:#5eeab4;">SiMandja</span>
                     </div>
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#cbd5e1;margin-top:3px;">
-                      Satuan Tugas Perlindungan Masyarakat (Satgas Linmas)
+                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;color:#cbd5e1;margin-top:2px;">
+                      Satgas Linmas Kecamatan Mandalajati
                     </div>
                   </td>
-                  <td valign="middle" align="right" style="padding-left:12px;">
-                    <span style="display:inline-block;background-color:${badge.bg};border:1px solid ${badge.border};color:${badge.text};border-radius:999px;padding:5px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;">
+                  <td valign="middle" align="right" class="header-badge-cell" style="padding-left:10px;">
+                    <span style="display:inline-block;background-color:${badge.bg};border:1px solid ${badge.border};color:${badge.text};border-radius:999px;padding:4px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;white-space:nowrap;">
                       ${safeBadge}
                     </span>
                   </td>
@@ -160,12 +174,12 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
 
           <!-- Main Body -->
           <tr>
-            <td style="padding:28px 28px 24px 28px;">
-              <h1 style="margin:0 0 14px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;color:#0f172a;letter-spacing:-0.3px;line-height:1.3;">
+            <td class="email-body" style="padding:22px 22px 20px 22px;">
+              <h1 class="email-title" style="margin:0 0 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;font-weight:800;color:#0f172a;letter-spacing:-0.2px;line-height:1.3;">
                 ${safeHeading}
               </h1>
 
-              <p style="margin:0 0 14px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#1e293b;">
+              <p style="margin:0 0 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.55;color:#1e293b;">
                 Yth. Bapak/Ibu <strong>${safeName}</strong>,
               </p>
 
@@ -174,31 +188,31 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
               ${metaBlock}
               ${securityBlock}
 
-              <p style="margin:22px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#475569;">
+              <p style="margin:18px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;line-height:1.55;color:#475569;">
                 Hormat kami,<br />
                 <strong style="color:#0f172a;">Tim Pengelola LAPOR SiMandja</strong><br />
-                <span style="font-size:12px;color:#64748b;">Kecamatan Mandalajati &bull; Kota Bandung</span>
+                <span style="font-size:11.5px;color:#64748b;">Kecamatan Mandalajati &bull; Kota Bandung</span>
               </p>
             </td>
           </tr>
 
           <!-- Divider -->
           <tr>
-            <td style="padding:0 28px;">
+            <td class="email-divider" style="padding:0 22px;">
               <div style="height:1px;background-color:#e2e8f0;font-size:0;line-height:0;">&nbsp;</div>
             </td>
           </tr>
 
           <!-- Official Footer -->
           <tr>
-            <td style="background-color:#f8fafc;padding:18px 28px 22px 28px;text-align:center;">
-              <p style="margin:0 0 6px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.5;color:#64748b;">
+            <td class="email-footer" style="background-color:#f8fafc;padding:14px 22px 18px 22px;text-align:center;">
+              <p style="margin:0 0 5px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10.5px;line-height:1.5;color:#64748b;">
                 ${escapeEmailHtml(
                   opts.footerNote ||
                     'Email ini dikirim secara otomatis oleh sistem resmi LAPOR SiMandja. Mohon tidak membalas email ini.'
                 )}
               </p>
-              <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;color:#94a3b8;">
+              <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10.5px;color:#94a3b8;">
                 &copy; ${year} Satgas Linmas Kecamatan Mandalajati, Kota Bandung &bull; Jawa Barat<br />
                 Dikelola oleh <strong style="color:#047857;">Bahagia Digital Group</strong>
               </p>
