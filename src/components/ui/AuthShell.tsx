@@ -29,8 +29,8 @@ export function AuthShell({
         <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
       </div>
 
-      <div className="relative container-shell px-3 py-6 sm:px-6 sm:py-12 lg:py-16">
-        <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_50px_120px_-60px_rgba(4,35,27,0.45)] sm:rounded-[28px] lg:grid-cols-2">
+      <div className="relative container-shell py-8 sm:py-12 lg:py-16">
+        <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_50px_120px_-60px_rgba(4,35,27,0.45)] lg:grid-cols-2">
           {/* Brand panel */}
           <aside className="relative hidden min-w-0 flex-col justify-between overflow-hidden bg-ink-950 p-10 text-white lg:flex">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -98,8 +98,8 @@ export function AuthShell({
           </aside>
 
           {/* Form panel */}
-          <div className="relative w-full min-w-0 max-w-full p-4 sm:p-9 lg:p-10">
-            <div className="mb-6 flex min-w-0 items-center justify-between gap-2 lg:hidden">
+          <div className="relative w-full min-w-0 max-w-full p-6 sm:p-9 lg:p-10">
+            <div className="mb-7 flex min-w-0 items-center justify-between gap-3 lg:hidden">
               <Link to="/" className="inline-flex min-w-0 max-w-[calc(100%-44px)] overflow-hidden">
                 <HorizontalLogo />
               </Link>

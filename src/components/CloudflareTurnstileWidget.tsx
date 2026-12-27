@@ -183,10 +183,9 @@ export function CloudflareTurnstileWidget({
     return () => ro.disconnect();
   }, []);
 
-  // Pure CSS scaling — compact, proportional on both desktop & mobile without re-mounting the iframe!
-  const targetMaxScale = containerWidth < 400 ? 0.84 : 0.88;
-  const fitScale = containerWidth > 0 ? Math.max(0.72, (containerWidth - 4) / NORMAL_WIDTH) : targetMaxScale;
-  const scale = Number(Math.min(targetMaxScale, fitScale).toFixed(3));
+  // Scale smoothly to match the exact form inner width on narrow mobile (<300px) and crisp 300x65 on desktop
+  const fitScale = containerWidth > 0 ? Math.max(0.72, containerWidth / NORMAL_WIDTH) : 1;
+  const scale = Number(Math.min(1, fitScale).toFixed(3));
   const scaledHeight = Math.ceil(NORMAL_HEIGHT * scale);
 
   // Load script & explicitly render Turnstile widget EXACTLY ONCE per siteKey/theme/retry
