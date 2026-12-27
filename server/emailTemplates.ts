@@ -149,32 +149,41 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
           <!-- Government / Corporate Header -->
           <tr>
             <td class="email-header" style="background-color:#051611;padding:18px 22px;">
+              <!-- Row 1: Logo Kota Bandung sejajar dengan PEMERINTAH KOTA BANDUNG • MANDALAJATI + Badge -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td valign="top" width="60" style="padding-right:12px;padding-top:14px;">
+                  <td valign="middle" width="52" style="padding-right:10px;">
                     <img
                       src="cid:kota-bandung-logo"
                       alt="Lambang Pemerintah Kota Bandung"
-                      width="48"
-                      height="41"
-                      style="display:block;width:48px;height:41px;border:0;background:transparent;"
+                      width="42"
+                      height="36"
+                      style="display:block;width:42px;height:36px;border:0;background:transparent;"
                     />
                   </td>
-                  <td valign="top">
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#6ee7b7;margin-bottom:3px;line-height:1.35;">
+                  <td valign="middle" align="left">
+                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#6ee7b7;line-height:1.35;">
                       PEMERINTAH KOTA BANDUNG &bull; MANDALAJATI
                     </div>
-                    <div class="email-brand" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#ffffff;line-height:1.2;">
-                      LAPOR <span style="color:#5eeab4;">SiMandja</span>
-                    </div>
-                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;color:#cbd5e1;margin-top:2px;">
-                      Satgas Linmas Kecamatan Mandalajati
-                    </div>
                   </td>
-                  <td valign="top" align="right" class="header-badge-cell" style="padding-left:10px;padding-top:2px;">
-                    <span style="display:inline-block;background-color:${badge.bg};border:1px solid ${badge.border};color:${badge.text};border-radius:999px;padding:4px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;white-space:nowrap;">
+                  <td valign="middle" align="right" class="header-badge-cell" style="padding-left:8px;">
+                    <span style="display:inline-block;background-color:${badge.bg};border:1px solid ${badge.border};color:${badge.text};border-radius:999px;padding:4px 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;white-space:nowrap;">
                       ${safeBadge}
                     </span>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Row 2: LAPOR SiMandja & Satgas Linmas Kecamatan Mandalajati rata kiri penuh -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:10px;">
+                <tr>
+                  <td align="left" valign="top">
+                    <div class="email-brand" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.3px;color:#ffffff;line-height:1.2;text-align:left;">
+                      LAPOR <span style="color:#5eeab4;">SiMandja</span>
+                    </div>
+                    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;color:#cbd5e1;margin-top:3px;text-align:left;line-height:1.35;">
+                      Satgas Linmas Kecamatan Mandalajati
+                    </div>
                   </td>
                 </tr>
               </table>
