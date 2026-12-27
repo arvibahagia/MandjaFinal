@@ -14327,6 +14327,21 @@ Kembalikan seluruh baris anggota sesuai urutan NO dan NAMA yang persis tertulis 
         cid: string;
         contentType: string;
       }> = [];
+      if (opts.html && opts.html.includes('cid:kota-bandung-logo')) {
+        const bdgCandidates = [
+          path.join(process.cwd(), 'public', 'assets', 'logo-kota-bandung.png'),
+          path.join(process.cwd(), 'dist', 'assets', 'logo-kota-bandung.png'),
+        ];
+        const bdgPath = bdgCandidates.find((p) => fs.existsSync(p));
+        if (bdgPath) {
+          crestAttachments.push({
+            filename: 'logo-kota-bandung.png',
+            path: bdgPath,
+            cid: 'kota-bandung-logo',
+            contentType: 'image/png',
+          });
+        }
+      }
       if (opts.html && opts.html.includes('cid:simandja-crest')) {
         const crestCandidates = [
           path.join(process.cwd(), 'public', 'assets', 'logo-simandja-crest.png'),

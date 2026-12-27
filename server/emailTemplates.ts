@@ -151,14 +151,16 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
             <td class="email-header" style="background-color:#051611;padding:18px 22px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td valign="middle" width="56" style="padding-right:12px;">
-                    <img
-                      src="cid:simandja-crest"
-                      alt="Logo Satgas Linmas Kecamatan Mandalajati Kota Bandung"
-                      width="46"
-                      height="46"
-                      style="display:block;width:46px;height:46px;border-radius:999px;border:1.5px solid rgba(110,231,183,0.45);background-color:#ffffff;padding:2px;"
-                    />
+                  <td valign="middle" width="66" style="padding-right:12px;">
+                    <div style="background-color:#ffffff;border-radius:8px;padding:4px 5px;border:1px solid rgba(110,231,183,0.45);display:inline-block;">
+                      <img
+                        src="cid:kota-bandung-logo"
+                        alt="Lambang Pemerintah Kota Bandung"
+                        width="51"
+                        height="44"
+                        style="display:block;width:51px;height:44px;border:0;"
+                      />
+                    </div>
                   </td>
                   <td valign="middle">
                     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#6ee7b7;margin-bottom:3px;">
