@@ -172,6 +172,9 @@
 /* =========================================================================
    GLOBAL WEBSITE THEME SYSTEM (Superadmin Exclusive Switcher)
    Controlled via <html data-theme="...">
+   Overrides Tailwind @theme tokens (--color-ink-*, --color-mint-*, --color-lime-glow)
+   so Header, Hero, Nav Pills, CTAs, Badges, Grids, Chat Header & Footer all
+   harmonize seamlessly across every page.
    ========================================================================= */
 :root,
 html[data-theme="default"] {
@@ -180,17 +183,20 @@ html[data-theme="default"] {
   --theme-header-scrolled-bg: rgba(4, 11, 9, 0.95);
   --theme-header-border: rgba(255, 255, 255, 0.06);
   --theme-header-border-scrolled: rgba(94, 234, 180, 0.18);
-  --theme-footer-bg: #040b09;
   --theme-accent: #12b57d;
-  --theme-accent-bright: #5eeab4;
-  --theme-accent-soft: rgba(46, 217, 154, 0.14);
-  --theme-accent-border: rgba(94, 234, 180, 0.28);
   --theme-accent-glow-1: rgba(16, 185, 129, 0.16);
   --theme-accent-glow-2: rgba(94, 234, 180, 0.11);
+  --theme-grid-line: rgba(52, 211, 153, 0.09);
   --theme-canvas-tint-1: rgba(46, 217, 154, 0.13);
   --theme-canvas-tint-2: rgba(211, 245, 107, 0.12);
+  --theme-canvas-bg: #f3f6f3;
+  --theme-text-grad-hero: linear-gradient(104deg, #ecfdf5 0%, #9df3cd 38%, #34d399 66%, #d3f56b 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #071310 10%, #1c4638 55%, #12b57d 100%);
+  --theme-chat-header-bg:
+    radial-gradient(240px 140px at 8% 14%, rgba(46, 217, 154, 0.22), transparent 72%),
+    linear-gradient(145deg, #092019 0%, #05130f 55%, #030907 100%);
   --theme-banner-bg: linear-gradient(90deg, #071913 0%, #0d2b21 50%, #071913 100%);
-  --theme-banner-border: rgba(94, 234, 180, 0.24);
+  --theme-banner-border: rgba(94, 234, 180, 0.26);
   --theme-banner-text: #ecfdf5;
   --theme-banner-subtext: #a7f3d0;
   --theme-banner-badge-bg: rgba(52, 211, 153, 0.18);
@@ -198,162 +204,284 @@ html[data-theme="default"] {
   --theme-ribbon: transparent;
   --theme-selection-bg: #34d399;
   --theme-selection-text: #04120f;
+  --theme-motif-opacity: 0;
+  --theme-motif-bg: none;
 }
 
+/* RAMADHAN — Emerald Zamrud & Soft Champagne Gold */
 html[data-theme="ramadhan"] {
-  --theme-strip-bg: #041c15;
-  --theme-header-bg: linear-gradient(135deg, #052219 0%, #083226 60%, #062119 100%);
-  --theme-header-scrolled-bg: rgba(5, 34, 25, 0.96);
-  --theme-header-border: rgba(229, 185, 92, 0.22);
-  --theme-header-border-scrolled: rgba(229, 185, 92, 0.35);
-  --theme-footer-bg: #041c15;
-  --theme-accent: #0f766e;
-  --theme-accent-bright: #e5b95c;
-  --theme-accent-soft: rgba(229, 185, 92, 0.16);
-  --theme-accent-border: rgba(229, 185, 92, 0.36);
-  --theme-accent-glow-1: rgba(20, 184, 166, 0.18);
-  --theme-accent-glow-2: rgba(229, 185, 92, 0.18);
-  --theme-canvas-tint-1: rgba(15, 118, 110, 0.1);
-  --theme-canvas-tint-2: rgba(229, 185, 92, 0.11);
-  --theme-banner-bg: linear-gradient(90deg, #06281e 0%, #0b3f30 50%, #06281e 100%);
-  --theme-banner-border: rgba(229, 185, 92, 0.38);
-  --theme-banner-text: #fef9ec;
-  --theme-banner-subtext: #f3d893;
-  --theme-banner-badge-bg: rgba(229, 185, 92, 0.2);
-  --theme-banner-badge-text: #fde68a;
-  --theme-ribbon: linear-gradient(90deg, #0f766e 0%, #e5b95c 50%, #0f766e 100%);
-  --theme-selection-bg: #e5b95c;
-  --theme-selection-text: #041c15;
-}
+  --color-ink-950: #041b14;
+  --color-ink-900: #07261c;
+  --color-ink-850: #0a3124;
+  --color-ink-800: #0f3d2e;
+  --color-ink-700: #154f3c;
+  --color-ink-600: #1c654d;
+  --color-ink-500: #257e61;
+  --color-mint-200: #fdf3d0;
+  --color-mint-300: #f6dc90;
+  --color-mint-400: #ecc358;
+  --color-mint-500: #d9a734;
+  --color-mint-600: #b5841d;
+  --color-lime-glow: #fde68a;
 
-html[data-theme="idul-fitri"] {
-  --theme-strip-bg: #08291b;
-  --theme-header-bg: linear-gradient(135deg, #0a3121 0%, #114730 55%, #0a2d1e 100%);
-  --theme-header-scrolled-bg: rgba(10, 49, 33, 0.96);
-  --theme-header-border: rgba(212, 166, 72, 0.24);
-  --theme-header-border-scrolled: rgba(212, 166, 72, 0.38);
-  --theme-footer-bg: #08291b;
-  --theme-accent: #1f7a4c;
-  --theme-accent-bright: #e4be6a;
-  --theme-accent-soft: rgba(212, 166, 72, 0.17);
-  --theme-accent-border: rgba(212, 166, 72, 0.38);
-  --theme-accent-glow-1: rgba(31, 122, 76, 0.2);
-  --theme-accent-glow-2: rgba(212, 166, 72, 0.2);
-  --theme-canvas-tint-1: rgba(31, 122, 76, 0.09);
-  --theme-canvas-tint-2: rgba(235, 210, 145, 0.15);
-  --theme-banner-bg: linear-gradient(90deg, #0c3926 0%, #165439 50%, #0c3926 100%);
-  --theme-banner-border: rgba(228, 190, 106, 0.42);
-  --theme-banner-text: #fffdf5;
-  --theme-banner-subtext: #f3dc9b;
-  --theme-banner-badge-bg: rgba(228, 190, 106, 0.22);
+  --theme-strip-bg: #03150f;
+  --theme-header-bg: linear-gradient(135deg, #041b14 0%, #093527 55%, #041c15 100%);
+  --theme-header-scrolled-bg: rgba(4, 27, 20, 0.96);
+  --theme-header-border: rgba(236, 195, 88, 0.24);
+  --theme-header-border-scrolled: rgba(236, 195, 88, 0.4);
+  --theme-accent: #c59528;
+  --theme-accent-glow-1: rgba(20, 184, 166, 0.2);
+  --theme-accent-glow-2: rgba(236, 195, 88, 0.22);
+  --theme-grid-line: rgba(236, 195, 88, 0.08);
+  --theme-canvas-tint-1: rgba(15, 118, 110, 0.11);
+  --theme-canvas-tint-2: rgba(236, 195, 88, 0.13);
+  --theme-canvas-bg: #f5f6f1;
+  --theme-text-grad-hero: linear-gradient(104deg, #fffdf5 0%, #fde68a 38%, #ecc358 68%, #5eeab4 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #041b14 10%, #154f3c 55%, #b5841d 100%);
+  --theme-chat-header-bg:
+    radial-gradient(260px 140px at 10% 14%, rgba(236, 195, 88, 0.24), transparent 72%),
+    linear-gradient(145deg, #083024 0%, #041b14 60%, #03120d 100%);
+  --theme-banner-bg: linear-gradient(90deg, #041f17 0%, #0c4232 45%, #124938 55%, #041f17 100%);
+  --theme-banner-border: rgba(236, 195, 88, 0.42);
+  --theme-banner-text: #fffaf0;
+  --theme-banner-subtext: #f6dc90;
+  --theme-banner-badge-bg: rgba(236, 195, 88, 0.22);
   --theme-banner-badge-text: #fef08a;
-  --theme-ribbon: linear-gradient(90deg, #1f7a4c 0%, #e4be6a 45%, #f5f0dc 50%, #e4be6a 55%, #1f7a4c 100%);
-  --theme-selection-bg: #d4a648;
-  --theme-selection-text: #08291b;
+  --theme-ribbon: linear-gradient(90deg, #0f766e 0%, #ecc358 35%, #fef3c7 50%, #ecc358 65%, #0f766e 100%);
+  --theme-selection-bg: #ecc358;
+  --theme-selection-text: #041b14;
+  --theme-motif-opacity: 0.14;
+  --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M32 6L58 32L32 58L6 32Z' fill='none' stroke='%23ecc358' stroke-width='0.8'/%3E%3Cpath d='M32 18L46 32L32 46L18 32Z' fill='none' stroke='%23ecc358' stroke-width='0.6'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23ecc358' fill-opacity='0.45'/%3E%3C/svg%3E");
 }
 
+/* IDUL FITRI — Ketupat Emerald, Warm Ivory Cream & Royal Gold */
+html[data-theme="idul-fitri"] {
+  --color-ink-950: #07281b;
+  --color-ink-900: #0b3423;
+  --color-ink-850: #10422d;
+  --color-ink-800: #155238;
+  --color-ink-700: #1c6546;
+  --color-ink-600: #257c56;
+  --color-ink-500: #319468;
+  --color-mint-200: #fef5d4;
+  --color-mint-300: #f7df8f;
+  --color-mint-400: #e8c15a;
+  --color-mint-500: #d1a133;
+  --color-mint-600: #ae811c;
+  --color-lime-glow: #fef08a;
+
+  --theme-strip-bg: #051e14;
+  --theme-header-bg: linear-gradient(135deg, #07281b 0%, #124b33 50%, #093020 100%);
+  --theme-header-scrolled-bg: rgba(7, 40, 27, 0.96);
+  --theme-header-border: rgba(232, 193, 90, 0.28);
+  --theme-header-border-scrolled: rgba(232, 193, 90, 0.44);
+  --theme-accent: #1f7a4c;
+  --theme-accent-glow-1: rgba(52, 211, 153, 0.2);
+  --theme-accent-glow-2: rgba(232, 193, 90, 0.24);
+  --theme-grid-line: rgba(232, 193, 90, 0.09);
+  --theme-canvas-tint-1: rgba(31, 122, 76, 0.1);
+  --theme-canvas-tint-2: rgba(232, 193, 90, 0.16);
+  --theme-canvas-bg: #f8f7f0;
+  --theme-text-grad-hero: linear-gradient(104deg, #fffdf5 0%, #fef08a 34%, #e8c15a 64%, #86efac 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #07281b 10%, #1c6546 52%, #b5841d 100%);
+  --theme-chat-header-bg:
+    radial-gradient(260px 140px at 8% 14%, rgba(232, 193, 90, 0.26), transparent 72%),
+    linear-gradient(145deg, #0f442e 0%, #07281b 60%, #041911 100%);
+  --theme-banner-bg: linear-gradient(90deg, #093221 0%, #16593d 50%, #093221 100%);
+  --theme-banner-border: rgba(232, 193, 90, 0.45);
+  --theme-banner-text: #fffdf5;
+  --theme-banner-subtext: #f7df8f;
+  --theme-banner-badge-bg: rgba(232, 193, 90, 0.24);
+  --theme-banner-badge-text: #fef08a;
+  --theme-ribbon: linear-gradient(90deg, #1f7a4c 0%, #e8c15a 42%, #fffbeb 50%, #e8c15a 58%, #1f7a4c 100%);
+  --theme-selection-bg: #e8c15a;
+  --theme-selection-text: #07281b;
+  --theme-motif-opacity: 0.16;
+  --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 4L52 28L28 52L4 28Z' fill='none' stroke='%23e8c15a' stroke-width='0.9'/%3E%3Cpath d='M16 16L40 40M40 16L16 40' stroke='%2386efac' stroke-width='0.5' opacity='0.7'/%3E%3C/svg%3E");
+}
+
+/* KEMERDEKAAN RI (17 AGUSTUS) — Crimson Merdeka, Pearl White & Subtle Gold */
 html[data-theme="kemerdekaan"] {
-  --theme-strip-bg: #3b080f;
-  --theme-header-bg: linear-gradient(135deg, #450a12 0%, #6b111c 58%, #3c0910 100%);
-  --theme-header-scrolled-bg: rgba(69, 10, 18, 0.96);
-  --theme-header-border: rgba(248, 250, 252, 0.22);
-  --theme-header-border-scrolled: rgba(248, 250, 252, 0.34);
-  --theme-footer-bg: #2c070c;
+  --color-ink-950: #3a080e;
+  --color-ink-900: #4c0b13;
+  --color-ink-850: #600f19;
+  --color-ink-800: #771420;
+  --color-ink-700: #8f1927;
+  --color-ink-600: #a81e2f;
+  --color-ink-500: #c4283b;
+  --color-mint-200: #ffffff;
+  --color-mint-300: #f1f5f9;
+  --color-mint-400: #f8fafc;
+  --color-mint-500: #e2e8f0;
+  --color-mint-600: #dc2626;
+  --color-lime-glow: #fde68a;
+
+  --theme-strip-bg: #2a0509;
+  --theme-header-bg: linear-gradient(135deg, #3a080e 0%, #6d101b 55%, #3d080f 100%);
+  --theme-header-scrolled-bg: rgba(58, 8, 14, 0.96);
+  --theme-header-border: rgba(255, 255, 255, 0.22);
+  --theme-header-border-scrolled: rgba(255, 255, 255, 0.36);
   --theme-accent: #b91c1c;
-  --theme-accent-bright: #f8fafc;
-  --theme-accent-soft: rgba(220, 38, 38, 0.16);
-  --theme-accent-border: rgba(248, 250, 252, 0.34);
-  --theme-accent-glow-1: rgba(220, 38, 38, 0.24);
-  --theme-accent-glow-2: rgba(248, 250, 252, 0.14);
-  --theme-canvas-tint-1: rgba(185, 28, 28, 0.08);
-  --theme-canvas-tint-2: rgba(226, 232, 240, 0.16);
-  --theme-banner-bg: linear-gradient(90deg, #7f1d1d 0%, #991b1b 48%, #7f1d1d 100%);
-  --theme-banner-border: rgba(254, 242, 242, 0.4);
+  --theme-accent-glow-1: rgba(239, 68, 68, 0.28);
+  --theme-accent-glow-2: rgba(255, 255, 255, 0.16);
+  --theme-grid-line: rgba(255, 255, 255, 0.075);
+  --theme-canvas-tint-1: rgba(185, 28, 28, 0.09);
+  --theme-canvas-tint-2: rgba(226, 232, 240, 0.18);
+  --theme-canvas-bg: #f7f4f4;
+  --theme-text-grad-hero: linear-gradient(104deg, #ffffff 0%, #fee2e2 40%, #fca5a5 72%, #fde68a 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #3a080e 10%, #8f1927 55%, #dc2626 100%);
+  --theme-chat-header-bg:
+    radial-gradient(260px 140px at 8% 14%, rgba(255, 255, 255, 0.16), transparent 72%),
+    linear-gradient(145deg, #771420 0%, #4c0b13 58%, #2a0509 100%);
+  --theme-banner-bg: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 48%, #7f1d1d 100%);
+  --theme-banner-border: rgba(255, 255, 255, 0.44);
   --theme-banner-text: #ffffff;
   --theme-banner-subtext: #fee2e2;
-  --theme-banner-badge-bg: rgba(255, 255, 255, 0.22);
+  --theme-banner-badge-bg: rgba(255, 255, 255, 0.24);
   --theme-banner-badge-text: #ffffff;
-  --theme-ribbon: linear-gradient(90deg, #dc2626 0%, #dc2626 50%, #f8fafc 50%, #f8fafc 100%);
-  --theme-selection-bg: #b91c1c;
+  --theme-ribbon: linear-gradient(90deg, #dc2626 0%, #dc2626 50%, #ffffff 50%, #ffffff 100%);
+  --theme-selection-bg: #dc2626;
   --theme-selection-text: #ffffff;
+  --theme-motif-opacity: 0.11;
+  --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M0 64L64 0' stroke='%23ffffff' stroke-width='1.1'/%3E%3Cpath d='M-16 48L48 -16' stroke='%23fecaca' stroke-width='0.6'/%3E%3C/svg%3E");
 }
 
+/* NATAL — Deep Pine Green, Velvet Maroon & Warm Gold */
 html[data-theme="natal"] {
-  --theme-strip-bg: #0b2218;
-  --theme-header-bg: linear-gradient(135deg, #0c261b 0%, #143627 52%, #3a1219 100%);
-  --theme-header-scrolled-bg: rgba(12, 38, 27, 0.96);
-  --theme-header-border: rgba(217, 181, 108, 0.24);
-  --theme-header-border-scrolled: rgba(217, 181, 108, 0.36);
-  --theme-footer-bg: #091d14;
+  --color-ink-950: #0c2218;
+  --color-ink-900: #112d20;
+  --color-ink-850: #173a2a;
+  --color-ink-800: #1f4835;
+  --color-ink-700: #4c1721;
+  --color-ink-600: #6d1f2d;
+  --color-ink-500: #8b1e2d;
+  --color-mint-200: #fdf3d7;
+  --color-mint-300: #f3d794;
+  --color-mint-400: #e5be6a;
+  --color-mint-500: #cfa042;
+  --color-mint-600: #8b1e2d;
+  --color-lime-glow: #fef08a;
+
+  --theme-strip-bg: #081811;
+  --theme-header-bg: linear-gradient(135deg, #0b2218 0%, #153b2a 52%, #47151f 100%);
+  --theme-header-scrolled-bg: rgba(11, 34, 24, 0.96);
+  --theme-header-border: rgba(229, 190, 106, 0.28);
+  --theme-header-border-scrolled: rgba(229, 190, 106, 0.44);
   --theme-accent: #8b1e2d;
-  --theme-accent-bright: #e5c37a;
-  --theme-accent-soft: rgba(139, 30, 45, 0.16);
-  --theme-accent-border: rgba(217, 181, 108, 0.36);
-  --theme-accent-glow-1: rgba(139, 30, 45, 0.24);
-  --theme-accent-glow-2: rgba(217, 181, 108, 0.16);
-  --theme-canvas-tint-1: rgba(13, 43, 31, 0.08);
-  --theme-canvas-tint-2: rgba(139, 30, 45, 0.07);
-  --theme-banner-bg: linear-gradient(90deg, #102e21 0%, #5c1823 50%, #102e21 100%);
-  --theme-banner-border: rgba(229, 195, 122, 0.4);
+  --theme-accent-glow-1: rgba(139, 30, 45, 0.28);
+  --theme-accent-glow-2: rgba(229, 190, 106, 0.2);
+  --theme-grid-line: rgba(229, 190, 106, 0.08);
+  --theme-canvas-tint-1: rgba(17, 45, 32, 0.09);
+  --theme-canvas-tint-2: rgba(139, 30, 45, 0.08);
+  --theme-canvas-bg: #f6f4ef;
+  --theme-text-grad-hero: linear-gradient(104deg, #fffaf0 0%, #fde68a 38%, #e5be6a 68%, #fda4af 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #0c2218 10%, #1f4835 50%, #8b1e2d 100%);
+  --theme-chat-header-bg:
+    radial-gradient(260px 140px at 8% 14%, rgba(229, 190, 106, 0.24), transparent 72%),
+    linear-gradient(145deg, #173a2a 0%, #3a141c 58%, #0c2218 100%);
+  --theme-banner-bg: linear-gradient(90deg, #0f2c1f 0%, #631825 50%, #0f2c1f 100%);
+  --theme-banner-border: rgba(229, 190, 106, 0.45);
   --theme-banner-text: #fffaf0;
-  --theme-banner-subtext: #f3d9a4;
-  --theme-banner-badge-bg: rgba(229, 195, 122, 0.2);
-  --theme-banner-badge-text: #fde68a;
-  --theme-ribbon: linear-gradient(90deg, #14532d 0%, #d9b56c 50%, #8b1e2d 100%);
+  --theme-banner-subtext: #f3d794;
+  --theme-banner-badge-bg: rgba(229, 190, 106, 0.24);
+  --theme-banner-badge-text: #fef08a;
+  --theme-ribbon: linear-gradient(90deg, #14532d 0%, #e5be6a 46%, #fffbeb 50%, #e5be6a 54%, #8b1e2d 100%);
   --theme-selection-bg: #8b1e2d;
   --theme-selection-text: #fffaf0;
+  --theme-motif-opacity: 0.16;
+  --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath d='M36 12v10M31 17h10M32.5 13.5l7 7M39.5 13.5l-7 7' stroke='%23f3d794' stroke-width='0.9' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='50' r='1.4' fill='%23ffffff' fill-opacity='0.65'/%3E%3Ccircle cx='58' cy='46' r='1.1' fill='%23fde68a' fill-opacity='0.7'/%3E%3Ccircle cx='24' cy='28' r='0.9' fill='%23ffffff' fill-opacity='0.45'/%3E%3C/svg%3E");
 }
 
+/* TAHUN BARU — Midnight Navy, Electric Royal & Sparkling Gold/Silver */
 html[data-theme="tahun-baru"] {
-  --theme-strip-bg: #070f21;
-  --theme-header-bg: linear-gradient(135deg, #091329 0%, #11234a 55%, #081226 100%);
-  --theme-header-scrolled-bg: rgba(9, 19, 41, 0.96);
-  --theme-header-border: rgba(240, 195, 99, 0.24);
-  --theme-header-border-scrolled: rgba(240, 195, 99, 0.38);
-  --theme-footer-bg: #060d1c;
+  --color-ink-950: #070f21;
+  --color-ink-900: #0c1936;
+  --color-ink-850: #11234a;
+  --color-ink-800: #173063;
+  --color-ink-700: #1e3e7f;
+  --color-ink-600: #274f9e;
+  --color-ink-500: #3363bf;
+  --color-mint-200: #fef6d8;
+  --color-mint-300: #f8de8b;
+  --color-mint-400: #f0c351;
+  --color-mint-500: #d9a72b;
+  --color-mint-600: #b0831a;
+  --color-lime-glow: #e2e8f0;
+
+  --theme-strip-bg: #050b18;
+  --theme-header-bg: linear-gradient(135deg, #070f21 0%, #122756 54%, #081229 100%);
+  --theme-header-scrolled-bg: rgba(7, 15, 33, 0.96);
+  --theme-header-border: rgba(240, 195, 81, 0.26);
+  --theme-header-border-scrolled: rgba(240, 195, 81, 0.44);
   --theme-accent: #1e3a8a;
-  --theme-accent-bright: #f0c363;
-  --theme-accent-soft: rgba(240, 195, 99, 0.16);
-  --theme-accent-border: rgba(240, 195, 99, 0.38);
-  --theme-accent-glow-1: rgba(59, 130, 246, 0.2);
-  --theme-accent-glow-2: rgba(240, 195, 99, 0.18);
-  --theme-canvas-tint-1: rgba(30, 58, 138, 0.08);
-  --theme-canvas-tint-2: rgba(240, 195, 99, 0.1);
-  --theme-banner-bg: linear-gradient(90deg, #0b1630 0%, #162b58 50%, #0b1630 100%);
-  --theme-banner-border: rgba(240, 195, 99, 0.4);
+  --theme-accent-glow-1: rgba(59, 130, 246, 0.28);
+  --theme-accent-glow-2: rgba(240, 195, 81, 0.22);
+  --theme-grid-line: rgba(240, 195, 81, 0.08);
+  --theme-canvas-tint-1: rgba(30, 58, 138, 0.1);
+  --theme-canvas-tint-2: rgba(240, 195, 81, 0.13);
+  --theme-canvas-bg: #f3f5fa;
+  --theme-text-grad-hero: linear-gradient(104deg, #ffffff 0%, #fef08a 36%, #f0c351 64%, #93c5fd 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #070f21 10%, #1e3e7f 55%, #b0831a 100%);
+  --theme-chat-header-bg:
+    radial-gradient(260px 140px at 8% 14%, rgba(240, 195, 81, 0.24), transparent 72%),
+    linear-gradient(145deg, #132856 0%, #09142c 58%, #040914 100%);
+  --theme-banner-bg: linear-gradient(90deg, #091329 0%, #1a3269 50%, #091329 100%);
+  --theme-banner-border: rgba(240, 195, 81, 0.45);
   --theme-banner-text: #f8fafc;
   --theme-banner-subtext: #fde68a;
-  --theme-banner-badge-bg: rgba(240, 195, 99, 0.22);
+  --theme-banner-badge-bg: rgba(240, 195, 81, 0.24);
   --theme-banner-badge-text: #fef08a;
-  --theme-ribbon: linear-gradient(90deg, #1e3a8a 0%, #f0c363 45%, #e2e8f0 55%, #1e3a8a 100%);
-  --theme-selection-bg: #f0c363;
+  --theme-ribbon: linear-gradient(90deg, #1e3a8a 0%, #f0c351 42%, #f1f5f9 50%, #f0c351 58%, #1e3a8a 100%);
+  --theme-selection-bg: #f0c351;
   --theme-selection-text: #070f21;
+  --theme-motif-opacity: 0.17;
+  --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M40 8v7M40 25v7M28 20h7M45 20h7M31.5 11.5l5 5M43.5 23.5l5 5M48.5 11.5l-5 5M36.5 23.5l-5 5' stroke='%23f0c351' stroke-width='0.9' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='58' r='1.3' fill='%23e2e8f0' fill-opacity='0.6'/%3E%3Ccircle cx='64' cy='54' r='1.5' fill='%23fde68a' fill-opacity='0.65'/%3E%3Ccircle cx='40' cy='20' r='1.4' fill='%23ffffff' fill-opacity='0.8'/%3E%3C/svg%3E");
 }
 
+/* IMLEK — Imperial Crimson & Bright Auspicious Gold */
 html[data-theme="imlek"] {
-  --theme-strip-bg: #350606;
-  --theme-header-bg: linear-gradient(135deg, #420808 0%, #6e1010 55%, #3a0707 100%);
-  --theme-header-scrolled-bg: rgba(66, 8, 8, 0.96);
-  --theme-header-border: rgba(234, 179, 8, 0.28);
-  --theme-header-border-scrolled: rgba(234, 179, 8, 0.42);
-  --theme-footer-bg: #2b0505;
+  --color-ink-950: #350606;
+  --color-ink-900: #4a0909;
+  --color-ink-850: #600d0d;
+  --color-ink-800: #7a1212;
+  --color-ink-700: #951818;
+  --color-ink-600: #b01f1f;
+  --color-ink-500: #cb2a2a;
+  --color-mint-200: #fef9c3;
+  --color-mint-300: #fde047;
+  --color-mint-400: #facc15;
+  --color-mint-500: #eab308;
+  --color-mint-600: #ca8a04;
+  --color-lime-glow: #fef08a;
+
+  --theme-strip-bg: #270404;
+  --theme-header-bg: linear-gradient(135deg, #350606 0%, #6e1010 54%, #3c0707 100%);
+  --theme-header-scrolled-bg: rgba(53, 6, 6, 0.96);
+  --theme-header-border: rgba(250, 204, 21, 0.3);
+  --theme-header-border-scrolled: rgba(250, 204, 21, 0.48);
   --theme-accent: #991b1b;
-  --theme-accent-bright: #facc15;
-  --theme-accent-soft: rgba(234, 179, 8, 0.18);
-  --theme-accent-border: rgba(234, 179, 8, 0.4);
-  --theme-accent-glow-1: rgba(220, 38, 38, 0.24);
-  --theme-accent-glow-2: rgba(234, 179, 8, 0.2);
-  --theme-canvas-tint-1: rgba(153, 27, 27, 0.08);
-  --theme-canvas-tint-2: rgba(234, 179, 8, 0.1);
-  --theme-banner-bg: linear-gradient(90deg, #5c0c0c 0%, #8b1414 50%, #5c0c0c 100%);
-  --theme-banner-border: rgba(250, 204, 21, 0.44);
+  --theme-accent-glow-1: rgba(220, 38, 38, 0.3);
+  --theme-accent-glow-2: rgba(250, 204, 21, 0.24);
+  --theme-grid-line: rgba(250, 204, 21, 0.09);
+  --theme-canvas-tint-1: rgba(153, 27, 27, 0.09);
+  --theme-canvas-tint-2: rgba(250, 204, 21, 0.14);
+  --theme-canvas-bg: #faf5ef;
+  --theme-text-grad-hero: linear-gradient(104deg, #fffbeb 0%, #fef08a 38%, #facc15 68%, #fca5a5 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #350606 10%, #951818 55%, #ca8a04 100%);
+  --theme-chat-header-bg:
+    radial-gradient(260px 140px at 8% 14%, rgba(250, 204, 21, 0.26), transparent 72%),
+    linear-gradient(145deg, #7a1212 0%, #4a0909 58%, #270404 100%);
+  --theme-banner-bg: linear-gradient(90deg, #520a0a 0%, #921616 50%, #520a0a 100%);
+  --theme-banner-border: rgba(250, 204, 21, 0.5);
   --theme-banner-text: #fffbeb;
   --theme-banner-subtext: #fde68a;
-  --theme-banner-badge-bg: rgba(250, 204, 21, 0.22);
+  --theme-banner-badge-bg: rgba(250, 204, 21, 0.24);
   --theme-banner-badge-text: #fef08a;
-  --theme-ribbon: linear-gradient(90deg, #991b1b 0%, #facc15 50%, #991b1b 100%);
-  --theme-selection-bg: #eab308;
+  --theme-ribbon: linear-gradient(90deg, #991b1b 0%, #facc15 44%, #fef9c3 50%, #facc15 56%, #991b1b 100%);
+  --theme-selection-bg: #facc15;
   --theme-selection-text: #350606;
+  --theme-motif-opacity: 0.16;
+  --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect x='14' y='14' width='36' height='36' fill='none' stroke='%23facc15' stroke-width='0.75' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='6' fill='none' stroke='%23facc15' stroke-width='0.75'/%3E%3Ccircle cx='32' cy='32' r='1.8' fill='%23fde047' fill-opacity='0.6'/%3E%3C/svg%3E");
 }
 
 .theme-utility-strip {
@@ -373,7 +501,7 @@ html[data-theme="imlek"] {
 }
 
 .theme-ribbon-line {
-  height: 2px;
+  height: 2.5px;
   background: var(--theme-ribbon, transparent);
 }
 
@@ -381,6 +509,14 @@ html[data-theme="imlek"] {
   background: var(--theme-banner-bg);
   border-bottom: 1px solid var(--theme-banner-border);
   color: var(--theme-banner-text);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.theme-motif-overlay {
+  opacity: var(--theme-motif-opacity, 0);
+  background-image: var(--theme-motif-bg, none);
+  background-repeat: repeat;
+  transition: opacity 0.45s ease;
 }
 
 .theme-glow-primary {
@@ -389,6 +525,38 @@ html[data-theme="imlek"] {
 
 .theme-glow-secondary {
   background-color: var(--theme-accent-glow-2, rgba(94, 234, 180, 0.11));
+}
+
+.text-gradient-mint {
+  background-image: var(--theme-text-grad-hero);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.text-gradient-ink {
+  background-image: var(--theme-text-grad-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-grid-mint {
+  background-image:
+    linear-gradient(to right, var(--theme-grid-line, rgba(52, 211, 153, 0.09)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--theme-grid-line, rgba(52, 211, 153, 0.09)) 1px, transparent 1px);
+  background-size: 46px 46px;
+}
+
+.page-canvas {
+  background:
+    radial-gradient(1100px 480px at 8% -8%, var(--theme-canvas-tint-1, rgba(46, 217, 154, 0.13)), transparent 60%),
+    radial-gradient(900px 460px at 92% 4%, var(--theme-canvas-tint-2, rgba(211, 245, 107, 0.12)), transparent 62%),
+    var(--theme-canvas-bg, #f3f6f3);
+}
+
+.bg-chat-header {
+  background: var(--theme-chat-header-bg);
 }
 
 ::selection {

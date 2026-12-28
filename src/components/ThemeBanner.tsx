@@ -7,100 +7,90 @@ function ThemeOrnamentSvg({ theme }: { theme: ThemeId }) {
   switch (theme) {
     case 'ramadhan':
       return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 28 28"
-          className="h-5 w-5 shrink-0"
-          fill="none"
-        >
+        <svg aria-hidden="true" viewBox="0 0 28 28" className="h-4.5 w-4.5 shrink-0" fill="none">
           <path
             d="M17.5 4.5a9.5 9.5 0 1 0 6 16.5A7.5 7.5 0 0 1 17.5 4.5Z"
-            fill="currentColor"
-            className="text-amber-300"
+            fill="#fde68a"
           />
-          <circle cx="20.5" cy="9" r="1.4" fill="currentColor" className="text-amber-200" />
+          <path
+            d="M21 7.2l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6.6-1.5Z"
+            fill="#fef9c3"
+          />
         </svg>
       );
     case 'idul-fitri':
       return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 28 28"
-          className="h-5 w-5 shrink-0"
-          fill="none"
-        >
+        <svg aria-hidden="true" viewBox="0 0 28 28" className="h-4.5 w-4.5 shrink-0" fill="none">
           <path
-            d="M14 4 L23 13 L14 22 L5 13 Z"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="text-amber-300"
+            d="M14 3.5 L23 12.5 L14 21.5 L5 12.5 Z"
+            fill="rgba(232,193,90,0.22)"
+            stroke="#fde68a"
+            strokeWidth="1.7"
           />
           <path
-            d="M9.5 8.5 L18.5 17.5 M18.5 8.5 L9.5 17.5"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            className="text-emerald-200"
+            d="M9.5 8 L18.5 17 M18.5 8 L9.5 17"
+            stroke="#a7f3d0"
+            strokeWidth="1.2"
           />
-          <path d="M12 22 L10 26 M16 22 L18 26" stroke="currentColor" strokeWidth="1.5" className="text-amber-300" />
+          <path
+            d="M12 21.5 L9.5 25.5 M16 21.5 L18.5 25.5"
+            stroke="#fde68a"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
         </svg>
       );
     case 'kemerdekaan':
       return (
         <svg
           aria-hidden="true"
-          viewBox="0 0 28 20"
-          className="h-4 w-5 shrink-0 overflow-hidden rounded-[3px] ring-1 ring-white/40"
+          viewBox="0 0 28 18"
+          className="h-3.5 w-5 shrink-0 overflow-hidden rounded-[3px] shadow-xs ring-1 ring-white/50"
         >
-          <rect x="0" y="0" width="28" height="10" fill="#dc2626" />
-          <rect x="0" y="10" width="28" height="10" fill="#f8fafc" />
+          <rect x="0" y="0" width="28" height="9" fill="#dc2626" />
+          <rect x="0" y="9" width="28" height="9" fill="#ffffff" />
         </svg>
       );
     case 'natal':
       return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 28 28"
-          className="h-5 w-5 shrink-0"
-          fill="none"
-        >
+        <svg aria-hidden="true" viewBox="0 0 28 28" className="h-4.5 w-4.5 shrink-0" fill="none">
           <path
-            d="M14 3 L16.2 10.2 L23.5 10.5 L17.6 14.8 L19.8 22 L14 17.6 L8.2 22 L10.4 14.8 L4.5 10.5 L11.8 10.2 Z"
-            fill="currentColor"
-            className="text-amber-300"
+            d="M14 2.8 L16.5 10.1 L24 10.3 L18 14.9 L20.2 22.3 L14 17.8 L7.8 22.3 L10 14.9 L4 10.3 L11.5 10.1 Z"
+            fill="#fde68a"
+            stroke="#fef9c3"
+            strokeWidth="0.6"
           />
         </svg>
       );
     case 'tahun-baru':
       return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 28 28"
-          className="h-5 w-5 shrink-0"
-          fill="none"
-        >
+        <svg aria-hidden="true" viewBox="0 0 28 28" className="h-4.5 w-4.5 shrink-0" fill="none">
           <path
-            d="M14 3v5M14 20v5M3 14h5M20 14h5M6.2 6.2l3.5 3.5M18.3 18.3l3.5 3.5M21.8 6.2l-3.5 3.5M9.7 18.3l-3.5 3.5"
-            stroke="currentColor"
+            d="M14 2.5v5M14 20.5v5M2.5 14h5M20.5 14h5M5.8 5.8l3.5 3.5M18.7 18.7l3.5 3.5M22.2 5.8l-3.5 3.5M9.3 18.7l-3.5 3.5"
+            stroke="#fde047"
             strokeWidth="1.9"
             strokeLinecap="round"
-            className="text-amber-300"
           />
-          <circle cx="14" cy="14" r="2.2" fill="currentColor" className="text-slate-100" />
+          <circle cx="14" cy="14" r="2.4" fill="#ffffff" />
         </svg>
       );
     case 'imlek':
       return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 28 28"
-          className="h-5 w-5 shrink-0"
-          fill="none"
-        >
+        <svg aria-hidden="true" viewBox="0 0 28 28" className="h-4.5 w-4.5 shrink-0" fill="none">
           <line x1="14" y1="2" x2="14" y2="6" stroke="#fde047" strokeWidth="1.6" />
-          <rect x="7" y="6" width="14" height="14" rx="6.5" fill="#dc2626" stroke="#fde047" strokeWidth="1.6" />
-          <line x1="14" y1="20" x2="14" y2="25" stroke="#fde047" strokeWidth="1.6" />
-          <line x1="11" y1="6" x2="11" y2="20" stroke="#fde047" strokeWidth="1" opacity="0.65" />
-          <line x1="17" y1="6" x2="17" y2="20" stroke="#fde047" strokeWidth="1" opacity="0.65" />
+          <rect
+            x="6.5"
+            y="6"
+            width="15"
+            height="14"
+            rx="7"
+            fill="#dc2626"
+            stroke="#fde047"
+            strokeWidth="1.6"
+          />
+          <line x1="14" y1="20" x2="14" y2="25.5" stroke="#fde047" strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="11" y1="6.3" x2="11" y2="19.7" stroke="#fde047" strokeWidth="1" opacity="0.65" />
+          <line x1="17" y1="6.3" x2="17" y2="19.7" stroke="#fde047" strokeWidth="1" opacity="0.65" />
         </svg>
       );
     default:
@@ -149,7 +139,7 @@ export function ThemeBanner() {
   return (
     <div className="no-print w-full">
       {isPreviewActive && (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-400/50 bg-amber-500 px-3 py-1.5 text-center text-[11px] font-bold text-slate-950">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-400/60 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 px-3 py-1.5 text-center text-[11px] font-bold text-slate-950 shadow-xs">
           <span className="inline-flex items-center gap-1.5">
             <Eye className="h-3.5 w-3.5" />
             Mode Pratinjau Lokal — Tema: {meta.shortName} (tidak terlihat oleh pengunjung lain)
@@ -157,7 +147,7 @@ export function ThemeBanner() {
           <button
             type="button"
             onClick={clearPreview}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-slate-950/15 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 hover:bg-slate-950/25"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-slate-950/15 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 transition hover:bg-slate-950/25"
           >
             Tutup Preview
           </button>
@@ -170,11 +160,24 @@ export function ThemeBanner() {
           aria-label="Ucapan Hari Besar"
           className="theme-greeting-banner relative w-full overflow-hidden"
         >
-          <div className="container-shell flex min-h-9 items-center justify-between gap-2 py-1.5">
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-2.5">
-              <ThemeOrnamentSvg theme={activeResolved.theme} />
+          {/* Subtle decorative motif overlay & corner shimmer */}
+          <div aria-hidden="true" className="theme-motif-overlay pointer-events-none absolute inset-0 opacity-[0.22]" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-36 bg-gradient-to-r from-white/10 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-36 bg-gradient-to-l from-white/10 to-transparent"
+          />
+
+          <div className="container-shell relative flex min-h-10 items-center justify-between gap-2 py-1.5">
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-3">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 shadow-xs backdrop-blur-xs">
+                <ThemeOrnamentSvg theme={activeResolved.theme} />
+              </span>
               <span
-                className="hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase sm:inline-flex"
+                className="hidden shrink-0 rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.12em] uppercase backdrop-blur-xs sm:inline-flex"
                 style={{
                   backgroundColor: 'var(--theme-banner-badge-bg)',
                   color: 'var(--theme-banner-badge-text)',
@@ -182,22 +185,29 @@ export function ThemeBanner() {
               >
                 {meta.shortName}
               </span>
-              <p className="truncate text-center text-[11px] font-semibold tracking-wide sm:text-xs">
+              <p className="truncate text-center text-[11px] font-bold tracking-wide sm:text-xs">
                 {activeResolved.greeting}
                 <span
-                  className="ml-2 hidden font-normal opacity-80 md:inline"
+                  className="ml-2 hidden font-medium opacity-85 md:inline"
                   style={{ color: 'var(--theme-banner-subtext)' }}
                 >
-                  — Satgas Linmas Kecamatan Mandalajati
+                  · Satgas Linmas Kecamatan Mandalajati
                 </span>
               </p>
+              <span className="hidden h-1 w-1 rounded-full bg-white/40 lg:inline-block" aria-hidden="true" />
+              <span
+                className="hidden text-[11px] font-medium opacity-80 lg:inline"
+                style={{ color: 'var(--theme-banner-subtext)' }}
+              >
+                Siaga 24/7
+              </span>
             </div>
             <button
               type="button"
               onClick={handleDismiss}
               aria-label="Tutup banner ucapan"
               title="Tutup sementara"
-              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-75 transition hover:bg-white/10 hover:opacity-100"
+              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/5 opacity-80 transition hover:bg-white/15 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>

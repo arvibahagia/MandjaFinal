@@ -10,6 +10,7 @@ import {
   Save,
   Sparkles,
   AlertCircle,
+  Check,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -19,6 +20,74 @@ import {
   type ThemeId,
   type ThemeMode,
 } from '../lib/themeEngine';
+
+function ThemeMiniPreview({ id }: { id: ThemeId }) {
+  const meta = THEME_META[id];
+  const [darkBg, midAccent, brightAccent] = meta.swatches;
+
+  return (
+    <div
+      className="relative mb-3 overflow-hidden rounded-lg border border-black/10 shadow-inner"
+      style={{ backgroundColor: darkBg }}
+    >
+      {/* Top ribbon line */}
+      <div
+        className="h-1 w-full"
+        style={{
+          background:
+            id === 'default'
+              ? brightAccent
+              : `linear-gradient(90deg, ${midAccent} 0%, ${brightAccent} 50%, ${midAccent} 100%)`,
+        }}
+      />
+      {/* Mini header bar */}
+      <div className="flex items-center justify-between px-2.5 py-1.5">
+        <div className="flex items-center gap-1">
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: brightAccent }}
+          />
+          <span className="h-1.5 w-8 rounded-full bg-white/75" />
+        </div>
+        <div className="flex items-center gap-1">
+          <span
+            className="h-2.5 w-6 rounded-full"
+            style={{ backgroundColor: brightAccent }}
+          />
+          <span className="h-1.5 w-4 rounded-full bg-white/25" />
+          <span className="h-1.5 w-4 rounded-full bg-white/25" />
+        </div>
+      </div>
+      {/* Mini hero area */}
+      <div className="relative px-2.5 pt-1 pb-2.5">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-4 -bottom-4 h-12 w-16 rounded-full opacity-45 blur-md"
+          style={{ backgroundColor: brightAccent }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-2 left-4 h-10 w-14 rounded-full opacity-35 blur-md"
+          style={{ backgroundColor: midAccent }}
+        />
+        <div className="relative space-y-1">
+          <div className="h-1.5 w-16 rounded-full bg-white/90" />
+          <div
+            className="h-1.5 w-12 rounded-full"
+            style={{ backgroundColor: brightAccent }}
+          />
+          <div className="pt-1 flex items-center gap-1.5">
+            <span
+              className="inline-block h-2.5 w-10 rounded-full"
+              style={{ backgroundColor: brightAccent }}
+            />
+            <span className="inline-block h-2.5 w-7 rounded-full border border-white/25 bg-white/10" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function ThemeSettingsPanel() {
   const {
@@ -140,7 +209,7 @@ export function ThemeSettingsPanel() {
               Pengaturan Tema Website (Global)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Perubahan tema tersimpan di database dan langsung berlaku untuk seluruh pengunjung di semua perangkat.
+              Mengubah nuansa seluruh website (header, hero, tombol utama, badge, banner, grid &amp; motif SVG halus) untuk semua pengunjung.
             </p>
           </div>
           {loading && (
@@ -293,18 +362,16 @@ export function ThemeSettingsPanel() {
           </button>
         </div>
 
-        {/* Manual theme selector */}
+        {/* Manual theme selector with mini UI previews */}
         <div className="mt-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-extrabold text-slate-900">
-              2. Pilihan Tema {draftMode === 'auto' ? '(Aktif jika beralih ke Manual)' : ''}
-            </div>
+          <div className="text-sm font-extrabold text-slate-900">
+            2. Galeri Tema {draftMode === 'auto' ? '(Klik kartu untuk mencoba mode Manual)' : ''}
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {THEME_IDS.map((id) => {
               const meta = THEME_META[id];
-              const isSelected = draftManualTheme === id;
-              const isDisabled = draftMode === 'auto';
+              const isSelected = draftManualTheme === id && draftMode === 'manual';
+              const isLive = serverResolved.theme === id;
               return (
                 <button
                   key={id}
@@ -313,32 +380,43 @@ export function ThemeSettingsPanel() {
                     setDraftManualTheme(id);
                     if (draftMode !== 'manual') setDraftMode('manual');
                   }}
-                  className={`cursor-pointer rounded-xl border p-3.5 text-left transition ${
-                    isSelected && draftMode === 'manual'
-                      ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-600/25'
-                      : isDisabled
-                        ? 'border-slate-200 bg-slate-50/50 opacity-80 hover:border-slate-300 hover:opacity-100'
-                        : 'border-slate-200 bg-white hover:border-emerald-300'
+                  className={`group cursor-pointer rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
+                    isSelected
+                      ? 'border-emerald-600 bg-emerald-50/60 ring-2 ring-emerald-600/25'
+                      : 'border-slate-200 bg-white hover:border-emerald-300'
                   }`}
                 >
+                  <ThemeMiniPreview id={id} />
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       {meta.swatches.map((hex, i) => (
                         <span
                           key={i}
-                          className="h-4 w-4 rounded-full border border-slate-300/60"
+                          className="h-3.5 w-3.5 rounded-full border border-slate-300/70"
                           style={{ backgroundColor: hex }}
                         />
                       ))}
                     </div>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                      {meta.badgeText}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      {isLive && (
+                        <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[9px] font-extrabold text-white uppercase">
+                          Tayang
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white">
+                          <Check className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                        {meta.badgeText}
+                      </span>
+                    </div>
                   </div>
-                  <div className="mt-2.5 text-xs font-extrabold text-slate-900">
+                  <div className="mt-2 text-xs font-extrabold text-slate-900">
                     {meta.name}
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
                     {meta.description}
                   </p>
                 </button>
