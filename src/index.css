@@ -138,8 +138,386 @@
   box-shadow: 0 0 7px rgba(229, 190, 106, 0.5);
 }
 
+/* Shared lightweight GPU-composited ambient keyframes */
+@keyframes ambient-float-up {
+  0% {
+    transform: translate3d(0, 108vh, 0) scale(0.75);
+    opacity: 0;
+  }
+  14% {
+    opacity: var(--ambient-peak, 0.45);
+  }
+  50% {
+    transform: translate3d(calc(var(--ambient-drift, 24px) * 0.55), 50vh, 0) scale(1);
+    opacity: calc(var(--ambient-peak, 0.45) * 0.85);
+  }
+  84% {
+    opacity: var(--ambient-peak, 0.45);
+  }
+  100% {
+    transform: translate3d(var(--ambient-drift, 24px), -10vh, 0) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes ambient-drift-spin {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--ambient-peak, 0.4);
+  }
+  50% {
+    transform: translate3d(calc(var(--ambient-drift, 32px) * -0.35), 48vh, 0)
+      rotate(calc(var(--ambient-rotate, 180deg) * 0.5));
+    opacity: calc(var(--ambient-peak, 0.4) * 0.9);
+  }
+  88% {
+    opacity: var(--ambient-peak, 0.4);
+  }
+  100% {
+    transform: translate3d(var(--ambient-drift, 32px), 110vh, 0)
+      rotate(var(--ambient-rotate, 180deg));
+    opacity: 0;
+  }
+}
+
+@keyframes ambient-ribbon-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg) scaleX(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--ambient-peak, 0.45);
+  }
+  25% {
+    transform: translate3d(calc(var(--ambient-drift, 40px) * 0.45), 22vh, 0)
+      rotate(calc(var(--ambient-rotate, 260deg) * 0.25)) scaleX(0.35);
+  }
+  50% {
+    transform: translate3d(calc(var(--ambient-drift, 40px) * -0.2), 52vh, 0)
+      rotate(calc(var(--ambient-rotate, 260deg) * 0.5)) scaleX(1);
+  }
+  75% {
+    transform: translate3d(calc(var(--ambient-drift, 40px) * 0.7), 80vh, 0)
+      rotate(calc(var(--ambient-rotate, 260deg) * 0.75)) scaleX(0.4);
+  }
+  90% {
+    opacity: var(--ambient-peak, 0.45);
+  }
+  100% {
+    transform: translate3d(var(--ambient-drift, 40px), 110vh, 0)
+      rotate(var(--ambient-rotate, 260deg)) scaleX(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes ambient-petal-flutter {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg) scale(0.92);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--ambient-peak, 0.4);
+  }
+  30% {
+    transform: translate3d(calc(var(--ambient-drift, 36px) * 0.65), 26vh, 0)
+      rotate(calc(var(--ambient-rotate, 220deg) * 0.35)) scale(1.04);
+  }
+  65% {
+    transform: translate3d(calc(var(--ambient-drift, 36px) * 0.2), 68vh, 0)
+      rotate(calc(var(--ambient-rotate, 220deg) * 0.7)) scale(0.95);
+  }
+  88% {
+    opacity: var(--ambient-peak, 0.4);
+  }
+  100% {
+    transform: translate3d(var(--ambient-drift, 36px), 110vh, 0)
+      rotate(var(--ambient-rotate, 220deg)) scale(0.88);
+    opacity: 0;
+  }
+}
+
+@keyframes ambient-twinkle {
+  0%,
+  100% {
+    opacity: 0.08;
+    transform: scale(0.62) rotate(0deg);
+  }
+  50% {
+    opacity: var(--ambient-peak, 0.5);
+    transform: scale(1.08) rotate(12deg);
+  }
+}
+
+@keyframes ambient-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes ambient-firework-burst {
+  0%,
+  58% {
+    transform: translate(-50%, -50%) scale(0.12);
+    opacity: 0;
+  }
+  64% {
+    opacity: 0.78;
+  }
+  80% {
+    transform: translate(-50%, -50%) scale(1.06);
+    opacity: 0.45;
+  }
+  94%,
+  100% {
+    transform: translate(-50%, -50%) scale(1.28);
+    opacity: 0;
+  }
+}
+
+/* Shared 4-point CSS sparkle star (no SVG required) */
+.ambient-twinkle-star {
+  position: absolute;
+  will-change: transform, opacity;
+  clip-path: polygon(
+    50% 0%,
+    61% 39%,
+    100% 50%,
+    61% 61%,
+    50% 100%,
+    39% 61%,
+    0% 50%,
+    39% 39%
+  );
+  animation-name: ambient-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ambient-twinkle-star.is-gold {
+  background: radial-gradient(circle, #fef3c7 0%, #d4a024 68%, rgba(212, 160, 36, 0.15) 100%);
+}
+
+.ambient-twinkle-star.is-emerald {
+  background: radial-gradient(circle, #a7f3d0 0%, #10b981 72%, rgba(16, 185, 129, 0.15) 100%);
+}
+
+.ambient-twinkle-star.is-silver {
+  background: radial-gradient(circle, #ffffff 0%, #cbd5e1 72%, rgba(203, 213, 225, 0.15) 100%);
+}
+
+/* RAMADHAN — soft lantern glow & rising golden motes */
+.ramadhan-lantern-glow {
+  position: absolute;
+  top: 2.5rem;
+  width: 240px;
+  height: 240px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(236, 195, 88, 0.18) 0%, rgba(15, 118, 110, 0.06) 48%, transparent 72%);
+  will-change: transform, opacity;
+  animation: ambient-glow-breathe 9s ease-in-out infinite;
+}
+
+.ramadhan-lantern-glow--left {
+  left: -80px;
+}
+
+.ramadhan-lantern-glow--right {
+  right: -80px;
+  animation-delay: -4.5s;
+}
+
+.ramadhan-mote {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fef3c7 0%, rgba(229, 185, 92, 0.72) 55%, rgba(229, 185, 92, 0) 100%);
+  box-shadow: 0 0 6px rgba(229, 185, 92, 0.42);
+  will-change: transform, opacity;
+  animation-name: ambient-float-up;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.ramadhan-mote.is-teal {
+  background: radial-gradient(circle, #99f6e4 0%, rgba(20, 184, 166, 0.62) 58%, rgba(20, 184, 166, 0) 100%);
+  box-shadow: 0 0 6px rgba(20, 184, 166, 0.36);
+}
+
+/* IDUL FITRI — floating geometric ketupat diamonds */
+.fitri-ketupat {
+  position: absolute;
+  top: -16px;
+  border-radius: 1.5px;
+  will-change: transform, opacity;
+  animation-name: ambient-drift-spin;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.fitri-ketupat.is-gold {
+  background: linear-gradient(135deg, #fde68a 0%, #c89217 100%);
+  box-shadow: 0 0 5px rgba(212, 166, 72, 0.34);
+}
+
+.fitri-ketupat.is-emerald {
+  background: linear-gradient(135deg, #6ee7b7 0%, #15803d 100%);
+  box-shadow: 0 0 5px rgba(21, 128, 61, 0.28);
+}
+
+.fitri-ketupat.is-outline {
+  background: rgba(254, 243, 199, 0.14);
+  border: 1.5px solid rgba(212, 166, 72, 0.78);
+}
+
+/* KEMERDEKAAN RI — red, pearl-white & subtle gold confetti ribbons */
+.merdeka-ribbon {
+  position: absolute;
+  top: -16px;
+  border-radius: 2px;
+  will-change: transform, opacity;
+  animation-name: ambient-ribbon-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.merdeka-ribbon.is-red {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+}
+
+.merdeka-ribbon.is-white {
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  box-shadow: 0 0 0 0.75px rgba(148, 163, 184, 0.45);
+}
+
+.merdeka-ribbon.is-gold {
+  background: linear-gradient(180deg, #fef08a 0%, #ca8a04 100%);
+}
+
+/* TAHUN BARU — edge-framed minimal starburst fireworks & rising champagne sparks */
+.newyear-firework {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  animation-name: ambient-firework-burst;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-iteration-count: infinite;
+  -webkit-mask-image: radial-gradient(circle, transparent 0 36%, black 40% 62%, transparent 66%);
+  mask-image: radial-gradient(circle, transparent 0 36%, black 40% 62%, transparent 66%);
+}
+
+.newyear-firework.is-gold {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(240, 195, 81, 0.92) 0deg 6deg,
+    transparent 6deg 30deg
+  );
+}
+
+.newyear-firework.is-silver {
+  background: repeating-conic-gradient(
+    from 15deg,
+    rgba(148, 163, 184, 0.85) 0deg 6deg,
+    transparent 6deg 30deg
+  );
+}
+
+.newyear-firework.is-blue {
+  background: repeating-conic-gradient(
+    from 8deg,
+    rgba(59, 130, 246, 0.82) 0deg 6deg,
+    transparent 6deg 30deg
+  );
+}
+
+.newyear-spark {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  animation-name: ambient-float-up;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.newyear-spark.is-gold {
+  background: radial-gradient(circle, #fef9c3 0%, rgba(234, 179, 8, 0.72) 60%, rgba(234, 179, 8, 0) 100%);
+}
+
+.newyear-spark.is-silver {
+  background: radial-gradient(circle, #f8fafc 0%, rgba(148, 163, 184, 0.7) 60%, rgba(148, 163, 184, 0) 100%);
+}
+
+.newyear-spark.is-blue {
+  background: radial-gradient(circle, #bfdbfe 0%, rgba(59, 130, 246, 0.68) 60%, rgba(59, 130, 246, 0) 100%);
+}
+
+/* IMLEK — fluttering plum blossom petals & warm golden embers */
+.imlek-lantern-glow {
+  position: absolute;
+  top: 2rem;
+  width: 240px;
+  height: 240px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(220, 38, 38, 0.14) 0%, rgba(250, 204, 21, 0.08) 46%, transparent 72%);
+  will-change: transform, opacity;
+  animation: ambient-glow-breathe 8.5s ease-in-out infinite;
+}
+
+.imlek-lantern-glow--left {
+  left: -85px;
+}
+
+.imlek-lantern-glow--right {
+  right: -85px;
+  animation-delay: -4.2s;
+}
+
+.imlek-petal {
+  position: absolute;
+  top: -14px;
+  border-radius: 80% 0 80% 0;
+  will-change: transform, opacity;
+  animation-name: ambient-petal-flutter;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.imlek-petal.is-crimson {
+  background: linear-gradient(135deg, #f87171 0%, #b91c1c 100%);
+}
+
+.imlek-petal.is-rose {
+  background: linear-gradient(135deg, #fecdd3 0%, #e11d48 100%);
+}
+
+.imlek-petal.is-gold {
+  background: linear-gradient(135deg, #fef08a 0%, #d97706 100%);
+}
+
+.imlek-ember {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fef9c3 0%, rgba(250, 204, 21, 0.78) 55%, rgba(220, 38, 38, 0) 100%);
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.44);
+  will-change: transform, opacity;
+  animation-name: ambient-float-up;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .natal-snowfall {
+  .natal-snowfall,
+  .theme-ambient-layer {
     display: none !important;
   }
 }
@@ -1525,7 +1903,9 @@ body.chat-fullpage-mode footer {
     break-after: auto !important;
     page-break-after: auto !important;
   }
-  .no-print {
+  .no-print,
+  .theme-ambient-layer,
+  .natal-snowfall {
     display: none !important;
   }
   .print-only {

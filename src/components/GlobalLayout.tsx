@@ -54,7 +54,7 @@ import { FloatingLiveChat } from './FloatingLiveChat';
 import { ModalPortal } from './ModalPortal';
 import { DevicePermissionsCard } from './DevicePermissionsCard';
 import { ThemeBanner } from './ThemeBanner';
-import { ThemeSnowfall } from './ThemeSnowfall';
+import { ThemeAmbientEffects } from './ThemeAmbientEffects';
 
 const ID_DATE_FULL_FMT = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Jakarta',
@@ -431,7 +431,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
       {/* Holiday greeting banner (dismissible, theme-aware, no theme switcher UI) */}
       {!isDedicatedMaintenanceScreen && <ThemeBanner />}
-      {!isDedicatedMaintenanceScreen && <ThemeSnowfall />}
+      {!isDedicatedMaintenanceScreen && <ThemeAmbientEffects />}
 
       {/* Main sticky navigation */}
       {!isDedicatedMaintenanceScreen && (
