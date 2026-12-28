@@ -15,7 +15,6 @@ import {
   RefreshCw,
   Server,
   ShieldAlert,
-  Sparkles,
   Timer,
   XCircle,
 } from 'lucide-react';
@@ -100,12 +99,6 @@ interface SystemHealthResponse {
       status: HealthLevel;
       configured: boolean;
       subscribers: number;
-      note: string;
-    };
-    gemini_ai: {
-      status: HealthLevel;
-      configured: boolean;
-      source: string;
       note: string;
     };
     ssl: {
@@ -410,15 +403,6 @@ export function SystemHealthPanel() {
       latency: '-',
       detail: data.services.web_push.note,
       Icon: Bell,
-    },
-    {
-      key: 'gemini_ai',
-      name: 'Gemini AI (OCR Jadwal)',
-      subtitle: `Sumber: ${data.services.gemini_ai.source.toUpperCase()}`,
-      status: data.services.gemini_ai.status,
-      latency: '-',
-      detail: data.services.gemini_ai.note,
-      Icon: Sparkles,
     },
     {
       key: 'ssl',

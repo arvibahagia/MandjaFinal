@@ -725,7 +725,7 @@ export function CreateReportPage() {
                   </div>
 
                   {/* Step Pills Progress */}
-                  <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div className="grid grid-cols-3 gap-1.5 pt-1 sm:gap-2">
                     {[
                       { code: '01', label: 'Identitas', done: step1Done },
                       { code: '02', label: 'Detail', done: step2Done },
@@ -733,7 +733,7 @@ export function CreateReportPage() {
                     ].map((st) => (
                       <div
                         key={st.code}
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold transition-all ${
+                        className={`flex min-w-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-[10.5px] font-bold transition-all sm:gap-2 sm:px-3 sm:text-[11px] ${
                           st.done
                             ? 'border-mint-400/45 bg-mint-400/15 text-mint-200'
                             : 'border-white/10 bg-white/[0.04] text-slate-300'

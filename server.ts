@@ -5754,6 +5754,29 @@ function isAllowedOrigin(originHeader: string, req: http.IncomingMessage | Reque
 }
 
 async function startServer() {
+  if (process.env.NODE_ENV === 'production') {
+    const missingProdEnv: string[] = [];
+    if (!process.env.SUPER_ADMIN_PASSWORD?.trim()) missingProdEnv.push('SUPER_ADMIN_PASSWORD');
+    if (!process.env.DEFAULT_STAFF_PASSWORD?.trim()) missingProdEnv.push('DEFAULT_STAFF_PASSWORD');
+    if (!process.env.CHAT_SECRET?.trim() || process.env.CHAT_SECRET.trim().length < 16) {
+      missingProdEnv.push('CHAT_SECRET (min 16 char)');
+    }
+    if (!process.env.CONFIG_ENCRYPTION_KEY?.trim()) {
+      missingProdEnv.push('CONFIG_ENCRYPTION_KEY');
+    }
+    if (missingProdEnv.length > 0) {
+      console.error(
+        `[SiMandja] PERINGATAN KEAMANAN PRODUKSI: variabel berikut belum diset: ${missingProdEnv.join(', ')}`
+      );
+      if (process.env.STRICT_PROD_ENV !== 'false') {
+        console.error(
+          '[SiMandja] Startup dihentikan demi keamanan. Lengkapi variabel .env wajib atau set STRICT_PROD_ENV=false hanya untuk pengujian darurat.'
+        );
+        process.exit(1);
+      }
+    }
+  }
+
   db = await dbManager.init(createSeedDatabase, migrateDatabase);
   db.sessions = db.sessions.filter((s) => !isSessionExpired(s.createdAt));
   ensureAllAnggotaKta(db);
@@ -8388,10 +8411,11 @@ async function startServer() {
         : undefined;
     const spamCheck = detectReportSpam(String(judul), String(isiLaporan), String(lokasi), user.id);
 
-    db.ticketCounter += 1;
-    const ticketNumber = `SMJ-2026-${String(db.ticketCounter).padStart(3, '0')}`;
     const now = new Date();
     const nowIso = now.toISOString();
+    const wibYear = getWibDateIso(nowIso).slice(0, 4);
+    db.ticketCounter += 1;
+    const ticketNumber = `SMJ-${wibYear}-${String(db.ticketCounter).padStart(3, '0')}`;
     const wibTimeParts = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Jakarta',
       hour: '2-digit',
@@ -10327,7 +10351,7 @@ async function startServer() {
     } = req.body ?? {};
     const nextRole: UserRole =
       actor.role === 'super_admin'
-        ? role && ['pelapor', 'anggota', 'admin_kelurahan', 'super_admin'].includes(role)
+        ? role && ['pelapor', 'anggota', 'admin_kelurahan', 'cs', 'super_admin'].includes(role)
           ? role
           : target.role
         : 'anggota';
@@ -10842,7 +10866,7 @@ async function startServer() {
     }
     const resolvedRole: UserRole =
       actor.role === 'super_admin'
-        ? role && ['pelapor', 'anggota', 'admin_kelurahan', 'super_admin'].includes(role)
+        ? role && ['pelapor', 'anggota', 'admin_kelurahan', 'cs', 'super_admin'].includes(role)
           ? role
           : 'anggota'
         : 'anggota';
@@ -11303,10 +11327,6 @@ async function startServer() {
     const vapidCfg = ensureVapidConfigured();
     const pushSubCount = Array.isArray(db.pushSubscriptions) ? db.pushSubscriptions.length : 0;
 
-    const envGeminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
-    const vaultGeminiConfigured = (db.apiKeyVault || []).some((k) => k.name === 'GEMINI_API_KEY');
-    const geminiConfigured = envGeminiConfigured || vaultGeminiConfigured;
-
     // 7. SSL / HTTPS certificate check for APP_URL (safe timeout, never fails endpoint)
     const appUrlRaw = (process.env.APP_URL || '').trim();
     let sslInfo: {
@@ -11512,14 +11532,6 @@ async function startServer() {
           note: vapidCfg
             ? `VAPID aktif · ${pushSubCount} perangkat berlangganan.`
             : 'VAPID belum aktif.',
-        },
-        gemini_ai: {
-          status: (geminiConfigured ? 'healthy' : 'warning') as HealthLevel,
-          configured: geminiConfigured,
-          source: envGeminiConfigured ? 'env' : vaultGeminiConfigured ? 'vault' : 'none',
-          note: geminiConfigured
-            ? `Tersedia (${envGeminiConfigured ? '.env' : 'API Key Vault'}).`
-            : 'Belum dikonfigurasi (opsional untuk OCR foto jadwal piket).',
         },
         ssl: sslInfo,
         api_latency: {
@@ -15047,11 +15059,6 @@ async function startServer() {
 
   const API_KEY_PRESETS: Array<{ name: string; label: string; description: string }> = [
     {
-      name: 'GEMINI_API_KEY',
-      label: 'Gemini AI API Key',
-      description: 'Dipakai di server untuk fitur ekstraksi foto jadwal piket otomatis.',
-    },
-    {
       name: 'CARTO_API_KEY',
       label: 'CARTO Maps API Key',
       description: 'Opsional untuk lapisan peta tambahan pada Peta Rawan Bencana.',
@@ -18362,6 +18369,15 @@ async function startServer() {
       });
       return;
     }
+    const own = getChatOwnership(removed.sessionId);
+    if (own.handlerRole && !isUserChatHandlerOwner(req.currentUser, removed.sessionId)) {
+      const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+      res.status(403).json({
+        error: `Percakapan sedang ditangani oleh ${ownerLabel}. Hanya pemegang chat yang dapat menghapus pesan.`,
+        code: 'CHAT_LOCKED',
+      });
+      return;
+    }
     db.chatMessages.splice(idx, 1);
 
     const sess = db.chatSessions.find((s) => s.sessionId === removed.sessionId);
@@ -18376,7 +18392,7 @@ async function startServer() {
       }
       broadcastToSessionAndAdmins(removed.sessionId, {
         type: 'chat:session_updated',
-        payload: sess,
+        payload: attachChatTarget(sess),
       });
     }
     saveDatabase();
@@ -19458,6 +19474,15 @@ async function startServer() {
       res.status(404).json({ error: 'Sesi percakapan tidak ditemukan.' });
       return;
     }
+    const own = getChatOwnership(sessionId);
+    if (own.handlerRole && !isUserChatHandlerOwner(user, sessionId)) {
+      const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+      res.status(403).json({
+        error: `Percakapan sedang ditangani oleh ${ownerLabel}. Hanya pemegang chat yang dapat mengonversi ke tiket.`,
+        code: 'CHAT_LOCKED',
+      });
+      return;
+    }
 
     const {
       judul,
@@ -19518,8 +19543,6 @@ async function startServer() {
         )
       : undefined;
 
-    db.ticketCounter += 1;
-    const ticketNumber = `SMJ-2026-${String(db.ticketCounter).padStart(3, '0')}`;
     const now = new Date();
     const nowIso = now.toISOString();
     const wibDate = new Intl.DateTimeFormat('en-CA', {
@@ -19528,6 +19551,8 @@ async function startServer() {
       month: '2-digit',
       day: '2-digit',
     }).format(now);
+    db.ticketCounter += 1;
+    const ticketNumber = `SMJ-${wibDate.slice(0, 4)}-${String(db.ticketCounter).padStart(3, '0')}`;
     const wibTime = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Jakarta',
       hour: '2-digit',
@@ -19583,6 +19608,9 @@ async function startServer() {
     db.chatMessages.push(confirmMsg);
     session.lastMessageAt = nowIso;
     session.status = session.status === 'menunggu' ? 'aktif' : session.status;
+    if (!own.handlerRole && session.status !== 'ditutup') {
+      claimChatOwnership(sessionId, user, nowIso);
+    }
 
     // Notify kelurahan admin & linked pelapor
     const notifyTargets = db.users.filter(
@@ -19624,14 +19652,15 @@ async function startServer() {
 
     saveDatabase();
 
+    const enrichedSession = attachChatTarget(session);
     broadcastReportCreatedScoped(newReport);
     broadcastToSessionAndAdmins(sessionId, { type: 'chat:message', payload: confirmMsg });
-    broadcastToSessionAndAdmins(sessionId, { type: 'chat:session_updated', payload: session });
+    broadcastToSessionAndAdmins(sessionId, { type: 'chat:session_updated', payload: enrichedSession });
     for (const nf of createdNotifs) {
       broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
     }
 
-    res.status(201).json({ report: newReport, chatMessage: confirmMsg, session });
+    res.status(201).json({ report: newReport, chatMessage: confirmMsg, session: enrichedSession });
   });
 
   // Follow Up an existing report from Live Chat to the corresponding Admin Kelurahan & push to top
@@ -19648,6 +19677,15 @@ async function startServer() {
     const session = db.chatSessions.find((s) => s.sessionId === sessionId);
     if (!session) {
       res.status(404).json({ error: 'Sesi percakapan tidak ditemukan.' });
+      return;
+    }
+    const own = getChatOwnership(sessionId);
+    if (own.handlerRole && !isUserChatHandlerOwner(user, sessionId)) {
+      const ownerLabel = getChatHandlerLabel(own.handlerRole, own.handlerKelurahan);
+      res.status(403).json({
+        error: `Percakapan sedang ditangani oleh ${ownerLabel}. Hanya pemegang chat yang dapat mengirim Follow Up.`,
+        code: 'CHAT_LOCKED',
+      });
       return;
     }
 
@@ -19785,6 +19823,9 @@ async function startServer() {
     session.lastMessageAt = nowIso;
     session.lastMessageText = confirmMsg.text.slice(0, 140);
     session.status = session.status === 'menunggu' ? 'aktif' : session.status;
+    if (!own.handlerRole && session.status !== 'ditutup') {
+      claimChatOwnership(sessionId, user, nowIso);
+    }
 
     recordAuditLog(user, {
       action: 'Follow Up Laporan',
@@ -19796,9 +19837,10 @@ async function startServer() {
 
     saveDatabase();
 
+    const enrichedSession = attachChatTarget(session);
     broadcastReportScoped(report);
     broadcastToSessionAndAdmins(sessionId, { type: 'chat:message', payload: confirmMsg });
-    broadcastToSessionAndAdmins(sessionId, { type: 'chat:session_updated', payload: session });
+    broadcastToSessionAndAdmins(sessionId, { type: 'chat:session_updated', payload: enrichedSession });
     for (const nf of createdNotifs) {
       broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
     }
@@ -19806,7 +19848,7 @@ async function startServer() {
     res.status(200).json({
       report,
       chatMessage: confirmMsg,
-      session,
+      session: enrichedSession,
       notifiedAdmins: kelurahanAdmins.map((u) => u.namaLengkap),
     });
   });
@@ -19954,7 +19996,10 @@ async function startServer() {
   // =========================================================================
   // COMPRESSED BACKUP & OLD PHOTO ARCHIVE (6–12 BULAN / DISK >= 70%)
   // =========================================================================
-  const archivesDir = path.resolve(__dirname, 'data', 'archives');
+  const resolvedStorageBaseDir = process.env.DATA_DIR?.trim()
+    ? path.resolve(process.env.DATA_DIR.trim())
+    : path.resolve(__dirname, 'data');
+  const archivesDir = path.join(resolvedStorageBaseDir, 'archives');
   const SAFE_ARCHIVE_FILENAME_RE = /^simandja-(?:photo-archive-\d+m|backup|pre-restore)-\d+\.json\.gz$/;
 
   const ensureArchivesDir = () => {
@@ -22384,7 +22429,7 @@ async function startServer() {
 
   app.get('/api/chat/quick-replies', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
-    if (!['super_admin', 'admin_kelurahan'].includes(user.role)) {
+    if (!['super_admin', 'admin_kelurahan', 'cs'].includes(user.role)) {
       res.status(403).json({ error: 'Akses ditolak.' });
       return;
     }
@@ -22395,7 +22440,7 @@ async function startServer() {
   app.post('/api/chat/quick-replies', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'super_admin' && user.role !== 'cs') {
-      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengelola template jawaban cepat.' });
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mengelola template jawaban cepat.' });
       return;
     }
     ensureDefaultQuickReplies();
@@ -22423,7 +22468,7 @@ async function startServer() {
   app.patch('/api/chat/quick-replies/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'super_admin' && user.role !== 'cs') {
-      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah template jawaban cepat.' });
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mengubah template jawaban cepat.' });
       return;
     }
     ensureDefaultQuickReplies();
@@ -22459,7 +22504,7 @@ async function startServer() {
   app.delete('/api/chat/quick-replies/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (user.role !== 'super_admin' && user.role !== 'cs') {
-      res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus template jawaban cepat.' });
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat menghapus template jawaban cepat.' });
       return;
     }
     ensureDefaultQuickReplies();
@@ -23197,7 +23242,12 @@ async function startServer() {
   // Automated daily SQLite backup with 7-day retention (skips scratch/test DB paths)
   const runDailySqliteBackup = () => {
     try {
-      const dbPath = path.resolve(process.env.SQLITE_DB_PATH || path.join(__dirname, 'data', 'simandja.db'));
+      const baseDataDir = process.env.DATA_DIR?.trim()
+        ? path.resolve(process.env.DATA_DIR.trim())
+        : path.resolve(__dirname, 'data');
+      const dbPath = path.resolve(
+        process.env.SQLITE_DB_PATH?.trim() || path.join(baseDataDir, 'simandja.db')
+      );
       if (dbPath.includes('/scratch/') || process.env.DB_DRIVER === 'mysql') return;
       if (!fs.existsSync(dbPath)) return;
       const backupDir = path.join(path.dirname(dbPath), 'backups');
@@ -23467,6 +23517,16 @@ async function startServer() {
           let chatSess = db.chatSessions.find((s) => s.sessionId === msg.sessionId);
           if (chatSess?.status === 'ditutup') return;
 
+          if (senderRole === 'admin' && wsUser) {
+            const own = getChatOwnership(msg.sessionId);
+            if (own.handlerRole && !isUserChatHandlerOwner(wsUser, msg.sessionId)) {
+              return;
+            }
+            if (!own.handlerRole) {
+              claimChatOwnership(msg.sessionId, wsUser, nowIso);
+            }
+          }
+
           const newMsg: ChatMessage = {
             id: `msg-${crypto.randomUUID().slice(0, 8)}`,
             sessionId: msg.sessionId,
@@ -23511,16 +23571,31 @@ async function startServer() {
           }
           const wsLiveChatNotifs: ReportNotification[] = [];
           if (senderRole === 'warga') {
-            const superAdmins = db.users.filter(
-              (u) => (u.status || 'Aktif') === 'Aktif' && u.role === 'super_admin'
-            );
-            for (const adm of superAdmins) {
+            const chatTarget = getChatTarget(msg.sessionId);
+            const notifyAdmins = db.users.filter((u) => {
+              if ((u.status || 'Aktif') !== 'Aktif') return false;
+              if (u.role === 'super_admin' || u.role === 'cs') return true;
+              if (
+                chatTarget.targetType === 'kelurahan' &&
+                chatTarget.targetKelurahan &&
+                u.role === 'admin_kelurahan' &&
+                u.kelurahan === chatTarget.targetKelurahan
+              ) {
+                return true;
+              }
+              return false;
+            });
+            const targetLabel =
+              chatTarget.targetType === 'kelurahan' && chatTarget.targetKelurahan
+                ? `Kel. ${chatTarget.targetKelurahan}`
+                : 'Kecamatan';
+            for (const adm of notifyAdmins) {
               const nf: ReportNotification = {
                 id: `notif-${crypto.randomUUID().slice(0, 8)}`,
                 userId: adm.id,
                 reportId: msg.sessionId,
                 ticketNumber: 'LIVE CHAT',
-                judul: `Live Chat · ${cleanSenderName}`,
+                judul: `Live Chat (${targetLabel}) · ${cleanSenderName}`,
                 tahap: 'Proses Verifikasi',
                 message: sessionPreview.slice(0, 140),
                 actorName: cleanSenderName,
@@ -23565,7 +23640,7 @@ async function startServer() {
           });
           broadcastToSessionAndAdmins(msg.sessionId, {
             type: 'chat:session_updated',
-            payload: chatSess,
+            payload: attachChatTarget(chatSess),
           });
           for (const nf of wsLiveChatNotifs) {
             broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
@@ -23633,29 +23708,6 @@ async function startServer() {
   process.once('SIGINT', () => {
     void gracefulShutdown('SIGINT');
   });
-
-  if (process.env.NODE_ENV === 'production') {
-    const missingProdEnv: string[] = [];
-    if (!process.env.SUPER_ADMIN_PASSWORD?.trim()) missingProdEnv.push('SUPER_ADMIN_PASSWORD');
-    if (!process.env.DEFAULT_STAFF_PASSWORD?.trim()) missingProdEnv.push('DEFAULT_STAFF_PASSWORD');
-    if (!process.env.CHAT_SECRET?.trim() || process.env.CHAT_SECRET.trim().length < 16) {
-      missingProdEnv.push('CHAT_SECRET (min 16 char)');
-    }
-    if (!process.env.CONFIG_ENCRYPTION_KEY?.trim()) {
-      missingProdEnv.push('CONFIG_ENCRYPTION_KEY');
-    }
-    if (missingProdEnv.length > 0) {
-      console.error(
-        `[SiMandja] PERINGATAN KEAMANAN PRODUKSI: variabel berikut belum diset: ${missingProdEnv.join(', ')}`
-      );
-      if (process.env.STRICT_PROD_ENV !== 'false') {
-        console.error(
-          '[SiMandja] Startup dihentikan demi keamanan. Lengkapi variabel .env wajib atau set STRICT_PROD_ENV=false hanya untuk pengujian darurat.'
-        );
-        process.exit(1);
-      }
-    }
-  }
 
   const PORT = Number(process.env.PORT) || 3000;
   server.listen(PORT, '0.0.0.0', () => {

@@ -2902,7 +2902,7 @@ export function AnggotaDashboardPage() {
                             </p>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                           {isAccepted ? (
                             <>
                               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-900">
@@ -2913,7 +2913,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => setShowRejectDisposisiForm((v) => !v)}
-                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                               >
                                 {showRejectDisposisiForm ? 'Batal' : 'Ajukan Tolak / Lepas Tugas'}
                               </button>
@@ -2927,7 +2927,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => handleRespondDisposition('Diterima')}
-                                className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {dispositionActionLoading ? 'Memproses...' : 'Batalkan & Terima'}
                               </button>

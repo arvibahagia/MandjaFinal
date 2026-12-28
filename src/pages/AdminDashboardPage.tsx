@@ -472,7 +472,7 @@ export function AdminDashboardPage() {
   // User Management State (Super Admin & Scoped Admin Kelurahan)
   const [usersList, setUsersList] = useState<PublicUser[]>([]);
   const [userSearch, setUserSearch] = useState('');
-  const [userRoleFilter, setUserRoleFilter] = useState<'Semua' | 'anggota' | 'pelapor' | 'admin_kelurahan'>('Semua');
+  const [userRoleFilter, setUserRoleFilter] = useState<'Semua' | 'anggota' | 'pelapor' | 'admin_kelurahan' | 'cs'>('Semua');
   const [exportingUsersPdf, setExportingUsersPdf] = useState(false);
   const [userMode, setUserMode] = useState<'edit' | 'create'>('edit');
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -7881,7 +7881,7 @@ export function AdminDashboardPage() {
                       value={userRoleFilter}
                       onChange={(e) =>
                         setUserRoleFilter(
-                          e.target.value as 'Semua' | 'anggota' | 'pelapor' | 'admin_kelurahan'
+                          e.target.value as 'Semua' | 'anggota' | 'pelapor' | 'admin_kelurahan' | 'cs'
                         )
                       }
                       aria-label="Filter Peran Ekspor Akun"
@@ -7891,6 +7891,7 @@ export function AdminDashboardPage() {
                       <option value="anggota">Anggota Linmas ({usersList.filter((u) => u.role === 'anggota').length})</option>
                       <option value="pelapor">Warga / Pelapor ({usersList.filter((u) => u.role === 'pelapor').length})</option>
                       <option value="admin_kelurahan">Admin Kelurahan ({usersList.filter((u) => u.role === 'admin_kelurahan').length})</option>
+                      <option value="cs">Customer Service / CS ({usersList.filter((u) => u.role === 'cs').length})</option>
                     </select>
                     <button
                       type="button"
@@ -8278,6 +8279,7 @@ export function AdminDashboardPage() {
                               <option value="pelapor">Warga / Pelapor</option>
                               <option value="anggota">Anggota (Satgas / Satlinmas / Linmas RW)</option>
                               <option value="admin_kelurahan">Admin Kelurahan</option>
+                              <option value="cs">Customer Service (CS)</option>
                               <option value="super_admin">Super Admin Kecamatan</option>
                             </select>
                           </div>

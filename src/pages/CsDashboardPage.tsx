@@ -1070,7 +1070,7 @@ export function CsDashboardPage() {
         </div>
       </header>
 
-      <main className="w-full px-3 pt-4 sm:px-5 lg:px-6">
+      <div className="w-full px-3 pt-4 sm:px-5 lg:px-6">
         {(statusNotice || errorNotice) && (
           <div
             className={`mb-4 flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-semibold ${
@@ -2149,7 +2149,7 @@ export function CsDashboardPage() {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Modal: Convert Live Chat to Report */}
       {showConvertModal && selectedSession && (
