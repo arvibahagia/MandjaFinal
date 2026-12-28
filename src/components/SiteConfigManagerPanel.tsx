@@ -8,6 +8,7 @@ import {
   KeyRound,
   Lock,
   MessageCircle,
+  Palette,
   Plus,
   RefreshCw,
   Save,
@@ -22,6 +23,7 @@ import { TelegramBotSettingsCard } from './TelegramBotSettingsCard';
 import { SmtpSettingsCard } from './SmtpSettingsCard';
 import { WhatsappSettingsCard } from './WhatsappSettingsCard';
 import { TurnstileSettingsCard } from './TurnstileSettingsCard';
+import { ThemeSettingsPanel } from './ThemeSettingsPanel';
 import {
   DEFAULT_SITE_CONFIG,
   notifySiteConfigUpdated,
@@ -40,7 +42,7 @@ import {
   type SocialLinkItem,
 } from '../types';
 
-type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'apikey';
+type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'tema' | 'apikey';
 
 const SOCIAL_PLATFORMS = [
   'instagram',
@@ -500,6 +502,7 @@ export function SiteConfigManagerPanel({
             { id: 'darurat' as const, label: 'Darurat & Jam', icon: Siren },
             { id: 'kategori' as const, label: 'Jenis Laporan', icon: FileText },
             { id: 'halaman' as const, label: `Halaman (${pages.length})`, icon: FileText },
+            { id: 'tema' as const, label: 'Tema Website', icon: Palette },
             { id: 'apikey' as const, label: 'API Key Server', icon: KeyRound },
           ].map(({ id, label, icon: Icon }) => (
             <button
@@ -531,6 +534,9 @@ export function SiteConfigManagerPanel({
           </div>
         )}
       </div>
+
+      {/* TAB: TEMA WEBSITE (EKSKLUSIF SUPERADMIN) */}
+      {subTab === 'tema' && <ThemeSettingsPanel />}
 
       {/* TAB 1: WHATSAPP, KANAL RESMI & SOSMED */}
       {subTab === 'kontak' && (

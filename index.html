@@ -88,6 +88,24 @@
       href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var allowed = ['default', 'ramadhan', 'idul-fitri', 'kemerdekaan', 'natal', 'tahun-baru', 'imlek'];
+          var raw = window.localStorage.getItem('simandja_theme_cache_v1');
+          var theme = 'default';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.theme === 'string' && allowed.indexOf(parsed.theme) !== -1) {
+              theme = parsed.theme;
+            }
+          }
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'default');
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

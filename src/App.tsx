@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { GlobalLayout } from './components/GlobalLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ConfirmProvider } from './components/ConfirmProvider';
 import { HomePage } from './pages/HomePage';
 
@@ -294,11 +295,13 @@ export default function App() {
     <AppErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <ConfirmProvider>
-            <GlobalLayout>
-              <AppRoutes />
-            </GlobalLayout>
-          </ConfirmProvider>
+          <ThemeProvider>
+            <ConfirmProvider>
+              <GlobalLayout>
+                <AppRoutes />
+              </GlobalLayout>
+            </ConfirmProvider>
+          </ThemeProvider>
         </AuthProvider>
       </BrowserRouter>
     </AppErrorBoundary>

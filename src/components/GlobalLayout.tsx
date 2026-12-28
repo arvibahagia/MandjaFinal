@@ -53,6 +53,7 @@ import { EASE_OUT } from './ui/motion';
 import { FloatingLiveChat } from './FloatingLiveChat';
 import { ModalPortal } from './ModalPortal';
 import { DevicePermissionsCard } from './DevicePermissionsCard';
+import { ThemeBanner } from './ThemeBanner';
 
 const ID_DATE_FULL_FMT = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Jakarta',
@@ -109,7 +110,7 @@ const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
   }, []);
 
   return (
-    <div className="no-print relative z-50 overflow-hidden bg-ink-950 text-slate-300">
+    <div className="no-print theme-utility-strip relative z-50 overflow-hidden text-slate-300">
       <div className="container-shell flex h-9 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5">
@@ -427,21 +428,25 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       {/* Top utility strip (isolated clock component so ticking does not re-render GlobalLayout) */}
       <TopUtilityClockStrip />
 
+      {/* Holiday greeting banner (dismissible, theme-aware, no theme switcher UI) */}
+      {!isDedicatedMaintenanceScreen && <ThemeBanner />}
+
       {/* Main sticky navigation */}
       {!isDedicatedMaintenanceScreen && (
         <header
-          className={`no-print sticky top-0 z-40 border-b transition-all duration-500 ${
+          className={`no-print theme-site-header sticky top-0 z-40 border-b transition-all duration-500 ${
             isScrolled
-              ? 'border-mint-400/15 bg-ink-950/95 shadow-[0_24px_60px_-30px_rgba(4,11,9,0.9)] backdrop-blur-2xl'
-              : 'border-white/[0.06] bg-ink-950 backdrop-blur-xl'
+              ? 'is-scrolled shadow-[0_24px_60px_-30px_rgba(4,11,9,0.9)] backdrop-blur-2xl'
+              : 'backdrop-blur-xl'
           }`}
         >
+          <div aria-hidden="true" className="theme-ribbon-line w-full" />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden"
           >
-            <div className="absolute -top-20 left-[-6%] h-40 w-72 rounded-full bg-emerald-500/15 blur-3xl" />
-            <div className="absolute right-[-4%] -bottom-24 h-40 w-80 rounded-full bg-mint-400/10 blur-3xl" />
+            <div className="theme-glow-primary absolute -top-20 left-[-6%] h-40 w-72 rounded-full blur-3xl" />
+            <div className="theme-glow-secondary absolute right-[-4%] -bottom-24 h-40 w-80 rounded-full blur-3xl" />
             <div className="bg-grid-mint absolute inset-0 opacity-[0.14]" />
           </div>
           <div className="container-shell relative flex h-[76px] items-center justify-between gap-2.5 2xl:gap-4">

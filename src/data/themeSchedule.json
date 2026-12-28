@@ -1,0 +1,14 @@
+[
+  { "theme": "imlek", "start": "2026-02-14", "end": "2026-02-20", "priority": 2, "greeting": "Selamat Tahun Baru Imlek 2577" },
+  { "theme": "ramadhan", "start": "2026-02-18", "end": "2026-03-20", "priority": 1, "greeting": "Marhaban ya Ramadhan 1447 H" },
+  { "theme": "idul-fitri", "start": "2026-03-21", "end": "2026-03-28", "priority": 3, "greeting": "Selamat Hari Raya Idul Fitri 1447 H" },
+  { "theme": "kemerdekaan", "start": "2026-08-01", "end": "2026-08-31", "priority": 2, "greeting": "Dirgahayu Republik Indonesia" },
+  { "theme": "natal", "start": "2026-12-20", "end": "2026-12-26", "priority": 3, "greeting": "Selamat Hari Natal 2026" },
+  { "theme": "tahun-baru", "start": "2026-12-27", "end": "2027-01-03", "priority": 3, "greeting": "Selamat Tahun Baru 2027" },
+  { "theme": "imlek", "start": "2027-02-03", "end": "2027-02-09", "priority": 2, "greeting": "Selamat Tahun Baru Imlek 2578" },
+  { "theme": "ramadhan", "start": "2027-02-08", "end": "2027-03-09", "priority": 1, "greeting": "Marhaban ya Ramadhan 1448 H" },
+  { "theme": "idul-fitri", "start": "2027-03-10", "end": "2027-03-17", "priority": 3, "greeting": "Selamat Hari Raya Idul Fitri 1448 H" },
+  { "theme": "kemerdekaan", "start": "2027-08-01", "end": "2027-08-31", "priority": 2, "greeting": "Dirgahayu Republik Indonesia" },
+  { "theme": "natal", "start": "2027-12-20", "end": "2027-12-26", "priority": 3, "greeting": "Selamat Hari Natal 2027" },
+  { "theme": "tahun-baru", "start": "2027-12-27", "end": "2028-01-03", "priority": 3, "greeting": "Selamat Tahun Baru 2028" }
+]

@@ -19,6 +19,15 @@ import {
   buildReportReceiptEmailTemplate,
   buildReportStatusUpdateEmailTemplate,
 } from './server/emailTemplates';
+import {
+  DEFAULT_THEME_SETTINGS,
+  THEME_SCHEDULE,
+  isValidThemeId,
+  isValidThemeMode,
+  normalizeThemeSettings,
+  resolveEffectiveTheme,
+  type ThemeSettings,
+} from './src/lib/themeEngine';
 const webpush = (
   (webpushNamespace as unknown as { default?: typeof webpushNamespace }).default || webpushNamespace
 ) as typeof webpushNamespace;
@@ -16970,6 +16979,80 @@ async function startServer() {
     saveDatabase();
     broadcastAll({ type: 'site_config:updated', payload: { updatedAt: nextConfig.updatedAt } });
     res.json({ siteConfig: nextConfig });
+  });
+
+  // Global Website Theme Settings
+  // Public GET: returns current settings and resolved effective theme in WIB (Asia/Jakarta)
+  app.get('/api/settings/theme', (_req, res) => {
+    const settings: ThemeSettings = normalizeThemeSettings(
+      db.themeSettings ?? DEFAULT_THEME_SETTINGS
+    );
+    const resolved = resolveEffectiveTheme(settings, new Date(), THEME_SCHEDULE);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      settings,
+      resolved,
+      schedule: THEME_SCHEDULE,
+    });
+  });
+
+  // Superadmin-only PUT: strictly rejects unauthenticated (401) and non-super_admin (403)
+  app.put('/api/settings/theme', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Akses ditolak. Hanya Superadmin yang berwenang mengubah tema website.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (body.theme_mode !== undefined && !isValidThemeMode(body.theme_mode)) {
+      res.status(400).json({ error: 'Mode tema tidak valid. Pilih "auto" atau "manual".' });
+      return;
+    }
+    if (
+      body.active_manual_theme !== undefined &&
+      !isValidThemeId(body.active_manual_theme)
+    ) {
+      res.status(400).json({ error: 'Tema manual tidak valid.' });
+      return;
+    }
+
+    const current = normalizeThemeSettings(db.themeSettings ?? DEFAULT_THEME_SETTINGS);
+    const nextSettings: ThemeSettings = {
+      theme_mode: isValidThemeMode(body.theme_mode) ? body.theme_mode : current.theme_mode,
+      active_manual_theme: isValidThemeId(body.active_manual_theme)
+        ? body.active_manual_theme
+        : current.active_manual_theme,
+      show_theme_banner:
+        typeof body.show_theme_banner === 'boolean'
+          ? body.show_theme_banner
+          : current.show_theme_banner,
+      updated_by: req.currentUser!.namaLengkap || req.currentUser!.username,
+      updated_at: new Date().toISOString(),
+    };
+
+    db.themeSettings = nextSettings;
+    const resolved = resolveEffectiveTheme(nextSettings, new Date(), THEME_SCHEDULE);
+    recordAuditLog(req.currentUser!, {
+      action: 'Perbarui Tema Website',
+      category: 'sistem',
+      targetLabel: 'Pengaturan Tema Global',
+      details: `Mode: ${nextSettings.theme_mode}, Tema Manual: ${nextSettings.active_manual_theme}, Tema Aktif: ${resolved.theme}, Banner: ${nextSettings.show_theme_banner ? 'Aktif' : 'Nonaktif'}.`,
+    });
+    saveDatabase();
+    broadcastAll({
+      type: 'theme_settings:updated',
+      payload: {
+        settings: nextSettings,
+        resolved,
+      },
+    });
+    res.json({
+      settings: nextSettings,
+      resolved,
+      schedule: THEME_SCHEDULE,
+    });
   });
 
   // Public Custom Pages (RAM-cached + pre-compressed + ETag 304)

@@ -902,6 +902,13 @@ export interface DatabaseSchema {
     updatedAt?: string;
     updatedBy?: string;
   };
+  themeSettings?: {
+    theme_mode: 'auto' | 'manual';
+    active_manual_theme: 'default' | 'ramadhan' | 'idul-fitri' | 'kemerdekaan' | 'natal' | 'tahun-baru' | 'imlek';
+    show_theme_banner: boolean;
+    updated_by?: string;
+    updated_at?: string;
+  };
   reportDispositionResponses?: Record<string, Record<string, DispositionResponse>>;
   chatSessionTargets?: Record<
     string,
@@ -2170,6 +2177,16 @@ function hydrateFromRows(rows: {
       turnstileSettings = undefined;
     }
   }
+  let themeSettings: DatabaseSchema['themeSettings'] = undefined;
+  const themeMeta = rows.meta.find((m) => String(m.meta_key) === 'themeSettings');
+  if (themeMeta && typeof themeMeta.meta_value === 'string') {
+    try {
+      const parsed = JSON.parse(themeMeta.meta_value);
+      if (parsed && typeof parsed === 'object') themeSettings = parsed as DatabaseSchema['themeSettings'];
+    } catch {
+      themeSettings = undefined;
+    }
+  }
   let reportDispositionResponses: Record<string, Record<string, DispositionResponse>> = {};
   const dispMeta = rows.meta.find((m) => String(m.meta_key) === 'reportDispositionResponses');
   if (dispMeta && typeof dispMeta.meta_value === 'string') {
@@ -2656,6 +2673,7 @@ function hydrateFromRows(rows: {
     smtpSettings,
     whatsappSettings,
     turnstileSettings,
+    themeSettings,
     reportDispositionResponses,
     chatSessionTargets,
     ticketCounter,
@@ -2716,6 +2734,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       smtpSettings: data.smtpSettings ?? null,
       whatsappSettings: data.whatsappSettings ?? null,
       turnstileSettings: data.turnstileSettings ?? null,
+      themeSettings: data.themeSettings ?? null,
       reportDispositionResponses: data.reportDispositionResponses ?? {},
       chatSessionTargets: data.chatSessionTargets ?? {},
     }),
@@ -3336,6 +3355,11 @@ function writeSqliteSchemaData(
         sqliteDb
           .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
           .run('turnstileSettings', JSON.stringify(data.turnstileSettings));
+      }
+      if (data.themeSettings) {
+        sqliteDb
+          .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+          .run('themeSettings', JSON.stringify(data.themeSettings));
       }
       sqliteDb
         .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
@@ -3962,6 +3986,7 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       ...(data.smtpSettings ? [['smtpSettings', data.smtpSettings] as [string, unknown]] : []),
       ...(data.whatsappSettings ? [['whatsappSettings', data.whatsappSettings] as [string, unknown]] : []),
       ...(data.turnstileSettings ? [['turnstileSettings', data.turnstileSettings] as [string, unknown]] : []),
+      ...(data.themeSettings ? [['themeSettings', data.themeSettings] as [string, unknown]] : []),
       ['reportDispositionResponses', data.reportDispositionResponses ?? {}],
       ['chatSessionTargets', data.chatSessionTargets ?? {}],
     ];
@@ -4240,6 +4265,11 @@ export function generateMysqlDumpSql(
     ...(data.turnstileSettings
       ? [
           `INSERT INTO app_meta (meta_key, meta_value) VALUES ('turnstileSettings', ${sqlVal(JSON.stringify(data.turnstileSettings))});`,
+        ]
+      : []),
+    ...(data.themeSettings
+      ? [
+          `INSERT INTO app_meta (meta_key, meta_value) VALUES ('themeSettings', ${sqlVal(JSON.stringify(data.themeSettings))});`,
         ]
       : []),
     `INSERT INTO app_meta (meta_key, meta_value) VALUES ('reportDispositionResponses', ${sqlVal(JSON.stringify(data.reportDispositionResponses ?? {}))});`,
