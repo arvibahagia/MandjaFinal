@@ -21,18 +21,100 @@ import {
   type ThemeMode,
 } from '../lib/themeEngine';
 
+const THEME_AMBIENT_LABELS: Record<ThemeId, string> = {
+  default: 'Bersih & Profesional',
+  ramadhan: 'Lentera & Debu Emas',
+  'idul-fitri': 'Ketupat & Kilau Emas',
+  kemerdekaan: 'Pita Merah Putih',
+  natal: 'Salju 3-Lapis & Bauble',
+  'tahun-baru': 'Kembang Api & Streak',
+  imlek: 'Lampion & Kelopak Mei',
+};
+
+function MiniAmbientLayer({ id }: { id: ThemeId }) {
+  switch (id) {
+    case 'ramadhan':
+      return (
+        <>
+          <span className="mini-ambient-rise absolute left-[18%] h-1.5 w-1.5 rounded-full bg-amber-300/90 shadow-[0_0_6px_#fcd34d]" style={{ animationDelay: '-0.8s' }} />
+          <span className="mini-ambient-rise absolute left-[52%] h-1 w-1 rounded-full bg-teal-300/90" style={{ animationDelay: '-2.6s' }} />
+          <span className="mini-ambient-rise absolute left-[82%] h-1.5 w-1.5 rounded-full bg-amber-200/90 shadow-[0_0_6px_#fde68a]" style={{ animationDelay: '-3.9s' }} />
+          <span className="absolute top-5 right-3 h-2 w-2 rounded-full border-r-2 border-b-2 border-amber-200 rotate-45 opacity-80" />
+        </>
+      );
+    case 'idul-fitri':
+      return (
+        <>
+          <span className="mini-ambient-fall absolute left-[22%] h-2 w-2 rounded-[1px] bg-amber-300/90" style={{ animationDelay: '-0.6s' }} />
+          <span className="mini-ambient-fall absolute left-[64%] h-1.5 w-1.5 rounded-[1px] bg-emerald-300/90" style={{ animationDelay: '-2.2s' }} />
+          <span className="mini-ambient-fall absolute left-[84%] h-2 w-2 rounded-[1px] border border-amber-200/90" style={{ animationDelay: '-3.5s' }} />
+        </>
+      );
+    case 'kemerdekaan':
+      return (
+        <>
+          <span className="mini-ambient-fall absolute left-[20%] h-2.5 w-1 rounded-[1px] bg-red-500/90" style={{ animationDelay: '-0.5s' }} />
+          <span className="mini-ambient-fall absolute left-[56%] h-2.5 w-1 rounded-[1px] bg-white/95" style={{ animationDelay: '-1.9s' }} />
+          <span className="mini-ambient-fall absolute left-[80%] h-2 w-1 rounded-[1px] bg-amber-300/90" style={{ animationDelay: '-3.2s' }} />
+        </>
+      );
+    case 'natal':
+      return (
+        <>
+          <span className="mini-ambient-fall absolute left-[16%] h-1.5 w-1.5 rounded-full bg-white/90" style={{ animationDelay: '-0.4s' }} />
+          <span className="mini-ambient-fall absolute left-[44%] h-1 w-1 rounded-full bg-amber-200/90" style={{ animationDelay: '-1.7s' }} />
+          <span className="mini-ambient-fall absolute left-[72%] h-1.5 w-1.5 rounded-full bg-sky-100/90" style={{ animationDelay: '-2.9s' }} />
+          <span className="mini-ambient-fall absolute left-[88%] h-1 w-1 rounded-full bg-white/85" style={{ animationDelay: '-4.0s' }} />
+        </>
+      );
+    case 'tahun-baru':
+      return (
+        <>
+          <span
+            className="mini-ambient-burst absolute top-5 right-3 h-7 w-7 rounded-full"
+            style={{
+              background: 'repeating-conic-gradient(from 0deg, rgba(253,224,71,0.95) 0deg 8deg, transparent 8deg 30deg)',
+              WebkitMaskImage: 'radial-gradient(circle, transparent 0 30%, black 36% 72%, transparent 78%)',
+              maskImage: 'radial-gradient(circle, transparent 0 30%, black 36% 72%, transparent 78%)',
+            }}
+          />
+          <span className="mini-ambient-rise absolute left-[28%] h-1 w-1 rounded-full bg-yellow-200" style={{ animationDelay: '-1.1s' }} />
+          <span className="mini-ambient-rise absolute left-[62%] h-1 w-1 rounded-full bg-sky-200" style={{ animationDelay: '-3.0s' }} />
+        </>
+      );
+    case 'imlek':
+      return (
+        <>
+          <span className="mini-ambient-fall absolute left-[24%] h-1.5 w-2 rounded-tl-full rounded-br-full bg-rose-400/90" style={{ animationDelay: '-0.6s' }} />
+          <span className="mini-ambient-fall absolute left-[68%] h-1.5 w-2 rounded-tl-full rounded-br-full bg-red-500/90" style={{ animationDelay: '-2.4s' }} />
+          <span className="mini-ambient-rise absolute left-[46%] h-1.5 w-1.5 rounded-full bg-yellow-300/90 shadow-[0_0_5px_#fde047]" style={{ animationDelay: '-1.8s' }} />
+          <span className="absolute top-4 right-3 h-3 w-2.5 rounded-full border border-yellow-300 bg-red-600/90 shadow-[0_0_8px_rgba(250,204,21,0.5)]" />
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
 function ThemeMiniPreview({ id }: { id: ThemeId }) {
   const meta = THEME_META[id];
   const [darkBg, midAccent, brightAccent] = meta.swatches;
 
   return (
     <div
-      className="relative mb-3 overflow-hidden rounded-lg border border-black/10 shadow-inner"
-      style={{ backgroundColor: darkBg }}
+      className="relative mb-3 overflow-hidden rounded-xl border border-black/15 shadow-inner transition-transform duration-300 group-hover:scale-[1.015]"
+      style={{
+        background: `linear-gradient(135deg, ${darkBg} 0%, ${midAccent}88 100%)`,
+      }}
     >
+      {/* Animated miniature ambient layer */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <MiniAmbientLayer id={id} />
+      </div>
+
       {/* Top ribbon line */}
       <div
-        className="h-1 w-full"
+        className="relative h-1 w-full"
         style={{
           background:
             id === 'default'
@@ -41,47 +123,52 @@ function ThemeMiniPreview({ id }: { id: ThemeId }) {
         }}
       />
       {/* Mini header bar */}
-      <div className="flex items-center justify-between px-2.5 py-1.5">
+      <div className="relative flex items-center justify-between border-b border-white/10 bg-black/20 px-2.5 py-1.5 backdrop-blur-[1px]">
         <div className="flex items-center gap-1">
           <span
-            className="h-2 w-2 rounded-full"
+            className="h-2 w-2 rounded-full shadow-xs"
             style={{ backgroundColor: brightAccent }}
           />
-          <span className="h-1.5 w-8 rounded-full bg-white/75" />
+          <span className="h-1.5 w-9 rounded-full bg-white/80" />
         </div>
         <div className="flex items-center gap-1">
           <span
-            className="h-2.5 w-6 rounded-full"
+            className="h-2 w-5 rounded-full"
             style={{ backgroundColor: brightAccent }}
           />
-          <span className="h-1.5 w-4 rounded-full bg-white/25" />
-          <span className="h-1.5 w-4 rounded-full bg-white/25" />
+          <span className="h-1.5 w-3.5 rounded-full bg-white/30" />
+          <span className="h-1.5 w-3.5 rounded-full bg-white/30" />
         </div>
       </div>
       {/* Mini hero area */}
-      <div className="relative px-2.5 pt-1 pb-2.5">
+      <div className="relative px-2.5 pt-2 pb-2.5">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-4 -bottom-4 h-12 w-16 rounded-full opacity-45 blur-md"
+          className="pointer-events-none absolute -right-4 -bottom-4 h-14 w-20 rounded-full opacity-50 blur-lg"
           style={{ backgroundColor: brightAccent }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-2 left-4 h-10 w-14 rounded-full opacity-35 blur-md"
+          className="pointer-events-none absolute -top-2 left-3 h-10 w-14 rounded-full opacity-40 blur-lg"
           style={{ backgroundColor: midAccent }}
         />
-        <div className="relative space-y-1">
-          <div className="h-1.5 w-16 rounded-full bg-white/90" />
+        <div className="relative space-y-1.5">
+          <div className="h-1.5 w-20 rounded-full bg-white/90" />
           <div
-            className="h-1.5 w-12 rounded-full"
+            className="h-1.5 w-14 rounded-full"
             style={{ backgroundColor: brightAccent }}
           />
-          <div className="pt-1 flex items-center gap-1.5">
-            <span
-              className="inline-block h-2.5 w-10 rounded-full"
-              style={{ backgroundColor: brightAccent }}
-            />
-            <span className="inline-block h-2.5 w-7 rounded-full border border-white/25 bg-white/10" />
+          <div className="flex items-center justify-between gap-1 pt-1">
+            <div className="flex items-center gap-1.5">
+              <span
+                className="inline-block h-2.5 w-10 rounded-full shadow-xs"
+                style={{ backgroundColor: brightAccent }}
+              />
+              <span className="inline-block h-2.5 w-6 rounded-full border border-white/25 bg-white/10" />
+            </div>
+            <span className="rounded-full border border-white/20 bg-black/30 px-1.5 py-0.5 text-[8px] font-bold tracking-wide text-white/90 backdrop-blur-[2px]">
+              {THEME_AMBIENT_LABELS[id]}
+            </span>
           </div>
         </div>
       </div>
@@ -209,7 +296,7 @@ export function ThemeSettingsPanel() {
               Pengaturan Tema Website (Global)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Mengubah nuansa seluruh website (header, hero, tombol utama, badge, banner, grid &amp; motif SVG halus) untuk semua pengunjung.
+              Mengubah nuansa seluruh website (header, hero, tombol utama, banner shimmer, ornamen sudut, lampu hias &amp; efek ambient CSS murni) untuk semua pengunjung.
             </p>
           </div>
           {loading && (

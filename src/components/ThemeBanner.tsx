@@ -160,43 +160,48 @@ export function ThemeBanner() {
           aria-label="Ucapan Hari Besar"
           className="theme-greeting-banner relative w-full overflow-hidden"
         >
-          {/* Subtle decorative motif overlay & corner shimmer */}
-          <div aria-hidden="true" className="theme-motif-overlay pointer-events-none absolute inset-0 opacity-[0.22]" />
+          {/* Decorative motif overlay & layered radial edge glows */}
+          <div aria-hidden="true" className="theme-motif-overlay pointer-events-none absolute inset-0 opacity-[0.26]" />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-36 bg-gradient-to-r from-white/10 to-transparent"
+            className="pointer-events-none absolute inset-y-0 left-0 w-44 bg-gradient-to-r from-white/15 via-white/5 to-transparent"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-36 bg-gradient-to-l from-white/10 to-transparent"
+            className="pointer-events-none absolute inset-y-0 right-0 w-44 bg-gradient-to-l from-white/15 via-white/5 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
           />
 
-          <div className="container-shell relative flex min-h-10 items-center justify-between gap-2 py-1.5">
+          <div className="container-shell relative z-10 flex min-h-10.5 items-center justify-between gap-2 py-1.5">
             <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-3">
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 shadow-xs ring-1 ring-white/10 backdrop-blur-xs">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/12 shadow-[0_0_16px_-4px_rgba(255,255,255,0.55)] ring-1 ring-white/15 backdrop-blur-xs">
                 <ThemeOrnamentSvg theme={activeResolved.theme} />
               </span>
               <span
-                className="hidden shrink-0 rounded-full border border-white/20 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase shadow-xs backdrop-blur-xs sm:inline-flex"
+                className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase shadow-xs backdrop-blur-xs sm:inline-flex"
                 style={{
                   backgroundColor: 'var(--theme-banner-badge-bg)',
                   color: 'var(--theme-banner-badge-text)',
                 }}
               >
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden="true" />
                 {meta.shortName}
               </span>
-              <p className="truncate text-center text-[11px] font-bold tracking-[0.015em] sm:text-xs">
+              <p className="truncate text-center text-[11px] font-bold tracking-[0.02em] drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)] sm:text-xs">
                 {activeResolved.greeting}
                 <span
-                  className="ml-2 hidden font-medium opacity-85 md:inline"
+                  className="ml-2 hidden font-medium opacity-90 md:inline"
                   style={{ color: 'var(--theme-banner-subtext)' }}
                 >
                   · Satgas Linmas Kecamatan Mandalajati
                 </span>
               </p>
-              <span className="hidden h-1 w-1 rounded-full bg-white/40 lg:inline-block" aria-hidden="true" />
+              <span className="hidden h-1 w-1 rounded-full bg-white/45 lg:inline-block" aria-hidden="true" />
               <span
-                className="hidden text-[11px] font-medium opacity-80 lg:inline"
+                className="hidden text-[11px] font-semibold opacity-85 lg:inline"
                 style={{ color: 'var(--theme-banner-subtext)' }}
               >
                 Siaga 24/7
@@ -207,7 +212,7 @@ export function ThemeBanner() {
               onClick={handleDismiss}
               aria-label="Tutup banner ucapan"
               title="Tutup sementara"
-              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/5 opacity-80 transition hover:bg-white/15 hover:opacity-100"
+              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/8 opacity-85 transition duration-200 hover:scale-105 hover:bg-white/20 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>
