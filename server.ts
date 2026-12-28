@@ -2986,6 +2986,7 @@ function sanitizeUser(u: StoredUser, opts?: { includeFaceSample?: boolean }) {
     username: u.username,
     namaLengkap: u.namaLengkap,
     email: u.email,
+    noHp: u.noHp,
     nik: u.nik,
     role: u.role,
     status: u.status || 'Aktif',
@@ -7792,6 +7793,168 @@ async function startServer() {
     res.json({ user: sanitizeUser(user), authenticated: true });
   });
 
+  // Privileged roles exempt from old-email OTP / password confirmation when changing email
+  const EMAIL_CHANGE_EXEMPT_ROLES = new Set<UserRole>(['super_admin', 'admin_kelurahan', 'cs']);
+
+  // Profile Email Change OTP Store (in-memory, expires after 15 minutes)
+  const profileEmailOtpStore = new Map<
+    string,
+    { hash: string; expiresAt: number; attempts: number }
+  >();
+
+  // Auth: Request OTP sent to OLD email for changing email in Profile
+  app.post('/api/auth/profile/request-email-otp', requireAuth, async (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (EMAIL_CHANGE_EXEMPT_ROLES.has(user.role)) {
+      res.json({
+        ok: true,
+        exempt: true,
+        message: 'Role Anda dapat langsung memperbarui email tanpa verifikasi email lama.',
+      });
+      return;
+    }
+    if (!user.email) {
+      res.status(400).json({ error: 'Akun Anda belum memiliki alamat email terdaftar.' });
+      return;
+    }
+    const existing = profileEmailOtpStore.get(user.id);
+    const now = Date.now();
+    if (existing && existing.expiresAt - now > 14 * 60 * 1000 + 15 * 1000) {
+      res.status(429).json({
+        error: 'Mohon tunggu beberapa saat sebelum meminta kode OTP baru.',
+      });
+      return;
+    }
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+    const expiresAt = now + 15 * 60 * 1000;
+    profileEmailOtpStore.set(user.id, {
+      hash: otpHash,
+      expiresAt,
+      attempts: 0,
+    });
+
+    const smtpCfg = getEffectiveSmtpConfig();
+    let emailSent = false;
+    if (smtpCfg.configured) {
+      const html = buildCorporateEmailHtml({
+        preheader: `Kode OTP ubah email akun LAPOR SiMandja: ${otpCode}`,
+        badgeText: 'Keamanan Akun',
+        badgeTone: 'amber',
+        heading: 'Verifikasi Ubah Email',
+        recipientName: user.namaLengkap || user.username,
+        introParagraphs: [
+          'Kami menerima permintaan untuk mengubah alamat email akun <strong>LAPOR SiMandja</strong> Anda melalui halaman Profil.',
+          'Masukkan kode OTP berikut untuk memverifikasi kepemilikan email lama Anda.',
+        ],
+        otpCode,
+        otpLabel: 'KODE OTP UBAH EMAIL',
+        otpExpiryText: 'Berlaku 15 menit · Sekali pakai',
+        securityNotice:
+          'Jika Anda tidak merasa melakukan permintaan ini, abaikan email ini dan jangan bagikan kode OTP kepada siapa pun.',
+      });
+      const mailRes = await sendEmailViaSmtp({
+        to: user.email,
+        subject: 'Kode OTP Ubah Email — LAPOR SiMandja',
+        text: `Halo ${user.namaLengkap || user.username},\n\nKode OTP ubah email Anda: ${otpCode}\nBerlaku 15 menit. Jangan bagikan kode ini kepada siapa pun.`,
+        html,
+      });
+      emailSent = mailRes.ok;
+    }
+    if (!emailSent) {
+      res.status(503).json({
+        error:
+          'Layanan pengiriman email (SMTP) sedang tidak aktif. Silakan gunakan konfirmasi kata sandi saat ini untuk mengubah email.',
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      message: `Kode OTP 6 digit telah dikirim ke email lama Anda (${user.email}).`,
+      email: user.email,
+      expiresInSeconds: 15 * 60,
+    });
+  });
+
+  // Auth: Change email address in Profile (exempt for super_admin, admin_kelurahan, cs; others need old-email OTP OR currentPassword)
+  app.post('/api/auth/profile/change-email', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const rawNewEmail = String(req.body?.newEmail ?? '').trim().toLowerCase();
+    const rawOtp = String(req.body?.otpCode ?? '').replace(/\D/g, '').trim();
+    const curPassword = String(req.body?.currentPassword ?? '');
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawNewEmail)) {
+      res.status(400).json({ error: 'Format alamat email baru tidak valid.' });
+      return;
+    }
+    if (rawNewEmail === (user.email || '').trim().toLowerCase()) {
+      res.status(400).json({ error: 'Alamat email baru sama dengan email saat ini.' });
+      return;
+    }
+    if (db.users.some((u) => u.id !== user.id && (u.email || '').trim().toLowerCase() === rawNewEmail)) {
+      res.status(409).json({ error: 'Alamat email baru sudah terdaftar pada akun lain.' });
+      return;
+    }
+
+    const isExempt = EMAIL_CHANGE_EXEMPT_ROLES.has(user.role);
+    if (!isExempt) {
+      let verified = false;
+      if (rawOtp.length === 6) {
+        const entry = profileEmailOtpStore.get(user.id);
+        if (!entry || entry.expiresAt <= Date.now()) {
+          profileEmailOtpStore.delete(user.id);
+          res.status(400).json({ error: 'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Silakan kirim ulang.' });
+          return;
+        }
+        if (entry.attempts >= 5) {
+          profileEmailOtpStore.delete(user.id);
+          res.status(429).json({ error: 'Terlalu banyak percobaan OTP salah. Silakan kirim ulang kode baru.' });
+          return;
+        }
+        const candidateHash = crypto.createHash('sha256').update(rawOtp).digest('hex');
+        if (candidateHash !== entry.hash) {
+          entry.attempts += 1;
+          res.status(400).json({ error: 'Kode OTP tidak valid. Periksa kembali email lama Anda.' });
+          return;
+        }
+        verified = true;
+      } else if (curPassword) {
+        if (!user.passwordHash || !bcrypt.compareSync(curPassword, user.passwordHash)) {
+          res.status(401).json({ error: 'Kata sandi saat ini tidak sesuai.' });
+          return;
+        }
+        verified = true;
+      }
+      if (!verified) {
+        res.status(403).json({
+          error:
+            'Wajib verifikasi melalui kode OTP email lama atau konfirmasi kata sandi saat ini sebelum mengubah email.',
+        });
+        return;
+      }
+    }
+
+    const prevEmail = user.email;
+    user.email = rawNewEmail;
+    user.emailVerified = true;
+    profileEmailOtpStore.delete(user.id);
+    recordAuditLog(user, {
+      action: 'Ubah Email Profil',
+      category: 'akun',
+      targetId: user.id,
+      targetLabel: `${user.namaLengkap} (@${user.username})`,
+      details: isExempt
+        ? `Mengubah email dari ${prevEmail} menjadi ${rawNewEmail} (pengecualian role ${user.role}).`
+        : `Mengubah email dari ${prevEmail} menjadi ${rawNewEmail} setelah verifikasi identitas.`,
+    });
+    saveDatabase();
+    res.json({
+      ok: true,
+      message: `Alamat email berhasil diperbarui menjadi ${rawNewEmail}.`,
+      user: sanitizeUser(user),
+    });
+  });
+
   // Profile Password Change Email OTP Store (in-memory, expires after 15 minutes)
   const profilePasswordOtpStore = new Map<
     string,
@@ -7896,6 +8059,7 @@ async function startServer() {
     const user = req.currentUser!;
     const {
       namaLengkap,
+      noHp,
       avatarUrl,
       currentPassword,
       newPassword,
@@ -7912,6 +8076,14 @@ async function startServer() {
         return;
       }
       user.namaLengkap = cleanName;
+    }
+    if (noHp !== undefined) {
+      const cleanPhone = String(noHp ?? '').replace(/[^\d+]/g, '').slice(0, 20);
+      if (cleanPhone && !/^\+?\d{8,16}$/.test(cleanPhone)) {
+        res.status(400).json({ error: 'Nomor HP harus berupa 8–16 digit angka (contoh: 081234567890).' });
+        return;
+      }
+      user.noHp = cleanPhone || undefined;
     }
     if (avatarUrl !== undefined) {
       const checkAvatar = sanitizeImageUrl(avatarUrl);
@@ -7983,9 +8155,9 @@ async function startServer() {
         return;
       }
       const curPw = String(currentPassword ?? '');
-      if (!curPw || !bcrypt.compareSync(curPw, user.passwordHash)) {
+      if (curPw && !bcrypt.compareSync(curPw, user.passwordHash)) {
         res.status(401).json({
-          error: 'Kata sandi saat ini salah atau belum diisi.',
+          error: 'Kata sandi saat ini salah.',
         });
         return;
       }
@@ -10377,26 +10549,44 @@ async function startServer() {
     res.json({ report: responseReport });
   });
 
-  // Super Admin & Scoped Admin Kelurahan: Anggota Directory / User Management
+  // Super Admin, CS & Scoped Admin Kelurahan: Anggota Directory / User Management
   app.get('/api/admin/users', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     res.setHeader('Cache-Control', 'no-store');
+    const q = String(req.query.q ?? '').trim().toLowerCase();
+    const matchesQuery = (u: StoredUser) => {
+      if (!q) return true;
+      return (
+        (u.namaLengkap || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.username || '').toLowerCase().includes(q) ||
+        (u.noHp || '').toLowerCase().includes(q) ||
+        (u.nik || '').toLowerCase().includes(q)
+      );
+    };
     if (user.role === 'cs') {
       res.json({
         users: db.users
-          .filter((u) => u.role === 'anggota' && (u.status || 'Aktif') === 'Aktif')
+          .filter(matchesQuery)
           .map((u) => sanitizeUser(u)),
       });
       return;
     }
     if (user.role === 'super_admin') {
-      res.json({ users: db.users.map((u) => sanitizeUser(u, { includeFaceSample: true })) });
+      res.json({
+        users: db.users
+          .filter(matchesQuery)
+          .map((u) => sanitizeUser(u, { includeFaceSample: true })),
+      });
       return;
     }
     if (user.role === 'admin_kelurahan' && user.kelurahan) {
       const scopedUsers = db.users
         .filter(
-          (u) => u.role === 'anggota' && (u.unitTugas || u.kelurahan) === user.kelurahan
+          (u) =>
+            u.role === 'anggota' &&
+            (u.unitTugas || u.kelurahan) === user.kelurahan &&
+            matchesQuery(u)
         )
         .map((u) => sanitizeUser(u));
       res.json({ users: scopedUsers });
@@ -10412,14 +10602,18 @@ async function startServer() {
       res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
       return;
     }
+    const isAllowedCsTarget = actor.role === 'cs' && target.role !== 'super_admin';
     const isAllowedKelurahanMember =
       actor.role === 'admin_kelurahan' &&
       Boolean(actor.kelurahan) &&
       target.role === 'anggota' &&
       (target.unitTugas || target.kelurahan) === actor.kelurahan;
-    if (actor.role !== 'super_admin' && !isAllowedKelurahanMember) {
+    if (actor.role !== 'super_admin' && !isAllowedCsTarget && !isAllowedKelurahanMember) {
       res.status(403).json({
-        error: 'Anda hanya berwenang mencabut sesi aktif akun Anggota di kelurahan Anda sendiri.',
+        error:
+          actor.role === 'cs'
+            ? 'CS tidak berwenang mencabut sesi aktif akun Super Admin.'
+            : 'Anda hanya berwenang mencabut sesi aktif akun Anggota di kelurahan Anda sendiri.',
       });
       return;
     }
@@ -10474,10 +10668,17 @@ async function startServer() {
     const prevRole = target.role;
     const prevStatus = target.status || 'Aktif';
     const prevKelurahan = target.kelurahan;
+    const isCs = actor.role === 'cs';
     const isKelAdmin = actor.role === 'admin_kelurahan' && Boolean(actor.kelurahan);
     const targetBelongsToKel =
       target.role === 'anggota' && (target.unitTugas || target.kelurahan) === actor.kelurahan;
-    if (actor.role !== 'super_admin' && (!isKelAdmin || !targetBelongsToKel)) {
+    if (isCs && target.role === 'super_admin') {
+      res.status(403).json({
+        error: 'CS tidak berwenang mengubah, menonaktifkan, atau mereset akun Super Admin.',
+      });
+      return;
+    }
+    if (actor.role !== 'super_admin' && !isCs && (!isKelAdmin || !targetBelongsToKel)) {
       res.status(403).json({
         error: 'Anda hanya berwenang mengelola akun Anggota di kelurahan Anda sendiri.',
       });
@@ -10488,6 +10689,7 @@ async function startServer() {
       namaLengkap,
       username,
       email,
+      noHp,
       role,
       kelurahan,
       unitTugas,
@@ -10500,12 +10702,18 @@ async function startServer() {
       status,
       isP3k,
     } = req.body ?? {};
+    if (isCs && role === 'super_admin' && target.role !== 'super_admin') {
+      res.status(403).json({ error: 'CS tidak berwenang menaikkan hak akses akun menjadi Super Admin.' });
+      return;
+    }
     const nextRole: UserRole =
       actor.role === 'super_admin'
         ? role && ['pelapor', 'anggota', 'admin_kelurahan', 'cs', 'super_admin'].includes(role)
           ? role
           : target.role
-        : 'anggota';
+        : isCs
+          ? target.role
+          : 'anggota';
 
     const validStatuses: AccountStatus[] = ['Aktif', 'Nonaktif', 'Ditangguhkan'];
     const nextStatus: AccountStatus =
@@ -10552,6 +10760,16 @@ async function startServer() {
         res.status(409).json({ error: 'Email sudah terdaftar oleh akun lain.' });
         return;
       }
+    }
+
+    let nextNoHp = target.noHp;
+    if (noHp !== undefined) {
+      const cleanPhone = String(noHp ?? '').replace(/[^\d+]/g, '').slice(0, 20);
+      if (cleanPhone && !/^\+?\d{8,16}$/.test(cleanPhone)) {
+        res.status(400).json({ error: 'Nomor HP harus berupa 8–16 digit angka (contoh: 081234567890).' });
+        return;
+      }
+      nextNoHp = cleanPhone || undefined;
     }
 
     let nextName = target.namaLengkap;
@@ -10680,6 +10898,7 @@ async function startServer() {
     target.namaLengkap = nextName;
     target.username = nextUsername;
     target.email = nextEmail;
+    target.noHp = nextNoHp;
     if (nextRole === 'anggota' && typeof isP3k === 'boolean') {
       target.isP3k = isP3k;
     } else if (nextRole !== 'anggota') {
@@ -10690,7 +10909,7 @@ async function startServer() {
     const kelurahanScopeChanged = nextRole === 'admin_kelurahan' && target.kelurahan !== prevKelurahan;
     let passwordChanged = false;
     let revokeTargetSessions = nextStatus !== 'Aktif' || roleChanged || kelurahanScopeChanged;
-    if (actor.role === 'super_admin' && typeof emailVerified === 'boolean') {
+    if ((actor.role === 'super_admin' || actor.role === 'cs') && typeof emailVerified === 'boolean') {
       target.emailVerified = emailVerified;
       if (!emailVerified) revokeTargetSessions = true;
     }
@@ -22413,13 +22632,17 @@ async function startServer() {
 
   app.post('/api/admin/users/:id/reset-code', requireAuth, (req: AuthedRequest, res) => {
     const actor = req.currentUser!;
-    if (actor.role !== 'super_admin') {
-      res.status(403).json({ error: 'Hanya Super Admin yang dapat membuat kode reset password.' });
+    if (actor.role !== 'super_admin' && actor.role !== 'cs') {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat membuat kode reset password.' });
       return;
     }
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) {
       res.status(404).json({ error: 'Akun pengguna tidak ditemukan.' });
+      return;
+    }
+    if (actor.role === 'cs' && target.role === 'super_admin') {
+      res.status(403).json({ error: 'CS tidak berwenang membuat kode reset untuk akun Super Admin.' });
       return;
     }
     const rawCode = String(crypto.randomInt(100000, 999999));
@@ -22439,12 +22662,95 @@ async function startServer() {
       createdAt: new Date().toISOString(),
       createdBy: actor.id,
     });
+    recordAuditLog(actor, {
+      action: 'Buat Kode Reset Password',
+      category: 'akun',
+      targetId: target.id,
+      targetLabel: `${target.namaLengkap} (@${target.username})`,
+      details: `Membuat kode reset password untuk akun @${target.username} (${target.role}).`,
+    });
     saveDatabase();
     res.json({
       ok: true,
       email: target.email,
       code: rawCode,
       expiresAt,
+    });
+  });
+
+  app.post('/api/admin/users/:id/send-reset-email', requireAuth, async (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin' && actor.role !== 'cs') {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mengirim tautan reset password.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun pengguna tidak ditemukan.' });
+      return;
+    }
+    if (actor.role === 'cs' && target.role === 'super_admin') {
+      res.status(403).json({ error: 'CS tidak berwenang mengirim tautan reset untuk akun Super Admin.' });
+      return;
+    }
+    if (!target.email) {
+      res.status(400).json({ error: 'Akun pengguna ini belum memiliki alamat email terdaftar.' });
+      return;
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    if (!Array.isArray(db.passwordResetTokens)) db.passwordResetTokens = [];
+    db.passwordResetTokens = db.passwordResetTokens.filter(
+      (t) => t.userId !== target.id && new Date(t.expiresAt).getTime() > Date.now()
+    );
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    db.passwordResetTokens.unshift({
+      id: `rst-${crypto.randomUUID().slice(0, 8)}`,
+      userId: target.id,
+      tokenHash,
+      expiresAt,
+      createdAt: new Date().toISOString(),
+      createdBy: actor.id,
+    });
+
+    const baseUrl = resolveRequestAppBaseUrl(req);
+    const resetUrl = `${baseUrl}/reset-sandi?token=${encodeURIComponent(rawToken)}`;
+    let emailSent = false;
+    const smtpCfg = getEffectiveSmtpConfig();
+    if (smtpCfg.configured) {
+      const resetTpl = buildPasswordResetEmailTemplate({
+        namaLengkap: target.namaLengkap,
+        email: target.email,
+        resetUrl,
+      });
+      const mailRes = await sendEmailViaSmtp({
+        to: target.email,
+        ...resetTpl,
+      });
+      emailSent = mailRes.ok;
+    }
+
+    recordAuditLog(actor, {
+      action: 'Kirim Tautan Reset Password',
+      category: 'akun',
+      targetId: target.id,
+      targetLabel: `${target.namaLengkap} (@${target.username})`,
+      details: emailSent
+        ? `Mengirim tautan reset password ke email ${target.email}.`
+        : `Membuat tautan reset password untuk ${target.email} (SMTP belum aktif, tautan disediakan ke petugas).`,
+    });
+    saveDatabase();
+
+    res.json({
+      ok: true,
+      emailSent,
+      email: target.email,
+      expiresAt,
+      resetUrl: emailSent ? undefined : resetUrl,
+      message: emailSent
+        ? `Tautan reset password telah dikirim ke ${target.email}.`
+        : `SMTP belum aktif. Tautan reset password berhasil dibuat untuk dibagikan secara manual ke ${target.email}.`,
     });
   });
 

@@ -22,10 +22,12 @@ import {
   Sparkles,
   Trash2,
   UserCheck,
+  Users,
   X,
   XCircle,
 } from 'lucide-react';
 import LiveChatQuickReplies from '../components/LiveChatQuickReplies';
+import { CsAccountManagerPanel } from '../components/CsAccountManagerPanel';
 import {
   ChatLockBanner,
   ChatTransferModal,
@@ -54,7 +56,7 @@ import {
   Urgensi,
 } from '../types';
 
-type CsView = 'chat' | 'laporan' | 'rekap';
+type CsView = 'chat' | 'laporan' | 'rekap' | 'akun';
 
 interface DispositionOfficerStat {
   userId: string;
@@ -75,7 +77,9 @@ export function CsDashboardPage() {
 
   const initialTabParam = new URLSearchParams(location.search).get('tab');
   const [view, setView] = useState<CsView>(
-    initialTabParam === 'laporan' || initialTabParam === 'rekap' ? initialTabParam : 'chat'
+    initialTabParam === 'laporan' || initialTabParam === 'rekap' || initialTabParam === 'akun'
+      ? initialTabParam
+      : 'chat'
   );
 
   // Presence state
@@ -1037,6 +1041,7 @@ export function CsDashboardPage() {
             {[
               { id: 'chat' as const, label: 'Live Chat Masuk', icon: MessageSquare, badge: kpi.unreadChats || kpi.waitingChats },
               { id: 'laporan' as const, label: 'Semua Pengaduan Masyarakat', icon: Inbox, badge: kpi.activeReportsCount },
+              { id: 'akun' as const, label: 'Kelola Akun Pengguna', icon: Users, badge: 0 },
               { id: 'rekap' as const, label: 'Rekap & Performa CS', icon: Sparkles, badge: kpi.pendingRejects },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -2075,6 +2080,15 @@ export function CsDashboardPage() {
               )}
             </section>
           </div>
+        )}
+
+        {/* ==================== VIEW: KELOLA AKUN PENGGUNA ==================== */}
+        {view === 'akun' && (
+          <CsAccountManagerPanel
+            currentUserRole={user.role}
+            onNotifyOk={notifyOk}
+            onNotifyErr={notifyErr}
+          />
         )}
 
         {/* ==================== VIEW 3: REKAP & PERFORMA CS ==================== */}

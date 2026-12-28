@@ -326,6 +326,7 @@ export interface PublicUser {
   username: string;
   namaLengkap: string;
   email: string;
+  noHp?: string;
   nik?: string;
   role: UserRole;
   memberCategory?: MemberCategory;

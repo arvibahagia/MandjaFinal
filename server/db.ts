@@ -220,6 +220,7 @@ export interface StoredUser {
   username: string;
   namaLengkap: string;
   email: string;
+  noHp?: string;
   nik?: string;
   passwordHash: string;
   role: UserRole;
