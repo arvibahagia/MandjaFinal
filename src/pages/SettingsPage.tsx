@@ -44,10 +44,24 @@ export function SettingsPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [passwordOtp, setPasswordOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpMsg, setOtpMsg] = useState('');
+  const [otpErr, setOtpErr] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
 
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = window.setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [otpCooldown]);
 
   useEffect(() => {
     if (user) {
@@ -91,6 +105,14 @@ export function SettingsPage() {
   const backHref = getDashboardRouteForRole(user.role);
   const isLinmasRw = isLinmasRwMember(user);
   const isAnggota = user.role === 'anggota';
+  const isKecamatanScope =
+    user.role === 'cs' ||
+    user.role === 'super_admin' ||
+    (user.role === 'anggota' &&
+      !isLinmasRw &&
+      (user.memberCategory === 'satgas' ||
+        user.unitTugas === 'Satgas Linmas Kecamatan' ||
+        (!user.kelurahan && user.memberCategory !== 'satlinmas')));
   const isKelurahanLocked = user.role === 'admin_kelurahan' || user.role === 'anggota';
   const liveKodeWilayah = getKodeWilayah(kelurahan || undefined, user.unitTugas);
 
@@ -123,12 +145,62 @@ export function SettingsPage() {
     }
   };
 
+  const handleSendPasswordOtp = async () => {
+    setOtpErr('');
+    setOtpMsg('');
+    setOtpSending(true);
+    try {
+      const res = await apiFetch<{ message: string }>('/api/auth/profile/request-password-otp', {
+        method: 'POST',
+      });
+      setOtpSent(true);
+      setOtpVerified(false);
+      setPasswordOtp('');
+      setOtpMsg(res.message || `Kode OTP telah dikirim ke ${user.email}.`);
+      setOtpCooldown(45);
+    } catch (err) {
+      setOtpErr(err instanceof Error ? err.message : 'Gagal mengirim kode OTP ke email.');
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifyPasswordOtp = async () => {
+    const cleanCode = passwordOtp.replace(/\D/g, '').trim();
+    if (cleanCode.length !== 6) {
+      setOtpErr('Masukkan kode OTP 6 digit yang dikirim ke email Anda.');
+      return;
+    }
+    setOtpErr('');
+    setOtpMsg('');
+    setOtpVerifying(true);
+    try {
+      const res = await apiFetch<{ message: string }>('/api/auth/profile/verify-password-otp', {
+        method: 'POST',
+        body: JSON.stringify({ otpCode: cleanCode }),
+      });
+      setOtpVerified(true);
+      setOtpMsg(res.message || 'Email berhasil diverifikasi.');
+    } catch (err) {
+      setOtpVerified(false);
+      setOtpErr(err instanceof Error ? err.message : 'Kode OTP tidak valid.');
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSuccessMsg('');
     setErrorMsg('');
 
     if (newPassword) {
+      if (!otpVerified) {
+        setErrorMsg(
+          'Harap verifikasi email Anda dengan kode OTP terlebih dahulu sebelum mengubah kata sandi.'
+        );
+        return;
+      }
       if (!currentPassword) {
         setErrorMsg('Masukkan kata sandi saat ini untuk mengganti kata sandi Anda.');
         return;
@@ -171,13 +243,14 @@ export function SettingsPage() {
         method: 'PATCH',
         body: JSON.stringify({
           namaLengkap: namaLengkap.trim(),
-          kelurahan: isKelurahanLocked ? undefined : kelurahan || undefined,
+          kelurahan: isKelurahanLocked || isKecamatanScope ? undefined : kelurahan || undefined,
           rw: isLinmasRw ? rw.trim() : undefined,
           tahunPengangkatan: isAnggota ? tahunPengangkatan.trim() : undefined,
           nik: canEditNik ? cleanNik : undefined,
           avatarUrl,
           currentPassword: newPassword ? currentPassword : undefined,
           newPassword: newPassword || undefined,
+          passwordOtp: newPassword ? passwordOtp.replace(/\D/g, '').trim() : undefined,
         }),
       });
       let ktaError = '';
@@ -202,6 +275,11 @@ export function SettingsPage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
+      setPasswordOtp('');
+      setOtpSent(false);
+      setOtpVerified(false);
+      setOtpMsg('');
+      setOtpErr('');
       if (ktaError) {
         setErrorMsg(`Profil utama tersimpan, namun data KTA gagal diperbarui: ${ktaError}`);
       } else {
@@ -349,33 +427,35 @@ export function SettingsPage() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Wilayah Kelurahan {isKelurahanLocked ? '(Ditetapkan Admin)' : ''}
-              </label>
-              <select
-                value={kelurahan}
-                disabled={isKelurahanLocked}
-                onChange={(e) => setKelurahan(e.target.value as Kelurahan | '')}
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:border-emerald-700 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
-              >
-                <option value="">-- Pilih Kelurahan --</option>
-                {KELURAHAN_LIST.map((k) => (
-                  <option key={k} value={k}>
-                    Kelurahan {k}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-emerald-800">
-                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                Kode Wilayah Kemendagri: <strong>{liveKodeWilayah}</strong>
-              </p>
-              {isKelurahanLocked && (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Wilayah tugas hanya dapat diubah oleh Super Admin Kecamatan.
+            {!isKecamatanScope && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Wilayah Kelurahan {isKelurahanLocked ? '(Ditetapkan Admin)' : ''}
+                </label>
+                <select
+                  value={kelurahan}
+                  disabled={isKelurahanLocked}
+                  onChange={(e) => setKelurahan(e.target.value as Kelurahan | '')}
+                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:border-emerald-700 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
+                >
+                  <option value="">-- Pilih Kelurahan --</option>
+                  {KELURAHAN_LIST.map((k) => (
+                    <option key={k} value={k}>
+                      Kelurahan {k}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-emerald-800">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  Kode Wilayah Kemendagri: <strong>{liveKodeWilayah}</strong>
                 </p>
-              )}
-            </div>
+                {isKelurahanLocked && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Wilayah tugas hanya dapat diubah oleh Super Admin Kecamatan.
+                  </p>
+                )}
+              </div>
+            )}
 
             {isLinmasRw && (
               <div>
@@ -490,6 +570,69 @@ export function SettingsPage() {
               </button>
             </div>
 
+            {/* Email OTP verification required for changing password */}
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs text-amber-950">
+                  <p className="font-bold">Verifikasi Email Wajib untuk Ubah Sandi</p>
+                  <p className="text-[11px] text-amber-900/80">
+                    Kirim kode OTP 6 digit ke <strong>{user.email}</strong> sebelum menyimpan kata sandi baru.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={otpSending || otpCooldown > 0}
+                  onClick={() => void handleSendPasswordOtp()}
+                  className="shrink-0 cursor-pointer rounded-xl bg-amber-700 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {otpSending
+                    ? 'Mengirim...'
+                    : otpCooldown > 0
+                      ? `Kirim Ulang (${otpCooldown}d)`
+                      : otpSent
+                        ? 'Kirim Ulang OTP'
+                        : 'Kirim Kode OTP'}
+                </button>
+              </div>
+
+              {otpSent && !otpVerified && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={passwordOtp}
+                    onChange={(e) =>
+                      setPasswordOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    placeholder="Kode OTP 6 digit"
+                    className="w-40 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-center font-mono text-sm font-bold tracking-widest text-slate-900 focus:border-emerald-700 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={otpVerifying || passwordOtp.length !== 6}
+                    onClick={() => void handleVerifyPasswordOtp()}
+                    className="cursor-pointer rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {otpVerifying ? 'Memverifikasi...' : 'Verifikasi OTP'}
+                  </button>
+                </div>
+              )}
+
+              {otpVerified && (
+                <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  Email terverifikasi! Kata sandi baru siap disimpan.
+                </p>
+              )}
+              {otpMsg && !otpVerified && (
+                <p className="text-[11px] font-medium text-emerald-800">{otpMsg}</p>
+              )}
+              {otpErr && (
+                <p className="text-[11px] font-semibold text-red-700">{otpErr}</p>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -512,10 +655,11 @@ export function SettingsPage() {
                 <input
                   type={showPass ? 'text' : 'password'}
                   autoComplete="new-password"
+                  disabled={!otpVerified}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Kosongkan jika tetap"
-                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-700"
+                  placeholder={otpVerified ? 'Kosongkan jika tetap' : 'Verifikasi OTP dulu'}
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-700 disabled:bg-slate-100 disabled:text-slate-400"
                 />
               </div>
               <div>

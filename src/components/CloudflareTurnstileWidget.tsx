@@ -184,7 +184,7 @@ export function CloudflareTurnstileWidget({
   }, []);
 
   // Scale smoothly to match the exact form inner width on narrow mobile (<300px) and crisp 300x65 on desktop
-  const fitScale = containerWidth > 0 ? Math.max(0.72, containerWidth / NORMAL_WIDTH) : 1;
+  const fitScale = containerWidth > 0 ? Math.max(0.55, containerWidth / NORMAL_WIDTH) : 1;
   const scale = Number(Math.min(1, fitScale).toFixed(3));
   const scaledHeight = Math.ceil(NORMAL_HEIGHT * scale);
 

@@ -247,16 +247,6 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
         mode === 'full' ? wrapCanvasText(mCtx, report.isiLaporan, 796) : [];
 
       const progressLines: { header: string; notes: string[]; officer: string }[] = [];
-      if (mode === 'full') {
-        mCtx.font = '13px sans-serif';
-        for (const item of report.progressHistory) {
-          progressLines.push({
-            header: `${item.tahap} · ${formatDateIndo(item.timestamp, true)}`,
-            notes: wrapCanvasText(mCtx, item.catatan, 772),
-            officer: `Diubah oleh: ${item.updatedBy} (${formatActorRole(item.updatedByRole)})`,
-          });
-        }
-      }
 
       const reportPhotoUrls =
         Array.isArray(report.fotoUrls) && report.fotoUrls.length > 0
@@ -275,10 +265,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
       if (mode === 'full') {
         dynamicHeight += uraianLines.length * 22 + 54;
         if (loadedPhotoImgs.length > 0) dynamicHeight += 245;
-        for (const p of progressLines) {
-          dynamicHeight += 56 + p.notes.length * 20;
-        }
-        dynamicHeight += 60;
+        dynamicHeight += 40;
       }
 
       const logoImg = await loadImageWithTimeout(OFFICIAL_LOGO_CREST);

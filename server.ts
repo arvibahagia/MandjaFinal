@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 import zlib from 'zlib';
 import * as webpushNamespace from 'web-push';
 import {
+  buildCorporateEmailHtml,
   buildPasswordResetEmailTemplate,
   buildSmtpTestEmailTemplate,
   buildVerifyEmailTemplate,
@@ -1918,6 +1919,40 @@ function getAnggotaDutyStatus(userId: string): AnggotaDutyStatus {
       };
     }
     if (schedInfo.todayCode === 'N') {
+      const wibDateStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+      const yearKey = wibDateStr.slice(0, 4);
+      const dayOfWeek = new Date(`${wibDateStr}T00:00:00+07:00`).getDay();
+      let holidayName: string | undefined;
+      try {
+        const rawHolidays = JSON.parse(
+          fs.readFileSync(path.join(process.cwd(), 'src', 'lib', 'nationalHolidays.json'), 'utf8')
+        ) as Record<string, Array<{ date: string; name: string }>>;
+        holidayName = rawHolidays[yearKey]?.find((h) => h.date === wibDateStr)?.name;
+      } catch {
+        holidayName = undefined;
+      }
+      if (holidayName) {
+        return {
+          isOnDuty: false,
+          dutyType: 'Tidak Bertugas',
+          label: `Libur — ${holidayName}`,
+        };
+      }
+      if (dayOfWeek === 0 || dayOfWeek === 6) {
+        return {
+          isOnDuty: false,
+          dutyType: 'Tidak Bertugas',
+          label:
+            dayOfWeek === 6
+              ? 'Libur — Libur Akhir Pekan (Sabtu)'
+              : 'Libur — Libur Akhir Pekan (Minggu)',
+        };
+      }
       return {
         isOnDuty: true,
         dutyType: 'Non Shift',
@@ -7757,7 +7792,106 @@ async function startServer() {
     res.json({ user: sanitizeUser(user), authenticated: true });
   });
 
-  // Auth: Update Profile (Requires currentPassword on password change + revokes other sessions)
+  // Profile Password Change Email OTP Store (in-memory, expires after 15 minutes)
+  const profilePasswordOtpStore = new Map<
+    string,
+    { hash: string; expiresAt: number; attempts: number; verified: boolean }
+  >();
+
+  // Auth: Request OTP for changing password in Profile
+  app.post('/api/auth/profile/request-password-otp', requireAuth, async (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (!user.email) {
+      res.status(400).json({ error: 'Akun Anda belum memiliki alamat email terdaftar.' });
+      return;
+    }
+    const existing = profilePasswordOtpStore.get(user.id);
+    const now = Date.now();
+    // Rate limit resend to 1 per 45 seconds
+    if (existing && existing.expiresAt - now > 14 * 60 * 1000 + 15 * 1000) {
+      res.status(429).json({
+        error: 'Mohon tunggu beberapa saat sebelum meminta kode OTP baru.',
+      });
+      return;
+    }
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+    const expiresAt = now + 15 * 60 * 1000;
+    profilePasswordOtpStore.set(user.id, {
+      hash: otpHash,
+      expiresAt,
+      attempts: 0,
+      verified: false,
+    });
+
+    const smtpCfg = getEffectiveSmtpConfig();
+    let emailSent = false;
+    if (smtpCfg.configured) {
+      const html = buildCorporateEmailHtml({
+        preheader: `Kode OTP ubah kata sandi akun LAPOR SiMandja: ${otpCode}`,
+        badgeText: 'Keamanan Akun',
+        badgeTone: 'amber',
+        heading: 'Verifikasi Ubah Kata Sandi',
+        recipientName: user.namaLengkap || user.username,
+        introParagraphs: [
+          'Kami menerima permintaan untuk mengubah kata sandi akun <strong>LAPOR SiMandja</strong> Anda melalui halaman Profil.',
+          'Masukkan kode OTP berikut pada halaman Profil untuk melanjutkan penyimpanan kata sandi baru.',
+        ],
+        otpCode,
+        otpLabel: 'KODE OTP UBAH KATA SANDI',
+        otpExpiryText: 'Berlaku 15 menit · Sekali pakai',
+        securityNotice:
+          'Jika Anda tidak merasa melakukan permintaan ini, abaikan email ini dan jangan bagikan kode OTP kepada siapa pun.',
+      });
+      const mailRes = await sendEmailViaSmtp({
+        to: user.email,
+        subject: 'Kode OTP Ubah Kata Sandi — LAPOR SiMandja',
+        text: `Halo ${user.namaLengkap || user.username},\n\nKode OTP ubah kata sandi Anda: ${otpCode}\nBerlaku 15 menit. Jangan bagikan kode ini kepada siapa pun.`,
+        html,
+      });
+      emailSent = mailRes.ok;
+    }
+    if (!emailSent) {
+      res.status(503).json({
+        error:
+          'Layanan pengiriman email (SMTP) sedang tidak aktif. Hubungi Super Admin untuk mengaktifkan SMTP sebelum mengubah kata sandi.',
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      message: `Kode OTP 6 digit telah dikirim ke ${user.email}.`,
+      email: user.email,
+      expiresInSeconds: 15 * 60,
+    });
+  });
+
+  // Auth: Verify OTP for changing password in Profile
+  app.post('/api/auth/profile/verify-password-otp', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const rawCode = String(req.body?.otpCode ?? '').replace(/\D/g, '').trim();
+    const entry = profilePasswordOtpStore.get(user.id);
+    if (!entry || entry.expiresAt <= Date.now()) {
+      profilePasswordOtpStore.delete(user.id);
+      res.status(400).json({ error: 'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Silakan kirim ulang.' });
+      return;
+    }
+    if (entry.attempts >= 5) {
+      profilePasswordOtpStore.delete(user.id);
+      res.status(429).json({ error: 'Terlalu banyak percobaan OTP salah. Silakan kirim ulang kode baru.' });
+      return;
+    }
+    const candidateHash = crypto.createHash('sha256').update(rawCode).digest('hex');
+    if (rawCode.length !== 6 || candidateHash !== entry.hash) {
+      entry.attempts += 1;
+      res.status(400).json({ error: 'Kode OTP tidak valid. Periksa kembali email Anda.' });
+      return;
+    }
+    entry.verified = true;
+    res.json({ ok: true, message: 'Email berhasil diverifikasi. Anda dapat menyimpan kata sandi baru sekarang.' });
+  });
+
+  // Auth: Update Profile (Requires currentPassword + verified email OTP on password change + revokes other sessions)
   app.patch('/api/auth/profile', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     const {
@@ -7765,6 +7899,7 @@ async function startServer() {
       avatarUrl,
       currentPassword,
       newPassword,
+      passwordOtp,
       kelurahan,
       rw,
       tahunPengangkatan,
@@ -7832,6 +7967,21 @@ async function startServer() {
       }
     }
     if (newPassword !== undefined && String(newPassword).trim() !== '') {
+      const otpEntry = profilePasswordOtpStore.get(user.id);
+      const rawOtp = String(passwordOtp ?? '').replace(/\D/g, '').trim();
+      const otpMatches =
+        otpEntry &&
+        otpEntry.expiresAt > Date.now() &&
+        (otpEntry.verified ||
+          (rawOtp.length === 6 &&
+            crypto.createHash('sha256').update(rawOtp).digest('hex') === otpEntry.hash));
+      if (!otpMatches) {
+        res.status(403).json({
+          error:
+            'Harap lakukan verifikasi email (kode OTP) terlebih dahulu sebelum menyimpan kata sandi baru.',
+        });
+        return;
+      }
       const curPw = String(currentPassword ?? '');
       if (!curPw || !bcrypt.compareSync(curPw, user.passwordHash)) {
         res.status(401).json({
@@ -7848,6 +7998,7 @@ async function startServer() {
         return;
       }
       user.passwordHash = bcrypt.hashSync(pw, 10);
+      profilePasswordOtpStore.delete(user.id);
       // Revoke all other active sessions for security
       db.sessions = db.sessions.filter(
         (s) => s.userId !== user.id || s.token === req.sessionToken
@@ -17033,7 +17184,7 @@ async function startServer() {
   const getAllGroupDefs = (): GroupDef[] => [
     {
       channelKey: GROUP_KEY_SEMUANYA,
-      name: 'Grup Semuanya',
+      name: 'Grup Koordinasi Gabungan',
       description: 'Admin Kecamatan, Semua Admin Kelurahan, Satgas Kecamatan & Satlinmas Kelurahan',
       groupScope: 'semuanya',
     },
@@ -17097,32 +17248,39 @@ async function startServer() {
     actorRole: UserRole = 'super_admin'
   ) => {
     if (!report.kelurahan || !KELURAHAN_LIST.includes(report.kelurahan)) return;
-    const channelKey = makeKelurahanGroupKey(report.kelurahan);
     if (!Array.isArray(db.internalChatMessages)) {
       db.internalChatMessages = [];
     }
-    const msg: InternalChatMessage = {
-      id: `icm-rep-${crypto.randomUUID().slice(0, 8)}`,
-      channelType: 'group',
-      channelKey,
-      senderId: 'system',
-      senderName: actorName,
-      senderRole: actorRole,
-      senderKelurahan: report.kelurahan,
-      text: `[${label} · #${report.ticketNumber}]\n${bodyText}`,
-      isSystem: true,
-      reportTicket: report.ticketNumber,
-      reportId: report.id,
-      readByIds: [],
-      createdAt: new Date().toISOString(),
-    };
-    db.internalChatMessages.push(msg);
+    const targetKeys = Array.from(
+      new Set([makeKelurahanGroupKey(report.kelurahan), GROUP_KEY_SEMUANYA])
+    );
+    const createdAt = new Date().toISOString();
+    const baseText = `[${label} · #${report.ticketNumber}]\n${bodyText}`;
+
+    for (const channelKey of targetKeys) {
+      const msg: InternalChatMessage = {
+        id: `icm-rep-${crypto.randomUUID().slice(0, 8)}`,
+        channelType: 'group',
+        channelKey,
+        senderId: 'system',
+        senderName: actorName,
+        senderRole: actorRole,
+        senderKelurahan: report.kelurahan,
+        text: baseText,
+        isSystem: true,
+        reportTicket: report.ticketNumber,
+        reportId: report.id,
+        readByIds: [],
+        createdAt,
+      };
+      db.internalChatMessages.push(msg);
+      const recipients = db.users.filter((u) => isUserInInternalGroup(u, channelKey));
+      for (const r of recipients) {
+        broadcastToUser(r.id, { type: 'internal_chat:message', payload: { message: msg } });
+      }
+    }
     if (db.internalChatMessages.length > 5000) {
       db.internalChatMessages = db.internalChatMessages.slice(-5000);
-    }
-    const recipients = db.users.filter((u) => isUserInInternalGroup(u, channelKey));
-    for (const r of recipients) {
-      broadcastToUser(r.id, { type: 'internal_chat:message', payload: { message: msg } });
     }
   };
 

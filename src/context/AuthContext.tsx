@@ -585,7 +585,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         '/api/notifications',
         { cache: 'no-store' }
       );
-      const list = (res.notifications || []).filter((n) => !n.read);
+      const rawUnread = (res.notifications || []).filter((n) => !n.read);
+      const seenKeys = new Set<string>();
+      const list = rawUnread.filter((n) => {
+        const eventKey = `${n.id}`;
+        const sigKey = `${n.type || ''}|${n.ticketNumber || ''}|${(n.judul || '').trim()}|${(n.message || '').trim()}`;
+        if (seenKeys.has(eventKey) || seenKeys.has(sigKey)) return false;
+        seenKeys.add(eventKey);
+        seenKeys.add(sigKey);
+        return true;
+      });
       if (!notifsPrimedRef.current) {
         for (const n of list) seenNotifIdsRef.current.add(n.id);
         notifsPrimedRef.current = true;
@@ -1025,14 +1034,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const notif = parsed.payload as ReportNotification;
             const isNewNotif = !seenNotifIdsRef.current.has(notif.id);
             seenNotifIdsRef.current.add(notif.id);
-            setNotifications((prev) =>
-              prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev]
-            );
-            if (isNewNotif && !notif.read) {
-              setUnreadNotifCount((c) => c + 1);
-            }
+            setNotifications((prev) => {
+              const dup = prev.some(
+                (n) =>
+                  n.id === notif.id ||
+                  (n.type === notif.type &&
+                    n.ticketNumber === notif.ticketNumber &&
+                    (n.judul || '').trim() === (notif.judul || '').trim() &&
+                    (n.message || '').trim() === (notif.message || '').trim())
+              );
+              if (dup) return prev;
+              const next = [notif, ...prev];
+              if (!notif.read) {
+                setUnreadNotifCount(next.filter((x) => !x.read).length);
+              }
+              return next;
+            });
             const curr = userRef.current;
-            if (curr && notif.userId === curr.id) {
+            if (isNewNotif && curr && notif.userId === curr.id) {
               setPelaporAlert(notif);
               if (notif.type === 'emergency') {
                 playEmergencyChime();

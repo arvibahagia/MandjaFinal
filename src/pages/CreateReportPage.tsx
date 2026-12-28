@@ -152,7 +152,7 @@ export function CreateReportPage() {
   const [jenisLainnya, setJenisLainnya] = useState('');
   const [isiLaporan, setIsiLaporan] = useState('');
   const [lokasi, setLokasi] = useState('');
-  const [locationMode, setLocationMode] = useState<'manual' | 'gps' | 'map'>('manual');
+  const [locationMode, setLocationMode] = useState<'gps' | 'map'>('map');
   const [latitude, setLatitude] = useState<number | undefined>(undefined);
   const [longitude, setLongitude] = useState<number | undefined>(undefined);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -502,7 +502,7 @@ export function CreateReportPage() {
   const quotaReached = dailyQuota !== null && dailyQuota.remaining <= 0;
 
   const hasCoords = typeof latitude === 'number' && typeof longitude === 'number';
-  const hasLocation = lokasi.trim().length >= 3 || hasCoords;
+  const hasLocation = hasCoords;
   const step1Done = isAnonim || namaPelapor.trim().length >= 2;
   const step2Done =
     judul.trim().length >= 3 &&
@@ -538,7 +538,7 @@ export function CreateReportPage() {
       return;
     }
     if (!hasLocation) {
-      setError('Isi lokasi secara manual, ambil koordinat GPS, atau pilih titik di peta.');
+      setError('Lokasi wajib diambil melalui GPS atau titik koordinat di peta.');
       return;
     }
     if (isiLaporan.trim().length < 5) {
@@ -1085,27 +1085,27 @@ export function CreateReportPage() {
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label htmlFor="rep-lokasi" className="field-label mb-0">
-                          Lokasi Kejadian * (pilih salah satu atau kombinasikan)
+                          Lokasi Kejadian * (Wajib GPS &amp; Titik Koordinat)
                         </label>
                       </div>
 
                       <div
                         role="tablist"
-                        aria-label="Pilih metode lokasi kejadian"
-                        className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100 p-1"
+                        aria-label="Pilih metode titik GPS kejadian"
+                        className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1"
                       >
                         <button
                           type="button"
                           role="tab"
-                          aria-selected={locationMode === 'manual'}
-                          onClick={() => setLocationMode('manual')}
+                          aria-selected={locationMode === 'map'}
+                          onClick={() => setLocationMode('map')}
                           className={`cursor-pointer rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${
-                            locationMode === 'manual'
+                            locationMode === 'map'
                               ? 'bg-white text-emerald-900 shadow-xs'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          Tulis Manual
+                          Peta Interaktif &amp; GPS
                         </button>
                         <button
                           type="button"
@@ -1121,34 +1121,9 @@ export function CreateReportPage() {
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          GPS Otomatis
-                        </button>
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={locationMode === 'map'}
-                          onClick={() => setLocationMode('map')}
-                          className={`cursor-pointer rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${
-                            locationMode === 'map'
-                              ? 'bg-white text-emerald-900 shadow-xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          Pilih di Peta
+                          Ambil GPS Otomatis
                         </button>
                       </div>
-
-                      {locationMode === 'manual' && (
-                        <input
-                          id="rep-lokasi"
-                          type="text"
-                          required={!hasCoords}
-                          value={lokasi}
-                          onChange={(e) => setLokasi(e.target.value)}
-                          placeholder="Contoh: Jl. Pasir Impun RT 02 RW 06, depan Masjid Al-Ikhlas"
-                          className="field rounded-2xl"
-                        />
-                      )}
 
                       {locationMode === 'gps' && (
                         <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5">
@@ -1161,14 +1136,9 @@ export function CreateReportPage() {
                             <Navigation className="h-3.5 w-3.5 text-emerald-700" />
                             {gpsLoading ? 'Mengambil Koordinat GPS...' : 'Ambil Koordinat GPS Sekarang'}
                           </button>
-                          <input
-                            id="rep-lokasi"
-                            type="text"
-                            value={lokasi}
-                            onChange={(e) => setLokasi(e.target.value)}
-                            placeholder="Patokan tambahan (opsional jika GPS sudah terbaca)"
-                            className="field rounded-xl bg-white"
-                          />
+                          <p className="text-[11px] text-slate-600">
+                            Pastikan izin lokasi aktif di browser agar titik koordinat akurat terpasang.
+                          </p>
                         </div>
                       )}
 
@@ -1187,16 +1157,25 @@ export function CreateReportPage() {
                               setLokasi(addr);
                             }}
                           />
-                          <input
-                            id="rep-lokasi"
-                            type="text"
-                            value={lokasi}
-                            onChange={(e) => setLokasi(e.target.value)}
-                            placeholder="Patokan tambahan (opsional jika titik peta sudah dipilih)"
-                            className="field rounded-xl bg-white"
-                          />
                         </div>
                       )}
+
+                      <div className="space-y-1">
+                        <label htmlFor="rep-lokasi" className="field-label mb-0 text-[11.5px]">
+                          Catatan Patokan (Opsional)
+                        </label>
+                        <input
+                          id="rep-lokasi"
+                          type="text"
+                          value={lokasi}
+                          onChange={(e) => setLokasi(e.target.value)}
+                          placeholder="Contoh: Pagar warna hijau, dekat gang masuk RT 02 / depan Masjid"
+                          className="field rounded-xl bg-white"
+                        />
+                        <p className="text-[10.5px] text-slate-500">
+                          Membantu petugas mengenali lokasi lebih cepat berdasarkan titik GPS di atas.
+                        </p>
+                      </div>
 
                       {typeof latitude === 'number' && typeof longitude === 'number' && (
                         <div className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Loader2, MapPin, Search, X } from 'lucide-react';
+import { Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import type { Kelurahan } from '../types';
 
 const KELURAHAN_CENTERS: Record<Kelurahan, [number, number]> = {
@@ -49,6 +49,7 @@ export function LocationPickerMap({
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [results, setResults] = useState<NominatimResult[]>([]);
 
@@ -141,6 +142,30 @@ export function LocationPickerMap({
     if (!map) return;
     const center = (kelurahan && KELURAHAN_CENTERS[kelurahan]) || DEFAULT_CENTER;
     map.setView(center, 15, { animate: true });
+  };
+
+  const handleLocateCurrentPosition = () => {
+    if (!navigator.geolocation) {
+      setSearchError('Perangkat atau browser tidak mendukung layanan GPS.');
+      return;
+    }
+    setLocating(true);
+    setSearchError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        placeMarkerAt(pos.coords.latitude, pos.coords.longitude, true);
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setSearchError('Izin akses lokasi GPS ditolak. Aktifkan izin lokasi di browser Anda.');
+        } else {
+          setSearchError('Gagal mengambil lokasi GPS saat ini. Pastikan GPS aktif.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 }
+    );
   };
 
   const handleSearchLocation = async () => {
@@ -275,15 +300,30 @@ export function LocationPickerMap({
           <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
           Cari atau ketuk peta / geser pin (Gratis · OpenStreetMap)
         </span>
-        {kelurahan && (
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={handleRecenterKelurahan}
-            className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10.5px] font-bold text-emerald-800 hover:bg-emerald-100"
+            disabled={locating}
+            onClick={handleLocateCurrentPosition}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-600 bg-emerald-700 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
           >
-            Fokus Kel. {kelurahan}
+            {locating ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <LocateFixed className="h-3 w-3" />
+            )}
+            <span>{locating ? 'Mencari GPS...' : 'Lokasi Saat Ini'}</span>
           </button>
-        )}
+          {kelurahan && (
+            <button
+              type="button"
+              onClick={handleRecenterKelurahan}
+              className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10.5px] font-bold text-emerald-800 hover:bg-emerald-100"
+            >
+              Fokus Kel. {kelurahan}
+            </button>
+          )}
+        </div>
       </div>
       <div
         ref={containerRef}

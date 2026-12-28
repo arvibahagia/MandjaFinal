@@ -1,3 +1,4 @@
+import holidays from './nationalHolidays.json';
 import type {
   ScheduleMemberRow,
   ShiftCode,
@@ -7,6 +8,34 @@ import type {
 } from '../types';
 
 export type { ShiftCode, ShiftLegendMap };
+
+export function getNonShiftStatus(date: Date = new Date()) {
+  const wibDateStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+
+  const year = wibDateStr.slice(0, 4) as keyof typeof holidays;
+  const dayOfWeek = new Date(`${wibDateStr}T00:00:00+07:00`).getDay(); // 0 = Minggu, 6 = Sabtu
+
+  const nationalHoliday = holidays[year]?.find((h) => h.date === wibDateStr);
+
+  if (nationalHoliday) {
+    return { isOff: true, status: 'Libur', reason: nationalHoliday.name };
+  }
+
+  if (dayOfWeek === 0 || dayOfWeek === 6) {
+    return {
+      isOff: true,
+      status: 'Libur',
+      reason: dayOfWeek === 6 ? 'Libur Akhir Pekan (Sabtu)' : 'Libur Akhir Pekan (Minggu)',
+    };
+  }
+
+  return { isOff: false, status: 'Masuk', reason: 'Hari Kerja Normal' };
+}
 
 export interface ShiftCodeMeta {
   short: string;

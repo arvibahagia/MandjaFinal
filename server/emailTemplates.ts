@@ -166,11 +166,11 @@ export function buildCorporateEmailHtml(opts: CorporateEmailOptions): string {
     ${safePreheader}
   </div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-outer" style="background-color:#eaf0ec;padding:22px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-outer" style="width:100%;table-layout:fixed;background-color:#eaf0ec;padding:22px 12px;">
     <tr>
-      <td align="center">
-        <!-- Main Container 520px (proporsional di Gmail Desktop & Mobile) -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:520px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #d1dcd6;box-shadow:0 8px 24px rgba(4,11,9,0.07);">
+      <td align="center" style="width:100%;">
+        <!-- Main Container max-width 600px (responsif & terpusat di Gmail Desktop & Mobile) -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:0 auto;table-layout:fixed;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #d1dcd6;box-shadow:0 8px 24px rgba(4,11,9,0.07);word-break:break-word;overflow-wrap:anywhere;">
           
           <!-- Accent Bar -->
           <tr>

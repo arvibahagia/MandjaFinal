@@ -339,87 +339,25 @@ export async function downloadReceiptPdf(
     y += tileH + 3.5;
   }
 
-  if (mode === 'full') {
-    y += 2;
-    ensureSpace(22);
-    doc.setFont('courier', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(18, 181, 125);
-    doc.text('URAIAN KEJADIAN', innerX, y);
-    y += 3;
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.2);
-    const uraianLines = doc.splitTextToSize(report.isiLaporan || '-', innerRight - innerX - 8) as string[];
-    const uraianBoxH = Math.max(9, uraianLines.length * 3.7 + 4.5);
-    ensureSpace(uraianBoxH + 3);
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(innerX, y, innerRight - innerX, uraianBoxH, 2.5, 2.5, 'FD');
-    doc.setTextColor(30, 41, 59);
-    doc.text(uraianLines, innerX + 4, y + 4.5);
-    y += uraianBoxH + 4;
-
-    if (evidencePhoto) {
-      const maxPhotoW = 65;
-      const ratio = evidencePhoto.height / Math.max(1, evidencePhoto.width);
-      const drawW = Math.min(maxPhotoW, 34 / Math.max(0.25, ratio));
-      const drawH = drawW * ratio;
-      ensureSpace(drawH + 10);
-      doc.setFont('courier', 'bold');
-      doc.setFontSize(7);
-      doc.setTextColor(18, 181, 125);
-      doc.text('DOKUMENTASI FOTO KEJADIAN', innerX, y);
-      y += 2.5;
-      doc.addImage(evidencePhoto.dataUrl, 'PNG', innerX, y, drawW, drawH);
-      y += drawH + 4.5;
-    }
-
-    ensureSpace(18);
-    doc.setFont('courier', 'bold');
-    doc.setFontSize(7);
-    doc.setTextColor(18, 181, 125);
-    doc.text('RIWAYAT PENANGANAN', innerX, y);
-    y += 2.5;
-
-    autoTable(doc, {
-      startY: y,
-      margin: { left: innerX, right: pageW - innerRight, bottom: 22 },
-      head: [['Tahap', 'Waktu', 'Catatan Penanganan', 'Petugas']],
-      body: report.progressHistory.map((item) => [
-        item.tahap,
-        formatDateIndo(item.timestamp, true),
-        item.catatan,
-        item.updatedBy,
-      ]),
-      styles: { fontSize: 7.2, cellPadding: 1.5, textColor: [30, 41, 59] },
-      headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: {
-        0: { cellWidth: 26, fontStyle: 'bold' },
-        1: { cellWidth: 30 },
-        3: { cellWidth: 30 },
-      },
-    });
-  } else {
-    // Receipt mode helpful summary note
-    y += 4;
-    doc.setFillColor(236, 253, 245);
-    doc.setDrawColor(167, 243, 208);
-    doc.roundedRect(innerX, y, innerRight - innerX, 20, 3, 3, 'FD');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(6, 78, 59);
-    doc.text('Simpan resi digital ini sebagai tanda bukti pelaporan resmi.', innerX + 5, y + 7.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.2);
-    doc.setTextColor(4, 120, 87);
-    doc.text(
-      `Pindai QR Code di atas atau kunjungi halaman Cek Status dengan nomor tiket ${report.ticketNumber}.`,
-      innerX + 5,
-      y + 13.5
-    );
-  }
+  // Simplified receipt notice (no full progress history in exported PDF)
+  y += 4;
+  ensureSpace(26);
+  doc.setFillColor(236, 253, 245);
+  doc.setDrawColor(167, 243, 208);
+  doc.roundedRect(innerX, y, innerRight - innerX, 22, 3, 3, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(6, 78, 59);
+  doc.text('Simpan resi digital ini sebagai tanda bukti pelaporan resmi.', innerX + 5, y + 8);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  doc.setTextColor(4, 120, 87);
+  doc.text(
+    `Progres penanganan lengkap dapat dipantau melalui fitur Cek Resi di website menggunakan nomor tiket ${report.ticketNumber} atau pindai QR Code di atas.`,
+    innerX + 5,
+    y + 14.5,
+    { maxWidth: innerRight - innerX - 10 }
+  );
 
   // Footer across pages
   const totalPages = doc.getNumberOfPages();

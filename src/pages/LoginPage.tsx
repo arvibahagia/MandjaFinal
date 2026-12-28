@@ -167,7 +167,7 @@ export function LoginPage() {
       return;
     }
     if (turnstileCfg.enabled && !turnstileToken) {
-      setTurnstileError('Harap selesaikan verifikasi keamanan terlebih dahulu.');
+      setTurnstileError('Harap centang captcha terlebih dahulu');
       return;
     }
 
@@ -431,7 +431,7 @@ export function LoginPage() {
 
           <button
             type="submit"
-            disabled={submitting || (turnstileCfg.enabled && !turnstileToken)}
+            disabled={submitting}
             className="btn-shine group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3.5 text-sm font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Memeriksa Akun...' : 'Masuk ke Akun'}

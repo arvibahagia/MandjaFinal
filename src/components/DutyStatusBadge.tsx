@@ -448,10 +448,11 @@ export function resolveDutyBadgeFromStatus(
   }
 
   if (lower.includes('libur')) {
+    const reasonMatch = (dutyStatus.label || '').split('—')[1]?.trim();
     return {
       variant: 'libur',
       label: 'Libur',
-      sublabel: 'Sesuai Jadwal Piket',
+      sublabel: reasonMatch || 'Sesuai Jadwal Piket',
       code: 'LIBUR',
       title: dutyStatus.label,
       isLive: false,

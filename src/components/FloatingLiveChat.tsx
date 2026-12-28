@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowUpRight,
+  Check,
+  Clock,
   ExternalLink,
   Headset,
   ImagePlus,
@@ -43,7 +45,7 @@ interface StoredIdentity {
 
 function getSessionIdentity(): StoredIdentity | null {
   try {
-    const raw = sessionStorage.getItem(IDENTITY_KEY);
+    const raw = localStorage.getItem(IDENTITY_KEY) || sessionStorage.getItem(IDENTITY_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredIdentity;
     if (parsed.name?.trim() && parsed.email?.trim()) return parsed;
@@ -80,6 +82,7 @@ export function FloatingLiveChat() {
   const [sending, setSending] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [deliveryStatusMap, setDeliveryStatusMap] = useState<Record<string, 'sending' | 'sent' | 'failed'>>({});
   const [inputText, setInputText] = useState('');
   const [pendingImageUrl, setPendingImageUrl] = useState('');
   const [compressingPhoto, setCompressingPhoto] = useState(false);
@@ -285,6 +288,14 @@ export function FloatingLiveChat() {
     }
     setSenderName(cleanName);
     setSenderEmail(cleanEmail);
+    try {
+      localStorage.setItem(
+        IDENTITY_KEY,
+        JSON.stringify({ name: cleanName, email: cleanEmail })
+      );
+    } catch {
+      // ignore storage errors
+    }
     sessionStorage.setItem(
       IDENTITY_KEY,
       JSON.stringify({ name: cleanName, email: cleanEmail })
@@ -347,6 +358,20 @@ export function FloatingLiveChat() {
     setPendingImageUrl('');
     sendTyping(false);
 
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticMsg: ChatMessage = {
+      id: tempId,
+      sessionId: sessionIdRef.current || 'pending',
+      senderName: activeName || 'Warga Mandalajati',
+      senderEmail: activeEmail || undefined,
+      senderRole: 'warga',
+      text: clean,
+      ...(imgToSend ? { imageUrl: imgToSend } : {}),
+      timestamp: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimisticMsg]);
+    setDeliveryStatusMap((prev) => ({ ...prev, [tempId]: 'sending' }));
+
     const postMsg = async (creds: { sessionId: string; sessionKey: string }) => {
       return apiFetch<{ message: ChatMessage }>('/api/chat/messages', {
         method: 'POST',
@@ -378,9 +403,18 @@ export function FloatingLiveChat() {
       }
       sendWsJoin(creds.sessionId, creds.sessionKey);
       if (res.message) {
-        setMessages((prev) =>
-          prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]
-        );
+        setMessages((prev) => {
+          const filtered = prev.filter((m) => m.id !== tempId);
+          return filtered.some((m) => m.id === res.message.id)
+            ? filtered
+            : [...filtered, res.message];
+        });
+        setDeliveryStatusMap((prev) => {
+          const next = { ...prev };
+          delete next[tempId];
+          next[res.message.id] = 'sent';
+          return next;
+        });
       }
     } catch (err) {
       const status = (err as Error & { status?: number }).status;
@@ -388,6 +422,7 @@ export function FloatingLiveChat() {
       const sid = sessionIdRef.current;
       const skey = chatKeyRef.current;
       if (status === 409) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
         setChatStatus('ditutup');
         setSendError('Percakapan ini telah ditutup oleh Admin.');
       } else if (status !== 403 && status !== 503 && ws && ws.readyState === WebSocket.OPEN && sid && skey) {
@@ -403,9 +438,9 @@ export function FloatingLiveChat() {
             ...(imgToSend ? { imageUrl: imgToSend } : {}),
           })
         );
+        setDeliveryStatusMap((prev) => ({ ...prev, [tempId]: 'sent' }));
       } else {
-        setInputText(clean);
-        if (imgToSend) setPendingImageUrl(imgToSend);
+        setDeliveryStatusMap((prev) => ({ ...prev, [tempId]: 'failed' }));
         setSendError((err as Error).message || 'Pesan gagal dikirim. Silakan coba lagi.');
       }
     } finally {
@@ -463,7 +498,7 @@ export function FloatingLiveChat() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="flex h-[min(350px,52dvh)] min-h-[240px] w-[min(300px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[20px] border border-slate-200/90 bg-white shadow-[0_20px_56px_-16px_rgba(4,11,9,0.55)] sm:h-[min(430px,calc(100dvh-7rem))] sm:w-[336px] sm:rounded-[22px]"
+            className="flex h-[min(350px,52dvh)] min-h-[240px] w-[min(300px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[20px] border border-slate-200/90 bg-white shadow-[0_20px_56px_-16px_rgba(4,11,9,0.55)] sm:h-[380px] sm:w-[310px] lg:h-[395px] lg:w-[320px] sm:rounded-[22px]"
             role="dialog"
             aria-label="Gelembung Chat Posko SiMandja"
           >
@@ -695,6 +730,40 @@ export function FloatingLiveChat() {
                               <p className="whitespace-pre-line break-words">{msg.text}</p>
                             )}
                           </div>
+                          {isMe && (() => {
+                            const status = deliveryStatusMap[msg.id] || 'sent';
+                            return (
+                              <span
+                                className={`mt-0.5 flex items-center gap-1 px-1 text-[9.5px] font-medium ${
+                                  status === 'failed'
+                                    ? 'text-red-600'
+                                    : status === 'sending'
+                                      ? 'text-slate-400'
+                                      : 'text-emerald-700'
+                                }`}
+                                title={
+                                  status === 'failed'
+                                    ? 'Gagal terkirim'
+                                    : status === 'sending'
+                                      ? 'Sedang mengirim...'
+                                      : 'Terkirim'
+                                }
+                              >
+                                {status === 'sending' || status === 'failed' ? (
+                                  <Clock className="h-3 w-3 shrink-0" />
+                                ) : (
+                                  <Check className="h-3 w-3 shrink-0" />
+                                )}
+                                <span>
+                                  {status === 'failed'
+                                    ? 'Belum terkirim'
+                                    : status === 'sending'
+                                      ? 'Mengirim...'
+                                      : 'Terkirim'}
+                                </span>
+                              </span>
+                            );
+                          })()}
                         </div>
                       );
                     })

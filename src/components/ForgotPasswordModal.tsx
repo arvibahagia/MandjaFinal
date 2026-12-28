@@ -74,7 +74,7 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
       return;
     }
     if (turnstileCfg.enabled && !turnstileToken) {
-      setErr('Harap selesaikan verifikasi keamanan terlebih dahulu.');
+      setErr('Harap centang captcha terlebih dahulu');
       return;
     }
     setBusy(true);
@@ -192,7 +192,7 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
               </button>
               <button
                 type="submit"
-                disabled={busy || (turnstileCfg.enabled && !turnstileToken)}
+                disabled={busy}
                 className="cursor-pointer rounded-xl bg-ink-900 px-4 py-2 text-xs font-bold text-white hover:bg-ink-800 disabled:opacity-60"
               >
                 {busy ? 'Mengirim Tautan...' : 'Kirim Tautan ke Gmail'}
