@@ -78,6 +78,11 @@ export function ContactPage() {
       };
     });
 
+  const primaryEmergency =
+    emergencyItems.find((e) => e.primaryNumber === '112') || emergencyItems[0];
+  const emergencyNumber = primaryEmergency?.primaryNumber || '112';
+  const emergencyTelHref = primaryEmergency?.primaryTelHref || buildTelUrl('112');
+
   return (
     <div className="bg-[#f3f6f3]">
       <PageHero
@@ -90,9 +95,66 @@ export function ContactPage() {
         }
         description="Hubungi piket Mako Satgas Linmas Kecamatan Mandalajati melalui kanal resmi di bawah ini, atau mulai percakapan langsung dengan admin."
         icon={Headphones}
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href={emergencyTelHref}
+              className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-900/35 ring-1 ring-rose-300/40 transition-all hover:-translate-y-0.5 hover:bg-rose-700"
+            >
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/80 opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
+              </span>
+              <PhoneCall className="h-4 w-4 shrink-0" />
+              <span>Bantuan Darurat {emergencyNumber}</span>
+            </a>
+            <Link
+              to="/darurat"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+            >
+              Nomor Darurat Lainnya
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        }
       />
 
       <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
+        {/* Compact Panic Button Strip */}
+        <Reveal>
+          <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm">
+                <Siren className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-rose-950">
+                  Kondisi Darurat atau Mengancam Jiwa?
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-rose-900/85">
+                  Segera hubungi layanan <strong>Bandung Siaga {emergencyNumber}</strong> (24 jam) sebelum mengisi laporan tertulis.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <a
+                href={emergencyTelHref}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-rose-700"
+              >
+                <PhoneCall className="h-3.5 w-3.5" />
+                Panggil {emergencyNumber}
+              </a>
+              <Link
+                to="/darurat"
+                className="inline-flex items-center justify-center gap-1 rounded-full border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100"
+              >
+                Lihat Semua
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        </Reveal>
+
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {channels.map(({ href, icon: Icon, label, value, action, tone, external }, index) => (
             <Reveal key={`${label}-${href}-${index}`} delay={index * 0.07}>
