@@ -560,7 +560,7 @@ export function TrackStatusPage() {
                     </span>
                   </div>
 
-                  <h2 className="font-display mt-3 text-xl leading-tight font-bold text-balance sm:text-2xl">
+                  <h2 className="font-display mt-3 text-xl leading-tight font-bold break-words [overflow-wrap:anywhere] text-balance sm:text-2xl">
                     {report.judul}
                   </h2>
                   <p className="mt-1.5 text-xs text-slate-300">
@@ -683,22 +683,22 @@ export function TrackStatusPage() {
 
               {/* Structured Details + Evidence Photo Lightbox */}
               <div className="grid grid-cols-1 gap-6 border-t border-slate-200/80 pt-6 md:grid-cols-12">
-                <div className="space-y-4 md:col-span-7">
+                <div className="min-w-0 space-y-4 md:col-span-7">
                   <h3 className="font-mono text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
                     Rincian Laporan &amp; Lokasi
                   </h3>
-                  <p className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm leading-relaxed whitespace-pre-line text-slate-800">
+                  <p className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere] text-slate-800">
                     {report.isiLaporan}
                   </p>
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div className="rounded-xl border border-slate-200/80 bg-white p-3">
+                    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3">
                       <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                         Lokasi Kejadian
                       </p>
-                      <p className="mt-1 flex items-start gap-1.5 text-xs font-semibold text-slate-800">
+                      <p className="mt-1 flex min-w-0 items-start gap-1.5 text-xs font-semibold text-slate-800">
                         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                        <span>{report.lokasi}</span>
+                        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{report.lokasi}</span>
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200/80 bg-white p-3">

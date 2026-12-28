@@ -728,7 +728,7 @@ export function PetaRawanBencanaPage() {
   }, [weather?.advisory?.level]);
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f3f6f3] pb-16">
+    <div className="min-h-screen w-full max-w-full bg-[#f3f6f3] pb-16">
       {/* Modern Gradient Hero Header */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">

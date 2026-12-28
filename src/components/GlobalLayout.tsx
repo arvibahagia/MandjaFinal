@@ -416,7 +416,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
     : null;
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f3f6f3] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#f3f6f3] text-slate-900">
       <a
         href="#konten-utama"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -1470,12 +1470,13 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <main id="konten-utama" className="flex-1">
+      <main id="konten-utama" className="min-w-0 w-full flex-1">
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="min-w-0"
         >
           {children}
         </motion.div>

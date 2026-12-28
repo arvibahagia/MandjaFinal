@@ -2731,15 +2731,15 @@ export function AnggotaDashboardPage() {
           </div>
 
           {/* Right Update Progress Form */}
-          <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] lg:col-span-7">
+          <div className="min-w-0 space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] lg:col-span-7">
             {!selectedReport ? (
               <p className="py-9 text-center text-sm text-slate-500">
                 Pilih laporan di sebelah kiri untuk memperbarui progres penanganan lapangan.
               </p>
             ) : (
               <>
-                <div className="space-y-2 border-b border-slate-200 pb-4">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <div className="min-w-0 space-y-2 border-b border-slate-200 pb-4">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-500">
                     <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono font-bold text-emerald-800">
                       {selectedReport.ticketNumber}
                     </span>
@@ -2769,8 +2769,9 @@ export function AnggotaDashboardPage() {
                     <span aria-hidden="true">·</span>
                     <span>Kel. {selectedReport.kelurahan}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" /> {selectedReport.lokasi}
+                    <span className="inline-flex min-w-0 max-w-full items-start gap-1 break-words [overflow-wrap:anywhere]">
+                      <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span className="min-w-0 break-words [overflow-wrap:anywhere]">{selectedReport.lokasi}</span>
                     </span>
                     {typeof selectedReport.latitude === 'number' &&
                       typeof selectedReport.longitude === 'number' && (
@@ -2785,10 +2786,10 @@ export function AnggotaDashboardPage() {
                         </a>
                       )}
                   </div>
-                  <h2 className="font-display text-xl font-extrabold text-ink-950">
+                  <h2 className="font-display text-xl font-extrabold break-words [overflow-wrap:anywhere] text-ink-950">
                     {selectedReport.judul}
                   </h2>
-                  <p className="mt-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 whitespace-pre-line break-words">
+                  <p className="mt-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 whitespace-pre-line break-words [overflow-wrap:anywhere]">
                     {selectedReport.isiLaporan}
                   </p>
                   {(() => {
@@ -3537,18 +3538,18 @@ export function AnggotaDashboardPage() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                         <span>
                           Personel: <strong className="text-slate-900">{act.namaAnggota}</strong>
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                          {act.lokasi}
+                        <span className="inline-flex min-w-0 max-w-full items-start gap-1 break-words [overflow-wrap:anywhere]">
+                          <MapPin className="mt-0.5 w-3.5 h-3.5 shrink-0 text-slate-400" />
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{act.lokasi}</span>
                         </span>
                       </div>
 
                       {act.deskripsi && (
-                        <p className="text-xs text-slate-700 leading-relaxed bg-white p-3 rounded-lg border border-slate-200">
+                        <p className="text-xs text-slate-700 leading-relaxed break-words [overflow-wrap:anywhere] bg-white p-3 rounded-lg border border-slate-200">
                           {act.deskripsi}
                         </p>
                       )}
@@ -3889,10 +3890,10 @@ export function AnggotaDashboardPage() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                          {item.lokasi}
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                        <span className="inline-flex min-w-0 max-w-full items-start gap-1 break-words [overflow-wrap:anywhere]">
+                          <MapPin className="mt-0.5 w-3.5 h-3.5 shrink-0 text-slate-400" />
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{item.lokasi}</span>
                         </span>
                         {typeof item.latitude === 'number' && typeof item.longitude === 'number' && (
                           <a

@@ -484,8 +484,8 @@ export function LiveAgentPage() {
 
   if (!isChatUnlocked) {
     return (
-      <div className="page-canvas">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <div className="page-canvas relative">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full bg-emerald-300/25 blur-[100px]" />
           <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
         </div>

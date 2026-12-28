@@ -5082,7 +5082,7 @@ export function AdminDashboardPage() {
                 </div>
 
                 {/* Right Dispatch Detail Console */}
-                <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] xl:col-span-7">
+                <div className="min-w-0 space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] xl:col-span-7">
                   {!selectedReport ? (
                     <div className="py-20 text-center text-sm text-slate-500">
                       Pilih salah satu pengaduan di daftar antrean untuk meninjau detail, memperbarui
@@ -5091,7 +5091,7 @@ export function AdminDashboardPage() {
                   ) : (
                     <>
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-slate-200">
-                        <div className="space-y-1.5">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-800">
                               {selectedReport.ticketNumber}
@@ -5155,7 +5155,7 @@ export function AdminDashboardPage() {
                               );
                             })()}
                           </div>
-                          <h2 className="font-display text-xl leading-snug font-extrabold break-words text-ink-950">
+                          <h2 className="font-display text-xl leading-snug font-extrabold break-words [overflow-wrap:anywhere] text-ink-950">
                             {selectedReport.judul}
                           </h2>
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-600">
@@ -5172,7 +5172,7 @@ export function AdminDashboardPage() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0">
                           {selectedReport.whatsappNumber && (() => {
                             const digits = selectedReport.whatsappNumber.replace(/\D/g, '');
                             const waNum = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
@@ -7669,16 +7669,16 @@ export function AdminDashboardPage() {
             <div className="space-y-5">
               {isSuperAdmin && dbStatus && (
                 <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
                       <Database className="w-5 h-5" />
                     </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <h3 className="font-display font-bold text-sm text-slate-900">
                           Database Aktif: {dbStatus.label}
                         </h3>
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        <span className="max-w-full break-all px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                           {dbStatus.location}
                         </span>
                       </div>
