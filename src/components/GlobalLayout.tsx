@@ -457,7 +457,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               to="/"
               onClick={closeAllHeaderOverlays}
               className="shrink-0 rounded-xl transition-transform duration-300 hover:scale-[1.015]"
-              aria-label="LAPOR SiMandja — Beranda"
+              aria-label="LAPOR SiMandja - Beranda"
             >
               <HorizontalLogo light />
             </Link>
@@ -957,7 +957,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                       </span>
                     )}
                     <span className="hidden text-slate-400 md:inline">
-                      — {item.content.slice(0, 75)}
+                      : {item.content.slice(0, 75)}
                       {item.content.length > 75 ? '…' : ''}
                     </span>
                     <span aria-hidden="true" className="ml-2 text-mint-500/40">
@@ -1200,7 +1200,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           <div className="container-shell flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
             <span className="flex items-center gap-2">
               <Wrench className="h-4 w-4 shrink-0" />
-              Mode Maintenance AKTIF — pengunjung umum melihat halaman pemeliharaan.
+              Mode Maintenance aktif: pengunjung umum melihat halaman pemeliharaan.
             </span>
             <div className="flex items-center gap-2">
               <Link
@@ -1406,7 +1406,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   {incomingAlert.urgensi}
                 </p>
                 <p className="line-clamp-1 text-[11px] text-slate-700 sm:text-xs">
-                  Kel. {incomingAlert.kelurahan} — {incomingAlert.judul}
+                  Kel. {incomingAlert.kelurahan}: {incomingAlert.judul}
                 </p>
               </div>
             </div>
@@ -1854,8 +1854,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           rel="noopener noreferrer"
                           title={soc.label}
                           aria-label={`${soc.label} Satgas Linmas Kecamatan Mandalajati`}
-                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-300 transition-all hover:-translate-y-0.5 hover:border-mint-400/40 hover:bg-mint-400/10 hover:text-mint-300 ${
-                            isKnownIcon ? 'w-9' : 'px-3 text-[11px] font-semibold'
+                          className={`inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-300 transition-all hover:-translate-y-0.5 hover:border-mint-400/40 hover:bg-mint-400/10 hover:text-mint-300 ${
+                            isKnownIcon ? 'w-11 sm:w-9' : 'px-3 text-[11px] font-semibold'
                           }`}
                         >
                           <Icon className="h-4 w-4 shrink-0" />

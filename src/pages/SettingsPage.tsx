@@ -711,7 +711,7 @@ export function SettingsPage() {
               </div>
             )}
 
-            {/* Simplified Account & Security Section — ONLY TWO MAIN ACTIONS */}
+            {/* Account and security section */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
               <div className="flex items-center gap-2 border-b border-slate-200/80 px-5 py-3.5">
                 <ShieldCheck className="h-4 w-4 text-emerald-800" />

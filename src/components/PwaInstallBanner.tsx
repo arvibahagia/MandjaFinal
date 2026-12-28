@@ -109,7 +109,7 @@ export function PwaInstallBanner() {
             type="button"
             onClick={handleDismiss}
             aria-label="Tutup ajakan pasang aplikasi"
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+            className="inline-flex h-11 w-11 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>

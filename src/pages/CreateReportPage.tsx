@@ -688,7 +688,7 @@ export function CreateReportPage() {
           {/* FORM UTAMA MEWAH */}
           <div className="order-1 lg:order-2 lg:col-span-8">
             <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_36px_90px_-52px_rgba(4,35,27,0.4)]">
-              {/* HERO HEADER FORM — Obsidian Emerald */}
+              {/* Hero header form */}
               <div className="theme-hero-panel relative overflow-hidden px-5 py-6 text-white sm:px-8 sm:py-7">
                 <div
                   aria-hidden="true"
@@ -853,7 +853,7 @@ export function CreateReportPage() {
 
                   {similarReports.length > 0 && (
                     <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 space-y-1">
-                      <p className="font-bold">Periksa — ada laporan aktif serupa di Kel. {kelurahan}:</p>
+                      <p className="font-bold">Periksa: ada laporan aktif serupa di Kel. {kelurahan}:</p>
                       <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
                         {similarReports.map((sr, idx) => (
                           <li key={sr.ticketNumber || idx}>
@@ -894,8 +894,8 @@ export function CreateReportPage() {
                           <p className="text-xs font-bold text-ink-950">Mode Anonim</p>
                           <p className="text-[10.5px] text-slate-500">
                             {isAnonim
-                              ? 'Aktif — nama Anda disembunyikan di halaman publik.'
-                              : 'Nonaktif — nama pelapor ditampilkan sesuai isian.'}
+                              ? 'Aktif: nama Anda disembunyikan di halaman publik.'
+                              : 'Nonaktif: nama pelapor ditampilkan sesuai isian.'}
                           </p>
                         </div>
                       </div>
@@ -929,7 +929,7 @@ export function CreateReportPage() {
                     {waApiEnabled && (
                       <div>
                         <label htmlFor="rep-wa" className="field-label">
-                          Nomor WhatsApp <span className="font-normal text-slate-400">(opsional — untuk update resi otomatis)</span>
+                          Nomor WhatsApp <span className="font-normal text-slate-500">(opsional, untuk update resi otomatis)</span>
                         </label>
                         <input
                           id="rep-wa"
@@ -1205,7 +1205,7 @@ export function CreateReportPage() {
                         <label htmlFor="rep-isi" className="field-label mb-0">
                           Isi / Uraian Kejadian *
                         </label>
-                        <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
+                        <span className="font-mono text-[10.5px] text-slate-500 tabular-nums">
                           {isiLaporan.length} karakter
                         </span>
                       </div>

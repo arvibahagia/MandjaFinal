@@ -210,11 +210,11 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
                 setLatestLiveEmbedding(null);
                 setGuideMessage(
                   isTooDark
-                    ? 'Cahaya gelap/redup — Auto-Cahaya aktif, atau nyalakan Lampu Layar.'
+                    ? 'Cahaya gelap/redup: Auto-Cahaya aktif, atau nyalakan Lampu Layar.'
                     : lighting.condition === 'overexposed'
-                      ? 'Terlalu terang/silau — hindari sorot cahaya langsung ke kamera.'
+                      ? 'Terlalu terang/silau: hindari sorot cahaya langsung ke kamera.'
                       : lighting.condition === 'backlit'
-                        ? 'Backlight terdeteksi — geser agar wajah tidak membelakangi cahaya.'
+                        ? 'Backlight terdeteksi: geser agar wajah tidak membelakangi cahaya.'
                         : 'Wajah tidak terdeteksi. Arahkan wajah ke bingkai oval.'
                 );
               } else if (faces.length > 1) {

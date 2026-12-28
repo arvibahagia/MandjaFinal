@@ -101,7 +101,7 @@ export function PublicInfoPage() {
 
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const pageUrl = `${origin}/informasi/${encodeURIComponent(activePost.slug)}`;
-    const pageTitle = activePost.seoTitle?.trim() || `${activePost.judul} — LAPOR SiMandja`;
+    const pageTitle = activePost.seoTitle?.trim() || `${activePost.judul} | LAPOR SiMandja`;
     const desc = (activePost.seoDescription || activePost.deskripsi || activePost.isi || '')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
@@ -654,7 +654,7 @@ export function PublicInfoPage() {
                   <h2 className="font-display mt-0.5 truncate text-base font-bold text-white sm:text-lg">
                     {selectedTag === 'Semua' ? 'Semua Topik Publikasi' : selectedTag}
                     <span className="ml-2 hidden text-xs font-normal text-slate-400 sm:inline">
-                      — {activeCategoryMeta.subtitle}
+                      : {activeCategoryMeta.subtitle}
                     </span>
                   </h2>
                 </div>

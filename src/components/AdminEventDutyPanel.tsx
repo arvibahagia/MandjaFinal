@@ -974,7 +974,7 @@ export function AdminEventDutyPanel({
 
                       <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
                         {filteredMemberOptions.length === 0 ? (
-                          <p className="p-3 text-center text-xs text-slate-400">
+                          <p className="p-3 text-center text-xs text-slate-500">
                             Tidak ada anggota yang cocok.
                           </p>
                         ) : (
@@ -1244,7 +1244,7 @@ export function AdminEventDutyPanel({
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700"
                                 >
                                   <span>{u.namaLengkap}</span>
-                                  <span className="text-[10px] text-slate-400">
+                                  <span className="text-[10px] text-slate-500">
                                     · {u.unitTugas || u.kelurahan || 'Kecamatan'}
                                   </span>
                                 </span>

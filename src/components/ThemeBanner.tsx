@@ -212,7 +212,7 @@ export function ThemeBanner() {
               onClick={handleDismiss}
               aria-label="Tutup banner ucapan"
               title="Tutup sementara"
-              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/8 opacity-85 transition duration-200 hover:scale-105 hover:bg-white/20 hover:opacity-100"
+              className="relative inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/8 opacity-85 transition duration-200 before:absolute before:-inset-2.5 sm:before:hidden hover:scale-105 hover:bg-white/20 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>

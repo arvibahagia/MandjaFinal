@@ -21,7 +21,7 @@ export function AboutPage() {
         eyebrow="Profil Sistem Pengaduan Resmi"
         title={
           <>
-            LAPOR SiMandja — kanal resmi warga{' '}
+            LAPOR SiMandja: kanal resmi warga{' '}
             <span className="text-gradient-mint">Mandalajati.</span>
           </>
         }

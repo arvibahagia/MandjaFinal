@@ -337,7 +337,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                   aria-checked={faceEnabled}
                   disabled={!isSuperAdmin}
                   onClick={toggleFace}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-y-2.5 before:inset-x-0 sm:before:hidden ${
                     faceEnabled ? 'bg-emerald-600' : 'bg-slate-300'
                   } ${isSuperAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
                 >
@@ -368,7 +368,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                   aria-checked={manualEnabled}
                   disabled={!isSuperAdmin}
                   onClick={toggleManual}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-y-2.5 before:inset-x-0 sm:before:hidden ${
                     manualEnabled ? 'bg-amber-600' : 'bg-slate-300'
                   } ${isSuperAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
                 >

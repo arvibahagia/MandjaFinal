@@ -942,7 +942,7 @@ export function PetaRawanBencanaPage() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-                    Peta Interaktif Titik Rawan — {activeTab.label}
+                    Peta Interaktif Titik Rawan: {activeTab.label}
                   </h2>
                   <p className="text-[11px] text-slate-500 sm:text-xs">
                     Klik penanda atau lingkaran radius untuk melihat detail kerawanan &amp; mitigasi.
@@ -1372,7 +1372,7 @@ export function PetaRawanBencanaPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-3.5 sm:px-5">
               <div className="min-w-0">
                 <h2 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-                  Statistik Kerawanan Bencana — 4 Kelurahan
+                  Statistik Kerawanan Bencana (4 Kelurahan)
                 </h2>
                 <p className="text-[11px] text-slate-500 sm:text-xs">
                   Pilih kelurahan untuk memfokuskan peta &amp; memuat prakiraan cuaca wilayahnya.

@@ -1657,7 +1657,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               </div>
               <h3 className="font-display text-base sm:text-lg font-extrabold text-white">
                 {myActiveAttendance.shift === 'Malam'
-                  ? 'Piket Malam Sedang Berlangsung — Akhiri Piket / Absen Pulang Pukul 07:00 WIB'
+                  ? 'Piket Malam Sedang Berlangsung: Akhiri Piket / Absen Pulang Pukul 07:00 WIB'
                   : `Piket ${myActiveAttendance.shift} Sedang Berlangsung`}
               </h3>
               <p className="text-xs leading-relaxed text-slate-300 max-w-2xl">
@@ -1689,7 +1689,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 />
                 <span>
                   {myActiveAttendance.autoClockOutDisabled
-                    ? 'Pulang Otomatis NONAKTIF (Mode Lembur — absen manual)'
+                    ? 'Pulang Otomatis NONAKTIF (Mode Lembur, absen manual)'
                     : myActiveAttendance.kegiatanFleksibel && !myActiveAttendance.isWfh
                       ? 'Pulang Otomatis AKTIF (otomatis 2 jam setelah masuk)'
                       : 'Pulang Otomatis AKTIF (otomatis 1 jam setelah jam pulang)'}
@@ -2219,8 +2219,8 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3.5 text-xs text-sky-950">
                   <p className="font-bold">
                     {isDinasLuar
-                      ? 'Mode Dinas Luar Aktif — Jadwal Mandiri'
-                      : 'Mode WFH P3K Aktif — Jadwal Mandiri'}
+                      ? 'Mode Dinas Luar Aktif: Jadwal Mandiri'
+                      : 'Mode WFH P3K Aktif: Jadwal Mandiri'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-sky-800">
                     Tidak terikat jadwal piket, jam buka/tutup shift, maupun status{' '}
@@ -2371,7 +2371,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             : isFaceEnrolled
                               ? `Terdaftar · ${faceSampleCount} sampel · Auto-Capture`
                               : faceSampleCount > 0 || user?.faceRegistered
-                                ? `Data wajah lama belum lengkap (${faceSampleCount}/3 sampel) — lengkapi 3–5 sampel`
+                                ? `Data wajah lama belum lengkap (${faceSampleCount}/3 sampel): lengkapi 3-5 sampel`
                                 : 'Belum mendaftar wajah (butuh 3–5 sampel)'}
                         </p>
                       </div>
@@ -3217,9 +3217,9 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                               key={d}
                               title={
                                 tglMerah
-                                  ? `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)} — ${tglMerah}`
+                                  ? `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}: ${tglMerah}`
                                   : isWknd
-                                    ? `${d} — Akhir Pekan (Sabtu/Minggu)`
+                                    ? `${d}: Akhir Pekan (Sabtu/Minggu)`
                                     : `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}`
                               }
                               className={`px-1 py-1.5 border-r last:border-r-0 border-slate-300 text-center min-w-[26px] font-bold ${

@@ -104,6 +104,9 @@ export function GuidePage() {
 
         <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-3">
           <h2 className="text-base font-extrabold text-ink-950">Standar Target Waktu Respon (SLA)</h2>
+          <p className="text-[11px] text-slate-500 sm:hidden">
+            Geser ke samping untuk melihat seluruh kolom.
+          </p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[460px] text-left text-xs">
               <thead>

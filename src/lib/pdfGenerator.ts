@@ -988,7 +988,7 @@ export async function renderKtaSideImages(
       ? `Kel. ${kta.kelurahan}`
       : 'Kec. Mandalajati';
 
-  // ---------- FRONT CARD ----------
+  // Front card
   const frontCanvas = document.createElement('canvas');
   frontCanvas.width = W;
   frontCanvas.height = H;
@@ -1183,7 +1183,7 @@ export async function renderKtaSideImages(
   fctx.fillStyle = '#064e3b';
   fctx.fillRect(0, H - 8, W, 8);
 
-  // ---------- BACK CARD ----------
+  // Back card
   const backCanvas = document.createElement('canvas');
   backCanvas.width = W;
   backCanvas.height = H;
@@ -1913,7 +1913,7 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
   return filename;
 }
 
-// ---------- PANDUAN PENGGUNAAN WEBSITE LAPOR SiMandja (Point #17) ----------
+// Panduan penggunaan website LAPOR SiMandja
 export async function downloadUserGuidePdf(): Promise<string> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const pageW = doc.internal.pageSize.getWidth(); // 210mm

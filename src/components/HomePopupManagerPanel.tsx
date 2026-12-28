@@ -382,7 +382,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                     type="button"
                     onClick={resetForm}
                     aria-label="Tutup modal pop-up beranda"
-                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
+                    className="flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
                   >
                     <X className="h-4 w-4" />
                   </button>

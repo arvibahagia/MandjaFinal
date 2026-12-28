@@ -864,7 +864,7 @@ export function FloatingLiveChat() {
                         type="submit"
                         disabled={(!inputText.trim() && !pendingImageUrl) || sending || compressingPhoto}
                         aria-label="Kirim pesan"
-                        className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                        className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors before:absolute before:-inset-1.5 sm:before:hidden ${
                           (inputText.trim() || pendingImageUrl) && !sending && !compressingPhoto
                             ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                             : 'bg-slate-400/75 text-white cursor-not-allowed'

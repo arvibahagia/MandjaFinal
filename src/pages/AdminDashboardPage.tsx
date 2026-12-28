@@ -977,7 +977,7 @@ export function AdminDashboardPage() {
     setFollowUpReportId(preselected?.id || '');
     setFollowUpSearch('');
     setFollowUpNote(
-      `Mohon segera dipercepat penanganannya — pelapor (${selectedChatSession.wargaName}) menghubungi Layanan Pengaduan Langsung untuk follow up laporan ini.`
+      `Mohon segera dipercepat penanganannya: pelapor (${selectedChatSession.wargaName}) menghubungi Layanan Pengaduan Langsung untuk follow up laporan ini.`
     );
     setFollowUpOpen(true);
   };
@@ -4234,7 +4234,7 @@ export function AdminDashboardPage() {
           <div className="min-w-0 flex-1 space-y-5">
           {!isSuperAdmin && !user.kelurahan && (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-950 shadow-sm">
-              Wilayah kelurahan untuk akun Admin Kelurahan ini belum ditetapkan. Seluruh data wilayah dikunci demi keamanan — hubungi Super Admin Kecamatan untuk melengkapi wilayah tugas Anda.
+              Wilayah kelurahan untuk akun Admin Kelurahan ini belum ditetapkan. Seluruh data wilayah dikunci demi keamanan. Hubungi Super Admin Kecamatan untuk melengkapi wilayah tugas Anda.
             </div>
           )}
           {/* Operational KPI Strip — hanya saat membuka Pusat Pengaduan / Arsip Pengaduan */}
@@ -4436,11 +4436,11 @@ export function AdminDashboardPage() {
                             }}
                             className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50"
                           >
-                            <span className="text-emerald-700">✓ {dispositionSummaryStats.diterima}</span>
+                            <span className="text-emerald-700">Diterima {dispositionSummaryStats.diterima}</span>
                             <span className="text-slate-300">|</span>
-                            <span className="text-slate-600">⏳ {dispositionSummaryStats.menungguKonfirmasi}</span>
+                            <span className="text-slate-600">Menunggu {dispositionSummaryStats.menungguKonfirmasi}</span>
                             <span className="text-slate-300">|</span>
-                            <span className="text-amber-700">⚠ {dispositionSummaryStats.menungguTolak}</span>
+                            <span className="text-amber-700">Tolak {dispositionSummaryStats.menungguTolak}</span>
                             <span className="ml-0.5 text-[10px] text-emerald-800 underline">Rekap</span>
                           </button>
                         )}
@@ -6936,7 +6936,7 @@ export function AdminDashboardPage() {
                             <h3 className="font-display text-base font-bold text-slate-900">
                               {lv.jenisIzin}
                               {lv.jenisIzin === 'Izin Lainnya' && lv.jenisLainnya
-                                ? ` — ${lv.jenisLainnya}`
+                                ? `: ${lv.jenisLainnya}`
                                 : ''}
                             </h3>
                           </div>
@@ -6974,7 +6974,7 @@ export function AdminDashboardPage() {
                             <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
                               <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                               <span>
-                                Mode Pantau (Read-Only) — Keputusan izin diproses oleh Admin
+                                Mode Pantau (Read-Only): Keputusan izin diproses oleh Admin
                                 Kelurahan {lv.unitTugas}.
                               </span>
                             </div>
@@ -7075,7 +7075,7 @@ export function AdminDashboardPage() {
                       <span className="truncate">
                         <span className="sm:hidden">Live Chat</span>
                         <span className="hidden sm:inline">
-                          Layanan Pengaduan Langsung — Layar Penuh
+                          Layanan Pengaduan Langsung: Layar Penuh
                         </span>
                       </span>
                     </div>
@@ -7085,7 +7085,7 @@ export function AdminDashboardPage() {
                     <span className="hidden text-[11px] font-medium text-slate-500 xl:inline">
                       {liveChatScrollMode === 'chat'
                         ? 'Gulir di dalam kotak khusus untuk chat; gunakan Scroll Web untuk menggulir halaman.'
-                        : 'Scroll chat dikunci — geser di mana saja untuk menggulir halaman website.'}
+                        : 'Scroll chat dikunci. Geser di mana saja untuk menggulir halaman website.'}
                     </span>
                   )}
                 </div>
@@ -10570,7 +10570,7 @@ export function AdminDashboardPage() {
                   <>
                     Percakapan bersama <strong>{confirmDeleteChat.wargaName}</strong> sudah dialihkan
                     dan sedang ditangani unit lain. Menghapus hanya akan{' '}
-                    <strong>menghilangkan chat dari dashboard Anda</strong> — petugas tujuan tetap
+                    <strong>menghilangkan chat dari dashboard Anda</strong>. Petugas tujuan tetap
                     menangani percakapan bersama warga.
                   </>
                 ) : (
@@ -10825,7 +10825,7 @@ export function AdminDashboardPage() {
                   </h3>
                   <p className="text-[11px] text-amber-50">
                     Mengirim resi &amp; notifikasi prioritas dari sesi chat{' '}
-                    <span className="font-bold">{selectedChatSession.wargaName}</span> — laporan
+                    <span className="font-bold">{selectedChatSession.wargaName}</span>: laporan
                     otomatis naik paling atas di Super Admin &amp; Admin Kelurahan terkait.
                   </p>
                 </div>

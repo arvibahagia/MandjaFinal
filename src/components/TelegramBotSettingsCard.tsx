@@ -236,7 +236,7 @@ export function TelegramBotSettingsCard() {
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900">
-              Notifikasi &amp; Bot Telegram (100% Gratis)
+              Notifikasi &amp; Bot Telegram
             </h3>
             <p className="text-[11px] text-slate-500">
               Foto bukti, tombol Maps/Tiket, alert absensi, rating warga, eskalasi SLA, rekap harian
@@ -309,7 +309,7 @@ export function TelegramBotSettingsCard() {
                 onChange={(e) => setBotTokenInput(e.target.value)}
                 placeholder={
                   hasBotToken
-                    ? `Tersimpan (••••${tokenLast4 || '****'} · ${source === 'env' ? '.env' : 'vault'}) — kosongkan jika tidak diubah`
+                    ? `Tersimpan (••••${tokenLast4 || '****'} · ${source === 'env' ? '.env' : 'vault'}, kosongkan jika tidak diubah)`
                     : 'Contoh: 123456789:AAH...'
                 }
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"

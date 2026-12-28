@@ -268,7 +268,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                     type="button"
                     onClick={handleClose}
                     aria-label="Tutup pengumuman"
-                    className="absolute top-2.5 right-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-ink-950/60 text-white backdrop-blur-md transition-colors hover:bg-ink-950/85"
+                    className="absolute top-2.5 right-2.5 flex h-11 w-11 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-ink-950/60 text-white backdrop-blur-md transition-colors hover:bg-ink-950/85"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -301,7 +301,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                       type="button"
                       onClick={handleClose}
                       aria-label="Tutup pengumuman"
-                      className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+                      className="flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
                     >
                       <X className="h-4 w-4" />
                     </button>

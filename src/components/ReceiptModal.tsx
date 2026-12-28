@@ -787,7 +787,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Tutup modal resi"
-              className="sm:hidden shrink-0 w-8 h-8 inline-flex items-center justify-center text-slate-300 hover:text-white rounded-xl bg-white/10 cursor-pointer"
+              className="sm:hidden shrink-0 w-11 h-11 inline-flex items-center justify-center text-slate-300 hover:text-white rounded-xl bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

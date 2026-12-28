@@ -107,7 +107,7 @@ export function AuthShell({
               <Link
                 to="/"
                 aria-label="Kembali ke beranda"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>

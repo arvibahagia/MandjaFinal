@@ -1065,8 +1065,8 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
               Ganti siklus saat Auto Generate bulan berikutnya
               <span className="font-normal text-slate-500">
                 {overrideNextCycle
-                  ? ` — akan memakai siklus baru dari panel Pengaturan Shift (${customCycle.length > 0 ? customCycle.join('·') : 'kosong'}).`
-                  : ' — jika tidak dicentang, otomatis menyesuaikan siklus yang sudah ada sebelumnya.'}
+                  ? ` (akan memakai siklus baru dari panel Pengaturan Shift (${customCycle.length > 0 ? customCycle.join('·') : 'kosong'})).`
+                  : ' (jika tidak dicentang, otomatis menyesuaikan siklus yang sudah ada sebelumnya).'}
               </span>
             </span>
           </label>
@@ -1240,7 +1240,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-              Editor Interaktif Matriks Piket — {formatMonthYearIndo(draft.year, draft.month)}
+              Editor Interaktif Matriks Piket: {formatMonthYearIndo(draft.year, draft.month)}
               {!unitSchedules.some((s) => s.year === draft.year && s.month === draft.month) && (
                 <span className="ml-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
                   Belum Tersimpan
@@ -1581,10 +1581,10 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 <option value="rotate_all_shift">Semua Anggota Shift (Rotasi Bergilir)</option>
                 <option value="same_all_shift">Semua Anggota Shift (Pola Sama)</option>
                 <option value="selected_rotate">
-                  Anggota Terpilih Saja — Rotasi ({selectedMemberIndices.length} org)
+                  Anggota Terpilih Saja: Rotasi ({selectedMemberIndices.length} org)
                 </option>
                 <option value="selected_same">
-                  Anggota Terpilih Saja — Pola Sama ({selectedMemberIndices.length} org)
+                  Anggota Terpilih Saja: Pola Sama ({selectedMemberIndices.length} org)
                 </option>
                 <option value="single">1 Anggota Tertentu (Atur 1-per-1)</option>
               </select>
@@ -2275,7 +2275,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 TTE ELEKTRONIK OTOMATIS AKTIF
               </p>
               <p className="font-bold text-slate-900">
-                {draft.signatoryTitle || 'Pejabat Penandatangan'} —{' '}
+                {draft.signatoryTitle || 'Pejabat Penandatangan'}:{' '}
                 {draft.signatoryName || user.namaLengkap}
               </p>
               {draft.signatoryNip && (

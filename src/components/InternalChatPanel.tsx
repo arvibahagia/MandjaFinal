@@ -696,7 +696,7 @@ export function InternalChatPanel({
                 <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-800 text-mint-300">
                   <MessageSquare className="h-3.5 w-3.5" />
                 </span>
-                <span>{canUseGroup ? 'Chat Koordinasi — Layar Penuh' : 'Chat Pimpinan — Layar Penuh'}</span>
+                <span>{canUseGroup ? 'Chat Koordinasi: Layar Penuh' : 'Chat Pimpinan: Layar Penuh'}</span>
               </div>
             )}
 
@@ -704,7 +704,7 @@ export function InternalChatPanel({
               <span className="hidden text-[11px] font-medium text-slate-500 xl:inline">
                 {scrollMode === 'chat'
                   ? 'Geser di dalam kotak untuk chat; mentok atas/bawah otomatis lanjut scroll web.'
-                  : 'Scroll chat dikunci — geser di mana saja untuk menggulir halaman web.'}
+                  : 'Scroll chat dikunci. Geser di mana saja untuk menggulir halaman web.'}
               </span>
             )}
           </div>
@@ -1152,7 +1152,7 @@ export function InternalChatPanel({
                     </button>
                   )}
 
-                  {/* Optional Start / End button — SUPER ADMIN ONLY on Direct Chats */}
+                  {/* Optional start/end button (super admin only on direct chats) */}
                   {isSuperAdmin && selected.type === 'direct' && (
                     isEndedThread ? (
                       <button
@@ -1178,7 +1178,7 @@ export function InternalChatPanel({
                     )
                   )}
 
-                  {/* Clear / Delete entire conversation — SUPER ADMIN ONLY */}
+                  {/* Clear or delete conversation (super admin only) */}
                   {isSuperAdmin && messages.length > 0 && (
                     <button
                       type="button"
@@ -1589,7 +1589,7 @@ export function InternalChatPanel({
                     isLockedForCurrentUser || sending || (!draftText.trim() && !draftImage)
                   }
                   aria-label="Kirim pesan"
-                  className="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 text-xs font-bold text-white shadow-md shadow-emerald-950/15 transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-45 sm:px-4"
+                  className="flex h-11 sm:h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 text-xs font-bold text-white shadow-md shadow-emerald-950/15 transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-45 sm:px-4"
                 >
                   {sending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

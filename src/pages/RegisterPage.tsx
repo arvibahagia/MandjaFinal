@@ -429,7 +429,7 @@ export function RegisterPage() {
               <Link
                 to="/"
                 aria-label="Kembali ke beranda"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink-950"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink-950"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
@@ -459,8 +459,8 @@ export function RegisterPage() {
                 <span className="text-gradient-ink">berkontribusi.</span>
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                Lengkapi data akun Anda dan selesaikan verifikasi keamanan singkat —
-                akun langsung aktif siap digunakan untuk melapor.
+                Lengkapi data akun Anda dan selesaikan verifikasi keamanan singkat.
+                Akun langsung aktif dan siap digunakan untuk melapor.
               </p>
             </motion.div>
 
@@ -876,7 +876,7 @@ export function RegisterPage() {
                   )}
                 </div>
 
-                {/* Verifikasi Keamanan Cloudflare Turnstile — langsung tanpa kotak pembungkus */}
+                {/* Verifikasi keamanan Cloudflare Turnstile tanpa kotak pembungkus */}
                 <div className="space-y-1.5">
                   {turnstileCfgLoading ? (
                     <div className="flex min-h-[58px] w-full items-center justify-center text-xs font-medium text-slate-500">

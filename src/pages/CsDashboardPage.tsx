@@ -615,7 +615,7 @@ export function CsDashboardPage() {
     const ok = await confirm({
       title: isLockedByOther ? 'Hapus dari Dashboard Anda?' : 'Hapus Sesi Live Chat?',
       message: isLockedByOther
-        ? `Percakapan dengan ${selectedSession.wargaName} sudah dialihkan dan sedang ditangani unit lain. Menghapus hanya akan menghilangkan chat ini dari dashboard Anda — petugas tujuan tetap menangani percakapan.`
+        ? `Percakapan dengan ${selectedSession.wargaName} sudah dialihkan dan sedang ditangani unit lain. Menghapus hanya akan menghilangkan chat ini dari dashboard Anda. Petugas tujuan tetap menangani percakapan.`
         : `Apakah Anda yakin ingin menghapus permanen seluruh percakapan dengan ${selectedSession.wargaName}? Tindakan ini tidak dapat dibatalkan.`,
       confirmLabel: 'Yakin, Hapus',
       cancelLabel: 'Tidak',
@@ -1098,7 +1098,7 @@ export function CsDashboardPage() {
           </div>
         )}
 
-        {/* ==================== VIEW 1: LIVE CHAT OMNICHANNEL ==================== */}
+        {/* View 1: Live chat omnichannel */}
         {view === 'chat' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Chat Queue */}
@@ -1631,7 +1631,7 @@ export function CsDashboardPage() {
           </div>
         )}
 
-        {/* ==================== VIEW 2: SEMUA PENGADUAN MASYARAKAT ==================== */}
+        {/* View 2: Semua pengaduan masyarakat */}
         {view === 'laporan' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Reports Queue */}
@@ -1953,7 +1953,7 @@ export function CsDashboardPage() {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1">
                               <span>
-                                <strong>{resp.userName}</strong> —{' '}
+                                <strong>{resp.userName}</strong>:{' '}
                                 {isPending
                                   ? 'Ajukan Tolak (Menunggu Persetujuan)'
                                   : resp.status === 'Ditolak'
@@ -2082,7 +2082,7 @@ export function CsDashboardPage() {
           </div>
         )}
 
-        {/* ==================== VIEW: KELOLA AKUN PENGGUNA ==================== */}
+        {/* View: Kelola akun pengguna */}
         {view === 'akun' && (
           <CsAccountManagerPanel
             currentUserRole={user.role}
@@ -2091,7 +2091,7 @@ export function CsDashboardPage() {
           />
         )}
 
-        {/* ==================== VIEW 3: REKAP & PERFORMA CS ==================== */}
+        {/* View 3: Rekap dan performa CS */}
         {view === 'rekap' && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">

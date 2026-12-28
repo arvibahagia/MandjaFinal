@@ -268,7 +268,7 @@ export function HomePage() {
 
   return (
     <div className="theme-page-bg">
-      {/* ================= HERO ================= */}
+      {/* Hero */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="theme-glow-primary absolute -top-40 left-[-10%] h-[560px] w-[560px] animate-aurora rounded-full blur-[130px]" />
@@ -579,7 +579,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ================= SERVICE TICKER ================= */}
+      {/* Service ticker */}
       <div className="relative overflow-hidden border-y border-white/[0.06] bg-ink-900 py-3.5 text-slate-300">
         <div className="marquee">
           <div className="marquee-track items-center">
@@ -600,7 +600,7 @@ export function HomePage() {
         </div>
       </div>
 
-      {/* ================= ANALYTICS ================= */}
+      {/* Analytics */}
       <section className="relative bg-white">
         <div className="container-shell py-16 sm:py-20">
           <Reveal>
@@ -928,7 +928,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ================= PROCESS ================= */}
+      {/* Process */}
       <section
         id="alur-akuntabilitas"
         className="relative scroll-mt-20 border-y border-slate-200/70 theme-page-bg"
@@ -1143,7 +1143,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ================= NEWS ================= */}
+      {/* News */}
       <section className="bg-white">
         <div className="container-shell py-16 sm:py-20">
           <Reveal>
@@ -1353,7 +1353,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ================= QUICK ACCESS ================= */}
+      {/* Quick access */}
       <section className="border-t border-slate-200/70 bg-[#eef3ee]">
         <div className="container-shell py-14">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -291,12 +291,12 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 setLiveScores(null);
                 setStatusText(
                   isTooDark
-                    ? 'Cahaya gelap/redup — Auto-Cahaya aktif, atau nyalakan Lampu Layar'
+                    ? 'Cahaya gelap/redup: Auto-Cahaya aktif, atau nyalakan Lampu Layar'
                     : lighting.condition === 'overexposed'
-                      ? 'Terlalu terang/silau — hindari sorot cahaya langsung ke kamera'
+                      ? 'Terlalu terang/silau: hindari sorot cahaya langsung ke kamera'
                       : lighting.condition === 'backlit'
-                        ? 'Backlight terdeteksi — geser agar wajah tidak membelakangi cahaya'
-                        : 'Wajah tidak terdeteksi — posisikan wajah di dalam oval'
+                        ? 'Backlight terdeteksi: geser agar wajah tidak membelakangi cahaya'
+                        : 'Wajah tidak terdeteksi: posisikan wajah di dalam oval'
                 );
               } else if (faces.length > 1) {
                 stableGreenCountRef.current = 0;
@@ -304,7 +304,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 setOvalState('red');
                 setSpoofWarning('');
                 setLiveScores(null);
-                setStatusText('Terdeteksi lebih dari 1 wajah — pastikan hanya Anda di kamera');
+                setStatusText('Terdeteksi lebih dari 1 wajah: pastikan hanya Anda di kamera');
               } else {
                 const face = faces[0];
                 const ovalCheck = evaluateFaceInOval(
@@ -479,7 +479,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       return;
                     } else {
                       setStatusText(
-                        `Verifikasi multi-frame (${frameCount}/3) — tahan posisi wajah sebentar...`
+                        `Verifikasi multi-frame (${frameCount}/3): tahan posisi wajah sebentar...`
                       );
                     }
                   }

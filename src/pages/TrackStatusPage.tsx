@@ -417,24 +417,24 @@ export function TrackStatusPage() {
             {!ktaVerification.loading && ktaVerification.valid && ktaVerification.data && (
               <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
                 <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Nama Anggota</p>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Nama Anggota</p>
                   <p className="mt-0.5 font-bold text-slate-900">{ktaVerification.data.namaLengkap}</p>
                 </div>
                 <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Jabatan / Unit</p>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Jabatan / Unit</p>
                   <p className="mt-0.5 font-semibold text-slate-900">
                     {ktaVerification.data.jabatan} · {ktaVerification.data.unitTugas}
                   </p>
                 </div>
                 <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Status &amp; Masa Berlaku</p>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Status &amp; Masa Berlaku</p>
                   <p className="mt-0.5 font-semibold text-emerald-800">
                     {ktaVerification.data.status} · s.d. {formatDateIndo(ktaVerification.data.berlakuHingga)}
                   </p>
                 </div>
                 {ktaVerification.data.tte?.signatureCode && (
                   <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3 sm:col-span-2 lg:col-span-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-400">Tanda Tangan Elektronik (TTE)</p>
+                    <p className="text-[10px] font-bold uppercase text-slate-500">Tanda Tangan Elektronik (TTE)</p>
                     <p className="mt-0.5 text-slate-700">
                       <strong className="font-mono">{ktaVerification.data.tte.signatureCode}</strong>
                       {ktaVerification.data.tte.signerName
@@ -663,7 +663,7 @@ export function TrackStatusPage() {
                             >
                               {reached ? <CheckCircle2 className="h-3.5 w-3.5" /> : idx + 1}
                             </span>
-                            <span className="font-mono text-[10px] font-bold text-slate-400 tabular-nums">
+                            <span className="font-mono text-[10px] font-bold text-slate-500 tabular-nums">
                               0{idx + 1}
                             </span>
                           </div>
@@ -693,7 +693,7 @@ export function TrackStatusPage() {
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3">
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                         Lokasi Kejadian
                       </p>
                       <p className="mt-1 flex min-w-0 items-start gap-1.5 text-xs font-semibold text-slate-800">
@@ -702,7 +702,7 @@ export function TrackStatusPage() {
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200/80 bg-white p-3">
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                         Waktu Kejadian
                       </p>
                       <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-800 tabular-nums">
@@ -714,12 +714,12 @@ export function TrackStatusPage() {
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200/80 bg-white p-3">
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                         Kategori Gangguan
                       </p>
                       <p className="mt-1 text-xs font-semibold text-slate-800">
                         {report.jenisLaporan}
-                        {report.jenisLainnya ? ` — ${report.jenisLainnya}` : ''}
+                        {report.jenisLainnya ? `: ${report.jenisLainnya}` : ''}
                       </p>
                     </div>
                     {typeof report.latitude === 'number' && typeof report.longitude === 'number' && (
@@ -880,7 +880,7 @@ export function TrackStatusPage() {
                             onClick={() =>
                               setPreviewPhoto({
                                 src: item.fotoUrl!,
-                                caption: `Dokumentasi ${item.tahap} — ${item.updatedBy}`,
+                                caption: `Dokumentasi ${item.tahap}: ${item.updatedBy}`,
                               })
                             }
                             className="group relative mt-2 inline-block cursor-pointer overflow-hidden rounded-xl border border-slate-200"
@@ -977,7 +977,7 @@ export function TrackStatusPage() {
                 </div>
               )}
 
-              <p className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400">
+              <p className="flex items-center justify-center gap-1.5 text-[10px] text-slate-500">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Halaman ini menampilkan data resmi yang tercatat di sistem LAPOR SiMandja.
               </p>
