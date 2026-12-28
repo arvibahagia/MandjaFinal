@@ -54,7 +54,7 @@ const FAQS = [
 
 export function GuidePage() {
   return (
-    <div className="min-h-screen bg-[#f3f6f3] pb-16">
+    <div className="min-h-screen theme-page-bg pb-16">
       <PageHero
         eyebrow="Panduan Layanan Warga"
         title={

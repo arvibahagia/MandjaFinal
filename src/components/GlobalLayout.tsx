@@ -54,6 +54,7 @@ import { FloatingLiveChat } from './FloatingLiveChat';
 import { ModalPortal } from './ModalPortal';
 import { DevicePermissionsCard } from './DevicePermissionsCard';
 import { ThemeBanner } from './ThemeBanner';
+import { ThemeSnowfall } from './ThemeSnowfall';
 
 const ID_DATE_FULL_FMT = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Jakarta',
@@ -417,7 +418,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
     : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f3f6f3] text-slate-900">
+    <div className="theme-page-bg flex min-h-screen flex-col text-slate-900">
       <a
         href="#konten-utama"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -430,6 +431,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
       {/* Holiday greeting banner (dismissible, theme-aware, no theme switcher UI) */}
       {!isDedicatedMaintenanceScreen && <ThemeBanner />}
+      {!isDedicatedMaintenanceScreen && <ThemeSnowfall />}
 
       {/* Main sticky navigation */}
       {!isDedicatedMaintenanceScreen && (
@@ -906,7 +908,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
       {/* Modern Top Live Marquee for Informasi Khusus & Pengumuman Resmi (Hanya Dashboard Anggota & Admin Kelurahan) */}
       {isInfoNotifDashboard && infoFeeds.length > 0 && (
-        <div className="no-print relative z-30 w-full max-w-full overflow-hidden border-b border-mint-400/20 bg-gradient-to-r from-[#04100d] via-[#071f18] to-[#04100d] text-white shadow-sm">
+        <div className="no-print theme-strip-dark relative z-30 w-full max-w-full overflow-hidden border-b border-mint-400/20 text-white shadow-sm">
           <div className="container-shell flex h-9 min-w-0 items-center gap-2 overflow-hidden sm:gap-3">
             <button
               type="button"

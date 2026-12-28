@@ -14,7 +14,7 @@ const KELURAHAN_POSKO = [
 
 export function EmergencyPage() {
   return (
-    <div className="min-h-screen bg-[#f3f6f3] pb-16">
+    <div className="min-h-screen theme-page-bg pb-16">
       <PageHero
         eyebrow="Siaga Darurat 24 Jam"
         title={

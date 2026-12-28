@@ -54,7 +54,7 @@ export function VerifyDocPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f6f3] pb-16">
+    <div className="min-h-screen theme-page-bg pb-16">
       <PageHero
         eyebrow="Keaslian Dokumen Resmi"
         title={

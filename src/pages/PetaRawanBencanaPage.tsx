@@ -728,14 +728,15 @@ export function PetaRawanBencanaPage() {
   }, [weather?.advisory?.level]);
 
   return (
-    <div className="min-h-screen w-full max-w-full bg-[#f3f6f3] pb-16">
+    <div className="theme-page-bg min-h-screen w-full max-w-full pb-16">
       {/* Modern Gradient Hero Header */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-32 left-[-8%] h-[420px] w-[420px] animate-aurora rounded-full bg-emerald-500/20 blur-[110px]" />
-          <div className="absolute top-0 right-[-6%] h-[380px] w-[380px] animate-aurora-slow rounded-full bg-mint-400/15 blur-[110px]" />
-          <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-35" />
-          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#f3f6f3] to-transparent sm:h-24" />
+          <div className="theme-glow-primary absolute -top-32 left-[-8%] h-[420px] w-[420px] animate-aurora rounded-full blur-[110px]" />
+          <div className="theme-glow-secondary absolute top-0 right-[-6%] h-[380px] w-[380px] animate-aurora-slow rounded-full blur-[110px]" />
+          <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-40" />
+          <div className="theme-motif-overlay absolute inset-0" />
+          <div className="theme-hero-fade absolute inset-x-0 bottom-0 h-20 sm:h-24" />
         </div>
 
         <div className="relative mx-auto w-full max-w-[1280px] px-3.5 pt-9 pb-16 sm:px-6 sm:pt-12 sm:pb-20 lg:px-8">

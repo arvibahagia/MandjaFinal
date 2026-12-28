@@ -4031,7 +4031,7 @@ export function AdminDashboardPage() {
         }`}
       >
         {/* TOP COMMAND BAR (Khusus Mobile/Tablet — Desktop Menyatu di Panel Kiri Full) */}
-        <header className="relative z-30 rounded-2xl border border-white/10 bg-gradient-to-r from-ink-950 via-[#072018] to-ink-900 p-3 text-white shadow-[0_24px_60px_-34px_rgba(4,11,9,0.85)] sm:p-3.5 lg:hidden">
+        <header className="theme-hero-panel relative z-30 rounded-2xl border p-3 text-white sm:p-3.5 lg:hidden">
           <div className="flex flex-col gap-2.5">
             {/* Identity + Mobile Compact Circular Menu Dropdown */}
             <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5">

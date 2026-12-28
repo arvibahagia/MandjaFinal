@@ -173,11 +173,11 @@ export function ThemeBanner() {
 
           <div className="container-shell relative flex min-h-10 items-center justify-between gap-2 py-1.5">
             <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-3">
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 shadow-xs backdrop-blur-xs">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 shadow-xs ring-1 ring-white/10 backdrop-blur-xs">
                 <ThemeOrnamentSvg theme={activeResolved.theme} />
               </span>
               <span
-                className="hidden shrink-0 rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.12em] uppercase backdrop-blur-xs sm:inline-flex"
+                className="hidden shrink-0 rounded-full border border-white/20 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase shadow-xs backdrop-blur-xs sm:inline-flex"
                 style={{
                   backgroundColor: 'var(--theme-banner-badge-bg)',
                   color: 'var(--theme-banner-badge-text)',
@@ -185,7 +185,7 @@ export function ThemeBanner() {
               >
                 {meta.shortName}
               </span>
-              <p className="truncate text-center text-[11px] font-bold tracking-wide sm:text-xs">
+              <p className="truncate text-center text-[11px] font-bold tracking-[0.015em] sm:text-xs">
                 {activeResolved.greeting}
                 <span
                   className="ml-2 hidden font-medium opacity-85 md:inline"

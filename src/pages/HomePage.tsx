@@ -267,7 +267,7 @@ export function HomePage() {
   ];
 
   return (
-    <div className="bg-[#f3f6f3]">
+    <div className="theme-page-bg">
       {/* ================= HERO ================= */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -931,7 +931,7 @@ export function HomePage() {
       {/* ================= PROCESS ================= */}
       <section
         id="alur-akuntabilitas"
-        className="relative scroll-mt-20 border-y border-slate-200/70 bg-[#f3f6f3]"
+        className="relative scroll-mt-20 border-y border-slate-200/70 theme-page-bg"
       >
         <div className="container-shell py-16 sm:py-20">
           <Reveal>

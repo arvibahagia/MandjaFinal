@@ -325,7 +325,7 @@ export function SystemHealthPanel() {
   const overallBanner =
     data.overall_status === 'healthy'
       ? {
-          wrap: 'border-emerald-400/30 bg-gradient-to-br from-ink-950 via-[#072019] to-emerald-950 text-white',
+          wrap: 'theme-hero-panel border text-white',
           pill: 'bg-emerald-500/20 text-mint-300 border-emerald-400/40',
           label: 'SISTEM SEHAT',
           desc: 'Seluruh layanan utama dan resource server berjalan optimal.',

@@ -248,7 +248,7 @@ export function StatsPage() {
 
   if (loadError && !stats) {
     return (
-      <div className="bg-[#f3f6f3] py-16">
+      <div className="theme-page-bg py-16">
         <div className="container-shell max-w-lg">
           <div className="rounded-3xl border border-red-200 bg-white p-8 text-center shadow-sm">
             <p className="text-base font-extrabold text-red-900">
@@ -270,7 +270,7 @@ export function StatsPage() {
 
   if (loading || !stats || !scopedView) {
     return (
-      <div className="bg-[#f3f6f3]">
+      <div className="theme-page-bg">
         <div className="h-56 animate-pulse bg-ink-950/95" />
         <div className="container-shell space-y-5 py-10">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -359,7 +359,7 @@ export function StatsPage() {
   ];
 
   return (
-    <div className="bg-[#f3f6f3]">
+    <div className="theme-page-bg">
       <PageHero
         eyebrow="Dasbor Analitik Transparansi"
         title={

@@ -90,7 +90,7 @@ export function CustomPageView() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[55vh] items-center justify-center bg-[#f3f6f3] px-4 py-16">
+      <div className="flex min-h-[55vh] items-center justify-center theme-page-bg px-4 py-16">
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700" />
       </div>
     );
@@ -98,7 +98,7 @@ export function CustomPageView() {
 
   if (notFound || !page) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-[#f3f6f3] px-4 py-16">
+      <div className="flex min-h-[60vh] items-center justify-center theme-page-bg px-4 py-16">
         <div className="max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <h1 className="font-display text-xl font-extrabold text-ink-950">
             Halaman Tidak Ditemukan
@@ -119,7 +119,7 @@ export function CustomPageView() {
   }
 
   return (
-    <div className="bg-[#f3f6f3]">
+    <div className="theme-page-bg">
       <PageHero
         eyebrow={page.category || 'Informasi Resmi'}
         title={page.title}

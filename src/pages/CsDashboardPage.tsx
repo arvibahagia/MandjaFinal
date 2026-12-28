@@ -940,9 +940,9 @@ export function CsDashboardPage() {
   if (user.role !== 'cs') return <Navigate to={getDashboardRouteForRole(user.role)} replace />;
 
   return (
-    <div className="min-h-screen bg-[#eef2f0] pb-12">
+    <div className="theme-page-bg min-h-screen pb-12">
       {/* Dedicated CS Command Top Header */}
-      <header className="border-b border-emerald-900/20 bg-gradient-to-r from-[#071f1a] via-[#0b2f26] to-[#114235] text-white">
+      <header className="theme-hero-panel border-b text-white">
         <div className="w-full px-3 py-4 sm:px-5 lg:px-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3">

@@ -769,7 +769,7 @@ export function InternalChatPanel({
           }`}
         >
           {/* Sidebar Header */}
-          <div className="shrink-0 space-y-3 border-b border-slate-200/80 bg-gradient-to-br from-ink-950 via-[#09231b] to-emerald-950 p-4 text-white">
+          <div className="theme-hero-panel shrink-0 space-y-3 border-b p-4 text-white">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-mint-400/30 bg-mint-400/15 text-mint-300">
@@ -1341,7 +1341,7 @@ export function InternalChatPanel({
                               <div
                                 className={`overflow-hidden rounded-2xl px-3.5 py-2.5 shadow-xs ${
                                   isMine
-                                    ? 'rounded-br-md bg-gradient-to-br from-emerald-800 to-[#0a4b37] text-white'
+                                    ? 'theme-bubble-sent rounded-br-md text-white'
                                     : 'rounded-bl-md border border-slate-200/85 bg-white text-slate-900'
                                 }`}
                               >
@@ -1463,7 +1463,7 @@ export function InternalChatPanel({
                     }}
                     className={`pointer-events-auto group flex cursor-pointer items-center gap-2 rounded-full border backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 ${
                       pendingNewCount > 0
-                        ? 'border-mint-400/45 bg-gradient-to-r from-ink-950 via-[#0a2b20] to-emerald-900 py-1.5 pr-2 pl-3 text-white shadow-[0_14px_34px_-10px_rgba(4,35,27,0.72)]'
+                        ? 'theme-btn-primary border-mint-400/45 py-1.5 pr-2 pl-3 text-white'
                         : 'border-slate-200/90 bg-white/92 py-1.5 pr-2 pl-3 text-ink-950 shadow-[0_12px_28px_-10px_rgba(4,35,27,0.32)] hover:border-emerald-300 hover:bg-ink-950 hover:text-white'
                     }`}
                   >

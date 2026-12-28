@@ -245,7 +245,7 @@ export function UserDashboardPage() {
     return (
       <div className="page-canvas">
         <div className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6">
-          <div className="h-40 animate-pulse rounded-[28px] bg-gradient-to-r from-ink-950/90 via-[#072219]/90 to-ink-900/90" />
+          <div className="theme-hero-panel h-40 animate-pulse rounded-[28px] opacity-90" />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="h-24 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />
             <div className="h-24 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />
@@ -453,7 +453,7 @@ export function UserDashboardPage() {
 
           <div className="min-w-0 flex-1 space-y-5">
             {/* HERO SAMBUTAN EKSKLUSIF WARGA (Obsidian Emerald Ambient Glass) */}
-            <section className="relative overflow-hidden rounded-[28px] border border-emerald-500/20 bg-gradient-to-br from-[#040b09] via-[#062119] to-[#0a3025] p-5 text-white shadow-[0_30px_80px_-40px_rgba(4,11,9,0.85)] sm:p-7">
+            <section className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-5 text-white sm:p-7">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-mint-400/15 blur-3xl"

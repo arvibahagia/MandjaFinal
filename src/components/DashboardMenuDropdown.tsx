@@ -411,7 +411,7 @@ export function DashboardSidebarMenu({
       aria-label={ariaLabel}
       className={`rounded-2xl border p-2.5 shadow-[0_18px_42px_-30px_rgba(4,11,9,0.75)] ${
         isDark
-          ? 'border-white/10 bg-gradient-to-b from-ink-950 via-[#072018] to-ink-900 text-white'
+          ? 'theme-hero-panel border text-white'
           : 'border-slate-200 bg-white text-ink-950'
       }`}
     >

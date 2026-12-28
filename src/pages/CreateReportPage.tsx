@@ -308,7 +308,7 @@ export function CreateReportPage() {
       <div className="page-canvas">
         <div className="container-shell py-10">
           <div className="mx-auto max-w-6xl space-y-4">
-            <div className="h-36 animate-pulse rounded-[28px] bg-gradient-to-r from-ink-950/90 via-[#072219]/90 to-ink-900/90" />
+            <div className="theme-hero-panel h-36 animate-pulse rounded-[28px] opacity-90" />
             <div className="h-96 animate-pulse rounded-[28px] border border-slate-200 bg-white" />
           </div>
         </div>
@@ -611,7 +611,7 @@ export function CreateReportPage() {
         <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-12">
           {/* ASIDE PANDUAN EKSKLUSIF */}
           <aside className="order-2 lg:order-1 lg:col-span-4">
-            <div className="relative overflow-hidden rounded-[28px] border border-emerald-500/20 bg-gradient-to-br from-[#040b09] via-[#062119] to-[#0a3025] p-6 text-white shadow-[0_40px_90px_-48px_rgba(4,11,9,0.9)] lg:sticky lg:top-24">
+            <div className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-6 text-white lg:sticky lg:top-24">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
                 <div className="absolute -top-20 -right-16 h-56 w-56 animate-aurora rounded-full bg-emerald-500/25 blur-[80px]" />
                 <div className="absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]" />
@@ -689,7 +689,7 @@ export function CreateReportPage() {
           <div className="order-1 lg:order-2 lg:col-span-8">
             <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_36px_90px_-52px_rgba(4,35,27,0.4)]">
               {/* HERO HEADER FORM — Obsidian Emerald */}
-              <div className="relative overflow-hidden bg-gradient-to-br from-[#040b09] via-[#062119] to-[#0a3025] px-5 py-6 text-white sm:px-8 sm:py-7">
+              <div className="theme-hero-panel relative overflow-hidden px-5 py-6 text-white sm:px-8 sm:py-7">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-mint-400/15 blur-3xl"
@@ -1385,7 +1385,7 @@ export function CreateReportPage() {
                     <button
                       type="submit"
                       disabled={submitting || quotaReached}
-                      className="btn-shine group flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#040b09] via-[#072a1f] to-[#0a382a] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_18px_40px_-16px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                      className="btn-shine theme-btn-primary group flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white transition-all hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                     >
                       <Send className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-0.5" />
                       {submitting

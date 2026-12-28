@@ -659,7 +659,7 @@ export function LiveAgentPage() {
           }
         >
           {/* Ultra-Modern Ambient Header */}
-          <div className="relative overflow-hidden bg-gradient-to-r from-[#051d17] via-[#0b352b] to-[#0f4a3c] px-5 py-4 text-white sm:px-6">
+          <div className="theme-hero-panel relative overflow-hidden px-5 py-4 text-white sm:px-6">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-24 -left-10 h-56 w-56 rounded-full bg-mint-400/20 blur-[80px]"
@@ -838,7 +838,7 @@ export function LiveAgentPage() {
                     <div
                       className={`w-full space-y-2 px-4 py-2.5 text-sm leading-relaxed ${
                         isWarga
-                          ? 'rounded-2xl rounded-br-sm bg-gradient-to-br from-[#082f26] via-emerald-800 to-teal-700 text-white shadow-[0_12px_28px_-14px_rgba(4,47,36,0.55)]'
+                          ? 'theme-bubble-sent rounded-2xl rounded-br-sm text-white'
                           : 'rounded-2xl rounded-bl-sm border border-slate-200/90 bg-white text-slate-900 shadow-[0_10px_24px_-16px_rgba(15,23,42,0.22)]'
                       }`}
                     >

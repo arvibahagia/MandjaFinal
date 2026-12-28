@@ -25,18 +25,19 @@ export function AuthShell({
   return (
     <div className="page-canvas">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full bg-emerald-300/25 blur-[100px]" />
-        <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
+        <div className="theme-glow-primary absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full blur-[100px]" />
+        <div className="theme-glow-secondary absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full blur-[100px]" />
       </div>
 
       <div className="relative container-shell py-8 sm:py-12 lg:py-14">
         <div className="mx-auto grid w-full min-w-0 max-w-md grid-cols-1 overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.42)] lg:max-w-[780px] lg:grid-cols-[0.88fr_1.12fr]">
           {/* Brand panel */}
-          <aside className="relative hidden min-w-0 flex-col justify-between overflow-hidden bg-ink-950 p-7 text-white lg:flex">
+          <aside className="theme-hero-panel relative hidden min-w-0 flex-col justify-between overflow-hidden p-7 text-white lg:flex">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="absolute -top-24 -left-16 h-72 w-72 animate-aurora rounded-full bg-emerald-500/25 blur-[90px]" />
-              <div className="absolute right-[-20%] bottom-[-10%] h-80 w-80 animate-aurora-slow rounded-full bg-mint-400/15 blur-[100px]" />
-              <div className="bg-grid-mint absolute inset-0 opacity-30" />
+              <div className="theme-glow-primary absolute -top-24 -left-16 h-72 w-72 animate-aurora rounded-full blur-[90px]" />
+              <div className="theme-glow-secondary absolute right-[-20%] bottom-[-10%] h-80 w-80 animate-aurora-slow rounded-full blur-[100px]" />
+              <div className="bg-grid-mint absolute inset-0 opacity-35" />
+              <div className="theme-motif-overlay absolute inset-0" />
             </div>
 
             <div className="relative">

@@ -4,7 +4,7 @@ import { Compass, Home, Search } from 'lucide-react';
 
 export function NotFoundPage() {
   return (
-    <section className="flex min-h-[58vh] items-center justify-center bg-[#f3f6f3] px-4 py-10">
+    <section className="flex min-h-[58vh] items-center justify-center theme-page-bg px-4 py-10">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-[0_24px_60px_-42px_rgba(4,35,27,0.3)] sm:rounded-3xl sm:p-8">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
           <Compass className="h-7 w-7" />

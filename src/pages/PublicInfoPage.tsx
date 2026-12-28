@@ -581,7 +581,7 @@ export function PublicInfoPage() {
   };
 
   return (
-    <div className="bg-[#f3f6f3]">
+    <div className="theme-page-bg">
       <PageHero
         eyebrow="Publikasi Resmi Satgas Linmas"
         title={

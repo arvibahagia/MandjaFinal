@@ -279,7 +279,7 @@ export function TrackStatusPage() {
       : 0;
 
   return (
-    <div className="bg-[#f3f6f3]">
+    <div className="theme-page-bg">
       <PageHero
         eyebrow="Pelacakan Progres Laporan"
         title={
@@ -521,7 +521,7 @@ export function TrackStatusPage() {
             className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_32px_90px_-50px_rgba(4,35,27,0.42)]"
           >
             {/* Dark Gradient Summary Header */}
-            <div className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-br from-[#062119] via-ink-950 to-[#030907] px-6 pt-6 pb-5 text-white sm:px-8">
+            <div className="theme-hero-panel relative overflow-hidden border-b px-6 pt-6 pb-5 text-white sm:px-8">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-24 -right-8 h-64 w-64 rounded-full bg-emerald-500/25 blur-[85px]"
@@ -960,7 +960,7 @@ export function TrackStatusPage() {
                   )}
 
                   {report.kasusDitutup && (
-                    <div className="flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#062119] via-ink-950 to-[#0a2d22] p-4 text-xs text-slate-100">
+                    <div className="theme-hero-panel flex items-center gap-2.5 rounded-2xl border p-4 text-xs text-slate-100">
                       <Lock className="h-4 w-4 shrink-0 text-mint-400" />
                       <span>
                         Kasus ditutup resmi oleh{' '}

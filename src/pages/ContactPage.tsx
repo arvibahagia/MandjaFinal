@@ -84,7 +84,7 @@ export function ContactPage() {
   const emergencyTelHref = primaryEmergency?.primaryTelHref || buildTelUrl('112');
 
   return (
-    <div className="bg-[#f3f6f3]">
+    <div className="theme-page-bg">
       <PageHero
         eyebrow="Kontak & Bantuan Resmi"
         title={

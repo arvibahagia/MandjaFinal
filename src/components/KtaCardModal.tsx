@@ -277,7 +277,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
           )}
 
           {/* Card Canvas Preview Area */}
-          <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f3f6f3] p-2.5 sm:p-4">
+          <div className="theme-page-bg flex-1 space-y-3 overflow-y-auto overscroll-contain p-2.5 sm:p-4">
             {renderLoading ? (
               <div className="mx-auto aspect-[85.6/54] w-full max-w-[300px] animate-pulse rounded-xl border border-slate-200 bg-slate-200 sm:max-w-[385px]" />
             ) : (

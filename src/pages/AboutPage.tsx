@@ -16,7 +16,7 @@ import { Reveal } from '../components/ui/motion';
 
 export function AboutPage() {
   return (
-    <div className="bg-[#f3f6f3]">
+    <div className="theme-page-bg">
       <PageHero
         eyebrow="Profil Sistem Pengaduan Resmi"
         title={

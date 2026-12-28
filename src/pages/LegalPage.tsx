@@ -7,7 +7,7 @@ export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
   const isPrivasi = mode === 'privasi';
 
   return (
-    <div className="min-h-screen bg-[#f3f6f3] pb-16">
+    <div className="min-h-screen theme-page-bg pb-16">
       <PageHero
         eyebrow={isPrivasi ? 'Perlindungan Data & Privasi' : 'Ketentuan Layanan Resmi'}
         title={
