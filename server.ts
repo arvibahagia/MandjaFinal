@@ -15251,7 +15251,7 @@ async function startServer() {
       }> = [
         {
           cid: 'kota-bandung-logo',
-          assetFile: 'logo-kota-bandung.png',
+          assetFile: 'logo-kota-bandung-email.png',
           attachmentName: 'kota-bandung-logo.png',
           alt: 'Lambang Pemerintah Kota Bandung',
           width: 42,
@@ -15259,7 +15259,7 @@ async function startServer() {
         },
         {
           cid: 'simandja-crest',
-          assetFile: 'logo-simandja-crest.png',
+          assetFile: 'logo-simandja-crest-email.png',
           attachmentName: 'simandja-crest.png',
           alt: 'Logo Satgas Linmas Mandalajati',
           width: 42,
