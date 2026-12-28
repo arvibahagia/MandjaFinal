@@ -25,36 +25,6 @@ interface TurnstileConfig {
 const REMEMBER_ME_KEY = 'simandja_remember_me';
 const REMEMBERED_LOGIN_KEY = 'simandja_remembered_login';
 
-function getSafeRedirectPath(rawPath: unknown, role: PublicUser['role']): string | null {
-  if (typeof rawPath !== 'string') return null;
-  const trimmed = rawPath.trim();
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
-    return null;
-  }
-  if (/[\r\n\0]/.test(trimmed)) return null;
-  const pathnameOnly = trimmed.split(/[?#]/)[0].toLowerCase();
-  if (
-    pathnameOnly === '/masuk' ||
-    pathnameOnly === '/daftar' ||
-    pathnameOnly === '/reset-sandi' ||
-    pathnameOnly === '/maintenance'
-  ) {
-    return null;
-  }
-  if (pathnameOnly.startsWith('/admin-kelurahan')) {
-    return role === 'admin_kelurahan' || role === 'super_admin' ? trimmed : null;
-  }
-  if (pathnameOnly === '/admin' || pathnameOnly.startsWith('/admin/')) {
-    return role === 'super_admin' ? trimmed : null;
-  }
-  if (pathnameOnly === '/anggota' || pathnameOnly.startsWith('/anggota/') || pathnameOnly === '/absensi') {
-    return role === 'anggota' || role === 'admin_kelurahan' || role === 'super_admin'
-      ? trimmed
-      : null;
-  }
-  return trimmed;
-}
-
 export function LoginPage() {
   const { user, maintenance, setSession, showAuthToast } = useAuth();
   const navigate = useNavigate();
@@ -65,7 +35,6 @@ export function LoginPage() {
       registerSuccess?: string;
       prefillIdentifier?: string;
     } | null) || null;
-  const redirectFrom = locState?.from;
 
   const [rememberMe, setRememberMe] = useState<boolean>(() => {
     try {
@@ -130,8 +99,7 @@ export function LoginPage() {
   }, []);
 
   const routeAfterLogin = (loggedUser: PublicUser) => {
-    const safeTarget = getSafeRedirectPath(redirectFrom, loggedUser.role);
-    navigate(safeTarget || getDashboardRouteForRole(loggedUser.role), { replace: true });
+    navigate(getDashboardRouteForRole(loggedUser.role), { replace: true });
   };
 
   useEffect(() => {
