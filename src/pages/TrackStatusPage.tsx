@@ -17,7 +17,6 @@ import {
   Star,
   Upload,
   X,
-  Zap,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -285,7 +284,7 @@ export function TrackStatusPage() {
         title={
           <>
             Cek status laporan{' '}
-            <span className="text-gradient-mint">Anda.</span>
+            <span className="text-mint-300">Anda.</span>
           </>
         }
         description="Masukkan nomor resi/tiket pelaporan atau pindai QR Code yang tertera pada resi resmi Anda."
@@ -297,8 +296,8 @@ export function TrackStatusPage() {
               Resi Digital + QR Code
             </span>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-slate-200">
-              <Zap className="h-3.5 w-3.5 text-mint-400" />
-              Sinkronisasi langsung petugas
+              <Clock className="h-3.5 w-3.5 text-mint-400" />
+              Status diperbarui petugas
             </span>
           </div>
         }
@@ -474,7 +473,7 @@ export function TrackStatusPage() {
                 step: '03',
                 title: 'Status Terbuka',
                 desc: 'Pantau pergerakan petugas dari verifikasi, menuju lokasi, penanganan, hingga tuntas.',
-                icon: Zap,
+                icon: CheckCircle2,
               },
             ].map((card) => {
               const Icon = card.icon;

@@ -589,7 +589,7 @@ export function PublicInfoPage() {
         title={
           <>
             Informasi publik untuk{' '}
-            <span className="text-gradient-mint">warga Mandalajati.</span>
+            <span className="text-mint-300">warga Mandalajati.</span>
           </>
         }
         description="Berita lapangan, pengumuman kewaspadaan bencana, jadwal patroli Trantibum, dan sosialisasi layanan masyarakat."

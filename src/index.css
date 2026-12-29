@@ -1671,7 +1671,7 @@ html:not([data-theme="default"]) .theme-ribbon-line::after {
 }
 
 .theme-hero-fade {
-  background: linear-gradient(to top, var(--theme-canvas-bg, #f2f5f3), transparent);
+  background: transparent;
 }
 
 .theme-btn-primary {

@@ -22,7 +22,7 @@ export function AboutPage() {
         title={
           <>
             LAPOR SiMandja: kanal resmi warga{' '}
-            <span className="text-gradient-mint">Mandalajati.</span>
+            <span className="text-mint-300">Mandalajati.</span>
           </>
         }
         description="Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung. Menghubungkan warga langsung dengan personel piket dan admin kelurahan."

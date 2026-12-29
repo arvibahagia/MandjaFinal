@@ -487,9 +487,8 @@ width={44} height={44} />
                       </span>
                     </h1>
                     <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-                      Pantau setiap langkah penanganan laporan Anda secara transparan, unduh resi
-                      QR resmi kapan saja, dan sampaikan ulasan langsung kepada Satgas Linmas
-                      Kecamatan Mandalajati.
+                      Pantau status laporan Anda, unduh resi QR, dan kirim penilaian setelah
+                      penanganan selesai.
                     </p>
                   </div>
                 </div>

@@ -730,10 +730,9 @@ export function PetaRawanBencanaPage() {
   return (
     <div className="theme-page-bg min-h-screen w-full max-w-full pb-16">
       {/* Hero header */}
-      <section className="relative isolate overflow-hidden bg-ink-950 text-white">
+      <section className="relative isolate overflow-hidden border-b border-emerald-900/20 bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="theme-motif-overlay absolute inset-0" />
-          <div className="theme-hero-fade absolute inset-x-0 bottom-0 h-20 sm:h-24" />
         </div>
 
         <div className="relative mx-auto w-full max-w-[1280px] px-3.5 pt-9 pb-16 sm:px-6 sm:pt-12 sm:pb-20 lg:px-8">
@@ -746,12 +745,12 @@ export function PetaRawanBencanaPage() {
               </p>
               <h1 className="font-display text-[1.85rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-4xl lg:text-[2.6rem]">
                 Peta Rawan Bencana &amp;{' '}
-                <span className="text-gradient-mint">Prakiraan Cuaca.</span>
+                <span className="text-mint-300">Prakiraan Cuaca.</span>
               </h1>
               <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
                 Pemetaan titik rawan longsor, banjir cileuncang, angin kencang, dan kebakaran di 4
-                kelurahan (Jatihandap, Karangpamulang, Pasir Impun, Sindangjaya) dengan prakiraan
-                cuaca aktual.
+                kelurahan (Jatihandap, Karangpamulang, Pasir Impun, Sindangjaya) beserta prakiraan
+                cuaca terkini.
               </p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-slate-300">
                 <span className="inline-flex items-center gap-2">

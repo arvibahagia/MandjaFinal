@@ -351,7 +351,7 @@ export function StatsPage() {
     {
       label: 'Prioritas Darurat',
       value: scopedView.darurat,
-      hint: `${viewTotal > 0 ? Math.round((scopedView.darurat / viewTotal) * 100) : 0}% berkategori respons cepat`,
+      hint: `${viewTotal > 0 ? Math.round((scopedView.darurat / viewTotal) * 100) : 0}% berstatus darurat`,
       icon: AlertTriangle,
       color: 'text-red-600',
       chip: 'bg-red-50 text-red-600 border-red-200',
@@ -365,7 +365,7 @@ export function StatsPage() {
         title={
           <>
             Statistik penanganan laporan{' '}
-            <span className="text-gradient-mint">masyarakat.</span>
+            <span className="text-mint-300">masyarakat.</span>
           </>
         }
         description="Ringkasan performa respons, rasio penyelesaian kasus, klasifikasi gangguan trantibum, dan peta daerah rawan di 4 kelurahan Kecamatan Mandalajati."

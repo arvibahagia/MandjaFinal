@@ -13,11 +13,11 @@ import {
   MapPin,
   MessageSquareText,
   Newspaper,
+  QrCode,
   Search,
   Send,
   ShieldCheck,
   UserCheck,
-  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -251,7 +251,7 @@ export function HomePage() {
     {
       label: 'Prioritas Darurat',
       value: stats?.darurat,
-      hint: 'Respons cepat piket siaga Mako',
+      hint: 'Ditangani piket siaga Mako',
       icon: AlertTriangle,
       tone: 'red' as const,
       badge: 'Siaga',
@@ -337,7 +337,7 @@ export function HomePage() {
               { icon: Clock, title: 'Piket Siaga', value: '24 Jam' },
               { icon: MapPin, title: 'Wilayah Layanan', value: '4 Kelurahan' },
               { icon: ShieldCheck, title: 'Privasi Pelapor', value: 'Terlindungi' },
-              { icon: Zap, title: 'Resi Digital', value: 'QR Code' },
+              { icon: QrCode, title: 'Resi Digital', value: 'QR Code' },
             ].map(({ icon: Icon, title, value }, index) => (
               <div
                 key={title}

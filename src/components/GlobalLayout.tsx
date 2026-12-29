@@ -1541,7 +1541,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 </p>
                 <h2 className="font-display text-2xl leading-tight font-extrabold text-white text-balance sm:text-3xl">
                   Ada kejadian di lingkungan Anda?{' '}
-                  <span className="text-gradient-mint">Jangan diamkan.</span>
+                  <span className="text-mint-300">Jangan diamkan.</span>
                 </h2>
                 <p className="max-w-xl text-sm leading-relaxed text-slate-400">
                   Satu laporan warga bisa mencegah gangguan yang lebih besar. Tim piket Satgas

@@ -121,7 +121,7 @@ export function ResetPasswordPage() {
       sideTitle={
         <>
           Lindungi akun Anda dengan{' '}
-          <span className="text-gradient-mint">kata sandi yang kuat.</span>
+          <span className="text-mint-300">kata sandi yang kuat.</span>
         </>
       }
       sideDescription="Tautan pemulihan ini hanya berlaku satu kali selama 30 menit dan otomatis mencabut seluruh sesi lama setelah kata sandi diubah."

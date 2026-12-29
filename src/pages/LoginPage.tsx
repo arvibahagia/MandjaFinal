@@ -251,8 +251,8 @@ export function LoginPage() {
       }
       sideTitle={
         <>
-          Satu akun warga untuk{' '}
-          <span className="text-gradient-mint">lingkungan yang lebih aman.</span>
+          Masuk untuk memantau{' '}
+          <span className="text-mint-300">laporan Anda.</span>
         </>
       }
       sideDescription="Laporkan kejadian di sekitar Anda, sertakan foto dan lokasi, lalu pantau proses penanganannya."

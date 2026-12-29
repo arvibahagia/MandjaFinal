@@ -90,7 +90,7 @@ export function ContactPage() {
         title={
           <>
             Hubungi piket Mako{' '}
-            <span className="text-gradient-mint">Mandalajati.</span>
+            <span className="text-mint-300">Mandalajati.</span>
           </>
         }
         description="Hubungi piket Mako Satgas Linmas Kecamatan Mandalajati melalui kanal resmi di bawah ini, atau mulai percakapan langsung dengan admin."

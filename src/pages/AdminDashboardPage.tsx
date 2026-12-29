@@ -4304,7 +4304,7 @@ export function AdminDashboardPage() {
                 <p className="font-display mt-2 text-2xl font-extrabold text-red-700 tabular-nums">
                   {kpiSummary.darurat}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">Aktif butuh respons cepat</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">Menunggu penanganan segera</p>
               </button>
 
               <button

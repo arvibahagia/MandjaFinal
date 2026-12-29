@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit3, Plus, Trash2, Zap } from 'lucide-react';
+import { Edit3, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useConfirm } from './ConfirmProvider';
 import type { ChatQuickReply } from '../types';
@@ -91,7 +91,7 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
     <div className="mb-1.5 space-y-1">
       <div className="chat-scroll flex items-center gap-1.5 overflow-x-auto pb-1">
         <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-0.5">
-          <Zap className="w-3 h-3 text-amber-500" /> Cepat:
+          <MessageSquare className="w-3 h-3 text-emerald-700" /> Cepat:
         </span>
         {items.map((qr) => (
           <div key={qr.id} className="inline-flex items-center shrink-0 rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-200 transition-colors">

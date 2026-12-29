@@ -365,15 +365,15 @@ export function RegisterPage() {
               <div className="mt-5 space-y-2.5 xl:mt-6">
                 <p className="eyebrow text-[10px] text-mint-300">
                   <UserPlus className="h-3 w-3" />
-                  Akses Resmi Terproteksi
+                  Pendaftaran Akun Warga
                 </p>
                 <h2 className="font-display text-xl leading-[1.2] font-extrabold tracking-tight text-balance xl:text-[1.35rem]">
-                  Warga yang peduli adalah{' '}
-                  <span className="text-gradient-mint">sensor pertama keamanan.</span>
+                  Daftar untuk melapor{' '}
+                  <span className="text-mint-300">lebih mudah.</span>
                 </h2>
                 <p className="text-[13px] leading-relaxed text-slate-400">
-                  Bergabunglah dengan warga Mandalajati yang aktif melaporkan gangguan di
-                  lingkungannya secara aman dan terdokumentasi.
+                  Simpan riwayat laporan Anda, terima pembaruan status, dan unduh resi QR dari
+                  satu akun.
                 </p>
               </div>
 
