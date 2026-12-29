@@ -979,7 +979,7 @@ export function CsDashboardPage() {
                     type="button"
                     disabled={presenceBusy}
                     onClick={() => void handleSetPresence(m)}
-                    className={`cursor-pointer rounded-full px-2.5 py-1 capitalize transition-colors ${
+                    className={`cursor-pointer rounded-xl px-2.5 py-1 capitalize transition-colors ${
                       presenceMode === m ? 'bg-emerald-400 text-emerald-950' : 'text-emerald-100 hover:text-white'
                     }`}
                   >
@@ -990,14 +990,14 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={() => void handleRefreshAll()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                 Muat Ulang
               </button>
               <Link
                 to="/pengaturan"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
               >
                 <Settings className="h-3.5 w-3.5" />
                 Akun
@@ -1008,7 +1008,7 @@ export function CsDashboardPage() {
                   await logout();
                   navigate('/');
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-rose-500/90 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-600"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-500/90 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-600"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Keluar
@@ -1354,7 +1354,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={chatBusy}
                             onClick={() => void handleAcceptChat()}
-                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
+                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
                           >
                             Terima Chat
                           </button>
@@ -1365,7 +1365,7 @@ export function CsDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setShowTransferModal(true)}
-                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 transition-colors hover:bg-indigo-100"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 transition-colors hover:bg-indigo-100"
                             >
                               <ArrowRightLeft className="h-3.5 w-3.5" />
                               Alihkan Chat
@@ -1376,7 +1376,7 @@ export function CsDashboardPage() {
                                 setConvertKel(selectedSession.targetKelurahan || 'Jatihandap');
                                 setShowConvertModal(true);
                               }}
-                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                             >
                               <FilePlus2 className="h-3.5 w-3.5" />
                               Jadikan Laporan
@@ -1384,7 +1384,7 @@ export function CsDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setShowFollowUpModal(true)}
-                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
+                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
                             >
                               Follow Up
                             </button>
@@ -1392,7 +1392,7 @@ export function CsDashboardPage() {
                               type="button"
                               disabled={chatBusy}
                               onClick={() => void handleCloseChat()}
-                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
+                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
                             >
                               Tutup
                             </button>
@@ -1402,7 +1402,7 @@ export function CsDashboardPage() {
                         type="button"
                         onClick={() => setChatFullscreen((v) => !v)}
                         title={chatFullscreen ? 'Keluar layar penuh (Esc)' : 'Perbesar layar penuh'}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                       >
                         {chatFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                         <span>{chatFullscreen ? 'Kecilkan' : 'Full-Size'}</span>
@@ -1537,7 +1537,7 @@ export function CsDashboardPage() {
                         <button
                           type="button"
                           onClick={() => setShowQuickReplies((v) => !v)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/70 transition-colors hover:bg-emerald-100"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/70 transition-colors hover:bg-emerald-100"
                         >
                           <MessageSquare className="h-3 w-3" />
                           {showQuickReplies ? 'Sembunyikan Template' : 'Template Jawaban Cepat'}
@@ -1787,21 +1787,21 @@ export function CsDashboardPage() {
                     <div className="flex flex-wrap gap-1.5">
                       <Link
                         to={`/cek-status/${encodeURIComponent(selectedReport.ticketNumber)}`}
-                        className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
                       >
                         Cek Status
                       </Link>
                       <button
                         type="button"
                         onClick={() => void handleToggleSpam()}
-                        className="cursor-pointer rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                        className="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
                       >
                         {selectedReport.isSpam ? 'Bukan Spam' : 'Tandai Spam'}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleCloseCase()}
-                        className="cursor-pointer rounded-full border border-slate-800 bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800"
+                        className="cursor-pointer rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800"
                       >
                         {selectedReport.kasusDitutup ? 'Buka Kasus' : 'Tutup Kasus'}
                       </button>
@@ -1850,7 +1850,7 @@ export function CsDashboardPage() {
                               setShowCancelDisp((v) => !v);
                               setShowDisposisiPicker(false);
                             }}
-                            className="cursor-pointer rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
+                            className="cursor-pointer rounded-xl border border-rose-300 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
                           >
                             {showCancelDisp ? 'Batal' : 'Batalkan Disposisi'}
                           </button>
@@ -1861,7 +1861,7 @@ export function CsDashboardPage() {
                             setShowDisposisiPicker((v) => !v);
                             setShowCancelDisp(false);
                           }}
-                          className="cursor-pointer rounded-full border border-emerald-300 bg-white px-3 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
+                          className="cursor-pointer rounded-xl border border-emerald-300 bg-white px-3 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
                         >
                           {showDisposisiPicker ? 'Tutup Pilihan' : 'Pilih Disposisi'}
                         </button>
@@ -1870,7 +1870,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={assignBusy}
                             onClick={() => void handleSaveAssign()}
-                            className="cursor-pointer rounded-full bg-emerald-800 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-900"
+                            className="cursor-pointer rounded-xl bg-emerald-800 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-900"
                           >
                             Simpan Disposisi
                           </button>
@@ -1892,7 +1892,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={assignBusy}
                             onClick={() => void handleCancelDisp()}
-                            className="cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                            className="cursor-pointer rounded-xl bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
                           >
                             Ya, Batalkan Disposisi
                           </button>
@@ -1983,7 +1983,7 @@ export function CsDashboardPage() {
                                   type="button"
                                   disabled={rejectBusyId === resp.userId}
                                   onClick={() => void handleRejectDecision(resp.userId, 'Setujui')}
-                                  className="cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[10px] font-bold text-white hover:bg-rose-700"
+                                  className="cursor-pointer rounded-xl bg-rose-600 px-3 py-1 text-[10px] font-bold text-white hover:bg-rose-700"
                                 >
                                   Setujui &amp; Lepas
                                 </button>
@@ -1991,7 +1991,7 @@ export function CsDashboardPage() {
                                   type="button"
                                   disabled={rejectBusyId === resp.userId}
                                   onClick={() => void handleRejectDecision(resp.userId, 'Tolak')}
-                                  className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1 text-[10px] font-bold text-white hover:bg-emerald-800"
+                                  className="cursor-pointer rounded-xl bg-emerald-700 px-3 py-1 text-[10px] font-bold text-white hover:bg-emerald-800"
                                 >
                                   Tolak (Tetap Tugas)
                                 </button>
@@ -2034,7 +2034,7 @@ export function CsDashboardPage() {
                       <button
                         type="submit"
                         disabled={progressBusy}
-                        className="cursor-pointer rounded-full bg-emerald-800 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-60"
+                        className="cursor-pointer rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-60"
                       >
                         {progressBusy ? 'Menyimpan...' : 'Simpan Progres'}
                       </button>
@@ -2069,7 +2069,7 @@ export function CsDashboardPage() {
                         <button
                           type="submit"
                           disabled={reviewBusy || !reviewReply.trim()}
-                          className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                          className="cursor-pointer rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
                         >
                           Balas
                         </button>
@@ -2122,7 +2122,7 @@ export function CsDashboardPage() {
                   type="button"
                   disabled={!dispStats?.officers?.length}
                   onClick={handleExportCsv}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-50"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export CSV
@@ -2218,14 +2218,14 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowConvertModal(false)}
-                className="cursor-pointer rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
+                className="cursor-pointer rounded-xl border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={convertBusy}
-                className="cursor-pointer rounded-full bg-emerald-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-900"
+                className="cursor-pointer rounded-xl bg-emerald-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-900"
               >
                 {convertBusy ? 'Membuat...' : 'Buat Tiket'}
               </button>
@@ -2262,14 +2262,14 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowFollowUpModal(false)}
-                className="cursor-pointer rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
+                className="cursor-pointer rounded-xl border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={followUpBusy}
-                className="cursor-pointer rounded-full bg-sky-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-sky-800"
+                className="cursor-pointer rounded-xl bg-sky-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-sky-800"
               >
                 {followUpBusy ? 'Mengirim...' : 'Kirim Follow Up'}
               </button>

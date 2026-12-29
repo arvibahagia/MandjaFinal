@@ -361,7 +361,7 @@ export function StatsPage() {
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Dasbor Analitik Transparansi"
+        eyebrow="Data Laporan Wilayah"
         title={
           <>
             Statistik penanganan laporan{' '}
@@ -374,7 +374,7 @@ export function StatsPage() {
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
             <span className="inline-flex items-center gap-1.5 font-medium text-mint-300">
               <span className="h-2 w-2 rounded-full bg-mint-400" />
-              Sinkronisasi Real-Time
+              Data Terkini
             </span>
             <span className="text-slate-600">·</span>
             <span className="font-mono tabular-nums">
@@ -385,7 +385,7 @@ export function StatsPage() {
         actions={
           <Link
             to="/buat-laporan"
-            className="btn-shine group inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+            className="group inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform"
           >
             Buat Laporan Kejadian
             <ArrowUpRight className="h-4 w-4 transition-transform group-hover:rotate-45" />
@@ -562,7 +562,7 @@ export function StatsPage() {
                   <button
                     type="button"
                     onClick={() => fetchStatsAndMap(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 text-slate-600 ${refreshing ? 'animate-spin text-emerald-700' : ''}`}
@@ -933,7 +933,7 @@ export function StatsPage() {
                     Distribusi Tahapan Penanganan
                   </h2>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    Posisi laporan pada 5 tahapan transparansi publik.
+                    Jumlah laporan di setiap tahap penanganan.
                   </p>
                 </div>
                 <span className="font-mono text-xs font-bold text-slate-500 tabular-nums">
@@ -1057,7 +1057,7 @@ export function StatsPage() {
           <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
-                <p className="eyebrow text-amber-600">Transparansi Mutu Layanan</p>
+                <p className="eyebrow text-amber-600">Penilaian Warga</p>
                 <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
                   Indeks Kepuasan Warga
                   {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
@@ -1161,8 +1161,7 @@ export function StatsPage() {
         </Reveal>
 
         <p className="pt-1 text-center text-[11px] text-slate-500">
-          Statistik dan peta rawan tersinkronisasi otomatis secara real-time dengan laporan warga
-          dan tindak lanjut petugas.
+          Angka statistik dan peta rawan mengikuti laporan warga serta pembaruan dari petugas.
         </p>
       </div>
     </div>

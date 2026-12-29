@@ -472,7 +472,7 @@ export function RegisterPage() {
                   {hasDuplicateWarning && (
                     <Link
                       to="/masuk"
-                      className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ink-950 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-ink-800"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-ink-800"
                     >
                       Masuk Sekarang
                       <ArrowRight className="h-3.5 w-3.5 text-mint-300" />
@@ -553,7 +553,7 @@ export function RegisterPage() {
                     <button
                       type="submit"
                       disabled={verifyBusy || verifyCode.length !== 6}
-                      className="btn-shine flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                      className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400"
                     >
                       <CheckCircle2 className="h-4 w-4 text-mint-300" />
                       {verifyBusy ? 'Memverifikasi...' : 'Verifikasi & Aktifkan Akun'}
@@ -911,7 +911,7 @@ export function RegisterPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-shine group flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
+                  className="group flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
                 >
                   <UserPlus className="h-4 w-4 shrink-0 text-mint-300" />
                   {submitting ? 'Memproses Pendaftaran...' : 'Daftar Akun Baru'}

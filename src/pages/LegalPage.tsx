@@ -31,13 +31,13 @@ export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to={isPrivasi ? '/syarat-ketentuan' : '/privasi'}
-              className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
             >
               {isPrivasi ? 'Baca Syarat & Ketentuan' : 'Baca Kebijakan Privasi'}
             </Link>
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:bg-mint-100"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:bg-mint-100"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Beranda

@@ -89,8 +89,8 @@ export function ContactPage() {
         eyebrow="Kontak & Bantuan Resmi"
         title={
           <>
-            Kami siap mendengar,{' '}
-            <span className="text-gradient-mint">kapan pun Anda butuh.</span>
+            Hubungi piket Mako{' '}
+            <span className="text-gradient-mint">Mandalajati.</span>
           </>
         }
         description="Hubungi piket Mako Satgas Linmas Kecamatan Mandalajati melalui kanal resmi di bawah ini, atau mulai percakapan langsung dengan admin."
@@ -99,7 +99,7 @@ export function ContactPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <a
               href={emergencyTelHref}
-              className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-900/35 ring-1 ring-rose-300/40 transition-all hover:-translate-y-0.5 hover:bg-rose-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-900/35 ring-1 ring-rose-300/40 transition-all hover:bg-rose-700"
             >
               <span className="relative flex h-2.5 w-2.5 shrink-0">
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
@@ -109,7 +109,7 @@ export function ContactPage() {
             </a>
             <Link
               to="/darurat"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
             >
               Nomor Darurat Lainnya
               <ArrowRight className="h-3.5 w-3.5" />
@@ -138,14 +138,14 @@ export function ContactPage() {
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <a
                 href={emergencyTelHref}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-rose-700"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-rose-700"
               >
                 <PhoneCall className="h-3.5 w-3.5" />
                 Panggil {emergencyNumber}
               </a>
               <Link
                 to="/darurat"
-                className="inline-flex items-center justify-center gap-1 rounded-full border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100"
               >
                 Lihat Semua
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -269,7 +269,7 @@ export function ContactPage() {
                     {c.primaryTelHref && (
                       <a
                         href={c.primaryTelHref}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-ink-950 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-ink-800 sm:min-h-0 sm:px-3 sm:py-1.5"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-ink-800 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
                         <PhoneCall className="h-3 w-3 text-mint-300" aria-hidden="true" />
                         Telepon {c.primaryNumber}
@@ -278,7 +278,7 @@ export function ContactPage() {
                     {c.secondaryTelHref && (
                       <a
                         href={c.secondaryTelHref}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-current/25 bg-white px-3.5 py-2 text-[11px] font-bold text-ink-950 transition-colors hover:bg-slate-50 sm:min-h-0 sm:px-3 sm:py-1.5"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-current/25 bg-white px-3.5 py-2 text-[11px] font-bold text-ink-950 transition-colors hover:bg-slate-50 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
                         <Phone className="h-3 w-3" aria-hidden="true" />
                         {c.secondaryNumber}
@@ -289,7 +289,7 @@ export function ContactPage() {
                         href={c.whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-emerald-800 sm:min-h-0 sm:px-3 sm:py-1.5"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-emerald-800 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
                         <MessageCircle className="h-3 w-3" aria-hidden="true" />
                         WhatsApp
@@ -318,13 +318,12 @@ export function ContactPage() {
                   Perlu bicara langsung dengan admin piket?
                 </h2>
                 <p className="text-sm leading-relaxed text-slate-400">
-                  Gunakan layanan pengaduan langsung untuk berkomunikasi secara real-time dengan
-                  Admin Mako Kecamatan Mandalajati.
+                  Kirim pesan langsung ke admin piket Mako Kecamatan Mandalajati.
                 </p>
               </div>
               <Link
                 to="/layanan-pengaduan-langsung"
-                className="btn-shine group inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-mint-400 px-5 py-3.5 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+                className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-mint-400 px-5 py-3.5 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform"
               >
                 Mulai Percakapan
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

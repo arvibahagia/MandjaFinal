@@ -147,7 +147,7 @@ export function ThemeBanner() {
           <button
             type="button"
             onClick={clearPreview}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-slate-950/15 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 transition hover:bg-slate-950/25"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-slate-950/15 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 transition hover:bg-slate-950/25"
           >
             Tutup Preview
           </button>

@@ -403,7 +403,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                       <Link
                         to={active.buttonUrl!}
                         onClick={handleClose}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
                       >
                         {active.buttonLabel}
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -414,7 +414,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={handleClose}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
                       >
                         {active.buttonLabel}
                         <ExternalLink className="h-3.5 w-3.5" />

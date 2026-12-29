@@ -284,8 +284,8 @@ export function TrackStatusPage() {
         eyebrow="Pelacakan Progres Laporan"
         title={
           <>
-            Cek status laporan Anda,{' '}
-            <span className="text-gradient-mint">real-time.</span>
+            Cek status laporan{' '}
+            <span className="text-gradient-mint">Anda.</span>
           </>
         }
         description="Masukkan nomor resi/tiket pelaporan atau pindai QR Code yang tertera pada resi resmi Anda."
@@ -339,7 +339,7 @@ export function TrackStatusPage() {
             </div>
             <button
               type="submit"
-              className="btn-shine inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-900 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-white shadow-[0_14px_30px_-14px_rgba(4,35,27,0.8)] transition-all hover:-translate-y-0.5"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-900 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-white transition-all"
             >
               <Search className="h-4 w-4 text-mint-300" />
               Lacak Status
@@ -467,12 +467,12 @@ export function TrackStatusPage() {
               {
                 step: '02',
                 title: 'Pembacaan QR Resi',
-                desc: 'Unggah tangkapan layar atau foto QR Code resi untuk membuka status secara instan.',
+                desc: 'Unggah tangkapan layar atau foto QR Code resi untuk membuka status laporan.',
                 icon: QrCode,
               },
               {
                 step: '03',
-                title: 'Transparansi Real-Time',
+                title: 'Status Terbuka',
                 desc: 'Pantau pergerakan petugas dari verifikasi, menuju lokasi, penanganan, hingga tuntas.',
                 icon: Zap,
               },
@@ -539,7 +539,7 @@ export function TrackStatusPage() {
                       type="button"
                       onClick={() => handleCopyTicket(report.ticketNumber)}
                       title="Salin nomor resi"
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-mint-400/35 bg-mint-400/15 px-3 py-1 font-mono font-bold text-mint-300 transition-colors hover:bg-mint-400/25"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-mint-400/35 bg-mint-400/15 px-3 py-1 font-mono font-bold text-mint-300 transition-colors hover:bg-mint-400/25"
                     >
                       <span>{report.ticketNumber}</span>
                       {copiedTicket ? (
@@ -618,7 +618,7 @@ export function TrackStatusPage() {
               <div>
                 <div className="mb-4 flex items-center justify-between">
                   <h3 className="font-mono text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
-                    5 Tahapan Transparansi Publik
+                    5 Tahapan Penanganan Laporan
                   </h3>
                   <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 tabular-nums">
                     Langkah {Math.max(currentStepIndex + 1, 1)} / {TAHAPAN_TRANSPARANSI.length}

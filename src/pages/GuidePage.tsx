@@ -22,7 +22,7 @@ const STEPS = [
   {
     icon: Search,
     title: '4. Lacak Progres & Beri Ulasan',
-    desc: 'Pantau status laporan secara real-time di halaman Cek Status. Setelah selesai, Anda dapat memberi penilaian dan ulasan pelayanan.',
+    desc: 'Pantau status laporan di halaman Cek Status. Setelah selesai, Anda bisa memberi penilaian dan ulasan.',
   },
 ];
 
@@ -68,13 +68,13 @@ export function GuidePage() {
           <div className="flex flex-wrap gap-2">
             <Link
               to="/buat-laporan"
-              className="rounded-full bg-white px-4 py-2 text-xs font-bold text-ink-950 hover:bg-mint-100"
+              className="rounded-xl bg-white px-4 py-2 text-xs font-bold text-ink-950 hover:bg-mint-100"
             >
               Buat Laporan Sekarang
             </Link>
             <Link
               to="/darurat"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
             >
               <PhoneCall className="h-3.5 w-3.5" />
               Nomor Darurat

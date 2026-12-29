@@ -702,7 +702,7 @@ export function CreateReportPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
                       to="/dashboard"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12]"
                     >
                       <ArrowLeft className="h-3.5 w-3.5 text-mint-300" />
                       Kembali ke Dashboard
@@ -828,7 +828,7 @@ export function CreateReportPage() {
                             if (savedDraftBanner.urgensi) setUrgensi(savedDraftBanner.urgensi);
                             setSavedDraftBanner(null);
                           }}
-                          className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
+                          className="cursor-pointer rounded-xl bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
                         >
                           Pulihkan Draft
                         </button>
@@ -842,7 +842,7 @@ export function CreateReportPage() {
                             }
                             setSavedDraftBanner(null);
                           }}
-                          className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                          className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Hapus
                         </button>
@@ -1130,7 +1130,7 @@ export function CreateReportPage() {
                             type="button"
                             onClick={handleDetectGps}
                             disabled={gpsLoading}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-4 py-2 text-xs font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-50 disabled:opacity-60"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-50 disabled:opacity-60"
                           >
                             <Navigation className="h-3.5 w-3.5 text-emerald-700" />
                             {gpsLoading ? 'Mengambil Koordinat GPS...' : 'Ambil Koordinat GPS Sekarang'}
@@ -1233,7 +1233,7 @@ export function CreateReportPage() {
                           type="button"
                           disabled={fotoUrls.length >= MAX_REPORT_PHOTOS}
                           onClick={handleOpenCamera}
-                          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-ink-950 px-4 py-3.5 text-xs font-bold text-white shadow-md shadow-black/15 transition-all hover:-translate-y-0.5 hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+                          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-ink-950 px-4 py-3.5 text-xs font-bold text-white shadow-md shadow-black/15 transition-all hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                         >
                           <Camera className="h-4 w-4 text-mint-300" />
                           Buka Kamera Langsung
@@ -1384,7 +1384,7 @@ export function CreateReportPage() {
                     <button
                       type="submit"
                       disabled={submitting || quotaReached}
-                      className="btn-shine theme-btn-primary group flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white transition-all hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                      className="theme-btn-primary group flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                     >
                       <Send className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-0.5" />
                       {submitting

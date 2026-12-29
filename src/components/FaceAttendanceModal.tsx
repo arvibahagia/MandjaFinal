@@ -559,7 +559,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 })
               }
               title="Nyalakan Lampu Layar putih ekstra terang untuk kondisi gelap"
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 screenFlashOn
                   ? 'border-amber-300 bg-amber-100 text-amber-900'
                   : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'

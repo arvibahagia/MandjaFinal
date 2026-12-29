@@ -244,7 +244,7 @@ export function PublicInfoPage() {
         <div className="relative container-shell max-w-4xl py-10 sm:py-12">
           <Link
             to="/informasi-publik"
-            className="group mb-6 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-900"
+            className="group mb-6 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-900"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
             Kembali ke Informasi Publik
@@ -312,7 +312,7 @@ export function PublicInfoPage() {
                         href={`https://wa.me/?text=${encodeURIComponent(`${activePost.judul}\n${window.location.href}`)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100"
+                        className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100"
                       >
                         Bagikan WA
                       </a>
@@ -329,7 +329,7 @@ export function PublicInfoPage() {
                           }
                         }}
                         id="copy-article-link-btn"
-                        className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-50"
+                        className="cursor-pointer rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-50"
                       >
                         Salin Tautan
                       </button>
@@ -492,7 +492,7 @@ export function PublicInfoPage() {
                     <button
                       type="submit"
                       disabled={submittingComment}
-                      className="btn-shine group inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="group inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Send className="h-4 w-4 text-mint-300" />
                       {submittingComment ? 'Mengirim...' : 'Kirim Komentar'}
@@ -623,7 +623,7 @@ export function PublicInfoPage() {
       />
 
       <div className="container-shell pt-8 pb-24 sm:py-12">
-        {/* Modern Category Explorer & Search Command Deck */}
+        {/* Filter kategori dan pencarian */}
         <section
           aria-label="Eksplorasi Kategori Informasi Publik"
           className="relative overflow-hidden rounded-[26px] border border-slate-200/90 bg-white shadow-[0_24px_60px_-38px_rgba(4,11,9,0.28)]"
@@ -795,7 +795,7 @@ export function PublicInfoPage() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-ink-800"
+                className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-ink-800"
               >
                 <RotateCcw className="h-3.5 w-3.5 text-mint-300" />
                 Tampilkan Semua Informasi

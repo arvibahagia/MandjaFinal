@@ -2480,7 +2480,7 @@ export function AnggotaDashboardPage() {
                 <button
                   type="button"
                   onClick={() => switchMode('izin')}
-                  className="btn-shine inline-flex cursor-pointer items-center gap-2 rounded-full bg-violet-700 px-5 py-2.5 text-xs font-bold text-white shadow-[0_14px_30px_-18px_rgba(109,40,217,0.85)] transition-all hover:-translate-y-0.5 hover:bg-violet-800"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-violet-800"
                 >
                   <CalendarOff className="h-4 w-4 text-violet-200" />
                   Lihat Detail Izin Saya
@@ -2489,7 +2489,7 @@ export function AnggotaDashboardPage() {
                 <button
                   type="button"
                   onClick={() => switchMode('absensi')}
-                  className="btn-shine inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-xs font-bold text-white shadow-[0_14px_30px_-18px_rgba(4,11,9,0.9)] transition-all hover:-translate-y-0.5 hover:bg-ink-800"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-ink-800"
                 >
                   <CalendarClock className="h-4 w-4 text-mint-300" />
                   Buka Absensi &amp; Jadwal Piket
@@ -2498,7 +2498,7 @@ export function AnggotaDashboardPage() {
               <button
                 type="button"
                 onClick={() => switchMode('kegiatan')}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
               >
                 <ClipboardCheck className="h-4 w-4" />
                 Buka Laporan Kegiatan Lapangan
@@ -2538,7 +2538,7 @@ export function AnggotaDashboardPage() {
                   <button
                     type="button"
                     onClick={() => switchMode('arsip')}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
                   >
                     <Archive className="h-4 w-4" />
                     Buka Arsip Pengaduan ({archivedReports.length})
@@ -2586,7 +2586,7 @@ export function AnggotaDashboardPage() {
               <button
                 type="button"
                 onClick={() => setOnlyPendingConfirm((v) => !v)}
-                className={`w-full cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                className={`w-full cursor-pointer rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors ${
                   onlyPendingConfirm
                     ? 'border-amber-500 bg-amber-500 text-white'
                     : 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
@@ -2779,7 +2779,7 @@ export function AnggotaDashboardPage() {
                           href={`https://www.google.com/maps?q=${selectedReport.latitude},${selectedReport.longitude}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-100"
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-100"
                         >
                           <Navigation className="h-3 w-3" />
                           Petunjuk Arah GPS
@@ -2914,7 +2914,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => setShowRejectDisposisiForm((v) => !v)}
-                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                               >
                                 {showRejectDisposisiForm ? 'Batal' : 'Ajukan Tolak / Lepas Tugas'}
                               </button>
@@ -2928,7 +2928,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => handleRespondDisposition('Diterima')}
-                                className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {dispositionActionLoading ? 'Memproses...' : 'Batalkan & Terima'}
                               </button>
@@ -2939,7 +2939,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => handleRespondDisposition('Diterima')}
-                                className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {dispositionActionLoading ? 'Memproses...' : 'Terima Disposisi'}
                               </button>
@@ -2947,7 +2947,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => setShowRejectDisposisiForm((v) => !v)}
-                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                               >
                                 {showRejectDisposisiForm ? 'Batal' : 'Tolak Disposisi'}
                               </button>
@@ -2976,7 +2976,7 @@ export function AnggotaDashboardPage() {
                                 setShowRejectDisposisiForm(false);
                                 setRejectDisposisiReason('');
                               }}
-                              className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                              className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                             >
                               Tutup
                             </button>
@@ -2984,7 +2984,7 @@ export function AnggotaDashboardPage() {
                               type="button"
                               disabled={dispositionActionLoading || rejectDisposisiReason.trim().length < 3}
                               onClick={() => handleRespondDisposition('Ditolak')}
-                              className="cursor-pointer rounded-full bg-rose-600 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                              className="cursor-pointer rounded-xl bg-rose-600 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                             >
                               {dispositionActionLoading ? 'Mengirim...' : 'Kirim Penolakan'}
                             </button>
@@ -3145,7 +3145,7 @@ export function AnggotaDashboardPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="btn-shine inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_14px_30px_-18px_rgba(4,11,9,0.9)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Send className="h-4 w-4 text-mint-300" />
                       {submitting ? 'Mengirim Progres...' : 'Kirim Update Progres'}

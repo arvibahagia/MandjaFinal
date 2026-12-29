@@ -431,7 +431,7 @@ export function UserDashboardPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <Link
                       to="/buat-laporan"
-                      className="btn-shine inline-flex items-center justify-center gap-1.5 rounded-xl bg-mint-400 px-2.5 py-2 text-[11px] font-extrabold whitespace-nowrap text-ink-950 transition-all hover:bg-mint-300"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-mint-400 px-2.5 py-2 text-[11px] font-extrabold whitespace-nowrap text-ink-950 transition-all hover:bg-mint-300"
                     >
                       <FilePlus2 className="h-3.5 w-3.5" />
                       Buat Laporan
@@ -497,7 +497,7 @@ export function UserDashboardPage() {
                 <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                   <Link
                     to="/buat-laporan"
-                    className="btn-shine inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-emerald-300 px-5 py-3 text-xs font-extrabold text-ink-950 shadow-[0_14px_34px_-12px_rgba(94,234,180,0.65)] transition-all hover:-translate-y-0.5 hover:brightness-105"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-emerald-300 px-5 py-3 text-xs font-extrabold text-ink-950 transition-all hover:brightness-105"
                   >
                     <FilePlus2 className="h-4 w-4" />
                     Buat Laporan Baru
@@ -533,7 +533,7 @@ export function UserDashboardPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('Aktif')}
-                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 sm:p-5 ${
+                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left transition-all sm:p-5 ${
                   statusFilter === 'Aktif'
                     ? 'border-amber-400/70 bg-gradient-to-br from-amber-50/70 to-white ring-2 ring-amber-400/20'
                     : 'border-slate-200/80 bg-white hover:border-amber-300'
@@ -558,7 +558,7 @@ export function UserDashboardPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('Selesai')}
-                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 sm:p-5 ${
+                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left transition-all sm:p-5 ${
                   statusFilter === 'Selesai'
                     ? 'border-emerald-500/70 bg-gradient-to-br from-emerald-50/80 to-white ring-2 ring-emerald-500/20'
                     : 'border-slate-200/80 bg-white hover:border-emerald-300'
@@ -609,7 +609,7 @@ export function UserDashboardPage() {
                   <Link
                     key={svc.to}
                     to={svc.to}
-                    className="group flex items-start justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-white hover:shadow-md"
+                    className="group flex items-start justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-xs transition-all hover:border-emerald-300 hover:bg-white hover:shadow-md"
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span
@@ -806,7 +806,7 @@ export function UserDashboardPage() {
                   {reports.length === 0 ? (
                     <Link
                       to="/buat-laporan"
-                      className="btn-shine inline-flex items-center gap-2 rounded-2xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-black/15 transition-all hover:-translate-y-0.5 hover:bg-emerald-900"
+                      className="inline-flex items-center gap-2 rounded-2xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-emerald-900"
                     >
                       <FilePlus2 className="h-4 w-4 text-mint-300" />
                       Buat Laporan Pertama
@@ -995,7 +995,7 @@ export function UserDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedReceipt(rep)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-2 text-xs font-bold text-white shadow-[0_12px_28px_-14px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-emerald-900"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-2 text-xs font-bold text-white transition-all hover:bg-emerald-900"
                             >
                               <Printer className="h-3.5 w-3.5 text-mint-300" />
                               Resi QR

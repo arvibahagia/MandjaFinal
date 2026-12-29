@@ -324,7 +324,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                 type="button"
                 disabled={Boolean(busyAction)}
                 onClick={() => handleDownloadPdfSide('front')}
-                className="btn-shine inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1 rounded-xl bg-mint-400 px-2 py-2 text-[11px] font-extrabold text-ink-950 shadow-xs transition-colors hover:bg-mint-300 disabled:opacity-60 sm:text-xs"
+                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1 rounded-xl bg-mint-400 px-2 py-2 text-[11px] font-extrabold text-ink-950 shadow-xs transition-colors hover:bg-mint-300 disabled:opacity-60 sm:text-xs"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">

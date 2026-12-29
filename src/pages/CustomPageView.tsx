@@ -108,7 +108,7 @@ export function CustomPageView() {
           </p>
           <Link
             to="/"
-            className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Kembali ke Beranda

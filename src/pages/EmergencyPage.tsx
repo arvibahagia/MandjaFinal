@@ -28,14 +28,14 @@ export function EmergencyPage() {
           <div className="flex flex-wrap items-center gap-2">
             <a
               href="tel:112"
-              className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-lg transition-colors hover:bg-rose-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-lg transition-colors hover:bg-rose-700"
             >
               <PhoneCall className="h-4 w-4" />
               Panggil Bandung Siaga 112
             </a>
             <Link
               to="/buat-laporan"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
             >
               Buat Laporan Tertulis
               <ArrowRight className="h-3.5 w-3.5" />
@@ -88,7 +88,7 @@ export function EmergencyPage() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <a
                   href={item.primaryTelHref}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
                 >
                   <PhoneCall className="h-3.5 w-3.5" />
                   Telepon
@@ -98,7 +98,7 @@ export function EmergencyPage() {
                     href={item.whatsappHref}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     WhatsApp
@@ -126,14 +126,14 @@ export function EmergencyPage() {
           <div className="flex flex-wrap gap-2 pt-2">
             <Link
               to="/layanan-pengaduan-langsung"
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink-950 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-ink-950 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               Live Chat Posko SiMandja
             </Link>
             <Link
               to="/peta-rawan-bencana"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Lihat Peta Rawan Bencana
             </Link>

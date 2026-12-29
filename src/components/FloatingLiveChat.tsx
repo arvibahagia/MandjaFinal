@@ -650,7 +650,7 @@ export function FloatingLiveChat() {
 
                   <button
                     type="submit"
-                    className="btn-shine w-full cursor-pointer rounded-full bg-ink-950 py-2 text-[11.5px] font-bold text-white transition-colors hover:bg-ink-800"
+                    className="w-full cursor-pointer rounded-xl bg-ink-950 py-2 text-[11.5px] font-bold text-white transition-colors hover:bg-ink-800"
                   >
                     Mulai Pengaduan Langsung
                   </button>
@@ -686,7 +686,7 @@ export function FloatingLiveChat() {
                             key={prompt}
                             type="button"
                             onClick={() => dispatchMessage(prompt)}
-                            className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 text-left text-[11px] font-medium text-slate-800 shadow-[0_2px_8px_-6px_rgba(15,23,42,0.12)] transition-all hover:border-emerald-300 hover:bg-emerald-50/40"
+                            className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 text-left text-[11px] font-medium text-slate-800 transition-all hover:border-emerald-300 hover:bg-emerald-50/40"
                           >
                             <span className="truncate">{prompt}</span>
                             <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -894,7 +894,7 @@ export function FloatingLiveChat() {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label={open ? 'Tutup gelembung chat pengaduan' : 'Buka Posko SiMandja Live Chat'}
-        className="group relative inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-ink-950 p-2 text-white shadow-[0_16px_38px_-10px_rgba(4,11,9,0.92)] ring-1 ring-mint-400/45 transition-all hover:-translate-y-0.5 hover:bg-ink-800 sm:px-4 sm:py-2.5"
+        className="group relative inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-ink-950 p-2 text-white ring-1 ring-mint-400/45 transition-all hover:bg-ink-800 sm:px-4 sm:py-2.5"
       >
         <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-mint-400 text-ink-950 shadow-[0_0_20px_-4px_rgba(94,234,180,0.65)] sm:h-9 sm:w-9">
           {open ? <X className="h-5 w-5" /> : <Headset className="h-5 w-5" />}

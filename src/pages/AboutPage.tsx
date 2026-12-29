@@ -43,7 +43,7 @@ export function AboutPage() {
         actions={
           <Link
             to="/buat-laporan"
-            className="btn-shine group inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+            className="group inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform"
           >
             Buat Laporan
             <ArrowUpRight className="h-4 w-4 transition-transform group-hover:rotate-45" />
@@ -201,7 +201,7 @@ export function AboutPage() {
                 </span>
                 <div>
                   <p className="font-display text-sm font-bold">
-                    Lacak Status Laporan Secara Transparan
+                    Cek Status Laporan Anda
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">
                     Masukkan nomor tiket atau pindai QR pada resi laporan untuk memantau tindak lanjut petugas.
@@ -210,7 +210,7 @@ export function AboutPage() {
               </div>
               <Link
                 to="/cek-status"
-                className="group inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-4 py-2.5 text-xs font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+                className="group inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-mint-400 px-4 py-2.5 text-xs font-bold whitespace-nowrap text-ink-950 transition-transform"
               >
                 Cek Status Tiket
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

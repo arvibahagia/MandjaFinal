@@ -669,7 +669,7 @@ export function InternalChatPanel({
                 <button
                   type="button"
                   onClick={() => switchScrollMode('chat')}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold transition-all ${
                     scrollMode === 'chat'
                       ? 'bg-emerald-800 text-white shadow-xs'
                       : 'text-slate-600 hover:text-ink-950'
@@ -681,7 +681,7 @@ export function InternalChatPanel({
                 <button
                   type="button"
                   onClick={() => switchScrollMode('web')}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold transition-all ${
                     scrollMode === 'web'
                       ? 'bg-ink-950 text-mint-300 shadow-xs'
                       : 'text-slate-600 hover:text-ink-950'
@@ -714,7 +714,7 @@ export function InternalChatPanel({
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
                 title="Gulir halaman web ke paling atas"
               >
                 <ArrowUp className="h-3 w-3" />
@@ -824,7 +824,7 @@ export function InternalChatPanel({
                     key={chip.id}
                     type="button"
                     onClick={() => setContactFilter(chip.id)}
-                    className={`cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                    className={`cursor-pointer rounded-xl px-2.5 py-1 text-[10px] font-bold transition-colors ${
                       contactFilter === chip.id
                         ? 'bg-mint-400 text-ink-950'
                         : 'bg-white/10 text-slate-200 hover:bg-white/20'
@@ -1440,7 +1440,7 @@ export function InternalChatPanel({
                     <button
                       type="button"
                       onClick={() => switchScrollMode('chat')}
-                      className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-mint-400/40 bg-ink-950/90 px-3 py-1 text-[10px] font-bold text-mint-300 shadow-lg backdrop-blur-md transition-transform hover:scale-[1.02] active:scale-95"
+                      className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-mint-400/40 bg-ink-950/90 px-3 py-1 text-[10px] font-bold text-mint-300 shadow-lg backdrop-blur-md transition-transform hover:scale-[1.02] active:scale-95"
                     >
                       <ArrowUpDown className="h-3 w-3" />
                       <span>Mode Scroll Web · Ketuk untuk Scroll Chat</span>
@@ -1467,7 +1467,7 @@ export function InternalChatPanel({
                       if (scrollMode !== 'chat') switchScrollMode('chat');
                       scrollToBottom(true);
                     }}
-                    className={`pointer-events-auto group flex cursor-pointer items-center gap-2 rounded-full border backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 ${
+                    className={`pointer-events-auto group flex cursor-pointer items-center gap-2 rounded-full border backdrop-blur-md transition-all duration-200 active:translate-y-0 active:scale-95 ${
                       pendingNewCount > 0
                         ? 'theme-btn-primary border-mint-400/45 py-1.5 pr-2 pl-3 text-white'
                         : 'border-slate-200/90 bg-white/92 py-1.5 pr-2 pl-3 text-ink-950 shadow-[0_12px_28px_-10px_rgba(4,35,27,0.32)] hover:border-emerald-300 hover:bg-ink-950 hover:text-white'

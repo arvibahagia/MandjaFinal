@@ -88,7 +88,7 @@ export function VerifyDocPage() {
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
             >
               <QrCode className="h-4 w-4" />
               Scan QR
@@ -96,7 +96,7 @@ export function VerifyDocPage() {
             <button
               type="submit"
               disabled={loading || !inputCode.trim()}
-              className="cursor-pointer rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+              className="cursor-pointer rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
             >
               {loading ? 'Memeriksa...' : 'Verifikasi'}
             </button>
@@ -147,7 +147,7 @@ export function VerifyDocPage() {
             {result.valid && result.type === 'ticket' && result.code && (
               <Link
                 to={`/cek-status/${encodeURIComponent(result.code)}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900"
               >
                 Lihat Progres Tiket
                 <ArrowRight className="h-3.5 w-3.5" />

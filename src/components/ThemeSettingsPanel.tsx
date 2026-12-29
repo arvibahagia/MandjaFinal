@@ -466,7 +466,7 @@ export function ThemeSettingsPanel() {
                     setDraftManualTheme(id);
                     if (draftMode !== 'manual') setDraftMode('manual');
                   }}
-                  className={`group cursor-pointer rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
+                  className={`group cursor-pointer rounded-xl border p-3 text-left transition hover:shadow-md ${
                     isSelected
                       ? 'border-emerald-600 bg-emerald-50/60 ring-2 ring-emerald-600/25'
                       : 'border-slate-200 bg-white hover:border-emerald-300'

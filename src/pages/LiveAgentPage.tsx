@@ -624,7 +624,7 @@ export function LiveAgentPage() {
 
               <button
                 type="submit"
-                className="btn-shine group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-ink-800"
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-ink-800"
               >
                 <MessageSquare className="h-4 w-4 text-mint-300" />
                 Mulai Layanan Pengaduan Langsung
@@ -722,7 +722,7 @@ export function LiveAgentPage() {
                     disabled={closingSession}
                     onClick={() => void handleCloseSession()}
                     title="Akhiri percakapan ini"
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/20 px-3 py-1.5 text-[11px] font-bold text-red-100 transition-colors hover:bg-red-500/35 disabled:opacity-60"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-400/40 bg-red-500/20 px-3 py-1.5 text-[11px] font-bold text-red-100 transition-colors hover:bg-red-500/35 disabled:opacity-60"
                   >
                     <Power className="h-3.5 w-3.5" />
                     <span>{closingSession ? 'Mengakhiri...' : 'Akhiri Chat'}</span>
@@ -733,7 +733,7 @@ export function LiveAgentPage() {
                   onClick={() => setIsFullSize((prev) => !prev)}
                   title={isFullSize ? 'Kembali ke ukuran normal (Esc)' : 'Tampilkan layar penuh'}
                   aria-label={isFullSize ? 'Kembali ke ukuran normal' : 'Tampilkan layar penuh'}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-mint-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12] hover:text-white"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-mint-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12] hover:text-white"
                 >
                   {isFullSize ? (
                     <>
@@ -755,7 +755,7 @@ export function LiveAgentPage() {
                       setIsFullSize(false);
                       setHasEnteredChat(false);
                     }}
-                    className="cursor-pointer rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                    className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
                   >
                     Ubah Identitas
                   </button>
@@ -801,7 +801,7 @@ export function LiveAgentPage() {
                       key={chip}
                       type="button"
                       onClick={() => setInputText(chip)}
-                      className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 transition-all hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-100"
+                      className="cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 transition-all hover:border-emerald-400 hover:bg-emerald-100"
                     >
                       {chip.slice(0, 34)}{chip.length > 34 ? '…' : ''}
                     </button>
@@ -951,7 +951,7 @@ export function LiveAgentPage() {
                 <button
                   type="button"
                   onClick={() => setTargetType('kecamatan')}
-                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition-colors ${
+                  className={`cursor-pointer rounded-xl border px-2.5 py-0.5 font-bold transition-colors ${
                     targetType === 'kecamatan'
                       ? 'border-emerald-600 bg-emerald-700 text-white'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -962,7 +962,7 @@ export function LiveAgentPage() {
                 <button
                   type="button"
                   onClick={() => setTargetType('kelurahan')}
-                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition-colors ${
+                  className={`cursor-pointer rounded-xl border px-2.5 py-0.5 font-bold transition-colors ${
                     targetType === 'kelurahan'
                       ? 'border-emerald-600 bg-emerald-700 text-white'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -1017,7 +1017,7 @@ export function LiveAgentPage() {
                 <button
                   type="submit"
                   disabled={(!inputText.trim() && !pendingImageUrl) || sending || compressingPhoto}
-                  className="btn-shine flex shrink-0 cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60 sm:px-5"
+                  className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60 sm:px-5"
                 >
                   <Send className="h-4 w-4 text-mint-300" />
                   <span className="hidden sm:inline">{sending ? 'Mengirim...' : 'Kirim'}</span>
