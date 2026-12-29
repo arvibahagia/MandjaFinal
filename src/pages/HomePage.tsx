@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
@@ -14,7 +13,6 @@ import {
   MapPin,
   MessageSquareText,
   Newspaper,
-  Radio,
   Search,
   Send,
   ShieldCheck,
@@ -133,7 +131,7 @@ const KPI_STYLES = {
 } as const;
 
 export function HomePage() {
-  const { user, presence, subscribeWsEvent } = useAuth();
+  const { user, subscribeWsEvent } = useAuth();
   const { siteConfig } = usePublicSiteConfig();
   const [stats, setStats] = useState<ReportStats | null>(null);
   const [allPosts, setAllPosts] = useState<PublicPost[]>([]);
@@ -223,9 +221,6 @@ export function HomePage() {
 
   // Donut geometry
 
-  const ringRadius = 42;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringProgress = ringCircumference - (resolutionRate / 100) * ringCircumference;
 
   const kpis = [
     {
@@ -273,9 +268,9 @@ export function HomePage() {
         </div>
 
         <div className="relative container-shell pt-12 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
-          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+          <div className="max-w-3xl">
             {/* Copy */}
-            <div className="lg:col-span-7">
+            <div>
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -344,130 +339,6 @@ export function HomePage() {
               </motion.div>
             </div>
 
-            {/* Live console */}
-            <div className="lg:col-span-5">
-              <motion.div
-                initial={{ opacity: 0, y: 30, rotateX: 8 }}
-                animate={{ opacity: 1, y: 0, rotateX: 0 }}
-                transition={{ duration: 0.9, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                style={{ perspective: 1200 }}
-                className="relative mx-auto w-full max-w-md lg:max-w-none"
-              >
-                <div className="rounded-2xl border border-white/10 bg-ink-900 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-display text-sm font-bold text-white">
-                        Status Piket &amp; Laporan
-                      </h2>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        Ringkasan aduan masuk Kecamatan Mandalajati
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          presence.adminOnline ? 'bg-mint-400' : 'bg-amber-400'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      {presence.adminOnline ? 'Admin aktif' : 'Piket siaga'}
-                    </span>
-                  </div>
-
-                  <div className="mt-5 flex items-center gap-5 border-t border-white/10 pt-5">
-                    <div className="relative h-20 w-20 shrink-0">
-                      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
-                        <circle
-                          cx="50"
-                          cy="50"
-                          r={ringRadius}
-                          fill="none"
-                          stroke="rgba(255,255,255,0.1)"
-                          strokeWidth="7"
-                        />
-                        <motion.circle
-                          cx="50"
-                          cy="50"
-                          r={ringRadius}
-                          fill="none"
-                          stroke="#5eeab4"
-                          strokeWidth="7"
-                          strokeLinecap="round"
-                          strokeDasharray={ringCircumference}
-                          initial={{ strokeDashoffset: ringCircumference }}
-                          animate={{ strokeDashoffset: ringProgress }}
-                          transition={{ duration: 1.1, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                        />
-                      </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="font-display text-lg font-extrabold text-white tabular-nums">
-                          {stats ? `${resolutionRate}%` : '—'}
-                        </span>
-                        <span className="text-[10px] font-medium text-slate-400">tuntas</span>
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-medium text-slate-400">Total aduan masuk</p>
-                      <p className="font-display mt-0.5 text-3xl leading-none font-extrabold tracking-tight text-white tabular-nums">
-                        {stats ? <CountUp value={stats.total} /> : '—'}
-                      </p>
-                      <p className="mt-2 text-xs text-slate-300 tabular-nums">
-                        <span>{stats?.diproses ?? 0} diproses</span>
-                        <span className="mx-1.5 text-slate-500" aria-hidden="true">·</span>
-                        <span className="font-semibold text-mint-300">{stats?.selesai ?? 0} selesai</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 space-y-3 border-t border-white/10 pt-4">
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-semibold text-slate-200">Distribusi tahapan</p>
-                      {topCategory && (
-                        <p className="text-[11px] text-slate-400">
-                          Kategori terbanyak: <span className="text-mint-300">{topCategory.jenis}</span>
-                        </p>
-                      )}
-                    </div>
-                    {stats ? (
-                      <div className="space-y-2.5">
-                        {stats.byTahap.map((item, idx) => {
-                          const pct = totalReports > 0 ? (item.count / totalReports) * 100 : 0;
-                          return (
-                            <div key={item.tahap} className="space-y-1">
-                              <div className="flex items-baseline justify-between gap-2 text-xs">
-                                <span className="text-slate-300">{item.tahap}</span>
-                                <span className="shrink-0 font-mono text-[11px] font-semibold text-white tabular-nums">
-                                  {item.count}
-                                </span>
-                              </div>
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                                <motion.div
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${pct > 0 ? Math.max(pct, 3) : 0}%` }}
-                                  transition={{ duration: 0.7, delay: 0.25 + idx * 0.05 }}
-                                  className="h-full rounded-full bg-mint-400"
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {[0, 1, 2].map((i) => (
-                          <div key={i} className="h-3 animate-pulse rounded bg-white/5" />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <p className="mt-5 border-t border-white/10 pt-3.5 text-[11px] text-slate-400">
-                    Piket Mako aktif setiap hari (07:00–19:00 &amp; 19:00–07:00 WIB)
-                  </p>
-                </div>
-              </motion.div>
-            </div>
           </div>
 
           {/* Operational facts */}
