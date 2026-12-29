@@ -920,8 +920,8 @@ html[data-theme="default"] {
   --theme-strip-dark-bg: #092c21;
   --theme-header-bg: #0f4635;
   --theme-header-scrolled-bg: rgba(15, 70, 53, 0.96);
-  --theme-header-border: rgba(94, 234, 180, 0.52);
-  --theme-header-border-scrolled: rgba(94, 234, 180, 0.78);
+  --theme-header-border: rgba(255, 255, 255, 0.12);
+  --theme-header-border-scrolled: rgba(94, 234, 180, 0.28);
   --theme-accent: #0f9d6b;
   --theme-accent-glow-1: rgba(16, 185, 129, 0.18);
   --theme-accent-glow-2: rgba(94, 234, 180, 0.13);
@@ -1015,8 +1015,8 @@ html[data-theme="ramadhan"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #093226 0%, #115744 50%, #093226 100%);
   --theme-header-bg: linear-gradient(135deg, #0a382b 0%, #115744 54%, #0c4434 100%);
   --theme-header-scrolled-bg: rgba(10, 56, 43, 0.96);
-  --theme-header-border: rgba(236, 198, 107, 0.62);
-  --theme-header-border-scrolled: rgba(236, 198, 107, 0.86);
+  --theme-header-border: rgba(236, 198, 107, 0.34);
+  --theme-header-border-scrolled: rgba(236, 198, 107, 0.54);
   --theme-header-shadow: rgba(4, 24, 18, 0.62);
   --theme-accent: #c59528;
   --theme-accent-glow-1: rgba(20, 184, 166, 0.2);
@@ -1111,8 +1111,8 @@ html[data-theme="idul-fitri"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #0b3c29 0%, #176846 50%, #0b3c29 100%);
   --theme-header-bg: linear-gradient(135deg, #0d4630 0%, #176846 52%, #105037 100%);
   --theme-header-scrolled-bg: rgba(13, 70, 48, 0.96);
-  --theme-header-border: rgba(234, 185, 73, 0.62);
-  --theme-header-border-scrolled: rgba(234, 185, 73, 0.86);
+  --theme-header-border: rgba(234, 185, 73, 0.36);
+  --theme-header-border-scrolled: rgba(234, 185, 73, 0.56);
   --theme-header-shadow: rgba(5, 32, 22, 0.6);
   --theme-accent: #1f7a4c;
   --theme-accent-glow-1: rgba(52, 211, 153, 0.2);
@@ -1207,8 +1207,8 @@ html[data-theme="kemerdekaan"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #690e19 0%, #9b1827 50%, #690e19 100%);
   --theme-header-bg: linear-gradient(135deg, #7a111d 0%, #a61b29 54%, #821320 100%);
   --theme-header-scrolled-bg: rgba(122, 17, 29, 0.96);
-  --theme-header-border: rgba(255, 255, 255, 0.58);
-  --theme-header-border-scrolled: rgba(255, 255, 255, 0.82);
+  --theme-header-border: rgba(255, 255, 255, 0.28);
+  --theme-header-border-scrolled: rgba(255, 255, 255, 0.48);
   --theme-header-shadow: rgba(54, 7, 12, 0.62);
   --theme-accent: #b91c1c;
   --theme-accent-glow-1: rgba(220, 38, 38, 0.24);
@@ -1303,8 +1303,8 @@ html[data-theme="natal"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #0d3627 0%, #5c1926 50%, #0d3627 100%);
   --theme-header-bg: linear-gradient(135deg, #0f3b2a 0%, #17503a 52%, #5c1926 100%);
   --theme-header-scrolled-bg: rgba(15, 59, 42, 0.96);
-  --theme-header-border: rgba(232, 194, 116, 0.62);
-  --theme-header-border-scrolled: rgba(232, 194, 116, 0.86);
+  --theme-header-border: rgba(232, 194, 116, 0.34);
+  --theme-header-border-scrolled: rgba(232, 194, 116, 0.54);
   --theme-header-shadow: rgba(6, 26, 18, 0.62);
   --theme-accent: #8f1f30;
   --theme-accent-glow-1: rgba(143, 31, 48, 0.24);
@@ -1399,8 +1399,8 @@ html[data-theme="tahun-baru"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #0b1c44 0%, #183780 50%, #0b1c44 100%);
   --theme-header-bg: linear-gradient(135deg, #0c1e4a 0%, #163478 54%, #102659 100%);
   --theme-header-scrolled-bg: rgba(12, 30, 74, 0.96);
-  --theme-header-border: rgba(243, 202, 94, 0.62);
-  --theme-header-border-scrolled: rgba(243, 202, 94, 0.86);
+  --theme-header-border: rgba(243, 202, 94, 0.34);
+  --theme-header-border-scrolled: rgba(243, 202, 94, 0.56);
   --theme-header-shadow: rgba(5, 13, 34, 0.66);
   --theme-accent: #1e3a8a;
   --theme-accent-glow-1: rgba(59, 130, 246, 0.24);
@@ -1495,8 +1495,8 @@ html[data-theme="imlek"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #690e0e 0%, #9b1717 50%, #690e0e 100%);
   --theme-header-bg: linear-gradient(135deg, #7d1111 0%, #a81a1a 54%, #821212 100%);
   --theme-header-scrolled-bg: rgba(125, 17, 17, 0.96);
-  --theme-header-border: rgba(247, 201, 72, 0.64);
-  --theme-header-border-scrolled: rgba(247, 201, 72, 0.88);
+  --theme-header-border: rgba(247, 201, 72, 0.38);
+  --theme-header-border-scrolled: rgba(247, 201, 72, 0.58);
   --theme-header-shadow: rgba(51, 5, 5, 0.64);
   --theme-accent: #991b1b;
   --theme-accent-glow-1: rgba(220, 38, 38, 0.24);
@@ -1591,8 +1591,8 @@ html[data-theme="linmas-mendagri"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #262b32 0%, #3c424a 50%, #262b32 100%);
   --theme-header-bg: linear-gradient(135deg, #3c424a 0%, #525962 52%, #434952 100%);
   --theme-header-scrolled-bg: rgba(60, 66, 74, 0.96);
-  --theme-header-border: rgba(245, 196, 61, 0.62);
-  --theme-header-border-scrolled: rgba(245, 196, 61, 0.86);
+  --theme-header-border: rgba(245, 196, 61, 0.36);
+  --theme-header-border-scrolled: rgba(245, 196, 61, 0.56);
   --theme-header-shadow: rgba(20, 24, 30, 0.62);
   --theme-accent: #3c424a;
   --theme-accent-glow-1: rgba(92, 100, 110, 0.24);
@@ -1655,8 +1655,8 @@ html[data-theme="linmas-mendagri"] {
 
 .theme-site-header {
   background: var(--theme-header-bg, #040b09);
-  border-bottom-width: 2px;
-  border-bottom-color: var(--theme-header-border, rgba(94, 234, 180, 0.52));
+  border-bottom-width: 1.5px;
+  border-bottom-color: var(--theme-header-border, rgba(255, 255, 255, 0.28));
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
   box-shadow:
@@ -1689,7 +1689,7 @@ html[data-theme="linmas-mendagri"] {
 
 .theme-site-header.is-scrolled {
   background: var(--theme-header-scrolled-bg, rgba(4, 11, 9, 0.97));
-  border-bottom-color: var(--theme-header-border-scrolled, rgba(94, 234, 180, 0.78));
+  border-bottom-color: var(--theme-header-border-scrolled, rgba(255, 255, 255, 0.34));
   box-shadow:
     inset 0 -1px 0 rgba(0, 0, 0, 0.55),
     0 4px 10px rgba(0, 0, 0, 0.68),
