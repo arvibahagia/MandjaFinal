@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmProvider';
 import { ModalPortal } from '../components/ModalPortal';
+import { AnggotaDeviceLockCard } from '../components/AnggotaDeviceLockCard';
 import { apiFetch, compressImageFile, getDashboardRouteForRole } from '../lib/api';
 import {
   getKodeWilayah,
@@ -791,6 +792,12 @@ width={64} height={64} />
             </div>
           </form>
         </div>
+
+        {isAnggota && (
+          <div className="mt-5">
+            <AnggotaDeviceLockCard />
+          </div>
+        )}
       </div>
 
       {/* Modal: Ubah Email */}
