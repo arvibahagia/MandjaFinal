@@ -132,7 +132,7 @@ export function ContactPage() {
         }
       />
 
-      <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
+      <div className="container-shell space-y-6 py-10 sm:py-12">
         {/* Compact Panic Button Strip */}
         {isSectionVisible(siteConfig, 'contact.panicStrip') && (
         <Reveal>

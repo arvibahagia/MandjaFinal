@@ -36,15 +36,15 @@ export function PageHero({
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between"
         >
-          <div className="max-w-3xl space-y-3.5">
+          <div className="max-w-4xl space-y-3.5">
             <p className="eyebrow text-mint-300">
               {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
               {eyebrow}
             </p>
-            <h1 className="font-display text-[1.85rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-4xl lg:text-[2.6rem]">
+            <h1 className="font-display text-[1.85rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-4xl lg:text-[2.75rem]">
               {title}
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
+            <p className="max-w-3xl text-sm leading-relaxed text-slate-300 sm:text-[15px] lg:text-base">
               {description}
             </p>
             {meta && <div className="pt-1">{meta}</div>}

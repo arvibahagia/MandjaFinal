@@ -212,7 +212,7 @@ export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
         size="compact"
       />
 
-      <div className="relative z-10 mx-auto max-w-3xl px-4 pt-8 sm:px-6">
+      <div className="container-shell relative z-10 pt-8">
         <div className="mb-5 flex flex-wrap items-center gap-2">
           <Link
             to="/privasi"

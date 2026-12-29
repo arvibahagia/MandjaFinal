@@ -359,8 +359,8 @@ export function RegisterPage() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       </div>
 
-      <div className="relative container-shell py-4 sm:py-6 lg:py-7">
-        <div className="mx-auto grid w-full max-w-[440px] overflow-hidden rounded-[20px] border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.42)] sm:max-w-md sm:rounded-[24px] lg:max-w-[780px] lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
+      <div className="relative container-shell py-6 sm:py-8 lg:py-12">
+        <div className="mx-auto grid w-full max-w-[440px] overflow-hidden rounded-[20px] border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.42)] sm:max-w-md sm:rounded-[24px] lg:max-w-5xl lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] xl:max-w-6xl">
           {/* Brand panel (desktop) */}
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink-950 p-6 text-white lg:flex xl:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">

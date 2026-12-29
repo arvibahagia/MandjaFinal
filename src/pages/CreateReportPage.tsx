@@ -306,7 +306,7 @@ export function CreateReportPage() {
     return (
       <div className="page-canvas">
         <div className="container-shell py-10">
-          <div className="mx-auto max-w-6xl space-y-4">
+          <div className="space-y-4">
             <div className="theme-hero-panel h-36 animate-pulse rounded-[28px] opacity-90" />
             <div className="h-96 animate-pulse rounded-[28px] border border-slate-200 bg-white" />
           </div>
@@ -607,7 +607,7 @@ export function CreateReportPage() {
   return (
     <div className="page-canvas">
       <div className="relative container-shell py-4 sm:py-6 lg:py-7">
-        <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-12">
+        <div className="grid items-start gap-6 lg:grid-cols-12">
           {/* Panduan pelaporan */}
           <aside className="order-2 lg:order-1 lg:col-span-4">
             <div className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-6 text-white lg:sticky lg:top-24">

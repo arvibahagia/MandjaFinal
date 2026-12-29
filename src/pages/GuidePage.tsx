@@ -83,22 +83,22 @@ export function GuidePage() {
         }
       />
 
-      <div className="mx-auto -mt-8 max-w-5xl px-4 sm:px-6 lg:px-8 relative z-10 space-y-6">
+      <div className="container-shell -mt-8 relative z-10 space-y-6">
         <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
-          <ol className="divide-y divide-slate-100">
+          <ol className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((st) => {
               const Icon = st.icon;
               return (
                 <li
                   key={st.title}
-                  className="flex items-start gap-4 py-4 first:pt-0 last:pb-0"
+                  className="flex items-start gap-3.5"
                 >
                   <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 space-y-1">
                     <h2 className="text-sm font-extrabold text-ink-950">{st.title}</h2>
-                    <p className="max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-[13px]">
+                    <p className="text-xs leading-relaxed text-slate-600 sm:text-[13px]">
                       {st.desc}
                     </p>
                   </div>

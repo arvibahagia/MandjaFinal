@@ -28,9 +28,9 @@ export function AuthShell({
       </div>
 
       <div className="relative container-shell py-8 sm:py-12 lg:py-14">
-        <div className="mx-auto grid w-full min-w-0 max-w-md grid-cols-1 overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.42)] lg:max-w-[780px] lg:grid-cols-[0.88fr_1.12fr]">
+        <div className="mx-auto grid w-full min-w-0 max-w-md grid-cols-1 overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.42)] lg:max-w-5xl lg:grid-cols-[0.95fr_1.05fr] xl:max-w-6xl">
           {/* Brand panel */}
-          <aside className="theme-hero-panel relative hidden min-w-0 flex-col justify-between overflow-hidden p-7 text-white lg:flex">
+          <aside className="theme-hero-panel relative hidden min-w-0 flex-col justify-between overflow-hidden p-8 text-white lg:flex lg:p-10 xl:p-12">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
               <div className="theme-motif-overlay absolute inset-0" />
             </div>
@@ -49,15 +49,15 @@ export function AuthShell({
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Akses Resmi Terproteksi
                 </p>
-                <h2 className="font-display text-2xl leading-[1.18] font-extrabold tracking-tight text-balance xl:text-[1.75rem]">
+                <h2 className="font-display text-2xl leading-[1.18] font-extrabold tracking-tight text-balance xl:text-[2rem]">
                   {sideTitle}
                 </h2>
-                <p className="text-sm leading-relaxed text-slate-400">{sideDescription}</p>
+                <p className="text-sm leading-relaxed text-slate-300 xl:text-[15px]">{sideDescription}</p>
               </div>
 
-              <ul className="mt-8 space-y-3">
+              <ul className="mt-8 space-y-3.5">
                 {features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2.5 text-[13px] text-slate-300">
+                  <li key={feature} className="flex items-start gap-2.5 text-[13px] text-slate-200 xl:text-sm">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-400" />
                     {feature}
                   </li>
@@ -66,12 +66,10 @@ export function AuthShell({
             </div>
 
             <div className="relative mt-10 space-y-3">
-              <div className="glass-dark rounded-2xl p-4">
+              <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-xs font-semibold text-white">
-                    <span className="relative flex h-2 w-2">
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
-                    </span>
+                    <span aria-hidden="true" className="h-2 w-2 rounded-full bg-mint-400" />
                     Piket Siaga Mako
                   </span>
                   <span className="font-mono text-[10px] font-bold tracking-wider text-mint-300">
@@ -80,20 +78,20 @@ export function AuthShell({
                 </div>
                 <div className="mt-3 flex items-center gap-2">
                   <Radio className="h-3.5 w-3.5 text-mint-400" />
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-300">
                     Laporan Anda langsung diteruskan ke personel piket.
                   </p>
                 </div>
               </div>
-              <p className="flex items-center gap-2 px-1 font-mono text-[10px] tracking-wider text-slate-500 uppercase">
-                <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
+              <p className="flex items-center gap-2 px-1 font-mono text-[10px] tracking-wider text-slate-400 uppercase">
+                <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
                 Satgas Linmas Kecamatan Mandalajati
               </p>
             </div>
           </aside>
 
           {/* Form panel */}
-          <div className="relative w-full min-w-0 max-w-full p-6 sm:p-8 lg:p-7">
+          <div className="relative w-full min-w-0 max-w-full p-6 sm:p-8 lg:p-10 xl:p-12">
             <div className="mb-7 flex min-w-0 items-center justify-between gap-3 lg:hidden">
               <Link to="/" className="inline-flex min-w-0 max-w-[calc(100%-44px)] overflow-hidden">
                 <HorizontalLogo />

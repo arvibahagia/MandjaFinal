@@ -735,7 +735,7 @@ export function PetaRawanBencanaPage() {
           <div className="theme-motif-overlay absolute inset-0" />
         </div>
 
-        <div className="relative mx-auto w-full max-w-[1280px] px-3.5 pt-9 pb-16 sm:px-6 sm:pt-12 sm:pb-20 lg:px-8">
+        <div className="relative container-shell pt-9 pb-16 sm:pt-12 sm:pb-20">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="min-w-0 max-w-3xl space-y-3.5">
               <p className="eyebrow text-mint-300">
@@ -829,7 +829,7 @@ export function PetaRawanBencanaPage() {
         </div>
       </section>
 
-      <div className="relative mx-auto -mt-4 w-full max-w-[1280px] space-y-5 px-3.5 sm:-mt-5 sm:space-y-6 sm:px-6 lg:px-8">
+      <div className="relative container-shell -mt-4 space-y-5 sm:-mt-5 sm:space-y-6">
         {/* Top KPI Strip */}
         <section
           aria-label="Ringkasan Statistik Wilayah"

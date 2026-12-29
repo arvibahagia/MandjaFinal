@@ -459,7 +459,7 @@ export function SettingsPage() {
 
   return (
     <div className="page-canvas">
-      <div className="relative container-shell max-w-4xl space-y-6 py-8 lg:py-10">
+      <div className="relative container-shell space-y-6 py-8 lg:py-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to={backHref}

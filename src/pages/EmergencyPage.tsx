@@ -44,7 +44,7 @@ export function EmergencyPage() {
         }
       />
 
-      <div className="mx-auto -mt-8 max-w-6xl px-4 sm:px-6 lg:px-8 relative z-10 space-y-8">
+      <div className="container-shell -mt-8 relative z-10 space-y-8">
         <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs sm:text-sm text-amber-950 shadow-sm">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <p>
