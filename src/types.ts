@@ -803,6 +803,8 @@ export interface SiteConfig {
   operationalHours: OperationalHourItem[];
   shiftHours?: ShiftHoursConfig;
   showHeroLiveBadge?: boolean;
+  pageTexts?: Record<string, string>;
+  hiddenSections?: Record<string, boolean>;
   jenisKegiatanList?: string[];
   jenisLaporanList?: string[];
   updatedAt?: string;

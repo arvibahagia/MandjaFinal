@@ -16742,6 +16742,14 @@ async function startServer() {
       ...(db.siteConfig?.shiftHours || {}),
     },
     showHeroLiveBadge: db.siteConfig?.showHeroLiveBadge !== false,
+    pageTexts:
+      db.siteConfig?.pageTexts && typeof db.siteConfig.pageTexts === 'object'
+        ? db.siteConfig.pageTexts
+        : {},
+    hiddenSections:
+      db.siteConfig?.hiddenSections && typeof db.siteConfig.hiddenSections === 'object'
+        ? db.siteConfig.hiddenSections
+        : {},
     jenisKegiatanList: getEffectiveJenisKegiatanList(),
     jenisLaporanList: getEffectiveJenisLaporanList(),
   });
@@ -16959,6 +16967,38 @@ async function startServer() {
         ? body.showHeroLiveBadge
         : current.showHeroLiveBadge !== false;
 
+    const sanitizePageTexts = (raw: unknown): Record<string, string> => {
+      const out: Record<string, string> = {};
+      if (!raw || typeof raw !== 'object') return out;
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (!/^[a-z0-9._-]{1,64}$/i.test(k)) continue;
+        if (typeof v === 'string') {
+          const cleaned = v.trim().slice(0, 1000);
+          if (cleaned) out[k] = cleaned;
+        }
+      }
+      return out;
+    };
+
+    const sanitizeHiddenSections = (raw: unknown): Record<string, boolean> => {
+      const out: Record<string, boolean> = {};
+      if (!raw || typeof raw !== 'object') return out;
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (!/^[a-z0-9._-]{1,64}$/i.test(k)) continue;
+        if (v === true) out[k] = true;
+      }
+      return out;
+    };
+
+    const pageTexts =
+      body.pageTexts !== undefined
+        ? sanitizePageTexts(body.pageTexts)
+        : sanitizePageTexts(current.pageTexts);
+    const hiddenSections =
+      body.hiddenSections !== undefined
+        ? sanitizeHiddenSections(body.hiddenSections)
+        : sanitizeHiddenSections(current.hiddenSections);
+
     const nextConfig: SiteConfig = {
       whatsappNumber: waDigits || current.whatsappNumber,
       whatsappDisplay: waDisplay || current.whatsappDisplay,
@@ -16971,6 +17011,8 @@ async function startServer() {
       operationalHours,
       shiftHours,
       showHeroLiveBadge,
+      pageTexts,
+      hiddenSections,
       jenisKegiatanList,
       jenisLaporanList,
       updatedAt: new Date().toISOString(),
@@ -17038,6 +17080,14 @@ async function startServer() {
       });
       return;
     }
+    const rawGreetings =
+      body.theme_greetings && typeof body.theme_greetings === 'object'
+        ? (body.theme_greetings as Record<string, unknown>)
+        : undefined;
+    const nextGreetings = normalizeThemeSettings({
+      theme_greetings: rawGreetings ?? current.theme_greetings,
+    }).theme_greetings;
+
     const nextSettings: ThemeSettings = {
       theme_mode: isValidThemeMode(body.theme_mode) ? body.theme_mode : current.theme_mode,
       active_manual_theme: isValidThemeId(body.active_manual_theme)
@@ -17048,6 +17098,7 @@ async function startServer() {
           ? body.show_theme_banner
           : current.show_theme_banner,
       theme_decoration_level: validLevel ?? current.theme_decoration_level ?? 'full',
+      ...(nextGreetings ? { theme_greetings: nextGreetings } : {}),
       updated_by: req.currentUser!.namaLengkap || req.currentUser!.username,
       updated_at: new Date().toISOString(),
     };

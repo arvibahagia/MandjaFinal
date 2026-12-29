@@ -25,6 +25,7 @@ export interface ThemeSettings {
   active_manual_theme: ThemeId;
   show_theme_banner: boolean;
   theme_decoration_level?: ThemeDecorationLevel;
+  theme_greetings?: Partial<Record<Exclude<ThemeId, 'default'>, string>>;
   updated_by?: string;
   updated_at?: string;
 }
@@ -170,6 +171,23 @@ export function isValidDecorationLevel(value: unknown): value is ThemeDecoration
   return typeof value === 'string' && (THEME_DECORATION_LEVELS as string[]).includes(value);
 }
 
+export function normalizeThemeGreetings(
+  raw: unknown
+): Partial<Record<Exclude<ThemeId, 'default'>, string>> {
+  const result: Partial<Record<Exclude<ThemeId, 'default'>, string>> = {};
+  if (!raw || typeof raw !== 'object') return result;
+  const src = raw as Record<string, unknown>;
+  for (const id of THEME_IDS) {
+    if (id === 'default') continue;
+    const val = src[id];
+    if (typeof val === 'string') {
+      const cleaned = val.trim().slice(0, 140);
+      if (cleaned) result[id] = cleaned;
+    }
+  }
+  return result;
+}
+
 export function normalizeThemeSettings(raw: unknown): ThemeSettings {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const mode: ThemeMode = isValidThemeMode(src.theme_mode) ? src.theme_mode : 'auto';
@@ -181,11 +199,13 @@ export function normalizeThemeSettings(raw: unknown): ThemeSettings {
   const decorationLevel: ThemeDecorationLevel = isValidDecorationLevel(src.theme_decoration_level)
     ? src.theme_decoration_level
     : 'full';
+  const greetings = normalizeThemeGreetings(src.theme_greetings);
   const result: ThemeSettings = {
     theme_mode: mode,
     active_manual_theme: manual,
     show_theme_banner: showBanner,
     theme_decoration_level: decorationLevel,
+    theme_greetings: greetings,
   };
   if (typeof src.updated_by === 'string' && src.updated_by.trim()) {
     result.updated_by = src.updated_by.trim();
@@ -264,21 +284,24 @@ export function resolveEffectiveTheme(
   )
     ? settings.theme_decoration_level
     : 'full';
+  const customGreetings = normalizeThemeGreetings(settings.theme_greetings);
 
   if (settings.theme_mode === 'manual') {
     const manualTheme = isValidThemeId(settings.active_manual_theme)
       ? settings.active_manual_theme
       : 'default';
     const meta = THEME_META[manualTheme];
+    const customGreeting = manualTheme !== 'default' ? customGreetings[manualTheme] : '';
     return {
       theme: manualTheme,
       mode: 'manual',
       greeting:
         manualTheme === 'default'
           ? ''
-          : activeScheduleEntry?.theme === manualTheme
-            ? activeScheduleEntry.greeting
-            : meta.defaultGreeting,
+          : customGreeting ||
+            (activeScheduleEntry?.theme === manualTheme
+              ? activeScheduleEntry.greeting
+              : meta.defaultGreeting),
       source: manualTheme === 'default' ? 'default' : 'manual',
       wibDate,
       activeScheduleEntry,
@@ -292,10 +315,14 @@ export function resolveEffectiveTheme(
 
   // Auto mode
   if (activeScheduleEntry) {
+    const customGreeting = customGreetings[activeScheduleEntry.theme];
     return {
       theme: activeScheduleEntry.theme,
       mode: 'auto',
-      greeting: activeScheduleEntry.greeting || THEME_META[activeScheduleEntry.theme].defaultGreeting,
+      greeting:
+        customGreeting ||
+        activeScheduleEntry.greeting ||
+        THEME_META[activeScheduleEntry.theme].defaultGreeting,
       source: 'schedule',
       wibDate,
       activeScheduleEntry,

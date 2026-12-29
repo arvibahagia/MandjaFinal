@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { apiFetch } from '../lib/api';
+import { getPageText, usePublicSiteConfig } from '../lib/siteConfig';
 import { downloadCsvFile } from '../lib/sla';
 import {
   JENIS_LAPORAN_LIST,
@@ -80,6 +81,7 @@ const URGENSI_META: Record<string, { barClass: string; badgeClass: string; desc:
 };
 
 export function StatsPage() {
+  const { siteConfig } = usePublicSiteConfig();
   const { subscribeWsEvent } = useAuth();
   const [stats, setStats] = useState<ReportStats | null>(null);
   const [mapReports, setMapReports] = useState<Report[]>([]);
@@ -361,14 +363,20 @@ export function StatsPage() {
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Data Laporan Wilayah"
+        eyebrow={getPageText(siteConfig, 'stats.eyebrow', 'Data Laporan Wilayah')}
         title={
           <>
-            Statistik penanganan laporan{' '}
-            <span className="text-mint-300">masyarakat.</span>
+            {getPageText(siteConfig, 'stats.title', 'Statistik penanganan laporan')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'stats.accent', 'masyarakat.')}
+            </span>
           </>
         }
-        description="Ringkasan performa respons, rasio penyelesaian kasus, klasifikasi gangguan trantibum, dan peta daerah rawan di 4 kelurahan Kecamatan Mandalajati."
+        description={getPageText(
+          siteConfig,
+          'stats.desc',
+          'Ringkasan performa respons, rasio penyelesaian kasus, klasifikasi gangguan trantibum, dan peta daerah rawan di 4 kelurahan Kecamatan Mandalajati.'
+        )}
         icon={BarChart3}
         meta={
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">

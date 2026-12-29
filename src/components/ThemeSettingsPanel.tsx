@@ -194,6 +194,9 @@ export function ThemeSettingsPanel() {
   const [draftDecorationLevel, setDraftDecorationLevel] = useState<ThemeDecorationLevel>(
     settings.theme_decoration_level ?? 'full'
   );
+  const [draftGreetings, setDraftGreetings] = useState<
+    Partial<Record<Exclude<ThemeId, 'default'>, string>>
+  >(settings.theme_greetings ?? {});
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -203,11 +206,13 @@ export function ThemeSettingsPanel() {
     setDraftManualTheme(settings.active_manual_theme);
     setDraftShowBanner(settings.show_theme_banner);
     setDraftDecorationLevel(settings.theme_decoration_level ?? 'full');
+    setDraftGreetings(settings.theme_greetings ?? {});
   }, [
     settings.theme_mode,
     settings.active_manual_theme,
     settings.show_theme_banner,
     settings.theme_decoration_level,
+    settings.theme_greetings,
   ]);
 
   const showNotice = (type: 'ok' | 'err', text: string) => {
@@ -217,11 +222,15 @@ export function ThemeSettingsPanel() {
     }, 5000);
   };
 
+  const greetingsChanged =
+    JSON.stringify(draftGreetings ?? {}) !== JSON.stringify(settings.theme_greetings ?? {});
+
   const hasChanges =
     draftMode !== settings.theme_mode ||
     draftManualTheme !== settings.active_manual_theme ||
     draftShowBanner !== settings.show_theme_banner ||
-    draftDecorationLevel !== (settings.theme_decoration_level ?? 'full');
+    draftDecorationLevel !== (settings.theme_decoration_level ?? 'full') ||
+    greetingsChanged;
 
   const handlePreview = (overrideTheme?: ThemeId) => {
     const nextMode: ThemeMode = overrideTheme ? 'manual' : draftMode;
@@ -235,6 +244,7 @@ export function ThemeSettingsPanel() {
       active_manual_theme: nextTheme,
       show_theme_banner: draftShowBanner,
       theme_decoration_level: draftDecorationLevel,
+      theme_greetings: draftGreetings,
     });
     showNotice(
       'ok',
@@ -256,6 +266,7 @@ export function ThemeSettingsPanel() {
         active_manual_theme: draftManualTheme,
         show_theme_banner: draftShowBanner,
         theme_decoration_level: draftDecorationLevel,
+        theme_greetings: draftGreetings,
       });
       const liveMeta = THEME_META[res.resolved.theme];
       showNotice(
@@ -625,6 +636,69 @@ export function ThemeSettingsPanel() {
               }`}
             />
           </button>
+        </div>
+
+        {/* Edit Teks Ucapan per Tema */}
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="text-xs font-extrabold text-slate-900 sm:text-sm">
+            4. Edit Ucapan Banner Hari Besar (Custom)
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
+            Kosongkan kotak bila ingin kembali memakai ucapan bawaan dari jadwal. Maksimal 140 karakter.
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {THEME_IDS.filter((id): id is Exclude<ThemeId, 'default'> => id !== 'default').map(
+              (id) => {
+                const meta = THEME_META[id];
+                const val = draftGreetings[id] ?? '';
+                return (
+                  <div key={id} className="rounded-xl border border-slate-200 bg-white p-3">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={`theme-greeting-${id}`}
+                        className="inline-flex items-center gap-2 text-xs font-bold text-slate-900"
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: meta.swatches[1] }}
+                        />
+                        {meta.shortName}
+                      </label>
+                      {val.trim() && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftGreetings((prev) => {
+                              const next = { ...prev };
+                              delete next[id];
+                              return next;
+                            })
+                          }
+                          className="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-red-700"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id={`theme-greeting-${id}`}
+                      type="text"
+                      maxLength={140}
+                      value={val}
+                      onChange={(e) =>
+                        setDraftGreetings((prev) => ({
+                          ...prev,
+                          [id]: e.target.value,
+                        }))
+                      }
+                      placeholder={meta.defaultGreeting}
+                      className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                );
+              }
+            )}
+          </div>
         </div>
 
         {/* Action buttons */}

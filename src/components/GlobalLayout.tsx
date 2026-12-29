@@ -48,6 +48,8 @@ import {
   buildWaUrl,
   notifySiteConfigUpdated,
   sanitizePublicHref,
+  getPageText,
+  isSectionVisible,
   usePublicSiteConfig,
 } from '../lib/siteConfig';
 import { isLinmasRwMember, ReportNotification } from '../types';
@@ -1532,20 +1534,26 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden border-t border-emerald-800/30 text-emerald-100/80">
 
           {/* Footer CTA */}
+          {isSectionVisible(siteConfig, 'footer.cta') && (
           <div className="relative border-b border-white/[0.1]">
             <div className="container-shell flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="eyebrow text-mint-300">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  Kanal pengaduan resmi
+                  {getPageText(siteConfig, 'footer.eyebrow', 'Kanal pengaduan resmi')}
                 </p>
                 <h2 className="font-display text-2xl leading-tight font-extrabold text-white text-balance sm:text-3xl">
-                  Ada kejadian di lingkungan Anda?{' '}
-                  <span className="text-mint-300">Jangan diamkan.</span>
+                  {getPageText(siteConfig, 'footer.title', 'Ada kejadian di lingkungan Anda?')}{' '}
+                  <span className="text-mint-300">
+                    {getPageText(siteConfig, 'footer.accent', 'Jangan diamkan.')}
+                  </span>
                 </h2>
                 <p className="max-w-xl text-sm leading-relaxed text-emerald-100/85">
-                  Satu laporan warga bisa mencegah gangguan yang lebih besar. Tim piket Satgas
-                  Linmas siap menerima dan menindaklanjuti aduan Anda.
+                  {getPageText(
+                    siteConfig,
+                    'footer.desc',
+                    'Satu laporan warga bisa mencegah gangguan yang lebih besar. Tim piket Satgas Linmas siap menerima dan menindaklanjuti aduan Anda.'
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -1578,6 +1586,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
+          )}
 
           <div className="relative container-shell pt-12 pb-6">
             <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">

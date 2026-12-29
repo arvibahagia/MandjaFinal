@@ -11,21 +11,29 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { JENIS_LAPORAN_LIST, KELURAHAN_LIST } from '../types';
+import { getPageText, usePublicSiteConfig } from '../lib/siteConfig';
 import { PageHero } from '../components/ui/PageHero';
 import { Reveal } from '../components/ui/motion';
 
 export function AboutPage() {
+  const { siteConfig } = usePublicSiteConfig();
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Profil Sistem Pengaduan Resmi"
+        eyebrow={getPageText(siteConfig, 'about.eyebrow', 'Profil Sistem Pengaduan Resmi')}
         title={
           <>
-            LAPOR SiMandja: kanal resmi warga{' '}
-            <span className="text-mint-300">Mandalajati.</span>
+            {getPageText(siteConfig, 'about.title', 'LAPOR SiMandja: kanal resmi warga')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'about.accent', 'Mandalajati.')}
+            </span>
           </>
         }
-        description="Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung. Menghubungkan warga langsung dengan personel piket dan admin kelurahan."
+        description={getPageText(
+          siteConfig,
+          'about.desc',
+          'Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung. Menghubungkan warga langsung dengan personel piket dan admin kelurahan.'
+        )}
         icon={ShieldCheck}
         meta={
           <div className="flex flex-wrap gap-2">

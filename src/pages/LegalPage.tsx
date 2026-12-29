@@ -174,8 +174,11 @@ export function SyaratContent() {
   );
 }
 
+import { getPageText, usePublicSiteConfig } from '../lib/siteConfig';
+
 export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
   const isPrivasi = mode === 'privasi';
+  const { siteConfig } = usePublicSiteConfig();
 
   return (
     <div className="theme-page-bg min-h-screen pb-16">
@@ -237,7 +240,9 @@ export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
           {isPrivasi ? <PrivasiContent /> : <SyaratContent />}
 
           <div className="mt-10 flex flex-col gap-3 border-t border-slate-200 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <span>Diperbarui terakhir: 29 Desember 2026</span>
+            <span>
+              {getPageText(siteConfig, 'legal.updatedDate', 'Diperbarui terakhir: 29 Desember 2026')}
+            </span>
             <span>Pemerintah Kecamatan Mandalajati, Kota Bandung</span>
           </div>
         </article>

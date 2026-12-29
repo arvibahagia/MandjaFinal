@@ -21,6 +21,7 @@ import {
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo } from '../lib/api';
+import { getPageText, isSectionVisible, usePublicSiteConfig } from '../lib/siteConfig';
 import { Report, TAHAPAN_TRANSPARANSI } from '../types';
 import { PageHero } from '../components/ui/PageHero';
 import { ModalPortal } from '../components/ModalPortal';
@@ -30,6 +31,7 @@ export function TrackStatusPage() {
   const { ticketId } = useParams();
   const navigate = useNavigate();
   const { subscribeWsEvent, wsRef } = useAuth();
+  const { siteConfig } = usePublicSiteConfig();
 
   const [query, setQuery] = useState(ticketId || '');
   const [report, setReport] = useState<Report | null>(null);
@@ -280,14 +282,20 @@ export function TrackStatusPage() {
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Pelacakan Progres Laporan"
+        eyebrow={getPageText(siteConfig, 'track.eyebrow', 'Pelacakan Progres Laporan')}
         title={
           <>
-            Cek status laporan{' '}
-            <span className="text-mint-300">Anda.</span>
+            {getPageText(siteConfig, 'track.title', 'Cek status laporan')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'track.accent', 'Anda.')}
+            </span>
           </>
         }
-        description="Masukkan nomor resi/tiket pelaporan atau pindai QR Code yang tertera pada resi resmi Anda."
+        description={getPageText(
+          siteConfig,
+          'track.desc',
+          'Masukkan nomor resi/tiket pelaporan atau pindai QR Code yang tertera pada resi resmi Anda.'
+        )}
         icon={Search}
         meta={
           <div className="flex flex-wrap gap-2">
@@ -454,7 +462,11 @@ export function TrackStatusPage() {
         )}
 
         {/* Empty Idle Guide State */}
-        {!report && !loading && !error && !ktaVerification && (
+        {!report &&
+          !loading &&
+          !error &&
+          !ktaVerification &&
+          isSectionVisible(siteConfig, 'track.guideCards') && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
               {

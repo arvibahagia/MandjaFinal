@@ -24,6 +24,7 @@ import { SmtpSettingsCard } from './SmtpSettingsCard';
 import { WhatsappSettingsCard } from './WhatsappSettingsCard';
 import { TurnstileSettingsCard } from './TurnstileSettingsCard';
 import { ThemeSettingsPanel } from './ThemeSettingsPanel';
+import { PageTextsEditorPanel } from './PageTextsEditorPanel';
 import {
   DEFAULT_SITE_CONFIG,
   notifySiteConfigUpdated,
@@ -42,7 +43,7 @@ import {
   type SocialLinkItem,
 } from '../types';
 
-type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'tema' | 'apikey';
+type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'teks' | 'tema' | 'apikey';
 
 const SOCIAL_PLATFORMS = [
   'instagram',
@@ -486,12 +487,13 @@ export function SiteConfigManagerPanel({
           {(subTab === 'kontak' ||
             subTab === 'darurat' ||
             subTab === 'kategori' ||
+            subTab === 'teks' ||
             subTab === 'tema') && (
             <button
               type="button"
               onClick={handleSaveSiteConfig}
               disabled={saving}
-              className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
@@ -505,6 +507,7 @@ export function SiteConfigManagerPanel({
             { id: 'darurat' as const, label: 'Darurat & Jam', icon: Siren },
             { id: 'kategori' as const, label: 'Jenis Laporan', icon: FileText },
             { id: 'halaman' as const, label: `Halaman (${pages.length})`, icon: FileText },
+            { id: 'teks' as const, label: 'Teks & Elemen', icon: FileText },
             { id: 'tema' as const, label: 'Tema Website', icon: Palette },
             { id: 'apikey' as const, label: 'API Key Server', icon: KeyRound },
           ].map(({ id, label, icon: Icon }) => (
@@ -512,7 +515,7 @@ export function SiteConfigManagerPanel({
               key={id}
               type="button"
               onClick={() => setSubTab(id)}
-              className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
                 subTab === id
                   ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50'
@@ -537,6 +540,9 @@ export function SiteConfigManagerPanel({
           </div>
         )}
       </div>
+
+      {/* Tab edit teks & visibilitas elemen halaman (khusus superadmin) */}
+      {subTab === 'teks' && <PageTextsEditorPanel config={config} setConfig={setConfig} />}
 
       {/* Tab tema website (khusus superadmin) */}
       {subTab === 'tema' && (

@@ -23,7 +23,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { getPublicCategoryMeta } from '../lib/publicInfoCategories';
-import { usePublicSiteConfig } from '../lib/siteConfig';
+import { getPageText, isSectionVisible, usePublicSiteConfig } from '../lib/siteConfig';
 import { PublicPost, ReportStats, TahapLaporan } from '../types';
 import { CountUp, Reveal, SectionHeading, SpotlightCard } from '../components/ui/motion';
 import { HomePopupModal } from '../components/HomePopupModal';
@@ -280,20 +280,28 @@ export function HomePage() {
                   <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5">
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-mint-400" aria-hidden="true" />
                     <span className="text-[11px] font-semibold tracking-wide text-slate-200">
-                      Satgas Linmas Kecamatan Mandalajati
+                      {getPageText(
+                        siteConfig,
+                        'home.badge',
+                        'Satgas Linmas Kecamatan Mandalajati'
+                      )}
                     </span>
                   </div>
                 )}
 
                 <h1 className="font-display text-[2.15rem] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance text-white sm:text-5xl lg:text-[3.35rem]">
-                  Laporkan kejadian di{' '}
-                  <span className="text-mint-300">Mandalajati.</span>
+                  {getPageText(siteConfig, 'home.heroTitle', 'Laporkan kejadian di')}{' '}
+                  <span className="text-mint-300">
+                    {getPageText(siteConfig, 'home.heroAccent', 'Mandalajati.')}
+                  </span>
                 </h1>
 
                 <p className="max-w-lg text-[15px] leading-relaxed text-slate-300 sm:text-base">
-                  Sampaikan laporan trantibum, kebencanaan, keamanan lingkungan, atau bantuan
-                  sosial langsung ke Satgas Linmas. Melayani warga Jatihandap, Pasir Impun,
-                  Sindangjaya, dan Karangpamulang.
+                  {getPageText(
+                    siteConfig,
+                    'home.heroDesc',
+                    'Sampaikan laporan trantibum, kebencanaan, keamanan lingkungan, atau bantuan sosial langsung ke Satgas Linmas. Melayani warga Jatihandap, Pasir Impun, Sindangjaya, dan Karangpamulang.'
+                  )}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -309,7 +317,7 @@ export function HomePage() {
                       to="/buat-laporan"
                       className="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-mint-400 px-6 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300 active:bg-mint-200"
                     >
-                      Buat Laporan
+                      {getPageText(siteConfig, 'home.ctaPrimary', 'Buat Laporan')}
                     </Link>
                   )}
                   <Link
@@ -317,7 +325,7 @@ export function HomePage() {
                     className="group inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold whitespace-nowrap text-slate-200 underline decoration-white/30 underline-offset-4 transition-colors hover:text-white hover:decoration-mint-400"
                   >
                     <Search className="h-4 w-4 text-mint-400" aria-hidden="true" />
-                    Lacak Laporan
+                    {getPageText(siteConfig, 'home.ctaSecondary', 'Lacak Laporan')}
                   </Link>
                 </div>
               </motion.div>
@@ -326,6 +334,7 @@ export function HomePage() {
           </div>
 
           {/* Operational facts */}
+          {isSectionVisible(siteConfig, 'home.factsStrip') && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -356,31 +365,42 @@ export function HomePage() {
               </div>
             ))}
           </motion.div>
+          )}
         </div>
       </section>
 
       {/* Service ticker */}
-      <div className="theme-strip-dark relative overflow-hidden border-y border-emerald-800/30 py-3.5 text-emerald-50/90">
-        <div className="marquee">
-          <div className="marquee-track items-center">
-            {[0, 1].map((halfIdx) => (
-              <div key={halfIdx} className="flex shrink-0 items-center gap-8 pr-8">
-                {[...SERVICE_TICKER, ...SERVICE_TICKER].map((item, idx) => (
-                  <span
-                    key={`${halfIdx}-${item}-${idx}`}
-                    className="flex shrink-0 items-center gap-8 text-xs font-medium tracking-normal whitespace-nowrap"
-                  >
-                    {item}
-                    <ShieldCheck className="h-3 w-3 text-mint-400/75" />
-                  </span>
+      {isSectionVisible(siteConfig, 'home.ticker') && (() => {
+        const customLines = (siteConfig.pageTexts?.['home.tickerItems'] || '')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const tickerList = customLines.length > 0 ? customLines : SERVICE_TICKER;
+        return (
+          <div className="theme-strip-dark relative overflow-hidden border-y border-emerald-800/30 py-3.5 text-emerald-50/90">
+            <div className="marquee">
+              <div className="marquee-track items-center">
+                {[0, 1].map((halfIdx) => (
+                  <div key={halfIdx} className="flex shrink-0 items-center gap-8 pr-8">
+                    {[...tickerList, ...tickerList].map((item, idx) => (
+                      <span
+                        key={`${halfIdx}-${item}-${idx}`}
+                        className="flex shrink-0 items-center gap-8 text-xs font-medium tracking-normal whitespace-nowrap"
+                      >
+                        {item}
+                        <ShieldCheck className="h-3 w-3 text-mint-400/75" />
+                      </span>
+                    ))}
+                  </div>
                 ))}
               </div>
-            ))}
+            </div>
           </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Analytics */}
+      {isSectionVisible(siteConfig, 'home.analytics') && (
       <section className="relative bg-white">
         <div className="container-shell py-16 sm:py-20">
           <Reveal>
@@ -647,8 +667,10 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Process */}
+      {isSectionVisible(siteConfig, 'home.workflow') && (
       <section
         id="alur-akuntabilitas"
         className="relative scroll-mt-20 border-y border-slate-200/70 theme-page-bg"
@@ -857,8 +879,10 @@ export function HomePage() {
           </AnimatePresence>
         </div>
       </section>
+      )}
 
       {/* News */}
+      {isSectionVisible(siteConfig, 'home.news') && (
       <section className="bg-white">
         <div className="container-shell py-16 sm:py-20">
           <Reveal>
@@ -1071,6 +1095,7 @@ export function HomePage() {
           )}
         </div>
       </section>
+      )}
 
       {/* Quick access */}
       <section className="border-t border-slate-200/70 bg-[#eef3ee]">

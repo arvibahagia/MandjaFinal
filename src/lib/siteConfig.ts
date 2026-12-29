@@ -144,7 +144,25 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   ],
   shiftHours: DEFAULT_SHIFT_HOURS,
   showHeroLiveBadge: true,
+  pageTexts: {},
+  hiddenSections: {},
 };
+
+export function getPageText(
+  config: SiteConfig | undefined | null,
+  key: string,
+  fallback: string
+): string {
+  const custom = config?.pageTexts?.[key];
+  return typeof custom === 'string' && custom.trim() ? custom.trim() : fallback;
+}
+
+export function isSectionVisible(
+  config: SiteConfig | undefined | null,
+  key: string
+): boolean {
+  return config?.hiddenSections?.[key] !== true;
+}
 
 export const SITE_CONFIG_UPDATED_EVENT = 'simandja:site-config-updated';
 

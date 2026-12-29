@@ -21,6 +21,8 @@ import {
   buildTelUrl,
   buildWaUrl,
   sanitizePublicHref,
+  getPageText,
+  isSectionVisible,
   usePublicSiteConfig,
 } from '../lib/siteConfig';
 
@@ -86,14 +88,20 @@ export function ContactPage() {
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Kontak & Bantuan Resmi"
+        eyebrow={getPageText(siteConfig, 'contact.eyebrow', 'Kontak & Bantuan Resmi')}
         title={
           <>
-            Hubungi piket Mako{' '}
-            <span className="text-mint-300">Mandalajati.</span>
+            {getPageText(siteConfig, 'contact.title', 'Hubungi piket Mako')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'contact.accent', 'Mandalajati.')}
+            </span>
           </>
         }
-        description="Hubungi piket Mako Satgas Linmas Kecamatan Mandalajati melalui kanal resmi di bawah ini, atau mulai percakapan langsung dengan admin."
+        description={getPageText(
+          siteConfig,
+          'contact.desc',
+          'Hubungi piket Mako Satgas Linmas Kecamatan Mandalajati melalui kanal resmi di bawah ini, atau mulai percakapan langsung dengan admin.'
+        )}
         icon={Headphones}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
@@ -126,6 +134,7 @@ export function ContactPage() {
 
       <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
         {/* Compact Panic Button Strip */}
+        {isSectionVisible(siteConfig, 'contact.panicStrip') && (
         <Reveal>
           <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex items-start gap-3">
@@ -165,6 +174,7 @@ export function ContactPage() {
             </div>
           </div>
         </Reveal>
+        )}
 
         <Reveal>
           <div className="grid grid-cols-1 divide-y divide-slate-200 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm md:grid-cols-3 md:divide-x md:divide-y-0">
@@ -197,6 +207,7 @@ export function ContactPage() {
         </Reveal>
 
         {/* Emergency Contacts Directory */}
+        {isSectionVisible(siteConfig, 'contact.emergencyList') && (
         <Reveal delay={0.1}>
           <section
             id="nomor-layanan-darurat"
@@ -317,6 +328,7 @@ export function ContactPage() {
             </div>
           </section>
         </Reveal>
+        )}
 
         <Reveal delay={0.15}>
           <div className="relative overflow-hidden rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
