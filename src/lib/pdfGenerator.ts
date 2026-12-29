@@ -1425,7 +1425,7 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
   const tableHeaderH = tableHeaderTopH + tableHeaderDayH;
   const maxBodyH = availableTableH - tableHeaderH;
   // Fill A4 landscape vertically cleanly while keeping sane upper/lower bounds
-  const rowH = Math.max(18, Math.min(62, maxBodyH / membersCount));
+  const rowH = Math.max(18, Math.min(96, maxBodyH / membersCount));
   const tableH = tableHeaderH + membersCount * rowH;
 
   const canvas = document.createElement('canvas');
@@ -1560,9 +1560,9 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
   }
 
   // Body rows with dynamic typography scaled to rowH
-  const bodyFontSize = Math.max(10, Math.min(16, rowH * 0.44));
-  const codeFontSize = Math.max(10, Math.min(16, rowH * 0.46));
-  const typeFontSize = Math.max(9, Math.min(12.5, rowH * 0.34));
+  const bodyFontSize = Math.max(10, Math.min(18, rowH * 0.34));
+  const codeFontSize = Math.max(10, Math.min(19, rowH * 0.36));
+  const typeFontSize = Math.max(9, Math.min(14, rowH * 0.25));
 
   schedule.members.forEach((member, idx) => {
     const ry = ty + tableHeaderH + idx * rowH;
@@ -1787,58 +1787,31 @@ export async function downloadScheduleImage(schedule: UnitShiftSchedule): Promis
 }
 
 export async function printScheduleA4(schedule: UnitShiftSchedule): Promise<void> {
-  const dataUrl = await renderScheduleImageDataUrl(schedule);
-  const printWin = window.open('', '_blank', 'width=1200,height=850');
+  const doc = await buildSchedulePdfDoc(schedule);
+  doc.autoPrint({ variant: 'non-conform' });
+  const blob = doc.output('blob');
+  const blobUrl = URL.createObjectURL(blob);
+  const safeUnit = schedule.unitTugas.replace(/[^a-zA-Z0-9]+/g, '-');
+  const filename = `Jadwal-Piket-${safeUnit}-${schedule.year}-${String(schedule.month).padStart(
+    2,
+    '0'
+  )}-A4-Landscape.pdf`;
+
+  const printWin = window.open(blobUrl, '_blank');
   if (!printWin) {
-    throw new Error('Popup cetak diblokir browser. Izinkan popup atau gunakan Unduh PDF.');
+    // Fallback when browser blocks popup (common on mobile): download true A4 Landscape PDF directly
+    triggerBlobDownload(blob, filename);
   }
-  const safeTitle = `Jadwal Piket ${schedule.unitTugas} - ${formatMonthYearIndo(
-    schedule.year,
-    schedule.month
-  )}`;
-  printWin.document.open();
-  printWin.document.write(`<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <title>${safeTitle}</title>
-  <style>
-    @page { size: A4 landscape; margin: 0; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 297mm;
-      height: 210mm;
-      background: #ffffff;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+  window.setTimeout(() => {
+    try {
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      // ignore
     }
-    img {
-      width: 297mm;
-      height: 210mm;
-      object-fit: contain;
-      display: block;
-    }
-    @media print {
-      html, body { width: 297mm; height: 210mm; }
-      img { width: 297mm; height: 210mm; }
-    }
-  </style>
-</head>
-<body>
-  <img id="sheet" src="${dataUrl}" alt="${safeTitle}" />
-  <script>
-    const img = document.getElementById('sheet');
-    const go = () => setTimeout(() => { window.focus(); window.print(); }, 180);
-    if (img.complete) go(); else img.addEventListener('load', go);
-  </script>
-</body>
-</html>`);
-  printWin.document.close();
+  }, 60000);
 }
 
-export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<string> {
+async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
   const pageW = doc.internal.pageSize.getWidth(); // 297mm
   const pageH = doc.internal.pageSize.getHeight(); // 210mm
@@ -1931,10 +1904,10 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
 
   // Dynamic row height fills the full A4 landscape page without overflowing page 1
   const rawRowMm = availableBodyMm / memberCount;
-  const rowH = Math.max(2.7, Math.min(9.5, rawRowMm));
-  const dynamicFontSize = Math.max(4.4, Math.min(7.8, rowH * 1.15));
-  const dynamicNameFontSize = Math.max(4.3, Math.min(7.2, rowH * 1.05));
-  const dynamicPadY = Math.max(0.15, Math.min(0.85, (rowH - dynamicFontSize * 0.3528) / 2.6));
+  const rowH = Math.max(2.7, Math.min(13.5, rawRowMm));
+  const dynamicFontSize = Math.max(4.4, Math.min(8.6, rowH * 1.05));
+  const dynamicNameFontSize = Math.max(4.3, Math.min(8.0, rowH * 0.96));
+  const dynamicPadY = Math.max(0.15, Math.min(1.0, (rowH - dynamicFontSize * 0.3528) / 2.6));
 
   // Build 2-row AutoTable Head (merged NO / NAMA ANGGOTA / TIPE + TANGGAL group) & Body
   const headRow1 = [
@@ -2168,6 +2141,11 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
     align: 'right',
   });
 
+  return doc;
+}
+
+export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<string> {
+  const doc = await buildSchedulePdfDoc(schedule);
   const safeUnit = schedule.unitTugas.replace(/[^a-zA-Z0-9]+/g, '-');
   const filename = `Jadwal-Piket-${safeUnit}-${schedule.year}-${String(schedule.month).padStart(
     2,
