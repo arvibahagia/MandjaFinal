@@ -483,7 +483,7 @@ export interface Report {
   assignedBy?: string;
   assignedAt?: string;
   disposedByUserId?: string;
-  disposedByRole?: Role;
+  disposedByRole?: UserRole;
   disposedByName?: string;
   disposedAt?: string;
   dispositionResponses?: Record<string, DispositionResponse>;

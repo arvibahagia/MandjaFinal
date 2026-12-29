@@ -180,6 +180,9 @@ export interface SiteConfig {
   emergencyPhones: EmergencyPhoneItem[];
   operationalHours: OperationalHourItem[];
   shiftHours?: ShiftHoursConfig;
+  showHeroLiveBadge?: boolean;
+  pageTexts?: Record<string, string>;
+  hiddenSections?: Record<string, boolean>;
   jenisKegiatanList?: string[];
   jenisLaporanList?: string[];
   updatedAt?: string;
@@ -413,6 +416,10 @@ export interface Report {
   assignedNames?: string[];
   assignedBy?: string;
   assignedAt?: string;
+  disposedByUserId?: string;
+  disposedByRole?: UserRole;
+  disposedByName?: string;
+  disposedAt?: string;
   reviews?: ReportReview[];
   kasusDitutup?: boolean;
   kasusDitutupAt?: string;
@@ -912,8 +919,18 @@ export interface DatabaseSchema {
   };
   themeSettings?: {
     theme_mode: 'auto' | 'manual';
-    active_manual_theme: 'default' | 'ramadhan' | 'idul-fitri' | 'kemerdekaan' | 'natal' | 'tahun-baru' | 'imlek';
+    active_manual_theme:
+      | 'default'
+      | 'ramadhan'
+      | 'idul-fitri'
+      | 'kemerdekaan'
+      | 'natal'
+      | 'tahun-baru'
+      | 'imlek'
+      | 'linmas-mendagri';
     show_theme_banner: boolean;
+    theme_decoration_level?: 'full' | 'minimal' | 'colors';
+    theme_greetings?: Record<string, string>;
     updated_by?: string;
     updated_at?: string;
   };

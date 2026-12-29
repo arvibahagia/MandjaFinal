@@ -33,6 +33,7 @@ import {
 } from '../components/DashboardMenuDropdown';
 import { ReceiptModal } from '../components/ReceiptModal';
 import { ModalPortal } from '../components/ModalPortal';
+import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { computeReportSla } from '../lib/sla';
