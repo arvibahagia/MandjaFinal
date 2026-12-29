@@ -624,7 +624,7 @@ export function RegisterPage() {
                         );
                       }}
                       placeholder="Contoh: ahmad_123"
-                      className={`auth-input min-h-[40px] py-2 font-mono text-sm ${
+                      className={`auth-input min-h-[44px] py-2 font-mono text-sm ${
                         usernameWarning ? 'border-red-400 bg-red-50/40' : ''
                       }`}
                     />
@@ -661,8 +661,8 @@ export function RegisterPage() {
                       autoComplete="name"
                       value={namaLengkap}
                       onChange={(e) => setNamaLengkap(e.target.value)}
-                      placeholder="Nama lengkap sesuai KTP"
-                      className="auth-input min-h-[40px] py-2 text-sm"
+                      placeholder="Nama lengkap (KTP)"
+                      className="auth-input min-h-[44px] py-2 text-sm"
                     />
                   </div>
                 </div>
@@ -686,7 +686,7 @@ export function RegisterPage() {
                         setEmail(e.target.value);
                       }}
                       placeholder="nama@email.com"
-                      className={`auth-input min-h-[40px] py-2 text-sm ${
+                      className={`auth-input min-h-[44px] py-2 text-sm ${
                         emailWarning ? 'border-red-400 bg-red-50/40' : ''
                       }`}
                     />
@@ -707,7 +707,7 @@ export function RegisterPage() {
                       required
                       value={kelurahan}
                       onChange={(e) => setKelurahan(e.target.value as Kelurahan | '')}
-                      className="auth-input min-h-[40px] bg-white py-2 text-sm"
+                      className="auth-input min-h-[44px] bg-white py-2 text-sm"
                     >
                       <option value="">-- Pilih Kelurahan --</option>
                       {KELURAHAN_LIST.map((k) => (
@@ -738,7 +738,7 @@ export function RegisterPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Min. 8 karakter"
-                        className="auth-input min-h-[40px] py-2 pr-10 text-sm"
+                        className="auth-input min-h-[44px] py-2 pr-10 text-sm"
                       />
                       <button
                         type="button"
@@ -768,7 +768,7 @@ export function RegisterPage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang kata sandi"
-                      className={`auth-input min-h-[40px] py-2 text-sm ${
+                      className={`auth-input min-h-[44px] py-2 text-sm ${
                         confirmPassword.length === 0
                           ? ''
                           : passwordsMatch
@@ -970,7 +970,7 @@ export function RegisterPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="group flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
+                  className="group flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
                 >
                   <UserPlus className="h-4 w-4 shrink-0 text-mint-300" />
                   {submitting ? 'Memproses Pendaftaran...' : 'Daftar Akun Baru'}

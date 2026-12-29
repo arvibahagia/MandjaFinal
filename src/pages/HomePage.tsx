@@ -95,16 +95,14 @@ const TRANSPARENCY_STEPS: TransparencyStep[] = [
 const TAHAP_COLORS = ['#94a3b8', '#60a5fa', '#fbbf24', '#c4b5fd', '#10b981'];
 
 const SERVICE_TICKER = [
-  'Trantibum',
-  'Kebencanaan',
-  'Keamanan Lingkungan',
-  'Bantuan Sosial',
-  'Patroli Malam',
-  'Poskamling',
-  'Pohon Tumbang',
-  'Banjir & Genangan',
-  'Kebakaran',
-  'Ketertiban Jalan',
+  'Pohon tumbang di jalan',
+  'Banjir atau saluran air mampet',
+  'Gangguan keamanan lingkungan',
+  'Patroli malam bersama warga',
+  'Poskamling dan ronda wilayah',
+  'Kebakaran kecil atau kabel putus',
+  'Bantuan sosial untuk warga terdampak',
+  'Ketertiban jalan dan parkir liar',
 ];
 
 const KPI_STYLES = {
@@ -147,8 +145,8 @@ export function HomePage() {
 
   useEffect(() => {
     fetchPublicStats();
-    apiFetch<{ posts: PublicPost[] }>('/api/posts')
-      .then((res) => setAllPosts(res.posts))
+    apiFetch<{ posts?: PublicPost[] }>('/api/posts')
+      .then((res) => setAllPosts(Array.isArray(res?.posts) ? res.posts : []))
       .catch(() => null);
   }, [fetchPublicStats]);
 
@@ -165,7 +163,7 @@ export function HomePage() {
     stats && totalReports > 0 ? Math.round((stats.selesai / totalReports) * 100) : 0;
 
   const selectedKelData = useMemo(() => {
-    if (!stats) return null;
+    if (!stats || !Array.isArray(stats.byKelurahan)) return null;
     if (activeKelurahan) {
       return stats.byKelurahan.find((k) => k.kelurahan === activeKelurahan) || null;
     }
@@ -173,14 +171,14 @@ export function HomePage() {
   }, [stats, activeKelurahan]);
 
   const topCategory = useMemo(() => {
-    if (!stats || stats.byJenis.length === 0) return null;
+    if (!stats || !Array.isArray(stats.byJenis) || stats.byJenis.length === 0) return null;
     return [...stats.byJenis].sort((a, b) => b.count - a.count)[0];
   }, [stats]);
 
   const availableTags = useMemo(() => {
     const tagSet = new Set<string>();
     for (const p of allPosts) {
-      for (const t of p.tags) {
+      for (const t of p.tags || []) {
         if (t.trim()) tagSet.add(t.trim());
       }
     }
@@ -190,7 +188,7 @@ export function HomePage() {
   const tagCounts = useMemo(() => {
     const counts: Record<string, number> = { Semua: allPosts.length };
     for (const p of allPosts) {
-      for (const t of p.tags) {
+      for (const t of p.tags || []) {
         const clean = t.trim();
         if (clean) counts[clean] = (counts[clean] || 0) + 1;
       }
@@ -202,14 +200,15 @@ export function HomePage() {
     const filtered =
       activePostTag === 'Semua'
         ? allPosts
-        : allPosts.filter((p) => p.tags.includes(activePostTag));
+        : allPosts.filter((p) => (p.tags || []).includes(activePostTag));
     return filtered.slice(0, 3);
   }, [allPosts, activePostTag]);
 
   const activeStep = TRANSPARENCY_STEPS[activeStepIdx];
   const ActiveStepIcon = activeStep.icon;
   const activeStepCount =
-    stats?.byTahap.find((t) => t.tahap === activeStep.title)?.count ?? 0;
+    (Array.isArray(stats?.byTahap) ? stats.byTahap : []).find((t) => t.tahap === activeStep.title)
+      ?.count ?? 0;
 
   const handleSelectStageFromDistribution = (idx: number) => {
     setActiveStepIdx(idx);
@@ -369,7 +368,7 @@ export function HomePage() {
                 {[...SERVICE_TICKER, ...SERVICE_TICKER].map((item, idx) => (
                   <span
                     key={`${halfIdx}-${item}-${idx}`}
-                    className="flex shrink-0 items-center gap-8 text-[11px] font-semibold tracking-[0.16em] whitespace-nowrap uppercase"
+                    className="flex shrink-0 items-center gap-8 text-xs font-medium tracking-normal whitespace-nowrap"
                   >
                     {item}
                     <ShieldCheck className="h-3 w-3 text-mint-400/75" />

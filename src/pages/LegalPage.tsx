@@ -42,7 +42,7 @@ export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
         <div className="mb-5 flex flex-wrap items-center gap-2">
           <Link
             to="/privasi"
-            className={`inline-flex min-h-[40px] items-center rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[44px] items-center rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
               isPrivasi
                 ? 'border-emerald-800 bg-emerald-900 text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-900'
@@ -52,7 +52,7 @@ export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
           </Link>
           <Link
             to="/syarat-ketentuan"
-            className={`inline-flex min-h-[40px] items-center rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[44px] items-center rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
               !isPrivasi
                 ? 'border-emerald-800 bg-emerald-900 text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-900'
