@@ -1257,6 +1257,9 @@ const resetPasswordRateStore = new Map<string, { count: number; resetAt: number 
 const verifyEmailRateStore = new Map<string, { count: number; resetAt: number }>();
 const resendVerifyRateStore = new Map<string, { count: number; resetAt: number }>();
 const resendVerifyEmailRateStore = new Map<string, { count: number; lastAt: number; resetAt: number }>();
+const pendingAuthEmails = new Set<string>();
+const pendingAuthUsernames = new Set<string>();
+const usedGoogleOAuthNonces = new Map<string, number>();
 
 function pruneStore<K, V>(store: Map<K, V>, maxEntries = MAX_RATE_STORE_SIZE) {
   if (store.size <= maxEntries) return;
@@ -7022,6 +7025,384 @@ async function startServer() {
     pruneStore(usedMathChallengeNonces, 4000);
   }
 
+  // Auth: Google OAuth 2.0 (Separate Register & Login Flows + Duplicate Prevention)
+  type GoogleOAuthMode = 'login' | 'register';
+  interface GoogleOAuthStatePayload {
+    mode: GoogleOAuthMode;
+    rememberMe: boolean;
+    kelurahan?: Kelurahan;
+    nonce: string;
+    exp: number;
+  }
+
+  function getGoogleOAuthSecret(): string {
+    return getMathChallengeSecret();
+  }
+
+  function getRequestPublicOrigin(req: express.Request): string {
+    const envUrl = (process.env.APP_URL || process.env.SHARED_APP_URL || '')
+      .trim()
+      .replace(/\/+$/, '');
+    if (envUrl && /^https?:\/\//i.test(envUrl) && envUrl !== 'MY_APP_URL') {
+      return envUrl;
+    }
+    const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'http')
+      .split(',')[0]
+      .trim();
+    const proto = protoHeader === 'https' ? 'https' : 'http';
+    const host = String(req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000')
+      .split(',')[0]
+      .trim();
+    return `${proto}://${host}`;
+  }
+
+  function getGoogleOAuthConfig(req?: express.Request) {
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    const explicitRedirect = (process.env.GOOGLE_REDIRECT_URI || '').trim();
+    const redirectUri = explicitRedirect
+      ? explicitRedirect
+      : req
+        ? `${getRequestPublicOrigin(req)}/api/auth/google/callback`
+        : '';
+    return {
+      clientId,
+      clientSecret,
+      redirectUri,
+      configured: Boolean(clientId && clientSecret),
+    };
+  }
+
+  function signGoogleOAuthState(payload: GoogleOAuthStatePayload): string {
+    const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto
+      .createHmac('sha256', getGoogleOAuthSecret())
+      .update(encoded)
+      .digest('base64url');
+    return `${encoded}.${sig}`;
+  }
+
+  function verifyGoogleOAuthState(rawState: string): GoogleOAuthStatePayload | null {
+    const parts = rawState.split('.');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+    const expectedSig = crypto
+      .createHmac('sha256', getGoogleOAuthSecret())
+      .update(parts[0])
+      .digest('base64url');
+    if (!timingSafeStringEqual(parts[1], expectedSig)) return null;
+    try {
+      const parsed = JSON.parse(
+        Buffer.from(parts[0], 'base64url').toString('utf8')
+      ) as Partial<GoogleOAuthStatePayload>;
+      if (parsed.mode !== 'login' && parsed.mode !== 'register') return null;
+      if (typeof parsed.nonce !== 'string' || !parsed.nonce) return null;
+      if (typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null;
+      const kel =
+        typeof parsed.kelurahan === 'string' && KELURAHAN_LIST.includes(parsed.kelurahan as Kelurahan)
+          ? (parsed.kelurahan as Kelurahan)
+          : undefined;
+      return {
+        mode: parsed.mode,
+        rememberMe: parsed.rememberMe !== false,
+        kelurahan: kel,
+        nonce: parsed.nonce,
+        exp: parsed.exp,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function getDashboardPathForRole(role: UserRole): string {
+    if (role === 'super_admin' || role === 'admin_kelurahan') return '/admin';
+    if (role === 'cs') return '/cs';
+    if (role === 'anggota') return '/anggota';
+    return '/dashboard';
+  }
+
+  function generateUniqueUsernameFromEmail(email: string): string {
+    const localPart = email.split('@')[0] || 'warga';
+    const baseClean = localPart
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 18);
+    const base = baseClean.length >= 4 ? baseClean : `warga_${baseClean || 'user'}`;
+    const isTaken = (candidate: string) =>
+      RESERVED_REGISTER_USERNAMES.has(candidate) ||
+      pendingAuthUsernames.has(candidate) ||
+      db.users.some((u) => u.username.trim().toLowerCase() === candidate);
+    if (!isTaken(base)) return base;
+    for (let i = 0; i < 40; i++) {
+      const suffix = String(crypto.randomInt(10, 9999));
+      const candidate = `${base.slice(0, 24 - suffix.length - 1)}_${suffix}`;
+      if (!isTaken(candidate)) return candidate;
+    }
+    return `warga_${crypto.randomBytes(4).toString('hex')}`;
+  }
+
+  function pruneExpiredGoogleOAuthNonces(nowMs: number) {
+    for (const [k, exp] of usedGoogleOAuthNonces.entries()) {
+      if (exp <= nowMs) usedGoogleOAuthNonces.delete(k);
+    }
+    pruneStore(usedGoogleOAuthNonces, 2000);
+  }
+
+  app.get('/api/auth/google/config', (_req, res) => {
+    const cfg = getGoogleOAuthConfig();
+    res.json({ enabled: cfg.configured, configured: cfg.configured });
+  });
+
+  app.get('/api/auth/google/start', (req, res) => {
+    const modeRaw = String(req.query.mode || 'login').toLowerCase();
+    const mode: GoogleOAuthMode = modeRaw === 'register' ? 'register' : 'login';
+    const returnPath = mode === 'register' ? '/daftar' : '/masuk';
+    const rememberMe = String(req.query.remember || '1') !== '0';
+    const kelurahanRaw = String(req.query.kelurahan || '').trim();
+    const kelurahan = KELURAHAN_LIST.includes(kelurahanRaw as Kelurahan)
+      ? (kelurahanRaw as Kelurahan)
+      : undefined;
+
+    const cfg = getGoogleOAuthConfig(req);
+    if (!cfg.configured) {
+      res.redirect(302, `${returnPath}?googleError=not_configured`);
+      return;
+    }
+
+    const state = signGoogleOAuthState({
+      mode,
+      rememberMe,
+      kelurahan,
+      nonce: crypto.randomBytes(16).toString('hex'),
+      exp: Date.now() + 10 * 60 * 1000,
+    });
+
+    const params = new URLSearchParams({
+      client_id: cfg.clientId,
+      redirect_uri: cfg.redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      prompt: 'select_account',
+      access_type: 'online',
+    });
+
+    res.redirect(302, `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  });
+
+  app.get('/api/auth/google/callback', async (req, res) => {
+    const now = Date.now();
+    pruneExpiredGoogleOAuthNonces(now);
+
+    const rawState = typeof req.query.state === 'string' ? req.query.state : '';
+    const state = verifyGoogleOAuthState(rawState);
+    if (!state) {
+      res.redirect(302, '/masuk?googleError=invalid_state');
+      return;
+    }
+
+    const returnPath = state.mode === 'register' ? '/daftar' : '/masuk';
+
+    // Single-use nonce check prevents duplicate replay of the same OAuth callback
+    if (usedGoogleOAuthNonces.has(state.nonce)) {
+      res.redirect(302, `${returnPath}?googleError=duplicate_attempt`);
+      return;
+    }
+    usedGoogleOAuthNonces.set(state.nonce, state.exp);
+
+    if (typeof req.query.error === 'string' && req.query.error) {
+      res.redirect(302, `${returnPath}?googleError=cancelled`);
+      return;
+    }
+
+    const code = typeof req.query.code === 'string' ? req.query.code.trim() : '';
+    if (!code) {
+      res.redirect(302, `${returnPath}?googleError=failed`);
+      return;
+    }
+
+    const cfg = getGoogleOAuthConfig(req);
+    if (!cfg.configured) {
+      res.redirect(302, `${returnPath}?googleError=not_configured`);
+      return;
+    }
+
+    let lockedEmail = '';
+    let lockedUsername = '';
+    try {
+      const tokenBody = new URLSearchParams({
+        code,
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        redirect_uri: cfg.redirectUri,
+        grant_type: 'authorization_code',
+      });
+      const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: tokenBody.toString(),
+      });
+      if (!tokenResp.ok) {
+        res.redirect(302, `${returnPath}?googleError=failed`);
+        return;
+      }
+      const tokenData = (await tokenResp.json()) as { access_token?: string };
+      if (!tokenData.access_token) {
+        res.redirect(302, `${returnPath}?googleError=failed`);
+        return;
+      }
+
+      const profileResp = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      if (!profileResp.ok) {
+        res.redirect(302, `${returnPath}?googleError=failed`);
+        return;
+      }
+      const profile = (await profileResp.json()) as {
+        email?: string;
+        email_verified?: boolean;
+        name?: string;
+        picture?: string;
+      };
+
+      const cleanEmail = String(profile.email || '').trim().toLowerCase();
+      if (!cleanEmail || profile.email_verified !== true) {
+        res.redirect(302, `${returnPath}?googleError=email_unverified`);
+        return;
+      }
+
+      if (pendingAuthEmails.has(cleanEmail)) {
+        res.redirect(302, `${returnPath}?googleError=duplicate_attempt`);
+        return;
+      }
+      pendingAuthEmails.add(cleanEmail);
+      lockedEmail = cleanEmail;
+
+      const existingUser = db.users.find((u) => u.email.trim().toLowerCase() === cleanEmail);
+
+      if (state.mode === 'register') {
+        if (existingUser) {
+          res.redirect(
+            302,
+            `/daftar?googleError=already_registered&googleEmail=${encodeURIComponent(cleanEmail)}`
+          );
+          return;
+        }
+
+        const newUsername = generateUniqueUsernameFromEmail(cleanEmail);
+        pendingAuthUsernames.add(newUsername);
+        lockedUsername = newUsername;
+
+        const cleanNameRaw = String(profile.name || cleanEmail.split('@')[0] || 'Warga Mandalajati')
+          .trim()
+          .replace(/[<>{}]/g, '')
+          .replace(/\s+/g, ' ')
+          .slice(0, 100);
+        const cleanName = cleanNameRaw.length >= 3 ? cleanNameRaw : 'Warga Mandalajati';
+        const safeAvatar =
+          typeof profile.picture === 'string' && /^https:\/\//i.test(profile.picture)
+            ? profile.picture
+            : undefined;
+        const randomHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+
+        // Final race check right before insert
+        if (db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
+          res.redirect(
+            302,
+            `/daftar?googleError=already_registered&googleEmail=${encodeURIComponent(cleanEmail)}`
+          );
+          return;
+        }
+
+        const newUser: StoredUser = {
+          id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+          username: newUsername,
+          namaLengkap: cleanName,
+          email: cleanEmail,
+          kelurahan: state.kelurahan,
+          avatarUrl: safeAvatar,
+          passwordHash: randomHash,
+          role: 'pelapor',
+          status: 'Aktif',
+          emailVerified: true,
+          googleLinked: true,
+          createdAt: new Date().toISOString(),
+        };
+
+        db.users.push(newUser);
+
+        const previousToken = extractAuthToken(req);
+        db.sessions = db.sessions.filter(
+          (s) => !isSessionExpired(s.createdAt) && (!previousToken || s.token !== previousToken)
+        );
+        const token = crypto.randomBytes(32).toString('hex');
+        db.sessions.push({ token, userId: newUser.id, createdAt: new Date().toISOString() });
+        saveDatabase();
+
+        setAuthCookie(res, req, token, state.rememberMe);
+        res.redirect(302, `${getDashboardPathForRole(newUser.role)}?welcome=google`);
+        return;
+      }
+
+      // mode === 'login': if an account already exists with this email, log directly into it
+      if (!existingUser) {
+        res.redirect(
+          302,
+          `/masuk?googleError=not_registered&googleEmail=${encodeURIComponent(cleanEmail)}`
+        );
+        return;
+      }
+
+      if (existingUser.status && existingUser.status !== 'Aktif') {
+        res.redirect(
+          302,
+          `/masuk?googleError=account_inactive&status=${encodeURIComponent(existingUser.status)}`
+        );
+        return;
+      }
+
+      if (db.maintenance?.enabled && existingUser.role !== 'super_admin') {
+        res.redirect(302, '/masuk?googleError=maintenance');
+        return;
+      }
+
+      existingUser.googleLinked = true;
+      if (!existingUser.emailVerified) {
+        existingUser.emailVerified = true;
+        existingUser.verificationToken = undefined;
+      }
+      if (!existingUser.avatarUrl && typeof profile.picture === 'string' && /^https:\/\//i.test(profile.picture)) {
+        existingUser.avatarUrl = profile.picture;
+      }
+
+      const previousToken = extractAuthToken(req);
+      db.sessions = db.sessions.filter(
+        (s) => !isSessionExpired(s.createdAt) && (!previousToken || s.token !== previousToken)
+      );
+      const userSessions = db.sessions.filter((s) => s.userId === existingUser.id);
+      if (userSessions.length >= MAX_ACTIVE_SESSIONS_PER_USER) {
+        const overflow = userSessions.length - MAX_ACTIVE_SESSIONS_PER_USER + 1;
+        const oldestTokens = new Set(userSessions.slice(0, overflow).map((s) => s.token));
+        db.sessions = db.sessions.filter((s) => !oldestTokens.has(s.token));
+      }
+
+      const token = crypto.randomBytes(32).toString('hex');
+      db.sessions.push({ token, userId: existingUser.id, createdAt: new Date().toISOString() });
+      saveDatabase();
+
+      setAuthCookie(res, req, token, state.rememberMe);
+      res.redirect(302, getDashboardPathForRole(existingUser.role));
+    } catch (err) {
+      console.error('[auth/google/callback] error:', err);
+      res.redirect(302, `${returnPath}?googleError=failed`);
+    } finally {
+      if (lockedEmail) pendingAuthEmails.delete(lockedEmail);
+      if (lockedUsername) pendingAuthUsernames.delete(lockedUsername);
+    }
+  });
+
   // Auth: Register (Strict Validation, Strong Password, IP Rate Limit, Stateless HMAC + In-Memory Addition Math Verification)
   app.post('/api/auth/register', async (req, res) => {
     try {
@@ -7270,17 +7651,14 @@ async function startServer() {
       const usernameTaken = db.users.some((u) => u.username.trim().toLowerCase() === cleanUsername);
       const emailTaken = db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail);
       if (usernameTaken || emailTaken) {
-        let duplicateMessage =
-          'Username / email sudah terdaftar. Akun Anda tetap aman tersimpan, silakan login.';
+        let duplicateMessage = 'Kamu sudah punya akun, silakan login.';
         if (usernameTaken && emailTaken) {
-          duplicateMessage =
-            'Username / email sudah terdaftar. Akun yang sudah ada tidak dapat dibuat kembali, silakan login.';
+          duplicateMessage = 'Kamu sudah punya akun, silakan login.';
         } else if (usernameTaken) {
           duplicateMessage =
             'Username sudah terdaftar. Silakan gunakan username lain atau masuk ke akun Anda.';
         } else if (emailTaken) {
-          duplicateMessage =
-            'Email sudah terdaftar. Akun yang sudah ada tidak dapat dibuat kembali, silakan login.';
+          duplicateMessage = 'Kamu sudah punya akun, silakan login.';
         }
         res.status(409).json({
           error: duplicateMessage,
@@ -7290,6 +7668,19 @@ async function startServer() {
         });
         return;
       }
+
+      if (pendingAuthEmails.has(cleanEmail) || pendingAuthUsernames.has(cleanUsername)) {
+        res.status(409).json({
+          error: 'Pendaftaran dengan username/email ini sedang diproses. Mohon tunggu sebentar atau silakan login.',
+          alreadyRegistered: true,
+          usernameTaken: pendingAuthUsernames.has(cleanUsername),
+          emailTaken: pendingAuthEmails.has(cleanEmail),
+        });
+        return;
+      }
+
+      pendingAuthEmails.add(cleanEmail);
+      pendingAuthUsernames.add(cleanUsername);
 
       // Consume single-use math challenge so it cannot be replayed (when legacy math challenge used)
       if (cleanChallengeId) {
@@ -7303,7 +7694,14 @@ async function startServer() {
       pruneStore(registerAttemptStore);
       registerAttemptStore.set(ip, regState);
 
-      const passwordHash = await bcrypt.hash(rawPassword, 10);
+      let passwordHash: string;
+      try {
+        passwordHash = await bcrypt.hash(rawPassword, 10);
+      } catch (hashErr) {
+        pendingAuthEmails.delete(cleanEmail);
+        pendingAuthUsernames.delete(cleanUsername);
+        throw hashErr;
+      }
 
       // Re-check uniqueness after async bcrypt in case of concurrent duplicate submissions
       const raceUsernameTaken = db.users.some(
@@ -7311,8 +7709,12 @@ async function startServer() {
       );
       const raceEmailTaken = db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail);
       if (raceUsernameTaken || raceEmailTaken) {
+        pendingAuthEmails.delete(cleanEmail);
+        pendingAuthUsernames.delete(cleanUsername);
         res.status(409).json({
-          error: 'Username atau email baru saja didaftarkan. Silakan gunakan data lain atau login.',
+          error: raceEmailTaken
+            ? 'Kamu sudah punya akun, silakan login.'
+            : 'Username atau email baru saja didaftarkan. Silakan gunakan data lain atau login.',
           alreadyRegistered: true,
           usernameTaken: raceUsernameTaken,
           emailTaken: raceEmailTaken,
@@ -7338,8 +7740,13 @@ async function startServer() {
         createdAt: new Date().toISOString(),
       };
 
-      db.users.push(newUser);
-      saveDatabase();
+      try {
+        db.users.push(newUser);
+        saveDatabase();
+      } finally {
+        pendingAuthEmails.delete(cleanEmail);
+        pendingAuthUsernames.delete(cleanUsername);
+      }
 
       let emailSent = false;
       const smtpCfg = getEffectiveSmtpConfig();

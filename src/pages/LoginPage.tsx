@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -16,6 +16,7 @@ import { PublicUser } from '../types';
 import { AuthShell } from '../components/ui/AuthShell';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import { CloudflareTurnstileWidget } from '../components/CloudflareTurnstileWidget';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 
 interface TurnstileConfig {
   enabled: boolean;
@@ -62,7 +63,10 @@ export function LoginPage() {
   const [infoNotice, setInfoNotice] = useState('');
   const [registerNotice] = useState(() => locState?.registerSuccess || '');
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const googleInFlightRef = useRef(false);
 
   // Cloudflare Turnstile verification (login)
   const [turnstileCfg, setTurnstileCfg] = useState<TurnstileConfig>({
@@ -74,6 +78,63 @@ export function LoginPage() {
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileError, setTurnstileError] = useState('');
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+
+  // Handle Google OAuth callback notices & clean query string
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const gErr = params.get('googleError');
+      if (!gErr) return;
+      const gEmail = params.get('googleEmail') || '';
+      const gStatus = params.get('status') || '';
+
+      if (gEmail && !identifier) {
+        setIdentifier(gEmail);
+      }
+      if (gErr === 'not_registered') {
+        setNotRegisteredError(true);
+        const msg = gEmail
+          ? `Akun Google (${gEmail}) belum terdaftar. Silakan daftar terlebih dahulu.`
+          : 'Akun Google Anda belum terdaftar. Silakan daftar terlebih dahulu.';
+        setError(msg);
+        showAuthToast({ type: 'error', title: 'Akun Belum Terdaftar', message: msg });
+      } else if (gErr === 'account_inactive') {
+        const msg = `Akun Anda saat ini berstatus "${gStatus || 'Nonaktif'}". Hubungi Super Admin Kecamatan Mandalajati.`;
+        setError(msg);
+        showAuthToast({ type: 'error', title: 'Akses Akun Dibatasi', message: msg });
+      } else if (gErr === 'maintenance') {
+        const msg =
+          'Portal sedang dalam pemeliharaan (Mode Maintenance). Saat ini hanya Super Admin yang dapat masuk.';
+        setError(msg);
+        showAuthToast({ type: 'error', title: 'Mode Maintenance Aktif', message: msg });
+      } else if (gErr === 'not_configured') {
+        setInfoNotice(
+          'Masuk dengan Google belum dikonfigurasi di server. Silakan masuk menggunakan username/email dan kata sandi.'
+        );
+      } else if (gErr === 'cancelled') {
+        setInfoNotice('Proses masuk dengan Google dibatalkan.');
+      } else if (gErr === 'duplicate_attempt') {
+        setInfoNotice('Permintaan masuk sebelumnya sudah diproses. Silakan coba lagi.');
+      } else if (gErr === 'email_unverified') {
+        setError('Email pada akun Google Anda belum terverifikasi.');
+      } else {
+        setError('Gagal masuk menggunakan akun Google. Silakan coba lagi.');
+      }
+
+      params.delete('googleError');
+      params.delete('googleEmail');
+      params.delete('status');
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+      );
+    } catch {
+      // ignore URL parsing error
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -123,8 +184,30 @@ export function LoginPage() {
     }
   };
 
+  const handleGoogleSignIn = () => {
+    if (submitInFlightRef.current || googleInFlightRef.current || submitting || googleBusy) {
+      return;
+    }
+    googleInFlightRef.current = true;
+    setGoogleBusy(true);
+    setError('');
+    setInfoNotice('');
+    setNotRegisteredError(false);
+    try {
+      localStorage.setItem(REMEMBER_ME_KEY, rememberMe ? '1' : '0');
+    } catch {
+      // ignore storage failure
+    }
+    window.location.assign(
+      `/api/auth/google/start?mode=login&remember=${rememberMe ? '1' : '0'}`
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitInFlightRef.current || googleInFlightRef.current || submitting || googleBusy) {
+      return;
+    }
     setError('');
     setTurnstileError('');
     setNotRegisteredError(false);
@@ -140,6 +223,7 @@ export function LoginPage() {
       return;
     }
 
+    submitInFlightRef.current = true;
     setSubmitting(true);
     try {
       const res = await apiFetch<{ token: string; user: PublicUser }>('/api/auth/login', {
@@ -234,6 +318,7 @@ export function LoginPage() {
         }
       }
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -402,13 +487,26 @@ export function LoginPage() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || googleBusy}
             className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Memeriksa Akun...' : 'Masuk ke Akun'}
             <ArrowRight className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-1" />
           </button>
         </form>
+
+        <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span className="text-xs font-medium text-slate-400">atau</span>
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+
+        <GoogleSignInButton
+          onClick={handleGoogleSignIn}
+          disabled={submitting}
+          loading={googleBusy}
+          label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+        />
 
         <p className="pt-1 text-center text-sm text-slate-600">
           <button
