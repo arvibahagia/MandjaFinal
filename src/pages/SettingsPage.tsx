@@ -516,7 +516,7 @@ export function SettingsPage() {
                     src={avatarUrl}
                     alt={user.namaLengkap}
                     className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-2xl object-cover border border-slate-300"
-                  />
+width={64} height={64} />
                 ) : (
                   <div className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400">
                     <UserIcon className="w-7 h-7 sm:w-8 sm:h-8" />

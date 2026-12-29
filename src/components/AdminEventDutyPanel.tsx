@@ -1141,7 +1141,7 @@ export function AdminEventDutyPanel({
                               src={att.fotoUrl}
                               alt={`Bukti hadir ${att.namaAnggota}`}
                               className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                            />
+width={640} height={400} />
                             <span className="absolute right-1 bottom-1 rounded bg-slate-950/75 px-1 py-0.5 text-[9px] font-bold text-white">
                               Hadir
                             </span>
@@ -1294,7 +1294,7 @@ export function AdminEventDutyPanel({
                   src={lightboxPhoto.url}
                   alt={lightboxPhoto.caption}
                   className="max-h-[72dvh] max-w-full rounded-xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>

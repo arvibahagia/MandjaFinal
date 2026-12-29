@@ -634,7 +634,6 @@ export function PublicInfoPage() {
               aria-hidden="true"
               className="pointer-events-none absolute -top-20 -right-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-[70px]"
             />
-            <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-20" />
 
             <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-3.5 sm:items-center">
@@ -833,7 +832,7 @@ export function PublicInfoPage() {
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-ink-950/65 via-ink-950/10 to-transparent" />
                       {primaryTag && (
-                        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-ink-950/75 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
+                        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-ink-950/75 px-2.5 py-1 text-[10px] font-semibold text-white">
                           <PrimaryIcon className="h-3 w-3 text-mint-300" />
                           {primaryTag}
                         </span>

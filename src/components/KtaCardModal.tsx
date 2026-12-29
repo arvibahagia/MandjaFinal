@@ -160,7 +160,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                     src={frontImgUrl}
                     alt={`KTA Depan ${kta.nomorKta}`}
                     className="kta-print-card-img"
-                  />
+width={640} height={400} />
                 </div>
               </div>
             )}
@@ -172,7 +172,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                     src={backImgUrl}
                     alt={`KTA Belakang ${kta.nomorKta}`}
                     className="kta-print-card-img"
-                  />
+width={640} height={400} />
                 </div>
               </div>
             )}
@@ -293,7 +293,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                         src={frontImgUrl}
                         alt={`Pratinjau KTA Depan ${kta.namaLengkap}`}
                         className="aspect-[85.6/54] w-full object-cover"
-                      />
+width={640} height={400} />
                     </div>
                   </div>
                 )}
@@ -309,7 +309,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                         src={backImgUrl}
                         alt={`Pratinjau KTA Belakang ${kta.namaLengkap}`}
                         className="aspect-[85.6/54] w-full object-cover"
-                      />
+width={640} height={400} />
                     </div>
                   </div>
                 )}

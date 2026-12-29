@@ -510,7 +510,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                   src={imageUrl}
                   alt="Preview banner"
                   className="aspect-[16/9] w-full object-cover"
-                />
+width={640} height={400} />
               </div>
             )}
           </div>
@@ -683,7 +683,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                             src={item.imageUrl}
                             alt={item.title}
                             className="h-full w-full object-cover"
-                          />
+width={640} height={400} />
                         </div>
                       )}
                       <div className="min-w-0 flex-1 space-y-1.5">

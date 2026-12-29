@@ -485,8 +485,8 @@ export function LiveAgentPage() {
     return (
       <div className="page-canvas relative">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full bg-emerald-300/25 blur-[100px]" />
-          <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
+          <div className="absolute top-10 left-[-6%] h-72 w-72 rounded-full bg-emerald-300/25 blur-[100px]" />
+          <div className="absolute right-[-4%] bottom-0 h-72 w-72 rounded-full bg-lime-glow/20 blur-[100px]" />
         </div>
 
         <div className="relative container-shell max-w-lg py-10 sm:py-14">
@@ -496,7 +496,6 @@ export function LiveAgentPage() {
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-20 right-0 h-48 w-48 rounded-full bg-emerald-500/30 blur-[70px]"
               />
-              <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-25" />
               <div className="relative flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-mint-400/15 text-mint-300 ring-1 ring-mint-400/25">
                   <ShieldCheck className="h-5 w-5" />
@@ -667,7 +666,6 @@ export function LiveAgentPage() {
               aria-hidden="true"
               className="pointer-events-none absolute -bottom-24 right-0 h-56 w-56 rounded-full bg-emerald-400/25 blur-[80px]"
             />
-            <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-20" />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/25 to-mint-300/15 text-mint-200 ring-1 ring-mint-300/35 shadow-inner">
@@ -779,7 +777,7 @@ export function LiveAgentPage() {
           {/* Messages Canvas */}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-[#f4f7f5] [background-size:18px_18px] p-4 sm:p-6">
             {messages.length === 0 && (
-              <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-3xl border border-emerald-200/70 bg-white/90 p-6 text-center shadow-[0_20px_60px_-35px_rgba(4,47,36,0.28)] backdrop-blur-sm sm:p-8 my-6">
+              <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-3xl border border-emerald-200/70 bg-white/90 p-6 text-center shadow-[0_20px_60px_-35px_rgba(4,47,36,0.28)] sm:p-8 my-6">
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white shadow-lg shadow-emerald-900/20">
                   <MessageSquare className="h-7 w-7" />
                 </span>
@@ -852,7 +850,7 @@ export function LiveAgentPage() {
                           src={msg.imageUrl}
                           alt="Lampiran foto pengaduan"
                           className="max-h-64 w-full object-cover"
-                        />
+width={640} height={400} />
                       </button>
                     )}
                     {msg.text && <p className="whitespace-pre-line break-words">{msg.text}</p>}
@@ -901,7 +899,7 @@ export function LiveAgentPage() {
                     src={pendingImageUrl}
                     alt="Pratinjau foto lampiran"
                     className="h-12 w-12 rounded-lg object-cover border border-emerald-300 shrink-0"
-                  />
+width={48} height={48} />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-emerald-950 truncate">
                       Foto lampiran siap dikirim

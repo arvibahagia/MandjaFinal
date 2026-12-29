@@ -235,7 +235,7 @@ export function AdminPostsPage() {
                       src={post.gambarUrl}
                       alt={post.judul}
                       className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
-                    />
+width={64} height={64} />
                   ) : (
                     <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
                       <Newspaper className="w-6 h-6" />

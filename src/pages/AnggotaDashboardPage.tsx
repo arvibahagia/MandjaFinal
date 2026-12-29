@@ -2831,8 +2831,8 @@ export function AnggotaDashboardPage() {
                                 alt={`Foto bukti kejadian ${idx + 1}`}
                                 referrerPolicy="no-referrer"
                                 className="h-40 w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                              />
-                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                                 Foto {idx + 1}
                               </span>
                             </button>
@@ -3136,7 +3136,7 @@ export function AnggotaDashboardPage() {
                           src={fotoUrl}
                           alt="Pratinjau dokumentasi"
                           className="h-16 w-16 rounded-xl border border-slate-300 object-cover"
-                        />
+width={64} height={64} />
                       )}
                     </div>
                   </div>
@@ -3178,7 +3178,7 @@ export function AnggotaDashboardPage() {
                           alt="Dokumentasi"
                           referrerPolicy="no-referrer"
                           className="mt-1.5 max-h-36 rounded-lg border border-slate-200"
-                        />
+width={640} height={400} />
                       )}
                     </div>
                   ))}
@@ -3361,7 +3361,7 @@ export function AnggotaDashboardPage() {
                           src={url}
                           alt={`Foto kegiatan ${idx + 1}`}
                           className="h-20 w-full object-cover rounded-xl border border-slate-200"
-                        />
+width={640} height={400} />
                         <button
                           type="button"
                           onClick={() =>
@@ -3468,7 +3468,7 @@ export function AnggotaDashboardPage() {
                   Riwayat Laporan Kegiatan ({filteredActivities.length})
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Pantauan real-time laporan kegiatan Satgas Linmas Kecamatan &amp; Satlinmas Kelurahan.
+                  Pantauan laporan kegiatan Satgas Linmas Kecamatan &amp; Satlinmas Kelurahan.
                 </p>
               </div>
               <select
@@ -3576,7 +3576,7 @@ export function AnggotaDashboardPage() {
                               alt={act.judul}
                               referrerPolicy="no-referrer"
                               className="w-full max-h-56 object-cover rounded-xl border border-slate-200"
-                            />
+width={640} height={400} />
                           );
                         }
                         return (
@@ -3592,7 +3592,7 @@ export function AnggotaDashboardPage() {
                                   alt={`${act.judul} (${idx + 1})`}
                                   referrerPolicy="no-referrer"
                                   className="h-32 w-full object-cover rounded-xl border border-slate-200"
-                                />
+width={640} height={400} />
                               ))}
                             </div>
                           </div>
@@ -3808,7 +3808,7 @@ export function AnggotaDashboardPage() {
                     src={patrolFotoUrl}
                     alt="Pratinjau Temuan Patroli"
                     className="mt-2 w-full max-h-52 object-cover rounded-xl border border-slate-200"
-                  />
+width={640} height={400} />
                 )}
               </div>
 
@@ -3918,7 +3918,7 @@ export function AnggotaDashboardPage() {
                           alt={item.judul}
                           referrerPolicy="no-referrer"
                           className="w-full max-h-56 object-cover rounded-xl border border-slate-200"
-                        />
+width={640} height={400} />
                       )}
 
                       {item.catatanAdmin && (
@@ -4089,7 +4089,7 @@ export function AnggotaDashboardPage() {
                     src={leaveFotoUrl}
                     alt="Lampiran izin"
                     className="mt-2 w-full max-h-48 object-cover rounded-xl border border-slate-200"
-                  />
+width={640} height={400} />
                 )}
               </div>
 
@@ -4186,7 +4186,7 @@ export function AnggotaDashboardPage() {
                           alt="Lampiran izin"
                           referrerPolicy="no-referrer"
                           className="max-h-48 rounded-xl border border-slate-200 object-cover"
-                        />
+width={640} height={400} />
                       )}
 
                       {lv.catatanAdmin && (
@@ -4346,7 +4346,7 @@ export function AnggotaDashboardPage() {
                   alt={reportPhotoPreview.caption}
                   referrerPolicy="no-referrer"
                   className="max-h-[75vh] w-auto rounded-2xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>

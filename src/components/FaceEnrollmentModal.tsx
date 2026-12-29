@@ -486,7 +486,7 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
                       src={thumb}
                       alt={`Sampel ${idx + 1}`}
                       className="h-full w-full object-cover"
-                    />
+width={640} height={400} />
                     <span className="absolute right-0.5 bottom-0.5 rounded bg-emerald-600 px-1 font-mono text-[9px] font-bold text-white">
                       {idx + 1}
                     </span>

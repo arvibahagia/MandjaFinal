@@ -447,7 +447,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           >
             <div className="theme-glow-primary absolute -top-20 left-[-6%] h-40 w-72 rounded-full blur-3xl" />
             <div className="theme-glow-secondary absolute right-[-4%] -bottom-24 h-40 w-80 rounded-full blur-3xl" />
-            <div className="bg-grid-mint absolute inset-0 opacity-[0.14]" />
             <div className="theme-motif-overlay absolute inset-0" />
           </div>
           <div className="container-shell relative flex h-[76px] items-center justify-between gap-2.5 2xl:gap-4">
@@ -1235,7 +1234,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             className="no-print pointer-events-none fixed bottom-3.5 left-3 z-[150] w-[min(280px,calc(100vw-5.25rem))] sm:bottom-4 sm:left-4 sm:w-[308px]"
           >
             <div
-              className={`pointer-events-auto relative overflow-hidden rounded-xl border px-3 py-2 text-white shadow-[0_16px_40px_-14px_rgba(4,11,9,0.65)] backdrop-blur-md sm:px-3.5 sm:py-2.5 ${
+              className={`pointer-events-auto relative overflow-hidden rounded-xl border px-3 py-2 text-white shadow-[0_16px_40px_-14px_rgba(4,11,9,0.65)] sm:px-3.5 sm:py-2.5 ${
                 authToast.type === 'success'
                   ? 'border-mint-400/35 bg-[#061913]/95'
                   : authToast.type === 'warning'
@@ -1501,10 +1500,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           <div
             aria-hidden="true"
             className="pointer-events-none absolute right-0 bottom-0 h-[300px] w-[300px] rounded-full bg-lime-glow/10 blur-[100px]"
-          />
-          <div
-            aria-hidden="true"
-            className="bg-grid-mint mask-fade-b pointer-events-none absolute inset-0 opacity-30"
           />
 
           {/* Footer CTA */}

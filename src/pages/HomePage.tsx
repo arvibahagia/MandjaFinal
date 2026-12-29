@@ -270,10 +270,9 @@ export function HomePage() {
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="theme-glow-primary absolute -top-40 left-[-10%] h-[560px] w-[560px] animate-aurora rounded-full blur-[130px]" />
-          <div className="absolute top-[10%] right-[-8%] h-[520px] w-[520px] animate-aurora-slow rounded-full bg-mint-400/20 blur-[140px]" />
-          <div className="absolute bottom-[-30%] left-[35%] h-[460px] w-[460px] animate-aurora rounded-full bg-lime-glow/12 blur-[130px]" />
-          <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-40" />
+          <div className="theme-glow-primary absolute -top-40 left-[-10%] h-[560px] w-[560px] rounded-full blur-[130px]" />
+          <div className="absolute top-[10%] right-[-8%] h-[520px] w-[520px] rounded-full bg-mint-400/20 blur-[140px]" />
+          <div className="absolute bottom-[-30%] left-[35%] h-[460px] w-[460px] rounded-full bg-lime-glow/12 blur-[130px]" />
           <div className="theme-motif-overlay mask-fade-b absolute inset-0" />
           <div className="absolute top-1/4 right-0 h-[420px] w-px bg-gradient-to-b from-transparent via-mint-400/30 to-transparent" />
         </div>
@@ -526,7 +525,7 @@ export function HomePage() {
                 <motion.div
                   animate={{ y: [0, -10, 0] }}
                   transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute -top-5 -right-3 hidden items-center gap-2 rounded-2xl border border-white/15 bg-ink-900/90 px-3 py-2 shadow-xl backdrop-blur-md sm:flex"
+                  className="absolute -top-5 -right-3 hidden items-center gap-2 rounded-2xl border border-white/15 bg-ink-900/90 px-3 py-2 shadow-xl sm:flex"
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint-400/15 text-mint-300">
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1249,7 +1248,7 @@ export function HomePage() {
                           Sorotan Utama
                         </span>
                         {visiblePosts[0].tags[0] && (
-                          <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-slate-200 backdrop-blur-md">
+                          <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-slate-200">
                             {visiblePosts[0].tags[0]}
                           </span>
                         )}

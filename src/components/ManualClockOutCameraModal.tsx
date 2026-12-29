@@ -197,7 +197,7 @@ export const ManualClockOutCameraModal: React.FC<ManualClockOutCameraModalProps>
                   src={capturedPhoto}
                   alt="Pratinjau foto akhiri piket"
                   className="aspect-[4/3] w-full object-cover"
-                />
+width={640} height={400} />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <button

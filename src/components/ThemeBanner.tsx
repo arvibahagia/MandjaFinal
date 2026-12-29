@@ -177,11 +177,11 @@ export function ThemeBanner() {
 
           <div className="container-shell relative z-10 flex min-h-10.5 items-center justify-between gap-2 py-1.5">
             <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-3">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/12 shadow-[0_0_16px_-4px_rgba(255,255,255,0.55)] ring-1 ring-white/15 backdrop-blur-xs">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/12 shadow-[0_0_16px_-4px_rgba(255,255,255,0.55)] ring-1 ring-white/15">
                 <ThemeOrnamentSvg theme={activeResolved.theme} />
               </span>
               <span
-                className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase shadow-xs backdrop-blur-xs sm:inline-flex"
+                className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase shadow-xs sm:inline-flex"
                 style={{
                   backgroundColor: 'var(--theme-banner-badge-bg)',
                   color: 'var(--theme-banner-badge-text)',

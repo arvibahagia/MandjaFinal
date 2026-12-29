@@ -655,7 +655,7 @@ export function InternalChatPanel({
       >
         {/* Compact Modern Control Bar: Scroll Chat vs Scroll Web + Fullscreen */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 border border-slate-200/85 bg-white/95 px-3 py-1.5 backdrop-blur-md ${
+          className={`flex flex-wrap items-center justify-between gap-2 border border-slate-200/85 bg-white/95 px-3 py-1.5 ${
             isFullscreen ? 'shrink-0 border-x-0 border-t-0 shadow-xs' : 'rounded-2xl shadow-xs'
           }`}
         >
@@ -1297,7 +1297,7 @@ export function InternalChatPanel({
                     groupedMessages.map((groupDay) => (
                       <div key={groupDay.dayKey} className="space-y-2.5">
                         <div className="sticky top-1.5 z-10 flex justify-center pointer-events-none">
-                          <span className="rounded-full border border-slate-200/80 bg-white/85 px-3 py-0.5 text-[10px] font-bold tracking-wide text-slate-600 shadow-xs backdrop-blur-md">
+                          <span className="rounded-full border border-slate-200/80 bg-white/85 px-3 py-0.5 text-[10px] font-bold tracking-wide text-slate-600 shadow-xs">
                             {groupDay.label}
                           </span>
                         </div>
@@ -1440,7 +1440,7 @@ export function InternalChatPanel({
                     <button
                       type="button"
                       onClick={() => switchScrollMode('chat')}
-                      className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-mint-400/40 bg-ink-950/90 px-3 py-1 text-[10px] font-bold text-mint-300 shadow-lg backdrop-blur-md transition-transform hover:scale-[1.02] active:scale-95"
+                      className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-mint-400/40 bg-ink-950/90 px-3 py-1 text-[10px] font-bold text-mint-300 shadow-lg transition-transform hover:scale-[1.02] active:scale-95"
                     >
                       <ArrowUpDown className="h-3 w-3" />
                       <span>Mode Scroll Web · Ketuk untuk Scroll Chat</span>
@@ -1467,7 +1467,7 @@ export function InternalChatPanel({
                       if (scrollMode !== 'chat') switchScrollMode('chat');
                       scrollToBottom(true);
                     }}
-                    className={`pointer-events-auto group flex cursor-pointer items-center gap-2 rounded-full border backdrop-blur-md transition-all duration-200 active:translate-y-0 active:scale-95 ${
+                    className={`pointer-events-auto group flex cursor-pointer items-center gap-2 rounded-full border transition-all duration-200 active:translate-y-0 active:scale-95 ${
                       pendingNewCount > 0
                         ? 'theme-btn-primary border-mint-400/45 py-1.5 pr-2 pl-3 text-white'
                         : 'border-slate-200/90 bg-white/92 py-1.5 pr-2 pl-3 text-ink-950 shadow-[0_12px_28px_-10px_rgba(4,35,27,0.32)] hover:border-emerald-300 hover:bg-ink-950 hover:text-white'
@@ -1524,7 +1524,7 @@ export function InternalChatPanel({
                       src={draftImage}
                       alt="Pratinjau lampiran"
                       className="h-full w-full object-cover"
-                    />
+width={640} height={400} />
                     <button
                       type="button"
                       onClick={() => setDraftImage('')}

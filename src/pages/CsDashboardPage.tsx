@@ -1028,7 +1028,7 @@ export function CsDashboardPage() {
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 backdrop-blur-xs"
+                className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2"
               >
                 <p className="text-[10px] font-semibold text-emerald-200/80 uppercase">{item.label}</p>
                 <p className={`mt-0.5 font-mono text-lg font-black ${item.tone}`}>{item.val}</p>
@@ -1102,7 +1102,7 @@ export function CsDashboardPage() {
         {view === 'chat' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Chat Queue */}
-            <aside className="flex max-h-[380px] min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_20px_50px_-32px_rgba(4,35,27,0.22)] backdrop-blur-sm lg:col-span-4 lg:h-[calc(100vh-230px)] lg:max-h-none lg:min-h-[600px]">
+            <aside className="flex max-h-[380px] min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_20px_50px_-32px_rgba(4,35,27,0.22)] lg:col-span-4 lg:h-[calc(100vh-230px)] lg:max-h-none lg:min-h-[600px]">
               <div className="space-y-2.5 border-b border-slate-100 bg-gradient-to-b from-slate-50/90 to-white p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -1463,7 +1463,7 @@ export function CsDashboardPage() {
                                   src={msg.imageUrl}
                                   alt="Lampiran chat"
                                   className="max-h-60 rounded-xl object-cover transition-transform hover:scale-[1.02]"
-                                />
+width={640} height={400} />
                               </a>
                             )}
                             {msg.text && <p className="mt-1 whitespace-pre-line">{msg.text}</p>}
@@ -1566,7 +1566,7 @@ export function CsDashboardPage() {
                             src={chatImage}
                             alt="Pratinjau lampiran"
                             className="h-16 w-16 rounded-2xl border border-slate-200 object-cover shadow-xs"
-                          />
+width={64} height={64} />
                           <button
                             type="button"
                             onClick={() => setChatImage('')}
@@ -1823,7 +1823,7 @@ export function CsDashboardPage() {
                             src={src}
                             alt={`Bukti ${i + 1}`}
                             className="h-28 w-36 rounded-2xl border border-slate-200 object-cover"
-                          />
+width={640} height={400} />
                         ))}
                       </div>
                     )}

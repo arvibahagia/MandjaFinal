@@ -309,7 +309,7 @@ export function TrackStatusPage() {
         {/* Elevated Gradient Search Bar */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl border border-emerald-200/80 bg-white/95 p-4 shadow-[0_30px_70px_-40px_rgba(4,35,27,0.5)] backdrop-blur-xl sm:p-5"
+          className="rounded-3xl border border-emerald-200/80 bg-white/95 p-4 shadow-[0_30px_70px_-40px_rgba(4,35,27,0.5)] sm:p-5"
         >
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <div className="relative flex-1">
@@ -530,7 +530,6 @@ export function TrackStatusPage() {
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]"
               />
-              <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-20" />
 
               <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0">
@@ -569,7 +568,7 @@ export function TrackStatusPage() {
                   </p>
                 </div>
 
-                <div className="shrink-0 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-left backdrop-blur-md sm:text-right">
+                <div className="shrink-0 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-left sm:text-right">
                   <p className="font-mono text-[10px] tracking-wider text-slate-400 uppercase">
                     Tahapan Saat Ini
                   </p>
@@ -771,8 +770,8 @@ export function TrackStatusPage() {
                             alt="Dokumentasi laporan"
                             referrerPolicy="no-referrer"
                             className="h-56 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                          />
-                          <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-ink-950/80 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+width={640} height={400} />
+                          <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-ink-950/80 px-3 py-1.5 text-[11px] font-semibold text-white">
                             <Maximize2 className="h-3 w-3 text-mint-300" />
                             Perbesar Foto
                           </span>
@@ -800,11 +799,11 @@ export function TrackStatusPage() {
                                 className={`${
                                   idx === 0 && reportPhotos.length === 3 ? 'h-44' : 'h-32'
                                 } w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]`}
-                              />
-                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                                 Foto {idx + 1}
                               </span>
-                              <span className="absolute right-2 bottom-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink-950/80 text-mint-300 backdrop-blur-xs">
+                              <span className="absolute right-2 bottom-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink-950/80 text-mint-300">
                                 <Maximize2 className="h-3.5 w-3.5" />
                               </span>
                             </button>
@@ -889,7 +888,7 @@ export function TrackStatusPage() {
                               alt="Foto dokumentasi progres"
                               referrerPolicy="no-referrer"
                               className="max-h-48 object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                            />
+width={640} height={400} />
                           </button>
                         )}
                       </div>
@@ -1039,7 +1038,7 @@ export function TrackStatusPage() {
                 alt={previewPhoto.caption}
                 referrerPolicy="no-referrer"
                 className="max-h-[76dvh] w-auto max-w-full rounded-xl object-contain sm:rounded-2xl"
-              />
+width={640} height={400} />
               <p className="px-3 py-2 text-center text-xs font-medium text-slate-300">
                 {previewPhoto.caption}
               </p>

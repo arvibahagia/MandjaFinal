@@ -259,7 +259,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/75 via-transparent to-ink-950/35" />
 
                   <span
-                    className={`absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase backdrop-blur-md ${theme.badgeBg} ${theme.badgeText}`}
+                    className={`absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${theme.badgeBg} ${theme.badgeText}`}
                   >
                     <Megaphone className="h-3 w-3" />
                     {active.badge || 'Pengumuman'}
@@ -269,7 +269,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                     type="button"
                     onClick={handleClose}
                     aria-label="Tutup pengumuman"
-                    className="absolute top-2.5 right-2.5 flex h-11 w-11 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-ink-950/60 text-white backdrop-blur-md transition-colors hover:bg-ink-950/85"
+                    className="absolute top-2.5 right-2.5 flex h-11 w-11 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-ink-950/60 text-white transition-colors hover:bg-ink-950/85"
                   >
                     <X className="h-4 w-4" />
                   </button>

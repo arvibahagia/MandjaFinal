@@ -305,7 +305,7 @@ export function AdminCreatePostPage() {
                       src={gambarUrl}
                       alt="Pratinjau gambar postingan"
                       className="h-full w-full object-cover"
-                    />
+width={640} height={400} />
                   </div>
                   {imageMeta && (
                     <p className="text-[11px] text-emerald-800 font-medium">

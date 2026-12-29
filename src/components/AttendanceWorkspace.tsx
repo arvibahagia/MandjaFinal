@@ -2601,7 +2601,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                                 cameraFacing === 'user' ? 'scale-x-[-1]' : ''
                               }`}
                             />
-                            <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                            <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white">
                               <span className="h-2 w-2 rounded-full bg-emerald-400" />
                               {cameraFacing === 'user' ? 'Kamera Depan' : 'Kamera Belakang'}
                             </div>
@@ -2657,7 +2657,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             src={fotoUrl}
                             alt="Foto Bukti Kehadiran Manual"
                             className="w-16 h-16 object-cover rounded-xl border-2 border-emerald-500 shrink-0"
-                          />
+width={64} height={64} />
                           <div className="space-y-1 min-w-0">
                             <p className="text-[11px] font-bold text-emerald-700">
                               Foto cadangan manual siap dikirim.
@@ -2770,7 +2770,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             src={rec.foto_bukti || rec.fotoUrl}
                             alt={`Foto piket ${rec.namaAnggota}`}
                             className="w-12 h-12 object-cover transition-transform group-hover:scale-105"
-                          />
+width={48} height={48} />
                         </button>
                       )}
                       <div className="space-y-1">
@@ -3530,7 +3530,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               src={previewSelfieUrl}
               alt="Foto Bukti Kehadiran"
               className="max-h-[75vh] w-full rounded-xl object-contain"
-            />
+width={640} height={400} />
           </div>
         </div>
       )}

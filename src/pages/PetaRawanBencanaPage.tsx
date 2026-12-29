@@ -732,9 +732,8 @@ export function PetaRawanBencanaPage() {
       {/* Hero header */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="theme-glow-primary absolute -top-32 left-[-8%] h-[420px] w-[420px] animate-aurora rounded-full blur-[110px]" />
-          <div className="theme-glow-secondary absolute top-0 right-[-6%] h-[380px] w-[380px] animate-aurora-slow rounded-full blur-[110px]" />
-          <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-40" />
+          <div className="theme-glow-primary absolute -top-32 left-[-8%] h-[420px] w-[420px] rounded-full blur-[110px]" />
+          <div className="theme-glow-secondary absolute top-0 right-[-6%] h-[380px] w-[380px] rounded-full blur-[110px]" />
           <div className="theme-motif-overlay absolute inset-0" />
           <div className="theme-hero-fade absolute inset-x-0 bottom-0 h-20 sm:h-24" />
         </div>
@@ -789,7 +788,7 @@ export function PetaRawanBencanaPage() {
                 type="button"
                 disabled={summaryLoading || weatherLoading}
                 onClick={handleRefreshAll}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap text-slate-100 backdrop-blur-xs transition-colors hover:bg-white/15 disabled:cursor-wait disabled:opacity-65 sm:flex-none"
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap text-slate-100 transition-colors hover:bg-white/15 disabled:cursor-wait disabled:opacity-65 sm:flex-none"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 shrink-0 ${summaryLoading || weatherLoading ? 'animate-spin' : ''}`}
@@ -819,7 +818,7 @@ export function PetaRawanBencanaPage() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleSelectArea(tab.id)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap backdrop-blur-xs transition-colors sm:px-3 sm:text-xs ${
+                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-3 sm:text-xs ${
                     active
                       ? 'bg-mint-400 text-ink-950 shadow-xs'
                       : 'border border-white/15 bg-ink-950/60 text-slate-100 hover:bg-white/15'

@@ -281,7 +281,7 @@ export function AdminDashboardPage() {
   const activeTabLabel: Record<typeof activeTab, string> = {
     laporan: 'Pusat Pengaduan Warga',
     arsip: 'Arsip Laporan Pengaduan',
-    peta: 'Peta Kejadian Real-Time & Heatmap',
+    peta: 'Peta Kejadian & Heatmap',
     kegiatan: 'Laporan Kegiatan Lapangan',
     absensi: 'Absensi & Piket Anggota',
     acara: 'Penugasan Acara Besar & Absensi Acara',
@@ -3364,7 +3364,7 @@ export function AdminDashboardPage() {
       setAlertTitle('');
       setAlertMessage('');
       setAlertNotice(
-        'Notifikasi darurat massal berhasil dikirim secara real-time ke seluruh dashboard Anggota.'
+        'Notifikasi darurat massal sudah dikirim ke seluruh dashboard Anggota.'
       );
     } catch (err) {
       setAlertError((err as Error).message);
@@ -4953,7 +4953,7 @@ export function AdminDashboardPage() {
                       }
                       return (
                         <div className="space-y-2.5">
-                          <div className="sticky top-0 z-10 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 backdrop-blur-sm">
+                          <div className="sticky top-0 z-10 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
                             <span className="flex items-center gap-1.5">
                               <Archive className="h-3.5 w-3.5 text-emerald-700" />
                               <span>Arsip Selesai</span>
@@ -5015,7 +5015,7 @@ export function AdminDashboardPage() {
                           nonEmptyActiveGroups.map((group) => (
                             <div key={group.status} className="space-y-2">
                               <div
-                                className={`sticky top-0 z-10 flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold backdrop-blur-sm ${
+                                className={`sticky top-0 z-10 flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
                                   statusBadgeStyle[group.status]
                                 }`}
                               >
@@ -5304,8 +5304,8 @@ export function AdminDashboardPage() {
                                       alt={`Foto Kejadian ${idx + 1}`}
                                       referrerPolicy="no-referrer"
                                       className="h-44 w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                                    />
-                                    <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                                    <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                                       Foto {idx + 1}
                                     </span>
                                   </button>
@@ -6312,7 +6312,7 @@ export function AdminDashboardPage() {
                                 alt={selectedActivity.judul}
                                 referrerPolicy="no-referrer"
                                 className="w-full max-h-72 object-cover rounded-xl border border-slate-200"
-                              />
+width={640} height={400} />
                             );
                           }
                           return (
@@ -6328,7 +6328,7 @@ export function AdminDashboardPage() {
                                     alt={`${selectedActivity.judul} (${idx + 1})`}
                                     referrerPolicy="no-referrer"
                                     className="h-36 w-full object-cover rounded-xl border border-slate-200"
-                                  />
+width={640} height={400} />
                                 ))}
                               </div>
                             </div>
@@ -6615,7 +6615,7 @@ export function AdminDashboardPage() {
                                       src={photoSrc}
                                       alt={`Foto absensi ${rec.namaAnggota}`}
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                    />
+width={640} height={400} />
                                     <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/35 flex items-center justify-center transition-colors">
                                       <Maximize2 className="w-3.5 h-3.5 text-white opacity-0 group-hover:opacity-100" />
                                     </span>
@@ -6957,7 +6957,7 @@ export function AdminDashboardPage() {
                             alt={`Lampiran izin ${lv.namaAnggota}`}
                             referrerPolicy="no-referrer"
                             className="max-h-52 rounded-xl border border-slate-200 object-cover"
-                          />
+width={640} height={400} />
                         )}
 
                         {lv.catatanAdmin && (
@@ -7028,7 +7028,7 @@ export function AdminDashboardPage() {
             >
               {/* Bar Kontrol: Pisahkan Scroll Chat vs Scroll Web + Mode Layar Penuh */}
               <div
-                className={`flex min-w-0 items-center justify-between gap-1.5 border border-slate-200/85 bg-white/95 px-2 py-1.5 backdrop-blur-md sm:gap-2 sm:px-3 ${
+                className={`flex min-w-0 items-center justify-between gap-1.5 border border-slate-200/85 bg-white/95 px-2 py-1.5 sm:gap-2 sm:px-3 ${
                   liveChatFullscreen
                     ? 'shrink-0 border-x-0 border-t-0 shadow-xs'
                     : 'rounded-2xl shadow-xs'
@@ -7349,7 +7349,7 @@ export function AdminDashboardPage() {
                   <div className="flex-1 flex items-center justify-center text-xs text-slate-500 p-6 text-center">
                     {chatView === 'arsip'
                       ? 'Pilih percakapan yang telah ditutup di sebelah kiri untuk melihat riwayat arsip.'
-                      : 'Pilih sesi percakapan warga di sebelah kiri untuk membalas secara real-time.'}
+                      : 'Pilih sesi percakapan warga di sebelah kiri untuk membalas.'}
                   </div>
                 ) : (
                   <>
@@ -7515,7 +7515,7 @@ export function AdminDashboardPage() {
                                   src={m.imageUrl}
                                   alt="Foto lampiran chat"
                                   className="max-h-48 w-full object-cover"
-                                />
+width={640} height={400} />
                               </button>
                             )}
                             {m.text && <p className="whitespace-pre-line">{m.text}</p>}
@@ -7565,7 +7565,7 @@ export function AdminDashboardPage() {
                                 src={chatPendingImage}
                                 alt="Pratinjau foto balasan"
                                 className="h-11 w-11 rounded-lg object-cover border border-emerald-300 shrink-0"
-                              />
+width={44} height={44} />
                               <span className="truncate text-xs font-semibold text-emerald-900">
                                 Foto lampiran siap dikirim
                               </span>
@@ -7968,7 +7968,7 @@ export function AdminDashboardPage() {
                               src={u.avatarUrl}
                               alt={u.namaLengkap}
                               className="w-10 h-10 rounded-full object-cover border border-slate-300 shrink-0"
-                            />
+width={40} height={40} />
                           ) : (
                             <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
                               <UserCog className="w-5 h-5" />
@@ -8192,7 +8192,7 @@ export function AdminDashboardPage() {
                             src={editAvatar}
                             alt="Avatar"
                             className="w-12 h-12 rounded-full object-cover border border-slate-300"
-                          />
+width={48} height={48} />
                         ) : null}
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl cursor-pointer">
                           <Camera className="w-3.5 h-3.5" />
@@ -8659,7 +8659,7 @@ export function AdminDashboardPage() {
                                   src={card.fotoUrl}
                                   alt={card.namaLengkap}
                                   className="w-11 h-12 rounded-xl object-cover border border-slate-300 shrink-0"
-                                />
+width={640} height={400} />
                               ) : (
                                 <div className="w-11 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
                                   <BadgeCheck className="w-5 h-5" />
@@ -8848,7 +8848,7 @@ export function AdminDashboardPage() {
                           src={ktaFoto}
                           alt="Pas Foto KTA"
                           className="w-14 h-16 rounded-xl object-cover border border-slate-300"
-                        />
+width={640} height={400} />
                       ) : (
                         <div className="w-14 h-16 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
                           <Camera className="w-5 h-5" />
@@ -9473,7 +9473,7 @@ export function AdminDashboardPage() {
                       Kirim Siaga Darurat Massal
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Notifikasi langsung tampil di seluruh dashboard Anggota secara real-time.
+                      Notifikasi langsung tampil di seluruh dashboard Anggota.
                     </p>
                   </div>
                 </div>
@@ -10976,7 +10976,7 @@ export function AdminDashboardPage() {
                   alt={reportPhotoPreview.caption}
                   referrerPolicy="no-referrer"
                   className="max-h-[75vh] w-auto rounded-2xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>
@@ -11021,7 +11021,7 @@ export function AdminDashboardPage() {
                         src={previewAttendance.foto_bukti || previewAttendance.fotoUrl}
                         alt={`Selfie datang ${previewAttendance.namaAnggota}`}
                         className="mx-auto max-h-[42vh] w-auto rounded-2xl object-contain border border-white/10"
-                      />
+width={640} height={400} />
                     </div>
                     <div className="space-y-1.5 text-center">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-teal-300">
@@ -11031,7 +11031,7 @@ export function AdminDashboardPage() {
                         src={previewAttendance.foto_bukti_pulang}
                         alt={`Selfie pulang ${previewAttendance.namaAnggota}`}
                         className="mx-auto max-h-[42vh] w-auto rounded-2xl object-contain border border-teal-400/30"
-                      />
+width={640} height={400} />
                     </div>
                   </div>
                 ) : (
@@ -11040,7 +11040,7 @@ export function AdminDashboardPage() {
                       src={previewAttendance.foto_bukti || previewAttendance.fotoUrl}
                       alt={`Selfie absensi ${previewAttendance.namaAnggota}`}
                       className="max-h-[52vh] w-auto rounded-2xl object-contain border border-white/10"
-                    />
+width={640} height={400} />
                   </div>
                 )}
               </div>
@@ -11197,7 +11197,7 @@ export function AdminDashboardPage() {
                   src={previewFaceRefUser.faceSampleUrl}
                   alt={`Foto acuan wajah ${previewFaceRefUser.namaLengkap}`}
                   className="max-h-[52vh] w-auto rounded-2xl border border-white/15 object-contain"
-                />
+width={640} height={400} />
               </div>
               <div className="space-y-2.5 bg-white p-4 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">

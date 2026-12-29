@@ -383,7 +383,8 @@ export default function OperationalToolsPanel({
         <div class="hdr">LAPOR SiMandja · Pos Patroli Linmas</div>
         <div class="ttl">${esc(cp.name)}</div>
         <div class="loc">${esc(cp.lokasi)}</div>
-        <img src="${dataUrl}" alt="QR ${esc(cp.code)}" />
+        <img src="${dataUrl}" alt="QR ${esc(cp.code)}"
+width={640} height={400} />
         <div class="code">${esc(cp.code)}</div>
         <div class="unit">${esc(cp.unitScope)}</div>
       </div>
@@ -1418,7 +1419,8 @@ export default function OperationalToolsPanel({
                 )}
               </div>
               {checkinPhoto && (
-                <img src={checkinPhoto} alt="Preview bukti patroli" className="h-24 w-24 rounded-xl object-cover border border-slate-200" />
+                <img src={checkinPhoto} alt="Preview bukti patroli" className="h-24 w-24 rounded-xl object-cover border border-slate-200"
+width={96} height={96} />
               )}
               <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 <QrCode className="w-3.5 h-3.5" /> Catat Check-In Patroli
@@ -1466,7 +1468,8 @@ export default function OperationalToolsPanel({
                       title="Lihat / cetak QR Code"
                     >
                       {qrThumbs[cp.id] ? (
-                        <img src={qrThumbs[cp.id]} alt={`QR ${cp.code}`} className="w-full h-full object-contain" />
+                        <img src={qrThumbs[cp.id]} alt={`QR ${cp.code}`} className="w-full h-full object-contain"
+width={640} height={400} />
                       ) : (
                         <QrCode className="w-6 h-6 text-slate-400" />
                       )}
@@ -1836,7 +1839,8 @@ export default function OperationalToolsPanel({
             </div>
             <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 p-4">
               {qrPreviewUrl ? (
-                <img src={qrPreviewUrl} alt={`QR ${qrPreviewCp.code}`} className="w-56 h-56 rounded-xl bg-white p-2 border border-slate-200" />
+                <img src={qrPreviewUrl} alt={`QR ${qrPreviewCp.code}`} className="w-56 h-56 rounded-xl bg-white p-2 border border-slate-200"
+width={640} height={400} />
               ) : (
                 <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-400">Memuat QR...</div>
               )}

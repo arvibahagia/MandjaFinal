@@ -2267,7 +2267,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 src={tteQrPreviewUrl}
                 alt="Pratinjau QR TTE Elektronik"
                 className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
-              />
+width={56} height={56} />
             )}
             <div className="space-y-0.5 text-xs">
               <p className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-900 px-2 py-0.5 text-[10px] font-extrabold border border-emerald-200">

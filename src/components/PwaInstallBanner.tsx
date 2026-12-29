@@ -85,7 +85,7 @@ export function PwaInstallBanner() {
       aria-label="Pasang Aplikasi LAPOR SiMandja"
       className="no-print fixed right-3 bottom-20 left-3 z-[120] mx-auto max-w-md sm:right-auto sm:bottom-5 sm:left-5 sm:mx-0 sm:w-[340px]"
     >
-      <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-ink-950/95 p-3 text-white shadow-2xl shadow-black/40 backdrop-blur-md">
+      <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-ink-950/95 p-3 text-white shadow-2xl shadow-black/40">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-mint-300 ring-1 ring-emerald-400/30">
           <Smartphone className="h-5 w-5" />
         </div>

@@ -22,16 +22,15 @@ export function MaintenancePage() {
     <div className="relative flex min-h-[calc(100vh-2.5rem)] items-center justify-center overflow-hidden bg-ink-950 px-4 py-12 text-slate-100">
       {/* Ambient aurora + grid */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-24 left-[-6%] h-[420px] w-[420px] animate-aurora rounded-full bg-emerald-500/20 blur-[120px]" />
-        <div className="absolute right-[-8%] bottom-[-10%] h-[380px] w-[380px] animate-aurora-slow rounded-full bg-amber-400/12 blur-[120px]" />
-        <div className="bg-grid-mint absolute inset-0 opacity-25" />
+        <div className="absolute -top-24 left-[-6%] h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-[120px]" />
+        <div className="absolute right-[-8%] bottom-[-10%] h-[380px] w-[380px] rounded-full bg-amber-400/12 blur-[120px]" />
       </div>
 
       <motion.div
         initial={{ opacity: 0, y: 20, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-2xl overflow-hidden rounded-3xl border border-white/10 bg-ink-900/80 shadow-[0_50px_120px_-50px_rgba(0,0,0,0.95)] backdrop-blur-xl"
+        className="relative z-10 w-full max-w-2xl overflow-hidden rounded-3xl border border-white/10 bg-ink-900/80 shadow-[0_50px_120px_-50px_rgba(0,0,0,0.95)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] px-6 py-5 sm:px-8">

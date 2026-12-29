@@ -499,7 +499,7 @@ export function DutyStatusBadge({
     return (
       <div
         title={title || `${label} · ${resolvedSublabel}`}
-        className={`relative overflow-hidden rounded-xl border px-2.5 py-2 backdrop-blur-md transition-all ${palette.container} ${className}`}
+        className={`relative overflow-hidden rounded-xl border px-2.5 py-2 transition-all ${palette.container} ${className}`}
       >
         {surface === 'dark' && (
           <span
@@ -542,7 +542,7 @@ export function DutyStatusBadge({
     return (
       <span
         title={title || `${label} · ${resolvedSublabel}`}
-        className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold leading-tight backdrop-blur-sm ${palette.container} ${className}`}
+        className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold leading-tight ${palette.container} ${className}`}
       >
         <span className="relative flex h-1.5 w-1.5 shrink-0">
           <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${palette.dot}`} />
@@ -556,7 +556,7 @@ export function DutyStatusBadge({
   return (
     <span
       title={title || `${label} · ${resolvedSublabel}`}
-      className={`relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1 text-xs font-bold leading-tight backdrop-blur-md ${palette.container} ${className}`}
+      className={`relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1 text-xs font-bold leading-tight ${palette.container} ${className}`}
     >
       {surface === 'dark' && (
         <span

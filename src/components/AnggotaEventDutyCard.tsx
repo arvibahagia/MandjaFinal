@@ -761,7 +761,7 @@ export function AnggotaEventDutyCard({
                         src={photoDataUrl}
                         alt="Pratinjau foto bukti kehadiran acara"
                         className="max-h-60 w-full object-cover"
-                      />
+width={640} height={400} />
                       <button
                         type="button"
                         onClick={() => setPhotoDataUrl('')}
@@ -888,7 +888,7 @@ export function AnggotaEventDutyCard({
                   src={previewUrl}
                   alt="Foto bukti kehadiran acara"
                   className="max-h-[72dvh] max-w-full rounded-xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>

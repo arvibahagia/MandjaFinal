@@ -612,9 +612,8 @@ export function CreateReportPage() {
           <aside className="order-2 lg:order-1 lg:col-span-4">
             <div className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-6 text-white lg:sticky lg:top-24">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-                <div className="absolute -top-20 -right-16 h-56 w-56 animate-aurora rounded-full bg-emerald-500/25 blur-[80px]" />
+                <div className="absolute -top-20 -right-16 h-56 w-56 rounded-full bg-emerald-500/25 blur-[80px]" />
                 <div className="absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]" />
-                <div className="bg-grid-mint absolute inset-0 opacity-20" />
               </div>
 
               <div className="relative">
@@ -655,7 +654,7 @@ export function CreateReportPage() {
                   ))}
                 </div>
 
-                <div className="mt-6 rounded-2xl border border-white/[0.1] bg-white/[0.05] p-4 backdrop-blur-xs">
+                <div className="mt-6 rounded-2xl border border-white/[0.1] bg-white/[0.05] p-4">
                   <p className="flex items-center gap-2 text-xs font-bold text-white">
                     <Lock className="h-3.5 w-3.5 text-mint-400" />
                     Data Anda Terlindungi
@@ -1270,8 +1269,8 @@ export function CreateReportPage() {
                                 src={src}
                                 alt={`Pratinjau foto kejadian ${idx + 1}`}
                                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                              />
-                              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink-950/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink-950/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                                 Foto {idx + 1}
                               </span>
                               <button

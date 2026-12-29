@@ -68,7 +68,7 @@ export function EmergencyPage() {
                       alt={item.name}
                       className="h-full w-full object-contain"
                       loading="lazy"
-                    />
+width={640} height={400} />
                   </div>
                   <div className="min-w-0">
                     <h2 className="text-sm font-extrabold text-ink-950 leading-snug">{item.name}</h2>

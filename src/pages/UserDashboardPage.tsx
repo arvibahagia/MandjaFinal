@@ -409,7 +409,7 @@ export function UserDashboardPage() {
                         src={user.avatarUrl}
                         alt={user.namaLengkap}
                         className="h-11 w-11 shrink-0 rounded-2xl border border-mint-400/35 object-cover shadow-lg shadow-black/30"
-                      />
+width={44} height={44} />
                     ) : (
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-mint-400/30 bg-gradient-to-br from-mint-400/20 to-emerald-500/10 text-mint-300">
                         <UserIcon className="h-5 w-5" />
@@ -469,7 +469,7 @@ export function UserDashboardPage() {
               <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 font-mono text-[10px] font-bold tracking-widest text-mint-300 uppercase backdrop-blur-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 font-mono text-[10px] font-bold tracking-widest text-mint-300 uppercase">
                       <ShieldCheck className="h-3 w-3" />
                       Portal Resmi Warga Mandalajati
                     </span>
@@ -504,7 +504,7 @@ export function UserDashboardPage() {
                   </Link>
                   <Link
                     to="/cek-status"
-                    className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-xs font-bold text-white backdrop-blur-xs transition-all hover:border-mint-400/40 hover:bg-white/[0.12]"
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-xs font-bold text-white transition-all hover:border-mint-400/40 hover:bg-white/[0.12]"
                   >
                     <Search className="h-3.5 w-3.5 text-mint-300" />
                     Lacak Tiket
@@ -950,7 +950,7 @@ export function UserDashboardPage() {
                                       loading="lazy"
                                       decoding="async"
                                       className="h-full w-full object-cover"
-                                    />
+width={640} height={400} />
                                   </button>
                                 ))}
                               </div>
@@ -1314,7 +1314,7 @@ export function UserDashboardPage() {
                 type="button"
                 onClick={() => setPreviewPhoto(null)}
                 aria-label="Tutup pratinjau foto"
-                className="absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                className="absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1326,8 +1326,8 @@ export function UserDashboardPage() {
                   src={previewPhoto.src}
                   alt={previewPhoto.caption}
                   className="max-h-[82vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
-                />
-                <p className="rounded-full border border-white/10 bg-black/60 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-xs">
+width={640} height={400} />
+                <p className="rounded-full border border-white/10 bg-black/60 px-4 py-1.5 text-xs font-semibold text-white">
                   {previewPhoto.caption}
                 </p>
               </div>

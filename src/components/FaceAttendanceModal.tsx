@@ -624,7 +624,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
 
             {/* Auto-Captured Success Overlay */}
             {autoCaptured && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-emerald-600/90 px-6 text-center text-white backdrop-blur-xs">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-emerald-600/90 px-6 text-center text-white">
                 <CheckCircle2 className="h-12 w-12 text-white" />
                 <p className="text-sm font-extrabold">Terverifikasi!</p>
                 <p className="text-[11px] text-emerald-50">

@@ -394,7 +394,7 @@ export function StatsPage() {
       />
 
       {/* Analytical Control Bar */}
-      <div className="border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+      <div className="border-b border-slate-200/90 bg-white/90">
         <div className="container-shell space-y-2.5 py-3.5">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -556,7 +556,7 @@ export function StatsPage() {
                     <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     Ringkasan Kinerja
                   </span>
-                  <span className="font-mono text-xs font-medium text-slate-400 tabular-nums">
+                  <span className="font-mono text-xs font-medium text-slate-500 tabular-nums">
                     Diperbarui {updatedTimeText}
                   </span>
                   <button
@@ -828,7 +828,7 @@ export function StatsPage() {
                           </span>
                           <span className="shrink-0 font-mono text-[11px] font-bold text-slate-700 tabular-nums">
                             {item.count}{' '}
-                            <span className="font-normal text-slate-400">({item.percentage}%)</span>
+                            <span className="font-normal text-slate-500">({item.percentage}%)</span>
                           </span>
                         </div>
                         <div className="h-1.5 overflow-hidden rounded-full bg-slate-200/70">
@@ -896,7 +896,7 @@ export function StatsPage() {
                         </div>
                         <span className="shrink-0 font-mono text-[11px] font-bold text-ink-950 tabular-nums">
                           {item.count}{' '}
-                          <span className="font-normal text-slate-400">({item.percentage}%)</span>
+                          <span className="font-normal text-slate-500">({item.percentage}%)</span>
                         </span>
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200/75">
@@ -976,7 +976,7 @@ export function StatsPage() {
                       </span>
                       <span className="font-mono font-bold text-ink-950 tabular-nums">
                         {item.count}{' '}
-                        <span className="font-normal text-slate-400">({pct}%)</span>
+                        <span className="font-normal text-slate-500">({pct}%)</span>
                       </span>
                     </div>
                   );
@@ -1036,13 +1036,13 @@ export function StatsPage() {
                           }`}
                         />
                         <span className="font-semibold text-slate-800">{item.urgensi}</span>
-                        <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+                        <span className="hidden truncate text-[11px] text-slate-500 sm:inline">
                           · {meta?.desc}
                         </span>
                       </div>
                       <span className="shrink-0 font-mono font-bold text-ink-950 tabular-nums">
                         {item.count}{' '}
-                        <span className="font-normal text-slate-400">({pct}%)</span>
+                        <span className="font-normal text-slate-500">({pct}%)</span>
                       </span>
                     </div>
                   );
@@ -1123,7 +1123,7 @@ export function StatsPage() {
                 <p className="mt-2 text-xs font-semibold text-slate-600">
                   Belum ada ulasan kepuasan pada filter ini.
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-400">
+                <p className="mt-0.5 text-[11px] text-slate-500">
                   Rating warga akan otomatis terakumulasi setelah pelapor menilai laporan yang sudah
                   selesai.
                 </p>
