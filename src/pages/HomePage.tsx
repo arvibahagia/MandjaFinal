@@ -359,7 +359,7 @@ export function HomePage() {
       </section>
 
       {/* Service ticker */}
-      <div className="relative overflow-hidden border-y border-white/[0.06] bg-ink-900 py-3.5 text-slate-300">
+      <div className="theme-strip-dark relative overflow-hidden border-y border-emerald-800/30 py-3.5 text-emerald-50/90">
         <div className="marquee">
           <div className="marquee-track items-center">
             {[0, 1].map((halfIdx) => (

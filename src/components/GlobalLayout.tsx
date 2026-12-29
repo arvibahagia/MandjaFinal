@@ -1529,10 +1529,10 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         !location.pathname.startsWith('/anggota') &&
         location.pathname !== '/layanan-pengaduan-langsung' &&
         location.pathname !== '/live-agent' && (
-        <footer className="no-print relative mt-20 overflow-hidden bg-ink-950 text-slate-400">
+        <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden border-t border-emerald-800/30 text-emerald-100/80">
 
           {/* Footer CTA */}
-          <div className="relative border-b border-white/[0.07]">
+          <div className="relative border-b border-white/[0.1]">
             <div className="container-shell flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="eyebrow text-mint-300">
@@ -1543,7 +1543,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   Ada kejadian di lingkungan Anda?{' '}
                   <span className="text-mint-300">Jangan diamkan.</span>
                 </h2>
-                <p className="max-w-xl text-sm leading-relaxed text-slate-400">
+                <p className="max-w-xl text-sm leading-relaxed text-emerald-100/85">
                   Satu laporan warga bisa mencegah gangguan yang lebih besar. Tim piket Satgas
                   Linmas siap menerima dan menindaklanjuti aduan Anda.
                 </p>

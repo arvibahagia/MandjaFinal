@@ -958,7 +958,7 @@ html[data-theme="default"] {
   --theme-chat-header-bg:
     radial-gradient(240px 140px at 8% 14%, rgba(46, 217, 154, 0.24), transparent 72%),
     linear-gradient(145deg, #09221a 0%, #05130f 55%, #030907 100%);
-  --theme-banner-bg: linear-gradient(90deg, #071913 0%, #0d2b21 50%, #071913 100%);
+  --theme-banner-bg: linear-gradient(90deg, #0b3528 0%, #11523f 50%, #0b3528 100%);
   --theme-banner-border: rgba(94, 234, 180, 0.28);
   --theme-banner-text: #ecfdf5;
   --theme-banner-subtext: #a7f3d0;
