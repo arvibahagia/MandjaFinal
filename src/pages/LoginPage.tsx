@@ -369,6 +369,15 @@ export function LoginPage() {
       ]}
     >
       <div className="space-y-4">
+        {maintenance.enabled && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span className="break-words">
+              Mode Maintenance sedang aktif. Saat ini hanya akun <strong>Super Admin</strong> yang dapat masuk.
+            </span>
+          </div>
+        )}
+
         {error && (
           <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -538,11 +547,15 @@ export function LoginPage() {
           >
             Lupa kata sandi?
           </button>
-          <span className="mx-2 text-slate-300">·</span>
-          Belum punya akun?{' '}
-          <Link to="/daftar" className="font-bold text-emerald-800 hover:underline">
-            Daftar sekarang
-          </Link>
+          {!maintenance.enabled && (
+            <>
+              <span className="mx-2 text-slate-300">·</span>
+              Belum punya akun?{' '}
+              <Link to="/daftar" className="font-bold text-emerald-800 hover:underline">
+                Daftar sekarang
+              </Link>
+            </>
+          )}
         </p>
       </div>
       <ForgotPasswordModal

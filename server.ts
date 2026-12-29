@@ -7216,6 +7216,10 @@ async function startServer() {
       res.redirect(302, `${returnPath}?googleError=not_configured`);
       return;
     }
+    if (db.maintenance?.enabled && mode === 'register') {
+      res.redirect(302, '/masuk?googleError=maintenance');
+      return;
+    }
 
     const state = signGoogleOAuthState({
       mode,
@@ -7330,6 +7334,10 @@ async function startServer() {
       const existingUser = db.users.find((u) => u.email.trim().toLowerCase() === cleanEmail);
 
       if (state.mode === 'register') {
+        if (db.maintenance?.enabled) {
+          res.redirect(302, '/masuk?googleError=maintenance');
+          return;
+        }
         if (existingUser) {
           res.redirect(
             302,
@@ -7453,6 +7461,14 @@ async function startServer() {
   // Auth: Register (Strict Validation, Strong Password, IP Rate Limit, Stateless HMAC + In-Memory Addition Math Verification)
   app.post('/api/auth/register', async (req, res) => {
     try {
+      if (db.maintenance?.enabled) {
+        res.status(503).json({
+          error:
+            'Portal sedang dalam pemeliharaan (Mode Maintenance). Pendaftaran akun baru ditutup sementara; hanya Super Admin yang dapat masuk.',
+          maintenance: true,
+        });
+        return;
+      }
       const ip = getClientIp(req);
       const now = Date.now();
       const windowMs = 30 * 60 * 1000;
@@ -24727,11 +24743,12 @@ async function startServer() {
 
     app.use(
       express.static(distDir, {
+        index: false,
         maxAge: '1d',
         etag: true,
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-cache');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
           } else if (
             filePath.includes(`${path.sep}assets${path.sep}`) &&
             /\.[a-zA-Z0-9_-]{6,}\.(js|css)$/.test(filePath)
@@ -24749,8 +24766,37 @@ async function startServer() {
     app.get('*', (req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       const acceptEncoding = String(req.headers['accept-encoding'] || '');
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
       res.setHeader('Vary', 'Accept-Encoding');
+
+      // Inject live maintenance state into HTML so frame 1 never flashes HomePage or any other page
+      if (fs.existsSync(indexHtml)) {
+        try {
+          const maintPayload = db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG;
+          const safeJson = JSON.stringify({
+            enabled: Boolean(maintPayload.enabled),
+            title: String(maintPayload.title || DEFAULT_MAINTENANCE_CONFIG.title),
+            message: String(maintPayload.message || DEFAULT_MAINTENANCE_CONFIG.message),
+            estimatedEnd: String(maintPayload.estimatedEnd || ''),
+            updatedAt: maintPayload.updatedAt || '',
+          }).replace(/</g, '\\u003c');
+          const html = fs.readFileSync(indexHtml, 'utf8');
+          const injected = html.replace(
+            '</head>',
+            `<script>window.__SIMANDJA_MAINTENANCE__=${safeJson};</script></head>`
+          );
+          if (maintPayload.enabled) {
+            res.setHeader('X-Maintenance-Mode', '1');
+          }
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.send(injected);
+          return;
+        } catch {
+          // fall back to static file sending
+        }
+      }
+
       if (/\bbr\b/i.test(acceptEncoding) && fs.existsSync(`${indexHtml}.br`)) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Content-Encoding', 'br');
