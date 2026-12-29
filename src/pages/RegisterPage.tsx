@@ -59,6 +59,8 @@ export function RegisterPage() {
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const [usernameWarning, setUsernameWarning] = useState('');
   const [emailWarning, setEmailWarning] = useState('');
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [termsError, setTermsError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Email OTP Verification Step (required for new pelapor accounts)
@@ -198,6 +200,7 @@ export function RegisterPage() {
     e.preventDefault();
     setError('');
     setTurnstileError('');
+    setTermsError('');
     setAlreadyRegistered(false);
     setUsernameWarning('');
     setEmailWarning('');
@@ -232,6 +235,12 @@ export function RegisterPage() {
     }
     if (!passwordsMatch) {
       setError('Kata Sandi dan Ulangi Kata Sandi harus sama.');
+      return;
+    }
+    if (!agreedTerms) {
+      setTermsError(
+        'Harap centang persetujuan Kebijakan Privasi dan Syarat & Ketentuan terlebih dahulu.'
+      );
       return;
     }
     if (turnstileCfg.enabled && !turnstileToken) {
@@ -904,6 +913,60 @@ export function RegisterPage() {
                   )}
                 </div>
 
+                {/* Persetujuan Kebijakan Privasi & Syarat Ketentuan */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="register-agree-terms"
+                    className={`flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-xs leading-relaxed transition-colors ${
+                      termsError
+                        ? 'border-red-300 bg-red-50/70 text-red-900'
+                        : agreedTerms
+                          ? 'border-emerald-300 bg-emerald-50/50 text-slate-800'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-emerald-300'
+                    }`}
+                  >
+                    <input
+                      id="register-agree-terms"
+                      type="checkbox"
+                      checked={agreedTerms}
+                      onChange={(e) => {
+                        setAgreedTerms(e.target.checked);
+                        if (e.target.checked) setTermsError('');
+                      }}
+                      aria-invalid={Boolean(termsError)}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-emerald-700"
+                    />
+                    <span className="min-w-0">
+                      Saya telah membaca dan menyetujui{' '}
+                      <Link
+                        to="/privasi"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                      >
+                        Kebijakan Privasi
+                      </Link>{' '}
+                      serta{' '}
+                      <Link
+                        to="/syarat-ketentuan"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                      >
+                        Syarat &amp; Ketentuan
+                      </Link>{' '}
+                      penggunaan LAPOR SiMandja.
+                    </span>
+                  </label>
+
+                  {termsError && (
+                    <p className="flex items-start gap-1.5 text-xs font-semibold text-red-700">
+                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 break-words">{termsError}</span>
+                    </p>
+                  )}
+                </div>
+
                 <button
                   type="submit"
                   disabled={submitting}
@@ -926,8 +989,18 @@ export function RegisterPage() {
         </div>
 
         <p className="mt-3.5 text-center text-[10px] leading-relaxed text-slate-500 sm:text-[11px]">
-          Dengan melanjutkan, Anda menyetujui perlindungan data pribadi sesuai UU PDP dan ketentuan
-          layanan LAPOR SiMandja.
+          Data pribadi Anda dikelola sesuai{' '}
+          <Link to="/privasi" className="font-medium text-emerald-800 underline underline-offset-2">
+            Kebijakan Privasi
+          </Link>{' '}
+          dan{' '}
+          <Link
+            to="/syarat-ketentuan"
+            className="font-medium text-emerald-800 underline underline-offset-2"
+          >
+            Syarat &amp; Ketentuan
+          </Link>{' '}
+          LAPOR SiMandja.
         </p>
       </div>
     </div>
