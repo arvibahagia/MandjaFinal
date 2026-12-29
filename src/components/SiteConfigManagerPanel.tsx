@@ -23,7 +23,9 @@ import { TelegramBotSettingsCard } from './TelegramBotSettingsCard';
 import { SmtpSettingsCard } from './SmtpSettingsCard';
 import { WhatsappSettingsCard } from './WhatsappSettingsCard';
 import { TurnstileSettingsCard } from './TurnstileSettingsCard';
+import { GoogleOAuthSettingsCard } from './GoogleOAuthSettingsCard';
 import { ThemeSettingsPanel } from './ThemeSettingsPanel';
+import { PageTextsEditorPanel } from './PageTextsEditorPanel';
 import {
   DEFAULT_SITE_CONFIG,
   notifySiteConfigUpdated,
@@ -42,7 +44,7 @@ import {
   type SocialLinkItem,
 } from '../types';
 
-type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'tema' | 'apikey';
+type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'teks' | 'tema' | 'apikey';
 
 const SOCIAL_PLATFORMS = [
   'instagram',
@@ -170,8 +172,10 @@ export function SiteConfigManagerPanel({
       });
       if (res?.siteConfig) {
         setConfig(res.siteConfig);
+        notifySiteConfigUpdated(res.siteConfig);
+      } else {
+        notifySiteConfigUpdated();
       }
-      notifySiteConfigUpdated();
       showNotice('ok', 'Pengaturan situs berhasil disimpan dan langsung aktif di website.');
     } catch (err) {
       showNotice(
@@ -483,12 +487,16 @@ export function SiteConfigManagerPanel({
               Ubah WhatsApp, kanal resmi, sosmed, nomor darurat, jam operasional, halaman publik, dan API key server dari satu panel.
             </p>
           </div>
-          {(subTab === 'kontak' || subTab === 'darurat' || subTab === 'kategori') && (
+          {(subTab === 'kontak' ||
+            subTab === 'darurat' ||
+            subTab === 'kategori' ||
+            subTab === 'teks' ||
+            subTab === 'tema') && (
             <button
               type="button"
               onClick={handleSaveSiteConfig}
               disabled={saving}
-              className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
@@ -502,6 +510,7 @@ export function SiteConfigManagerPanel({
             { id: 'darurat' as const, label: 'Darurat & Jam', icon: Siren },
             { id: 'kategori' as const, label: 'Jenis Laporan', icon: FileText },
             { id: 'halaman' as const, label: `Halaman (${pages.length})`, icon: FileText },
+            { id: 'teks' as const, label: 'Teks & Elemen', icon: FileText },
             { id: 'tema' as const, label: 'Tema Website', icon: Palette },
             { id: 'apikey' as const, label: 'API Key Server', icon: KeyRound },
           ].map(({ id, label, icon: Icon }) => (
@@ -509,7 +518,7 @@ export function SiteConfigManagerPanel({
               key={id}
               type="button"
               onClick={() => setSubTab(id)}
-              className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
                 subTab === id
                   ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50'
@@ -535,10 +544,67 @@ export function SiteConfigManagerPanel({
         )}
       </div>
 
-      {/* TAB: TEMA WEBSITE (EKSKLUSIF SUPERADMIN) */}
-      {subTab === 'tema' && <ThemeSettingsPanel />}
+      {/* Tab edit teks & visibilitas elemen halaman (khusus superadmin) */}
+      {subTab === 'teks' && <PageTextsEditorPanel config={config} setConfig={setConfig} />}
 
-      {/* TAB 1: WHATSAPP, KANAL RESMI & SOSMED */}
+      {/* Tab tema website (khusus superadmin) */}
+      {subTab === 'tema' && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Tampilan Hero Beranda
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Tampilkan atau sembunyikan badge identitas Satgas Linmas di atas judul utama
+                  halaman beranda. Klik <strong>Simpan Pengaturan</strong> di atas untuk menerapkan
+                  perubahan.
+                </p>
+                {config.showHeroLiveBadge !== false && (
+                  <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-700/60 bg-ink-950 px-3 py-1.5">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-mint-400" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold tracking-wide text-slate-200">
+                      Satgas Linmas Kecamatan Mandalajati
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-xs font-semibold text-slate-700">
+                  {config.showHeroLiveBadge !== false ? 'Ditampilkan' : 'Disembunyikan'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Tampilkan badge status di atas judul beranda"
+                  aria-checked={config.showHeroLiveBadge !== false}
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      showHeroLiveBadge: prev.showHeroLiveBadge === false,
+                    }))
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors before:absolute before:-inset-y-2.5 before:inset-x-0 sm:before:hidden ${
+                    config.showHeroLiveBadge !== false ? 'bg-emerald-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      config.showHeroLiveBadge !== false ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <ThemeSettingsPanel />
+        </div>
+      )}
+
+      {/* Tab 1: WhatsApp, kanal resmi, dan media sosial */}
       {subTab === 'kontak' && (
         <div className="space-y-5">
           {/* WhatsApp, Email, Alamat */}
@@ -754,7 +820,7 @@ export function SiteConfigManagerPanel({
         </div>
       )}
 
-      {/* TAB 2: NOMOR TELEPON DARURAT & JAM OPERASIONAL */}
+      {/* Tab 2: Nomor darurat dan jam operasional */}
       {subTab === 'darurat' && (
         <div className="space-y-5">
           {/* Aturan Jam Piket Sistem (Absensi & Pengingat Otomatis) */}
@@ -1070,7 +1136,7 @@ export function SiteConfigManagerPanel({
         </div>
       )}
 
-      {/* TAB 3: MEMBUAT & MENGELOLA HALAMAN */}
+      {/* Tab 3: Kelola halaman */}
       {subTab === 'halaman' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <form
@@ -1505,6 +1571,7 @@ export function SiteConfigManagerPanel({
           <SmtpSettingsCard />
           <WhatsappSettingsCard />
           <TurnstileSettingsCard />
+          <GoogleOAuthSettingsCard />
         </div>
       )}
 

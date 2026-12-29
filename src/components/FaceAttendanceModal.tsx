@@ -291,12 +291,12 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 setLiveScores(null);
                 setStatusText(
                   isTooDark
-                    ? 'Cahaya gelap/redup — Auto-Cahaya aktif, atau nyalakan Lampu Layar'
+                    ? 'Cahaya gelap/redup: Auto-Cahaya aktif, atau nyalakan Lampu Layar'
                     : lighting.condition === 'overexposed'
-                      ? 'Terlalu terang/silau — hindari sorot cahaya langsung ke kamera'
+                      ? 'Terlalu terang/silau: hindari sorot cahaya langsung ke kamera'
                       : lighting.condition === 'backlit'
-                        ? 'Backlight terdeteksi — geser agar wajah tidak membelakangi cahaya'
-                        : 'Wajah tidak terdeteksi — posisikan wajah di dalam oval'
+                        ? 'Backlight terdeteksi: geser agar wajah tidak membelakangi cahaya'
+                        : 'Wajah tidak terdeteksi: posisikan wajah di dalam oval'
                 );
               } else if (faces.length > 1) {
                 stableGreenCountRef.current = 0;
@@ -304,7 +304,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 setOvalState('red');
                 setSpoofWarning('');
                 setLiveScores(null);
-                setStatusText('Terdeteksi lebih dari 1 wajah — pastikan hanya Anda di kamera');
+                setStatusText('Terdeteksi lebih dari 1 wajah: pastikan hanya Anda di kamera');
               } else {
                 const face = faces[0];
                 const ovalCheck = evaluateFaceInOval(
@@ -479,7 +479,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       return;
                     } else {
                       setStatusText(
-                        `Verifikasi multi-frame (${frameCount}/3) — tahan posisi wajah sebentar...`
+                        `Verifikasi multi-frame (${frameCount}/3): tahan posisi wajah sebentar...`
                       );
                     }
                   }
@@ -559,7 +559,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                 })
               }
               title="Nyalakan Lampu Layar putih ekstra terang untuk kondisi gelap"
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 screenFlashOn
                   ? 'border-amber-300 bg-amber-100 text-amber-900'
                   : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -624,7 +624,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
 
             {/* Auto-Captured Success Overlay */}
             {autoCaptured && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-emerald-600/90 px-6 text-center text-white backdrop-blur-xs">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-emerald-600/90 px-6 text-center text-white">
                 <CheckCircle2 className="h-12 w-12 text-white" />
                 <p className="text-sm font-extrabold">Terverifikasi!</p>
                 <p className="text-[11px] text-emerald-50">

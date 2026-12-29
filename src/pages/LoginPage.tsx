@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
+import { getClientDeviceLabel, getOrCreateClientDeviceId } from '../lib/deviceId';
 import { PublicUser } from '../types';
 import { AuthShell } from '../components/ui/AuthShell';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
@@ -63,9 +64,27 @@ export function LoginPage() {
   const [registerNotice] = useState(() => locState?.registerSuccess || '');
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const submitInFlightRef = useRef(false);
   const googleInFlightRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{ enabled?: boolean }>('/api/auth/google/config', {
+          cache: 'no-store',
+        });
+        if (active) setGoogleOAuthEnabled(Boolean(res?.enabled));
+      } catch {
+        if (active) setGoogleOAuthEnabled(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Cloudflare Turnstile verification (login)
   const [turnstileCfg, setTurnstileCfg] = useState<TurnstileConfig>({
@@ -231,6 +250,8 @@ export function LoginPage() {
           identifier: cleanIdentifier,
           password,
           rememberMe,
+          deviceId: getOrCreateClientDeviceId(),
+          deviceLabel: getClientDeviceLabel(),
           ...(turnstileCfg.enabled ? { turnstileToken } : {}),
         }),
       });
@@ -325,7 +346,7 @@ export function LoginPage() {
       kicker="Masuk Akun Warga"
       title={
         <>
-          Selamat datang kembali di{' '}
+          Masuk ke{' '}
           <span className="text-gradient-ink">LAPOR SiMandja.</span>
         </>
       }
@@ -336,11 +357,11 @@ export function LoginPage() {
       }
       sideTitle={
         <>
-          Satu akun warga untuk{' '}
-          <span className="text-gradient-mint">lingkungan yang lebih aman.</span>
+          Masuk untuk memantau{' '}
+          <span className="text-mint-300">laporan Anda.</span>
         </>
       }
-      sideDescription="Laporkan kejadian di sekitar Anda dengan mudah, unggah foto bukti serta lokasi, dan pantau penanganannya secara terbuka."
+      sideDescription="Laporkan kejadian di sekitar Anda, sertakan foto dan lokasi, lalu pantau proses penanganannya."
       features={[
         'Buat laporan kejadian lengkap beserta titik patokan lokasi',
         'Pelacakan status laporan & resi digital QR Code',
@@ -348,6 +369,15 @@ export function LoginPage() {
       ]}
     >
       <div className="space-y-4">
+        {maintenance.enabled && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span className="break-words">
+              Mode Maintenance sedang aktif. Saat ini hanya akun <strong>Super Admin</strong> yang dapat masuk.
+            </span>
+          </div>
+        )}
+
         {error && (
           <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -485,25 +515,29 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting || googleBusy}
-            className="btn-shine group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3.5 text-sm font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Memeriksa Akun...' : 'Masuk ke Akun'}
             <ArrowRight className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-1" />
           </button>
         </form>
 
-        <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
-          <span className="h-px flex-1 bg-slate-200" />
-          <span className="text-xs font-medium text-slate-400">atau</span>
-          <span className="h-px flex-1 bg-slate-200" />
-        </div>
+        {googleOAuthEnabled && (
+          <>
+            <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
+              <span className="h-px flex-1 bg-slate-200" />
+              <span className="text-xs font-medium text-slate-400">atau</span>
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
 
-        <GoogleSignInButton
-          onClick={handleGoogleSignIn}
-          disabled={submitting}
-          loading={googleBusy}
-          label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
-        />
+            <GoogleSignInButton
+              onClick={handleGoogleSignIn}
+              disabled={submitting}
+              loading={googleBusy}
+              label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+            />
+          </>
+        )}
 
         <p className="pt-1 text-center text-sm text-slate-600">
           <button
@@ -513,11 +547,15 @@ export function LoginPage() {
           >
             Lupa kata sandi?
           </button>
-          <span className="mx-2 text-slate-300">·</span>
-          Belum punya akun?{' '}
-          <Link to="/daftar" className="font-bold text-emerald-800 hover:underline">
-            Daftar sekarang
-          </Link>
+          {!maintenance.enabled && (
+            <>
+              <span className="mx-2 text-slate-300">·</span>
+              Belum punya akun?{' '}
+              <Link to="/daftar" className="font-bold text-emerald-800 hover:underline">
+                Daftar sekarang
+              </Link>
+            </>
+          )}
         </p>
       </div>
       <ForgotPasswordModal

@@ -210,11 +210,11 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
                 setLatestLiveEmbedding(null);
                 setGuideMessage(
                   isTooDark
-                    ? 'Cahaya gelap/redup — Auto-Cahaya aktif, atau nyalakan Lampu Layar.'
+                    ? 'Cahaya gelap/redup: Auto-Cahaya aktif, atau nyalakan Lampu Layar.'
                     : lighting.condition === 'overexposed'
-                      ? 'Terlalu terang/silau — hindari sorot cahaya langsung ke kamera.'
+                      ? 'Terlalu terang/silau: hindari sorot cahaya langsung ke kamera.'
                       : lighting.condition === 'backlit'
-                        ? 'Backlight terdeteksi — geser agar wajah tidak membelakangi cahaya.'
+                        ? 'Backlight terdeteksi: geser agar wajah tidak membelakangi cahaya.'
                         : 'Wajah tidak terdeteksi. Arahkan wajah ke bingkai oval.'
                 );
               } else if (faces.length > 1) {
@@ -367,7 +367,7 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
               type="button"
               onClick={() => setScreenFlashOn((v) => !v)}
               title="Nyalakan Lampu Layar putih ekstra terang untuk kondisi gelap"
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 screenFlashOn
                   ? 'border-amber-300 bg-amber-100 text-amber-900'
                   : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -486,7 +486,7 @@ export const FaceEnrollmentModal: React.FC<FaceEnrollmentModalProps> = ({
                       src={thumb}
                       alt={`Sampel ${idx + 1}`}
                       className="h-full w-full object-cover"
-                    />
+width={640} height={400} />
                     <span className="absolute right-0.5 bottom-0.5 rounded bg-emerald-600 px-1 font-mono text-[9px] font-bold text-white">
                       {idx + 1}
                     </span>

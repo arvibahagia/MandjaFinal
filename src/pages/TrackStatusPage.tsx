@@ -17,11 +17,11 @@ import {
   Star,
   Upload,
   X,
-  Zap,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo } from '../lib/api';
+import { getPageText, isSectionVisible, usePublicSiteConfig } from '../lib/siteConfig';
 import { Report, TAHAPAN_TRANSPARANSI } from '../types';
 import { PageHero } from '../components/ui/PageHero';
 import { ModalPortal } from '../components/ModalPortal';
@@ -31,6 +31,7 @@ export function TrackStatusPage() {
   const { ticketId } = useParams();
   const navigate = useNavigate();
   const { subscribeWsEvent, wsRef } = useAuth();
+  const { siteConfig } = usePublicSiteConfig();
 
   const [query, setQuery] = useState(ticketId || '');
   const [report, setReport] = useState<Report | null>(null);
@@ -281,14 +282,20 @@ export function TrackStatusPage() {
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Pelacakan Progres Laporan"
+        eyebrow={getPageText(siteConfig, 'track.eyebrow', 'Pelacakan Progres Laporan')}
         title={
           <>
-            Cek status laporan Anda,{' '}
-            <span className="text-gradient-mint">real-time.</span>
+            {getPageText(siteConfig, 'track.title', 'Cek status laporan')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'track.accent', 'Anda.')}
+            </span>
           </>
         }
-        description="Masukkan nomor resi/tiket pelaporan atau pindai QR Code yang tertera pada resi resmi Anda."
+        description={getPageText(
+          siteConfig,
+          'track.desc',
+          'Masukkan nomor resi/tiket pelaporan atau pindai QR Code yang tertera pada resi resmi Anda.'
+        )}
         icon={Search}
         meta={
           <div className="flex flex-wrap gap-2">
@@ -297,8 +304,8 @@ export function TrackStatusPage() {
               Resi Digital + QR Code
             </span>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-slate-200">
-              <Zap className="h-3.5 w-3.5 text-mint-400" />
-              Sinkronisasi langsung petugas
+              <Clock className="h-3.5 w-3.5 text-mint-400" />
+              Status diperbarui petugas
             </span>
           </div>
         }
@@ -339,7 +346,7 @@ export function TrackStatusPage() {
             </div>
             <button
               type="submit"
-              className="btn-shine inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-900 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-white shadow-[0_14px_30px_-14px_rgba(4,35,27,0.8)] transition-all hover:-translate-y-0.5"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-900 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-white transition-all"
             >
               <Search className="h-4 w-4 text-mint-300" />
               Lacak Status
@@ -417,24 +424,24 @@ export function TrackStatusPage() {
             {!ktaVerification.loading && ktaVerification.valid && ktaVerification.data && (
               <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
                 <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Nama Anggota</p>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Nama Anggota</p>
                   <p className="mt-0.5 font-bold text-slate-900">{ktaVerification.data.namaLengkap}</p>
                 </div>
                 <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Jabatan / Unit</p>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Jabatan / Unit</p>
                   <p className="mt-0.5 font-semibold text-slate-900">
                     {ktaVerification.data.jabatan} · {ktaVerification.data.unitTugas}
                   </p>
                 </div>
                 <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Status &amp; Masa Berlaku</p>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Status &amp; Masa Berlaku</p>
                   <p className="mt-0.5 font-semibold text-emerald-800">
                     {ktaVerification.data.status} · s.d. {formatDateIndo(ktaVerification.data.berlakuHingga)}
                   </p>
                 </div>
                 {ktaVerification.data.tte?.signatureCode && (
                   <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3 sm:col-span-2 lg:col-span-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-400">Tanda Tangan Elektronik (TTE)</p>
+                    <p className="text-[10px] font-bold uppercase text-slate-500">Tanda Tangan Elektronik (TTE)</p>
                     <p className="mt-0.5 text-slate-700">
                       <strong className="font-mono">{ktaVerification.data.tte.signatureCode}</strong>
                       {ktaVerification.data.tte.signerName
@@ -455,7 +462,11 @@ export function TrackStatusPage() {
         )}
 
         {/* Empty Idle Guide State */}
-        {!report && !loading && !error && !ktaVerification && (
+        {!report &&
+          !loading &&
+          !error &&
+          !ktaVerification &&
+          isSectionVisible(siteConfig, 'track.guideCards') && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
               {
@@ -467,14 +478,14 @@ export function TrackStatusPage() {
               {
                 step: '02',
                 title: 'Pembacaan QR Resi',
-                desc: 'Unggah tangkapan layar atau foto QR Code resi untuk membuka status secara instan.',
+                desc: 'Unggah tangkapan layar atau foto QR Code resi untuk membuka status laporan.',
                 icon: QrCode,
               },
               {
                 step: '03',
-                title: 'Transparansi Real-Time',
+                title: 'Status Terbuka',
                 desc: 'Pantau pergerakan petugas dari verifikasi, menuju lokasi, penanganan, hingga tuntas.',
-                icon: Zap,
+                icon: CheckCircle2,
               },
             ].map((card) => {
               const Icon = card.icon;
@@ -522,16 +533,6 @@ export function TrackStatusPage() {
           >
             {/* Dark Gradient Summary Header */}
             <div className="theme-hero-panel relative overflow-hidden border-b px-6 pt-6 pb-5 text-white sm:px-8">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-24 -right-8 h-64 w-64 rounded-full bg-emerald-500/25 blur-[85px]"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]"
-              />
-              <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-20" />
-
               <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -539,7 +540,7 @@ export function TrackStatusPage() {
                       type="button"
                       onClick={() => handleCopyTicket(report.ticketNumber)}
                       title="Salin nomor resi"
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-mint-400/35 bg-mint-400/15 px-3 py-1 font-mono font-bold text-mint-300 transition-colors hover:bg-mint-400/25"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-mint-400/35 bg-mint-400/15 px-3 py-1 font-mono font-bold text-mint-300 transition-colors hover:bg-mint-400/25"
                     >
                       <span>{report.ticketNumber}</span>
                       {copiedTicket ? (
@@ -569,13 +570,12 @@ export function TrackStatusPage() {
                   </p>
                 </div>
 
-                <div className="shrink-0 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-left backdrop-blur-md sm:text-right">
+                <div className="shrink-0 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-left sm:text-right">
                   <p className="font-mono text-[10px] tracking-wider text-slate-400 uppercase">
                     Tahapan Saat Ini
                   </p>
                   <p className="font-display mt-0.5 flex items-center gap-2 text-sm font-extrabold text-mint-300 sm:justify-end">
                     <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
                     </span>
                     {report.tahap}
@@ -619,7 +619,7 @@ export function TrackStatusPage() {
               <div>
                 <div className="mb-4 flex items-center justify-between">
                   <h3 className="font-mono text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
-                    5 Tahapan Transparansi Publik
+                    5 Tahapan Penanganan Laporan
                   </h3>
                   <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 tabular-nums">
                     Langkah {Math.max(currentStepIndex + 1, 1)} / {TAHAPAN_TRANSPARANSI.length}
@@ -663,7 +663,7 @@ export function TrackStatusPage() {
                             >
                               {reached ? <CheckCircle2 className="h-3.5 w-3.5" /> : idx + 1}
                             </span>
-                            <span className="font-mono text-[10px] font-bold text-slate-400 tabular-nums">
+                            <span className="font-mono text-[10px] font-bold text-slate-500 tabular-nums">
                               0{idx + 1}
                             </span>
                           </div>
@@ -693,7 +693,7 @@ export function TrackStatusPage() {
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3">
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                         Lokasi Kejadian
                       </p>
                       <p className="mt-1 flex min-w-0 items-start gap-1.5 text-xs font-semibold text-slate-800">
@@ -702,7 +702,7 @@ export function TrackStatusPage() {
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200/80 bg-white p-3">
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                         Waktu Kejadian
                       </p>
                       <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-800 tabular-nums">
@@ -714,12 +714,12 @@ export function TrackStatusPage() {
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200/80 bg-white p-3">
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                         Kategori Gangguan
                       </p>
                       <p className="mt-1 text-xs font-semibold text-slate-800">
                         {report.jenisLaporan}
-                        {report.jenisLainnya ? ` — ${report.jenisLainnya}` : ''}
+                        {report.jenisLainnya ? `: ${report.jenisLainnya}` : ''}
                       </p>
                     </div>
                     {typeof report.latitude === 'number' && typeof report.longitude === 'number' && (
@@ -772,8 +772,8 @@ export function TrackStatusPage() {
                             alt="Dokumentasi laporan"
                             referrerPolicy="no-referrer"
                             className="h-56 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                          />
-                          <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-ink-950/80 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+width={640} height={400} />
+                          <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-ink-950/80 px-3 py-1.5 text-[11px] font-semibold text-white">
                             <Maximize2 className="h-3 w-3 text-mint-300" />
                             Perbesar Foto
                           </span>
@@ -801,11 +801,11 @@ export function TrackStatusPage() {
                                 className={`${
                                   idx === 0 && reportPhotos.length === 3 ? 'h-44' : 'h-32'
                                 } w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]`}
-                              />
-                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                                 Foto {idx + 1}
                               </span>
-                              <span className="absolute right-2 bottom-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink-950/80 text-mint-300 backdrop-blur-xs">
+                              <span className="absolute right-2 bottom-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink-950/80 text-mint-300">
                                 <Maximize2 className="h-3.5 w-3.5" />
                               </span>
                             </button>
@@ -880,7 +880,7 @@ export function TrackStatusPage() {
                             onClick={() =>
                               setPreviewPhoto({
                                 src: item.fotoUrl!,
-                                caption: `Dokumentasi ${item.tahap} — ${item.updatedBy}`,
+                                caption: `Dokumentasi ${item.tahap}: ${item.updatedBy}`,
                               })
                             }
                             className="group relative mt-2 inline-block cursor-pointer overflow-hidden rounded-xl border border-slate-200"
@@ -890,7 +890,7 @@ export function TrackStatusPage() {
                               alt="Foto dokumentasi progres"
                               referrerPolicy="no-referrer"
                               className="max-h-48 object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                            />
+width={640} height={400} />
                           </button>
                         )}
                       </div>
@@ -977,7 +977,7 @@ export function TrackStatusPage() {
                 </div>
               )}
 
-              <p className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400">
+              <p className="flex items-center justify-center gap-1.5 text-[10px] text-slate-500">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Halaman ini menampilkan data resmi yang tercatat di sistem LAPOR SiMandja.
               </p>
@@ -1040,7 +1040,7 @@ export function TrackStatusPage() {
                 alt={previewPhoto.caption}
                 referrerPolicy="no-referrer"
                 className="max-h-[76dvh] w-auto max-w-full rounded-xl object-contain sm:rounded-2xl"
-              />
+width={640} height={400} />
               <p className="px-3 py-2 text-center text-xs font-medium text-slate-300">
                 {previewPhoto.caption}
               </p>

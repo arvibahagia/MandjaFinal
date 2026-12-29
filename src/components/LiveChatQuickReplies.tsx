@@ -1,8 +1,71 @@
 import React, { useEffect, useState } from 'react';
-import { Edit3, Plus, Trash2, Zap } from 'lucide-react';
+import { Edit3, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useConfirm } from './ConfirmProvider';
 import type { ChatQuickReply } from '../types';
+
+const DEFAULT_CS_TEMPLATES: { id: string; title: string; message: string }[] = [
+  {
+    id: 'builtin-sapaan',
+    title: 'Sapaan Pembuka',
+    message: 'Halo, terima kasih telah menghubungi Posko SiMandja Kecamatan Mandalajati. Ada yang bisa kami bantu hari ini?',
+  },
+  {
+    id: 'builtin-gps',
+    title: 'Minta Titik GPS',
+    message: 'Mohon kirimkan titik lokasi GPS atau patokan terdekat (nama jalan, RT/RW, atau bangunan di sekitar kejadian) agar petugas mudah menuju lokasi.',
+  },
+  {
+    id: 'builtin-foto',
+    title: 'Minta Foto Bukti',
+    message: 'Apabila kondisi aman, mohon lampirkan foto kondisi terkini di lokasi untuk mempercepat verifikasi dan penanganan tim lapangan.',
+  },
+  {
+    id: 'builtin-resi',
+    title: 'Konfirmasi Resi',
+    message: 'Laporan Anda sudah kami terima dan terdaftar resmi. Mohon simpan Nomor Resi untuk memantau perkembangan penanganan.',
+  },
+  {
+    id: 'builtin-otw',
+    title: 'Petugas Menuju Lokasi',
+    message: 'Petugas piket Satgas Linmas saat ini sedang menuju lokasi kejadian. Mohon tetap waspada dan hubungi 112 jika situasi darurat.',
+  },
+  {
+    id: 'builtin-proses',
+    title: 'Sedang Ditangani',
+    message: 'Tim lapangan telah tiba dan sedang melakukan penanganan di lokasi. Perkembangan akan segera kami sampaikan.',
+  },
+  {
+    id: 'builtin-koordinasi',
+    title: 'Koordinasi Lintas Instansi',
+    message: 'Laporan Anda sedang kami koordinasikan bersama kelurahan terkait dan instansi berwenang agar dapat ditindaklanjuti dengan tepat.',
+  },
+  {
+    id: 'builtin-maaf',
+    title: 'Maaf Keterlambatan',
+    message: 'Mohon maaf atas keterlambatan respons kami. Pesan Anda sudah kami baca dan sedang segera kami tindak lanjuti.',
+  },
+  {
+    id: 'builtin-cek-resi',
+    title: 'Panduan Cek Resi',
+    message: 'Anda dapat memantau status penanganan laporan secara berkala melalui menu Cek Resi di website Lapor SiMandja.',
+  },
+  {
+    id: 'builtin-selesai',
+    title: 'Laporan Selesai',
+    message: 'Penanganan laporan Anda telah selesai dilakukan. Terima kasih atas partisipasi Anda menjaga lingkungan Kecamatan Mandalajati.',
+  },
+  {
+    id: 'builtin-identitas',
+    title: 'Konfirmasi Kontak',
+    message: 'Apakah ada nomor telepon/WhatsApp aktif yang dapat dihubungi petugas apabila membutuhkan petunjuk arah tambahan?',
+  },
+  {
+    id: 'builtin-tutup',
+    title: 'Salam Penutup',
+    message: 'Baik, terima kasih telah menggunakan layanan Lapor SiMandja. Semoga hari Anda lancar dan tetap sehat.',
+  },
+];
 
 interface Props {
   onSelect: (text: string) => void;
@@ -91,15 +154,26 @@ export default function LiveChatQuickReplies({ onSelect, canManage }: Props) {
     <div className="mb-1.5 space-y-1">
       <div className="chat-scroll flex items-center gap-1.5 overflow-x-auto pb-1">
         <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-0.5">
-          <Zap className="w-3 h-3 text-amber-500" /> Cepat:
+          <MessageSquare className="w-3 h-3 text-emerald-700" /> Cepat:
         </span>
+        {DEFAULT_CS_TEMPLATES.map((tpl) => (
+          <button
+            key={tpl.id}
+            type="button"
+            onClick={() => onSelect(tpl.message)}
+            title={tpl.message}
+            className="shrink-0 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-900 transition-colors hover:border-emerald-400 hover:bg-emerald-100 cursor-pointer"
+          >
+            {tpl.title}
+          </button>
+        ))}
         {items.map((qr) => (
           <div key={qr.id} className="inline-flex items-center shrink-0 rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-200 transition-colors">
             <button
               type="button"
               onClick={() => onSelect(qr.message)}
               title={qr.message}
-              className="px-2 py-1 text-[11px] font-semibold text-ink-700 hover:text-amber-900 cursor-pointer"
+              className="px-2.5 py-1.5 text-[11px] font-semibold text-ink-700 hover:text-amber-900 cursor-pointer"
             >
               {qr.title}
             </button>

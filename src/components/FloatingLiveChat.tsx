@@ -17,9 +17,9 @@ import {
   ShieldCheck,
   User as UserIcon,
   X,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useConfirm } from './ConfirmProvider';
 import {
   CitizenChatConnectionBanner,
@@ -33,9 +33,14 @@ const LEGACY_SESSION_SECRET_KEY = 'simandja_live_chat_key';
 const IDENTITY_KEY = 'simandja_live_chat_identity';
 
 const QUICK_PROMPTS = [
-  'Saya ingin melaporkan gangguan keamanan lingkungan.',
-  'Bagaimana prosedur membuat laporan resmi?',
-  'Saya ingin menanyakan status laporan saya.',
+  'Saya ingin menanyakan status / progres laporan saya.',
+  'Saya ingin melaporkan gangguan ketertiban umum di lingkungan kami.',
+  'Saya ingin melaporkan kejadian keamanan / aktivitas mencurigakan.',
+  'Saya ingin melaporkan masalah sampah / kebersihan lingkungan.',
+  'Saya ingin melaporkan bencana / pohon tumbang / genangan banjir.',
+  'Saya ingin menanyakan kendala bantuan sosial (bansos).',
+  'Saya ingin menambahkan atau mengoreksi detail lokasi/patokan laporan.',
+  'Terima kasih, permasalahan di lokasi saya sudah selesai ditangani.',
 ];
 
 interface StoredIdentity {
@@ -57,6 +62,8 @@ function getSessionIdentity(): StoredIdentity | null {
 
 export function FloatingLiveChat() {
   const { user, presence, refreshPresence, wsRef, subscribeWsEvent } = useAuth();
+  const { activeResolved } = useTheme();
+  const isLinmasTheme = activeResolved.theme === 'linmas-mendagri';
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -282,8 +289,8 @@ export function FloatingLiveChat() {
       setGateError('Masukkan nama lengkap Anda (min. 2 karakter).');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setGateError('Masukkan alamat email aktif yang valid.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setGateError('Pastikan email yang Anda masukkan benar');
       return;
     }
     setSenderName(cleanName);
@@ -576,9 +583,9 @@ export function FloatingLiveChat() {
               </div>
 
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-200">
-                  <Zap className="h-2.5 w-2.5 text-mint-400" />
-                  Real-time
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-mint-400" aria-hidden="true" />
+                  Aktif
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-200">
                   <ShieldCheck className="h-2.5 w-2.5 text-mint-400" />
@@ -650,7 +657,7 @@ export function FloatingLiveChat() {
 
                   <button
                     type="submit"
-                    className="btn-shine w-full cursor-pointer rounded-full bg-ink-950 py-2 text-[11.5px] font-bold text-white transition-colors hover:bg-ink-800"
+                    className="w-full cursor-pointer rounded-xl bg-ink-950 py-2 text-[11.5px] font-bold text-white transition-colors hover:bg-ink-800"
                   >
                     Mulai Pengaduan Langsung
                   </button>
@@ -686,7 +693,7 @@ export function FloatingLiveChat() {
                             key={prompt}
                             type="button"
                             onClick={() => dispatchMessage(prompt)}
-                            className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 text-left text-[11px] font-medium text-slate-800 shadow-[0_2px_8px_-6px_rgba(15,23,42,0.12)] transition-all hover:border-emerald-300 hover:bg-emerald-50/40"
+                            className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 text-left text-[11px] font-medium text-slate-800 transition-all hover:border-emerald-300 hover:bg-emerald-50/40"
                           >
                             <span className="truncate">{prompt}</span>
                             <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -722,6 +729,8 @@ export function FloatingLiveChat() {
                                 <img
                                   src={msg.imageUrl}
                                   alt="Lampiran foto pengaduan"
+                                  width={320}
+                                  height={200}
                                   className="max-h-40 w-full object-cover"
                                 />
                               </button>
@@ -791,6 +800,8 @@ export function FloatingLiveChat() {
                         <img
                           src={pendingImageUrl}
                           alt="Pratinjau foto"
+                          width={40}
+                          height={40}
                           className="h-10 w-10 rounded-lg object-cover border border-emerald-300 shrink-0"
                         />
                         <span className="truncate text-[10.5px] font-semibold text-emerald-900">
@@ -831,7 +842,21 @@ export function FloatingLiveChat() {
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleSend} className="flex items-center gap-1.5">
+                    <>
+                      <div className="chat-scroll mb-1.5 flex items-center gap-1.5 overflow-x-auto pb-1">
+                        {QUICK_PROMPTS.map((tpl) => (
+                          <button
+                            key={tpl}
+                            type="button"
+                            onClick={() => setInputText(tpl)}
+                            title={tpl}
+                            className="shrink-0 cursor-pointer rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-900 transition-colors hover:border-emerald-400 hover:bg-emerald-100"
+                          >
+                            {tpl.length > 28 ? `${tpl.slice(0, 26)}…` : tpl}
+                          </button>
+                        ))}
+                      </div>
+                      <form onSubmit={handleSend} className="flex items-center gap-1.5">
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -864,7 +889,7 @@ export function FloatingLiveChat() {
                         type="submit"
                         disabled={(!inputText.trim() && !pendingImageUrl) || sending || compressingPhoto}
                         aria-label="Kirim pesan"
-                        className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                        className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors before:absolute before:-inset-1.5 sm:before:hidden ${
                           (inputText.trim() || pendingImageUrl) && !sending && !compressingPhoto
                             ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                             : 'bg-slate-400/75 text-white cursor-not-allowed'
@@ -873,6 +898,7 @@ export function FloatingLiveChat() {
                         <Send className="h-3.5 w-3.5" />
                       </button>
                     </form>
+                    </>
                   )}
                   <p className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-slate-400">
                     <ShieldCheck className="h-2.5 w-2.5 shrink-0 text-slate-400" />
@@ -886,36 +912,74 @@ export function FloatingLiveChat() {
       </AnimatePresence>
 
       {/* Floating Chat Bubble Trigger */}
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? 'Tutup gelembung chat pengaduan' : 'Buka Posko SiMandja Live Chat'}
-        className="group relative inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-ink-950 p-2 text-white shadow-[0_16px_38px_-10px_rgba(4,11,9,0.92)] ring-1 ring-mint-400/45 transition-all hover:-translate-y-0.5 hover:bg-ink-800 sm:px-4 sm:py-2.5"
-      >
-        <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-mint-400 text-ink-950 shadow-[0_0_20px_-4px_rgba(94,234,180,0.65)] sm:h-9 sm:w-9">
-          {open ? <X className="h-5 w-5" /> : <Headset className="h-5 w-5" />}
-          {!open && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-              {presence.adminOnline ? (
-                <>
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime-glow opacity-75" />
-                  <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-lime-glow" />
-                </>
-              ) : (
-                <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-amber-400" />
-              )}
+      {isLinmasTheme && !open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Buka Posko SiMandja Live Chat"
+          className="group relative inline-flex cursor-pointer items-center justify-center rounded-[26px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5c43d] focus-visible:ring-offset-2"
+        >
+          {/* Real speech-bubble body containing the clean full-bleed Satlinmas officer */}
+          <span className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-[22px] rounded-br-[4px] border-[3px] border-white bg-[#2e343c] shadow-[0_12px_26px_-6px_rgba(18,22,28,0.65),0_3px_8px_-2px_rgba(18,22,28,0.42)] ring-1 ring-[#f5c43d]/75 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.04] group-active:scale-95 sm:h-[70px] sm:w-[70px]">
+            <img
+              src="/assets/linmas-mendagri-avatar.jpg?v=2"
+              alt="Petugas Linmas SiMandja"
+              className="h-full w-full scale-[1.12] object-cover object-[50%_18%]"
+            />
+            {/* Subtle glass depth overlay */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[19px] rounded-br-[2px] bg-gradient-to-b from-white/14 via-transparent to-black/18"
+            />
+          </span>
+
+          {/* Online/offline status dot */}
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-[#262b32] shadow-xs">
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${
+                presence.adminOnline ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+            />
+          </span>
+
+          {/* Unread badge */}
+          {unreadCount > 0 && (
+            <span className="absolute -top-1.5 -left-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-white bg-[#b91c1c] px-1.5 font-mono text-[10px] font-extrabold text-white shadow-sm">
+              {unreadCount}
             </span>
           )}
-        </span>
-        <span className="hidden pr-1 text-xs font-bold tracking-tight sm:inline">
-          {open ? 'Tutup Chat' : 'Posko SiMandja'}
-        </span>
-        {unreadCount > 0 && !open && (
-          <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-lime-glow px-1.5 font-mono text-[10px] font-extrabold text-ink-950">
-            {unreadCount}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-label={open ? 'Tutup gelembung chat pengaduan' : 'Buka Posko SiMandja Live Chat'}
+          className="group relative inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-ink-950 p-2 text-white ring-1 ring-mint-400/45 transition-all hover:bg-ink-800 sm:px-4 sm:py-2.5"
+        >
+          <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-mint-400 text-ink-950 shadow-[0_0_20px_-4px_rgba(94,234,180,0.65)] sm:h-9 sm:w-9">
+            {open ? <X className="h-5 w-5" /> : <Headset className="h-5 w-5" />}
+            {!open && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                {presence.adminOnline ? (
+                  <>
+                    <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-lime-glow" />
+                  </>
+                ) : (
+                  <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-amber-400" />
+                )}
+              </span>
+            )}
           </span>
-        )}
-      </button>
+          <span className="hidden pr-1 text-xs font-bold tracking-tight sm:inline">
+            {open ? 'Tutup Chat' : 'Posko SiMandja'}
+          </span>
+          {unreadCount > 0 && !open && (
+            <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-lime-glow px-1.5 font-mono text-[10px] font-extrabold text-ink-950">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+      )}
 
       {lightboxImage && (
         <div

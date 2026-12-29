@@ -729,14 +729,10 @@ export function PetaRawanBencanaPage() {
 
   return (
     <div className="theme-page-bg min-h-screen w-full max-w-full pb-16">
-      {/* Modern Gradient Hero Header */}
-      <section className="relative isolate overflow-hidden bg-ink-950 text-white">
+      {/* Hero header */}
+      <section className="theme-hero-surface relative isolate overflow-hidden border-b border-emerald-800/30 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="theme-glow-primary absolute -top-32 left-[-8%] h-[420px] w-[420px] animate-aurora rounded-full blur-[110px]" />
-          <div className="theme-glow-secondary absolute top-0 right-[-6%] h-[380px] w-[380px] animate-aurora-slow rounded-full blur-[110px]" />
-          <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-40" />
           <div className="theme-motif-overlay absolute inset-0" />
-          <div className="theme-hero-fade absolute inset-x-0 bottom-0 h-20 sm:h-24" />
         </div>
 
         <div className="relative container-shell pt-9 pb-16 sm:pt-12 sm:pb-20">
@@ -749,12 +745,12 @@ export function PetaRawanBencanaPage() {
               </p>
               <h1 className="font-display text-[1.85rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-4xl lg:text-[2.6rem]">
                 Peta Rawan Bencana &amp;{' '}
-                <span className="text-gradient-mint">Cuaca Real-Time.</span>
+                <span className="text-mint-300">Prakiraan Cuaca.</span>
               </h1>
               <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
                 Pemetaan titik rawan longsor, banjir cileuncang, angin kencang, dan kebakaran di 4
-                kelurahan (Jatihandap, Karangpamulang, Pasir Impun, Sindangjaya) dengan prakiraan
-                cuaca aktual.
+                kelurahan (Jatihandap, Karangpamulang, Pasir Impun, Sindangjaya) beserta prakiraan
+                cuaca terkini.
               </p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-slate-300">
                 <span className="inline-flex items-center gap-2">
@@ -789,7 +785,7 @@ export function PetaRawanBencanaPage() {
                 type="button"
                 disabled={summaryLoading || weatherLoading}
                 onClick={handleRefreshAll}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap text-slate-100 backdrop-blur-xs transition-colors hover:bg-white/15 disabled:cursor-wait disabled:opacity-65 sm:flex-none"
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap text-slate-100 transition-colors hover:bg-white/15 disabled:cursor-wait disabled:opacity-65 sm:flex-none"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 shrink-0 ${summaryLoading || weatherLoading ? 'animate-spin' : ''}`}
@@ -819,7 +815,7 @@ export function PetaRawanBencanaPage() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleSelectArea(tab.id)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap backdrop-blur-xs transition-colors sm:px-3 sm:text-xs ${
+                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-3 sm:text-xs ${
                     active
                       ? 'bg-mint-400 text-ink-950 shadow-xs'
                       : 'border border-white/15 bg-ink-950/60 text-slate-100 hover:bg-white/15'
@@ -942,7 +938,7 @@ export function PetaRawanBencanaPage() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-                    Peta Interaktif Titik Rawan — {activeTab.label}
+                    Peta Interaktif Titik Rawan: {activeTab.label}
                   </h2>
                   <p className="text-[11px] text-slate-500 sm:text-xs">
                     Klik penanda atau lingkaran radius untuk melihat detail kerawanan &amp; mitigasi.
@@ -1163,7 +1159,7 @@ export function PetaRawanBencanaPage() {
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-3.5 sm:px-5">
               <div className="min-w-0">
                 <h2 className="font-display truncate text-sm font-bold text-slate-900 sm:text-base">
-                  Perkiraan Cuaca Real-Time
+                  Prakiraan Cuaca
                 </h2>
                 <p className="truncate text-[11px] text-slate-500 sm:text-xs">
                   {weather?.area.label || activeTab.label} ·{' '}
@@ -1372,7 +1368,7 @@ export function PetaRawanBencanaPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-3.5 sm:px-5">
               <div className="min-w-0">
                 <h2 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-                  Statistik Kerawanan Bencana — 4 Kelurahan
+                  Statistik Kerawanan Bencana (4 Kelurahan)
                 </h2>
                 <p className="text-[11px] text-slate-500 sm:text-xs">
                   Pilih kelurahan untuk memfokuskan peta &amp; memuat prakiraan cuaca wilayahnya.

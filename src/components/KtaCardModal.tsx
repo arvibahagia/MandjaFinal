@@ -160,7 +160,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                     src={frontImgUrl}
                     alt={`KTA Depan ${kta.nomorKta}`}
                     className="kta-print-card-img"
-                  />
+width={640} height={400} />
                 </div>
               </div>
             )}
@@ -172,7 +172,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                     src={backImgUrl}
                     alt={`KTA Belakang ${kta.nomorKta}`}
                     className="kta-print-card-img"
-                  />
+width={640} height={400} />
                 </div>
               </div>
             )}
@@ -221,7 +221,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                     type="button"
                     onClick={onEdit}
                     aria-label="Edit NIK dan KTA"
-                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2.5 text-[11px] font-bold text-amber-100 transition-colors hover:bg-amber-500/30"
+                    className="inline-flex h-11 sm:h-8 cursor-pointer items-center gap-1 rounded-xl border border-amber-300/40 bg-amber-500/20 px-2.5 text-[11px] font-bold text-amber-100 transition-colors hover:bg-amber-500/30"
                   >
                     <Edit3 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                     <span className="hidden sm:inline">Edit</span>
@@ -231,7 +231,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup modal KTA"
-                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25"
+                  className="inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/25 bg-white/15 text-white hover:bg-white/25"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -293,7 +293,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                         src={frontImgUrl}
                         alt={`Pratinjau KTA Depan ${kta.namaLengkap}`}
                         className="aspect-[85.6/54] w-full object-cover"
-                      />
+width={640} height={400} />
                     </div>
                   </div>
                 )}
@@ -309,7 +309,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                         src={backImgUrl}
                         alt={`Pratinjau KTA Belakang ${kta.namaLengkap}`}
                         className="aspect-[85.6/54] w-full object-cover"
-                      />
+width={640} height={400} />
                     </div>
                   </div>
                 )}
@@ -324,7 +324,7 @@ export function KtaCardModal({ kta, onClose, onEdit }: Props) {
                 type="button"
                 disabled={Boolean(busyAction)}
                 onClick={() => handleDownloadPdfSide('front')}
-                className="btn-shine inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1 rounded-xl bg-mint-400 px-2 py-2 text-[11px] font-extrabold text-ink-950 shadow-xs transition-colors hover:bg-mint-300 disabled:opacity-60 sm:text-xs"
+                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1 rounded-xl bg-mint-400 px-2 py-2 text-[11px] font-extrabold text-ink-950 shadow-xs transition-colors hover:bg-mint-300 disabled:opacity-60 sm:text-xs"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">

@@ -6,7 +6,6 @@ import {
   FileText,
   Printer,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { formatDateIndo } from '../lib/api';
@@ -630,7 +629,8 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
             ? `<div style="margin-top:18px;"><span class="lbl" style="color:#12b57d;font-weight:700;">DOKUMENTASI FOTO (${safePhotoSrcs.length} FOTO)</span><div class="photo-grid" style="display:grid;grid-template-columns:repeat(${Math.min(3, safePhotoSrcs.length)}, minmax(0, 1fr));gap:10px;margin-top:6px;">${safePhotoSrcs
                 .map(
                   (src, idx) =>
-                    `<img src="${escapeHtml(src)}" alt="Foto ${idx + 1}" style="width:100%;height:${safePhotoSrcs.length === 1 ? '260px' : '180px'};object-fit:cover;border-radius:14px;border:1px solid #e2e8f0;display:block;" />`
+                    `<img src="${escapeHtml(src)}" alt="Foto ${idx + 1}" style="width:100%;height:${safePhotoSrcs.length === 1 ? '260px' : '180px'};object-fit:cover;border-radius:14px;border:1px solid #e2e8f0;display:block;"
+width={640} height={400} />`
                 )
                 .join('')}</div></div>`
             : ''
@@ -721,7 +721,8 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
     <div class="hero-dark">
       <div style="min-width:0;">
         <div class="kop">
-          <img src="${escapeHtml(window.location.origin + safeLogoSrc)}" alt="Logo Satgas Linmas" style="height:44px;width:auto;object-fit:contain;" />
+          <img src="${escapeHtml(window.location.origin + safeLogoSrc)}" alt="Logo Satgas Linmas" style="height:44px;width:auto;object-fit:contain;"
+width={640} height={400} />
           <div>
             <div style="font-size:14px;font-weight:800;color:#fff;">Satgas Linmas Kec. Mandalajati</div>
             <div style="font-size:11px;color:#9df3cd;">Kota Bandung · Portal Resmi LAPOR SiMandja</div>
@@ -772,7 +773,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
           <div className="flex items-center justify-between gap-2.5 min-w-0">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-mint-400/15 border border-mint-400/30 text-mint-300">
-                <Sparkles className="h-4 w-4" />
+                <FileText className="h-4 w-4" />
               </span>
               <div className="min-w-0">
                 <h3 className="font-display text-[13px] sm:text-base font-bold text-white truncate">
@@ -787,7 +788,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Tutup modal resi"
-              className="sm:hidden shrink-0 w-8 h-8 inline-flex items-center justify-center text-slate-300 hover:text-white rounded-xl bg-white/10 cursor-pointer"
+              className="sm:hidden shrink-0 w-11 h-11 inline-flex items-center justify-center text-slate-300 hover:text-white rounded-xl bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -798,7 +799,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
               type="button"
               disabled={downloadingPdf}
               onClick={handleDownloadPdf}
-              className="btn-shine inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[34px] sm:min-h-[38px] px-2 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-ink-950 bg-mint-400 hover:bg-mint-300 rounded-full cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
+              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[34px] sm:min-h-[38px] px-2 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-ink-950 bg-mint-400 hover:bg-mint-300 rounded-xl cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
               <span>{downloadingPdf ? 'Proses...' : 'Unduh PDF'}</span>
@@ -807,7 +808,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
               type="button"
               disabled={downloadingPng}
               onClick={handleDownloadPng}
-              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[34px] sm:min-h-[38px] px-2 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-full cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
+              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[34px] sm:min-h-[38px] px-2 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
             >
               <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>{downloadingPng ? 'Proses...' : 'Unduh PNG'}</span>
@@ -815,7 +816,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[34px] sm:min-h-[38px] px-2 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-full cursor-pointer whitespace-nowrap transition-colors"
+              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[34px] sm:min-h-[38px] px-2 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl cursor-pointer whitespace-nowrap transition-colors"
             >
               <Printer className="w-3.5 h-3.5 shrink-0" />
               <span>Cetak</span>
@@ -824,7 +825,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Tutup modal resi"
-              className="hidden sm:inline-flex items-center justify-center w-9 h-9 text-slate-300 hover:text-white rounded-full bg-white/10 hover:bg-white/15 cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center w-11 h-11 md:w-9 md:h-9 text-slate-300 hover:text-white rounded-full bg-white/10 hover:bg-white/15 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -844,7 +845,6 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
             {/* Dark Obsidian & Mint Signature Banner */}
             <div className="relative overflow-hidden bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 px-4 py-4 sm:px-7 sm:py-7 text-white border-b-4 border-mint-400">
               <div className="pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-mint-400/20 blur-3xl" />
-              <div className="pointer-events-none absolute inset-0 bg-grid-mint opacity-35" />
 
               <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-5">
                 <div className="min-w-0 space-y-2.5 sm:space-y-4">
@@ -886,7 +886,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
                       src={qrDataUrl}
                       alt={`QR Code Status ${report.ticketNumber}`}
                       className="w-16 h-16 sm:w-24 sm:h-24 object-contain rounded-lg shrink-0"
-                    />
+width={64} height={64} />
                   ) : (
                     <div className="w-16 h-16 sm:w-24 sm:h-24 bg-slate-200 animate-pulse rounded-lg shrink-0" />
                   )}
@@ -1013,7 +1013,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
                               className={`${
                                 modalPhotos.length === 1 ? 'w-full sm:w-auto max-h-56' : 'w-full h-40'
                               } rounded-2xl border border-slate-200 object-cover`}
-                            />
+width={640} height={400} />
                           ))}
                         </div>
                       </div>

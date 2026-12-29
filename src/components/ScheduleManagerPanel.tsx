@@ -13,6 +13,7 @@ import {
   Lock,
   Palette,
   Plus,
+  Printer,
   Repeat,
   RotateCcw,
   Save,
@@ -36,7 +37,7 @@ import {
   SHIFT_CODE_META,
   SHIFT_COLOR_PRESETS,
 } from '../lib/kecamatanSchedule';
-import { downloadScheduleImage, downloadSchedulePdf } from '../lib/pdfGenerator';
+import { downloadScheduleImage, downloadSchedulePdf, printScheduleA4 } from '../lib/pdfGenerator';
 import {
   downloadScheduleExcelTemplate,
   parseScheduleSpreadsheet,
@@ -284,7 +285,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   const [nonShiftStartDay, setNonShiftStartDay] = useState<number>(1);
 
   // Download & TTE Elektronik QR Preview
-  const [downloadingFormat, setDownloadingFormat] = useState<'png' | 'pdf' | null>(null);
+  const [downloadingFormat, setDownloadingFormat] = useState<'png' | 'pdf' | 'print' | null>(null);
   const [tteQrPreviewUrl, setTteQrPreviewUrl] = useState<string>('');
 
   const loadSchedules = async () => {
@@ -840,18 +841,23 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
     );
   };
 
-  const handleDownloadSchedule = async (format: 'png' | 'pdf') => {
+  const handleDownloadSchedule = async (format: 'png' | 'pdf' | 'print') => {
     setErrorMsg('');
     setDownloadingFormat(format);
     try {
       const normalized = normalizeScheduleDraft(draft, tteSettings);
+      if (format === 'print') {
+        await printScheduleA4(normalized);
+        setStatusMsg('Jendela cetak A4 Landscape siap dicetak (1 halaman penuh).');
+        return;
+      }
       const filename =
         format === 'png'
           ? await downloadScheduleImage(normalized)
           : await downloadSchedulePdf(normalized);
       setStatusMsg(`Jadwal piket berhasil diunduh sebagai ${filename}.`);
     } catch (err) {
-      setErrorMsg((err as Error).message || 'Gagal mengunduh jadwal piket.');
+      setErrorMsg((err as Error).message || 'Gagal memproses jadwal piket.');
     } finally {
       setDownloadingFormat(null);
     }
@@ -1030,7 +1036,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
               disabled={downloadingTemplate}
               onClick={handleDownloadExcelTemplate}
               title="Unduh template Excel (.xlsx) berwarna sesuai bulan & satuan"
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
             >
               {downloadingTemplate ? (
                 <Download className="w-3.5 h-3.5 text-slate-500 animate-pulse" />
@@ -1044,7 +1050,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
               type="button"
               disabled={generatingNext || unitSchedules.length === 0}
               onClick={handleAutoGenerateNext}
-              className="btn-shine inline-flex items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-xs font-bold text-white hover:bg-ink-800 disabled:opacity-50 cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-xs font-bold text-white hover:bg-ink-800 disabled:opacity-50 cursor-pointer shrink-0"
             >
               <CalendarPlus className="w-4 h-4 text-mint-300" />
               {generatingNext ? 'Membuat Bulan Berikutnya...' : 'Auto Generate Bulan Berikutnya'}
@@ -1065,8 +1071,8 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
               Ganti siklus saat Auto Generate bulan berikutnya
               <span className="font-normal text-slate-500">
                 {overrideNextCycle
-                  ? ` — akan memakai siklus baru dari panel Pengaturan Shift (${customCycle.length > 0 ? customCycle.join('·') : 'kosong'}).`
-                  : ' — jika tidak dicentang, otomatis menyesuaikan siklus yang sudah ada sebelumnya.'}
+                  ? ` (akan memakai siklus baru dari panel Pengaturan Shift (${customCycle.length > 0 ? customCycle.join('·') : 'kosong'})).`
+                  : ' (jika tidak dicentang, otomatis menyesuaikan siklus yang sudah ada sebelumnya).'}
               </span>
             </span>
           </label>
@@ -1175,7 +1181,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                   key={s.id}
                   type="button"
                   onClick={() => handleSelectSavedSchedule(s)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${
                     isSelected
                       ? 'bg-emerald-800 text-white border-emerald-800'
                       : isCurrentMonth
@@ -1240,7 +1246,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-              Editor Interaktif Matriks Piket — {formatMonthYearIndo(draft.year, draft.month)}
+              Editor Interaktif Matriks Piket: {formatMonthYearIndo(draft.year, draft.month)}
               {!unitSchedules.some((s) => s.year === draft.year && s.month === draft.month) && (
                 <span className="ml-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
                   Belum Tersimpan
@@ -1261,6 +1267,15 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
             >
               <ImageIcon className="w-3.5 h-3.5" />
               {downloadingFormat === 'png' ? 'Membuat Gambar...' : 'Unduh Gambar'}
+            </button>
+            <button
+              type="button"
+              disabled={downloadingFormat !== null}
+              onClick={() => handleDownloadSchedule('print')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-xs font-bold text-sky-900 cursor-pointer disabled:opacity-50"
+            >
+              <Printer className="w-3.5 h-3.5 text-sky-700" />
+              {downloadingFormat === 'print' ? 'Menyiapkan...' : 'Cetak A4'}
             </button>
             <button
               type="button"
@@ -1581,10 +1596,10 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 <option value="rotate_all_shift">Semua Anggota Shift (Rotasi Bergilir)</option>
                 <option value="same_all_shift">Semua Anggota Shift (Pola Sama)</option>
                 <option value="selected_rotate">
-                  Anggota Terpilih Saja — Rotasi ({selectedMemberIndices.length} org)
+                  Anggota Terpilih Saja: Rotasi ({selectedMemberIndices.length} org)
                 </option>
                 <option value="selected_same">
-                  Anggota Terpilih Saja — Pola Sama ({selectedMemberIndices.length} org)
+                  Anggota Terpilih Saja: Pola Sama ({selectedMemberIndices.length} org)
                 </option>
                 <option value="single">1 Anggota Tertentu (Atur 1-per-1)</option>
               </select>
@@ -2267,7 +2282,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 src={tteQrPreviewUrl}
                 alt="Pratinjau QR TTE Elektronik"
                 className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
-              />
+width={56} height={56} />
             )}
             <div className="space-y-0.5 text-xs">
               <p className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-900 px-2 py-0.5 text-[10px] font-extrabold border border-emerald-200">
@@ -2275,7 +2290,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 TTE ELEKTRONIK OTOMATIS AKTIF
               </p>
               <p className="font-bold text-slate-900">
-                {draft.signatoryTitle || 'Pejabat Penandatangan'} —{' '}
+                {draft.signatoryTitle || 'Pejabat Penandatangan'}:{' '}
                 {draft.signatoryName || user.namaLengkap}
               </p>
               {draft.signatoryNip && (

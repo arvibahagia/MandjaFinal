@@ -15,7 +15,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -609,18 +608,15 @@ export function CreateReportPage() {
     <div className="page-canvas">
       <div className="relative container-shell py-4 sm:py-6 lg:py-7">
         <div className="grid items-start gap-6 lg:grid-cols-12">
-          {/* ASIDE PANDUAN EKSKLUSIF */}
+          {/* Panduan pelaporan */}
           <aside className="order-2 lg:order-1 lg:col-span-4">
             <div className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-6 text-white lg:sticky lg:top-24">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-                <div className="absolute -top-20 -right-16 h-56 w-56 animate-aurora rounded-full bg-emerald-500/25 blur-[80px]" />
-                <div className="absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]" />
-                <div className="bg-grid-mint absolute inset-0 opacity-20" />
               </div>
 
               <div className="relative">
                 <p className="eyebrow text-mint-300">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <FileText className="h-3.5 w-3.5" />
                   Formulir Pengaduan Resmi
                 </p>
                 <h2 className="font-display mt-3 text-2xl leading-tight font-extrabold tracking-tight">
@@ -656,7 +652,7 @@ export function CreateReportPage() {
                   ))}
                 </div>
 
-                <div className="mt-6 rounded-2xl border border-white/[0.1] bg-white/[0.05] p-4 backdrop-blur-xs">
+                <div className="mt-6 rounded-2xl border border-white/[0.1] bg-white/[0.05] p-4">
                   <p className="flex items-center gap-2 text-xs font-bold text-white">
                     <Lock className="h-3.5 w-3.5 text-mint-400" />
                     Data Anda Terlindungi
@@ -685,10 +681,10 @@ export function CreateReportPage() {
             </div>
           </aside>
 
-          {/* FORM UTAMA MEWAH */}
+          {/* Form utama */}
           <div className="order-1 lg:order-2 lg:col-span-8">
             <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_36px_90px_-52px_rgba(4,35,27,0.4)]">
-              {/* HERO HEADER FORM — Obsidian Emerald */}
+              {/* Hero header form */}
               <div className="theme-hero-panel relative overflow-hidden px-5 py-6 text-white sm:px-8 sm:py-7">
                 <div
                   aria-hidden="true"
@@ -703,7 +699,7 @@ export function CreateReportPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
                       to="/dashboard"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12]"
                     >
                       <ArrowLeft className="h-3.5 w-3.5 text-mint-300" />
                       Kembali ke Dashboard
@@ -829,7 +825,7 @@ export function CreateReportPage() {
                             if (savedDraftBanner.urgensi) setUrgensi(savedDraftBanner.urgensi);
                             setSavedDraftBanner(null);
                           }}
-                          className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
+                          className="cursor-pointer rounded-xl bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
                         >
                           Pulihkan Draft
                         </button>
@@ -843,7 +839,7 @@ export function CreateReportPage() {
                             }
                             setSavedDraftBanner(null);
                           }}
-                          className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                          className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Hapus
                         </button>
@@ -853,7 +849,7 @@ export function CreateReportPage() {
 
                   {similarReports.length > 0 && (
                     <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 space-y-1">
-                      <p className="font-bold">Periksa — ada laporan aktif serupa di Kel. {kelurahan}:</p>
+                      <p className="font-bold">Periksa: ada laporan aktif serupa di Kel. {kelurahan}:</p>
                       <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
                         {similarReports.map((sr, idx) => (
                           <li key={sr.ticketNumber || idx}>
@@ -894,8 +890,8 @@ export function CreateReportPage() {
                           <p className="text-xs font-bold text-ink-950">Mode Anonim</p>
                           <p className="text-[10.5px] text-slate-500">
                             {isAnonim
-                              ? 'Aktif — nama Anda disembunyikan di halaman publik.'
-                              : 'Nonaktif — nama pelapor ditampilkan sesuai isian.'}
+                              ? 'Aktif: nama Anda disembunyikan di halaman publik.'
+                              : 'Nonaktif: nama pelapor ditampilkan sesuai isian.'}
                           </p>
                         </div>
                       </div>
@@ -929,7 +925,7 @@ export function CreateReportPage() {
                     {waApiEnabled && (
                       <div>
                         <label htmlFor="rep-wa" className="field-label">
-                          Nomor WhatsApp <span className="font-normal text-slate-400">(opsional — untuk update resi otomatis)</span>
+                          Nomor WhatsApp <span className="font-normal text-slate-500">(opsional, untuk update resi otomatis)</span>
                         </label>
                         <input
                           id="rep-wa"
@@ -1050,7 +1046,7 @@ export function CreateReportPage() {
                       </div>
                     )}
 
-                    {/* VISUAL URGENCY SELECTOR CARDS */}
+                    {/* Pilihan tingkat urgensi */}
                     <div className="space-y-2">
                       <span className="field-label mb-0">Tingkat Urgensi</span>
                       <div
@@ -1126,18 +1122,18 @@ export function CreateReportPage() {
                       </div>
 
                       {locationMode === 'gps' && (
-                        <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5">
+                        <div className="flex flex-col gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2.5 sm:flex-row sm:items-center sm:justify-between">
                           <button
                             type="button"
                             onClick={handleDetectGps}
                             disabled={gpsLoading}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-4 py-2 text-xs font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-50 disabled:opacity-60"
+                            className="inline-flex h-9 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-[11px] font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-50 disabled:opacity-60 sm:w-auto"
                           >
-                            <Navigation className="h-3.5 w-3.5 text-emerald-700" />
-                            {gpsLoading ? 'Mengambil Koordinat GPS...' : 'Ambil Koordinat GPS Sekarang'}
+                            <Navigation className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                            <span>{gpsLoading ? 'Mengambil GPS...' : 'Ambil Koordinat GPS'}</span>
                           </button>
-                          <p className="text-[11px] text-slate-600">
-                            Pastikan izin lokasi aktif di browser agar titik koordinat akurat terpasang.
+                          <p className="text-[10.5px] leading-snug text-slate-600">
+                            Aktifkan izin lokasi browser agar titik akurat terpasang.
                           </p>
                         </div>
                       )}
@@ -1205,7 +1201,7 @@ export function CreateReportPage() {
                         <label htmlFor="rep-isi" className="field-label mb-0">
                           Isi / Uraian Kejadian *
                         </label>
-                        <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
+                        <span className="font-mono text-[10.5px] text-slate-500 tabular-nums">
                           {isiLaporan.length} karakter
                         </span>
                       </div>
@@ -1234,7 +1230,7 @@ export function CreateReportPage() {
                           type="button"
                           disabled={fotoUrls.length >= MAX_REPORT_PHOTOS}
                           onClick={handleOpenCamera}
-                          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-ink-950 px-4 py-3.5 text-xs font-bold text-white shadow-md shadow-black/15 transition-all hover:-translate-y-0.5 hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+                          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-ink-950 px-4 py-3.5 text-xs font-bold text-white shadow-md shadow-black/15 transition-all hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                         >
                           <Camera className="h-4 w-4 text-mint-300" />
                           Buka Kamera Langsung
@@ -1271,8 +1267,8 @@ export function CreateReportPage() {
                                 src={src}
                                 alt={`Pratinjau foto kejadian ${idx + 1}`}
                                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                              />
-                              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink-950/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink-950/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                                 Foto {idx + 1}
                               </span>
                               <button
@@ -1385,7 +1381,7 @@ export function CreateReportPage() {
                     <button
                       type="submit"
                       disabled={submitting || quotaReached}
-                      className="btn-shine theme-btn-primary group flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white transition-all hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                      className="theme-btn-primary group flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                     >
                       <Send className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-0.5" />
                       {submitting

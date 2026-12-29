@@ -9,7 +9,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -309,8 +308,8 @@ export function LiveAgentPage() {
       setGateError('Harap masukkan nama lengkap Anda (minimal 2 karakter).');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setGateError('Harap masukkan alamat email yang valid terlebih dahulu.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setGateError('Pastikan email yang Anda masukkan benar');
       return;
     }
     setSenderName(cleanName);
@@ -486,18 +485,11 @@ export function LiveAgentPage() {
     return (
       <div className="page-canvas relative">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full bg-emerald-300/25 blur-[100px]" />
-          <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
         </div>
 
         <div className="relative container-shell max-w-2xl py-10 sm:py-14">
           <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.45)]">
             <div className="relative overflow-hidden bg-ink-950 px-6 py-6 text-white">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-20 right-0 h-48 w-48 rounded-full bg-emerald-500/30 blur-[70px]"
-              />
-              <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-25" />
               <div className="relative flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-mint-400/15 text-mint-300 ring-1 ring-mint-400/25">
                   <ShieldCheck className="h-5 w-5" />
@@ -527,7 +519,7 @@ export function LiveAgentPage() {
             <form onSubmit={handleEnterChat} className="space-y-5 p-6 sm:p-7">
               <div>
                 <p className="eyebrow text-emerald-700">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <MessageSquare className="h-3.5 w-3.5" />
                   Verifikasi Identitas
                 </p>
                 <h2 className="font-display mt-2 text-base font-bold text-ink-950">
@@ -625,7 +617,7 @@ export function LiveAgentPage() {
 
               <button
                 type="submit"
-                className="btn-shine group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-ink-800"
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-ink-800"
               >
                 <MessageSquare className="h-4 w-4 text-mint-300" />
                 Mulai Layanan Pengaduan Langsung
@@ -660,15 +652,6 @@ export function LiveAgentPage() {
         >
           {/* Ultra-Modern Ambient Header */}
           <div className="theme-hero-panel relative overflow-hidden px-5 py-4 text-white sm:px-6">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -left-10 h-56 w-56 rounded-full bg-mint-400/20 blur-[80px]"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-24 right-0 h-56 w-56 rounded-full bg-emerald-400/25 blur-[80px]"
-            />
-            <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-20" />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/25 to-mint-300/15 text-mint-200 ring-1 ring-mint-300/35 shadow-inner">
@@ -723,7 +706,7 @@ export function LiveAgentPage() {
                     disabled={closingSession}
                     onClick={() => void handleCloseSession()}
                     title="Akhiri percakapan ini"
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/20 px-3 py-1.5 text-[11px] font-bold text-red-100 transition-colors hover:bg-red-500/35 disabled:opacity-60"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-400/40 bg-red-500/20 px-3 py-1.5 text-[11px] font-bold text-red-100 transition-colors hover:bg-red-500/35 disabled:opacity-60"
                   >
                     <Power className="h-3.5 w-3.5" />
                     <span>{closingSession ? 'Mengakhiri...' : 'Akhiri Chat'}</span>
@@ -734,7 +717,7 @@ export function LiveAgentPage() {
                   onClick={() => setIsFullSize((prev) => !prev)}
                   title={isFullSize ? 'Kembali ke ukuran normal (Esc)' : 'Tampilkan layar penuh'}
                   aria-label={isFullSize ? 'Kembali ke ukuran normal' : 'Tampilkan layar penuh'}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-mint-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12] hover:text-white"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-mint-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.12] hover:text-white"
                 >
                   {isFullSize ? (
                     <>
@@ -756,7 +739,7 @@ export function LiveAgentPage() {
                       setIsFullSize(false);
                       setHasEnteredChat(false);
                     }}
-                    className="cursor-pointer rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                    className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
                   >
                     Ubah Identitas
                   </button>
@@ -780,7 +763,7 @@ export function LiveAgentPage() {
           {/* Messages Canvas */}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-[#f4f7f5] [background-size:18px_18px] p-4 sm:p-6">
             {messages.length === 0 && (
-              <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-3xl border border-emerald-200/70 bg-white/90 p-6 text-center shadow-[0_20px_60px_-35px_rgba(4,47,36,0.28)] backdrop-blur-sm sm:p-8 my-6">
+              <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-3xl border border-emerald-200/70 bg-white/90 p-6 text-center shadow-[0_20px_60px_-35px_rgba(4,47,36,0.28)] sm:p-8 my-6">
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white shadow-lg shadow-emerald-900/20">
                   <MessageSquare className="h-7 w-7" />
                 </span>
@@ -802,7 +785,7 @@ export function LiveAgentPage() {
                       key={chip}
                       type="button"
                       onClick={() => setInputText(chip)}
-                      className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 transition-all hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-100"
+                      className="cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 transition-all hover:border-emerald-400 hover:bg-emerald-100"
                     >
                       {chip.slice(0, 34)}{chip.length > 34 ? '…' : ''}
                     </button>
@@ -853,7 +836,7 @@ export function LiveAgentPage() {
                           src={msg.imageUrl}
                           alt="Lampiran foto pengaduan"
                           className="max-h-64 w-full object-cover"
-                        />
+width={640} height={400} />
                       </button>
                     )}
                     {msg.text && <p className="whitespace-pre-line break-words">{msg.text}</p>}
@@ -902,7 +885,7 @@ export function LiveAgentPage() {
                     src={pendingImageUrl}
                     alt="Pratinjau foto lampiran"
                     className="h-12 w-12 rounded-lg object-cover border border-emerald-300 shrink-0"
-                  />
+width={48} height={48} />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-emerald-950 truncate">
                       Foto lampiran siap dikirim
@@ -952,7 +935,7 @@ export function LiveAgentPage() {
                 <button
                   type="button"
                   onClick={() => setTargetType('kecamatan')}
-                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition-colors ${
+                  className={`cursor-pointer rounded-xl border px-2.5 py-0.5 font-bold transition-colors ${
                     targetType === 'kecamatan'
                       ? 'border-emerald-600 bg-emerald-700 text-white'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -963,7 +946,7 @@ export function LiveAgentPage() {
                 <button
                   type="button"
                   onClick={() => setTargetType('kelurahan')}
-                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition-colors ${
+                  className={`cursor-pointer rounded-xl border px-2.5 py-0.5 font-bold transition-colors ${
                     targetType === 'kelurahan'
                       ? 'border-emerald-600 bg-emerald-700 text-white'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -984,6 +967,28 @@ export function LiveAgentPage() {
                     <option value="Karangpamulang">Karangpamulang</option>
                   </select>
                 )}
+              </div>
+              <div className="chat-scroll mb-2 flex items-center gap-1.5 overflow-x-auto pb-1">
+                {[
+                  { label: 'Cek Status', text: 'Saya ingin menanyakan status / progres laporan saya.' },
+                  { label: 'Ketertiban Umum', text: 'Saya ingin melaporkan gangguan ketertiban umum di lingkungan kami.' },
+                  { label: 'Keamanan', text: 'Saya ingin melaporkan kejadian keamanan / aktivitas mencurigakan.' },
+                  { label: 'Sampah / Kebersihan', text: 'Saya ingin melaporkan masalah sampah / kebersihan lingkungan.' },
+                  { label: 'Bencana / Banjir', text: 'Saya ingin melaporkan bencana / pohon tumbang / genangan banjir.' },
+                  { label: 'Kendala Bansos', text: 'Saya ingin menanyakan kendala bantuan sosial (bansos).' },
+                  { label: 'Koreksi Lokasi', text: 'Saya ingin menambahkan atau mengoreksi detail lokasi/patokan laporan.' },
+                  { label: 'Sudah Selesai', text: 'Terima kasih, permasalahan di lokasi saya sudah selesai ditangani.' },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => setInputText(tpl.text)}
+                    title={tpl.text}
+                    className="shrink-0 cursor-pointer rounded-full border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 transition-colors hover:border-emerald-400 hover:bg-emerald-100"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
               </div>
               <form onSubmit={handleSend} className="flex items-center gap-2 sm:gap-2.5">
                 <input
@@ -1018,7 +1023,7 @@ export function LiveAgentPage() {
                 <button
                   type="submit"
                   disabled={(!inputText.trim() && !pendingImageUrl) || sending || compressingPhoto}
-                  className="btn-shine flex shrink-0 cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60 sm:px-5"
+                  className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60 sm:px-5"
                 >
                   <Send className="h-4 w-4 text-mint-300" />
                   <span className="hidden sm:inline">{sending ? 'Mengirim...' : 'Kirim'}</span>

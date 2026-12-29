@@ -8,7 +8,6 @@ import {
   Palette,
   RotateCcw,
   Save,
-  Sparkles,
   AlertCircle,
   Check,
 } from 'lucide-react';
@@ -17,6 +16,7 @@ import {
   THEME_IDS,
   THEME_META,
   formatScheduleDateRange,
+  type ThemeDecorationLevel,
   type ThemeId,
   type ThemeMode,
 } from '../lib/themeEngine';
@@ -29,6 +29,7 @@ const THEME_AMBIENT_LABELS: Record<ThemeId, string> = {
   natal: 'Salju 3-Lapis & Bauble',
   'tahun-baru': 'Kembang Api & Streak',
   imlek: 'Lampion & Kelopak Mei',
+  'linmas-mendagri': 'Perisai & Kilau Perak',
 };
 
 function MiniAmbientLayer({ id }: { id: ThemeId }) {
@@ -89,6 +90,16 @@ function MiniAmbientLayer({ id }: { id: ThemeId }) {
           <span className="mini-ambient-fall absolute left-[68%] h-1.5 w-2 rounded-tl-full rounded-br-full bg-red-500/90" style={{ animationDelay: '-2.4s' }} />
           <span className="mini-ambient-rise absolute left-[46%] h-1.5 w-1.5 rounded-full bg-yellow-300/90 shadow-[0_0_5px_#fde047]" style={{ animationDelay: '-1.8s' }} />
           <span className="absolute top-4 right-3 h-3 w-2.5 rounded-full border border-yellow-300 bg-red-600/90 shadow-[0_0_8px_rgba(250,204,21,0.5)]" />
+        </>
+      );
+    case 'linmas-mendagri':
+      return (
+        <>
+          <span className="mini-ambient-rise absolute left-[24%] h-1 w-1 rounded-full bg-slate-200/80" style={{ animationDelay: '-0.9s' }} />
+          <span className="mini-ambient-rise absolute left-[60%] h-1 w-1 rounded-full bg-amber-300/90 shadow-[0_0_5px_#f5c43d]" style={{ animationDelay: '-2.1s' }} />
+          <span className="absolute top-4 right-3 flex h-3.5 w-3 items-center justify-center rounded-b-full border border-amber-300/90 bg-red-800/90 shadow-[0_0_6px_rgba(245,196,61,0.35)]">
+            <span className="h-1 w-1 rounded-full bg-amber-300" />
+          </span>
         </>
       );
     default:
@@ -191,6 +202,12 @@ export function ThemeSettingsPanel() {
   const [draftMode, setDraftMode] = useState<ThemeMode>(settings.theme_mode);
   const [draftManualTheme, setDraftManualTheme] = useState<ThemeId>(settings.active_manual_theme);
   const [draftShowBanner, setDraftShowBanner] = useState<boolean>(settings.show_theme_banner);
+  const [draftDecorationLevel, setDraftDecorationLevel] = useState<ThemeDecorationLevel>(
+    settings.theme_decoration_level ?? 'full'
+  );
+  const [draftGreetings, setDraftGreetings] = useState<
+    Partial<Record<Exclude<ThemeId, 'default'>, string>>
+  >(settings.theme_greetings ?? {});
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -199,7 +216,15 @@ export function ThemeSettingsPanel() {
     setDraftMode(settings.theme_mode);
     setDraftManualTheme(settings.active_manual_theme);
     setDraftShowBanner(settings.show_theme_banner);
-  }, [settings.theme_mode, settings.active_manual_theme, settings.show_theme_banner]);
+    setDraftDecorationLevel(settings.theme_decoration_level ?? 'full');
+    setDraftGreetings(settings.theme_greetings ?? {});
+  }, [
+    settings.theme_mode,
+    settings.active_manual_theme,
+    settings.show_theme_banner,
+    settings.theme_decoration_level,
+    settings.theme_greetings,
+  ]);
 
   const showNotice = (type: 'ok' | 'err', text: string) => {
     setNotice({ type, text });
@@ -208,20 +233,33 @@ export function ThemeSettingsPanel() {
     }, 5000);
   };
 
+  const greetingsChanged =
+    JSON.stringify(draftGreetings ?? {}) !== JSON.stringify(settings.theme_greetings ?? {});
+
   const hasChanges =
     draftMode !== settings.theme_mode ||
     draftManualTheme !== settings.active_manual_theme ||
-    draftShowBanner !== settings.show_theme_banner;
+    draftShowBanner !== settings.show_theme_banner ||
+    draftDecorationLevel !== (settings.theme_decoration_level ?? 'full') ||
+    greetingsChanged;
 
-  const handlePreview = () => {
+  const handlePreview = (overrideTheme?: ThemeId) => {
+    const nextMode: ThemeMode = overrideTheme ? 'manual' : draftMode;
+    const nextTheme: ThemeId = overrideTheme ?? draftManualTheme;
+    if (overrideTheme) {
+      setDraftMode('manual');
+      setDraftManualTheme(overrideTheme);
+    }
     startPreview({
-      theme_mode: draftMode,
-      active_manual_theme: draftManualTheme,
+      theme_mode: nextMode,
+      active_manual_theme: nextTheme,
       show_theme_banner: draftShowBanner,
+      theme_decoration_level: draftDecorationLevel,
+      theme_greetings: draftGreetings,
     });
     showNotice(
       'ok',
-      'Mode preview lokal aktif di layar Anda saja. Pengunjung lain belum melihat perubahan sebelum disimpan.'
+      `Preview lokal "${THEME_META[nextTheme].shortName}" aktif di layar Anda saja. Belum berubah untuk pengunjung lain sebelum disimpan.`
     );
   };
 
@@ -238,6 +276,8 @@ export function ThemeSettingsPanel() {
         theme_mode: draftMode,
         active_manual_theme: draftManualTheme,
         show_theme_banner: draftShowBanner,
+        theme_decoration_level: draftDecorationLevel,
+        theme_greetings: draftGreetings,
       });
       const liveMeta = THEME_META[res.resolved.theme];
       showNotice(
@@ -262,6 +302,7 @@ export function ThemeSettingsPanel() {
         theme_mode: 'auto',
         active_manual_theme: 'default',
         show_theme_banner: true,
+        theme_decoration_level: 'full',
       });
       const liveMeta = THEME_META[res.resolved.theme];
       showNotice(
@@ -290,7 +331,7 @@ export function ThemeSettingsPanel() {
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
               <Palette className="h-3.5 w-3.5" />
-              Eksklusif Superadmin
+              Khusus Superadmin
             </div>
             <h3 className="mt-2 font-display text-base font-extrabold text-slate-900 sm:text-lg">
               Pengaturan Tema Website (Global)
@@ -412,7 +453,7 @@ export function ThemeSettingsPanel() {
             }`}
           >
             <div className="flex items-center gap-2">
-              <Sparkles
+              <Palette
                 className={`h-4 w-4 ${
                   draftMode === 'auto' ? 'text-emerald-700' : 'text-slate-500'
                 }`}
@@ -467,7 +508,7 @@ export function ThemeSettingsPanel() {
                     setDraftManualTheme(id);
                     if (draftMode !== 'manual') setDraftMode('manual');
                   }}
-                  className={`group cursor-pointer rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
+                  className={`group cursor-pointer rounded-xl border p-3 text-left transition hover:shadow-md ${
                     isSelected
                       ? 'border-emerald-600 bg-emerald-50/60 ring-2 ring-emerald-600/25'
                       : 'border-slate-200 bg-white hover:border-emerald-300'
@@ -500,8 +541,29 @@ export function ThemeSettingsPanel() {
                       </span>
                     </div>
                   </div>
-                  <div className="mt-2 text-xs font-extrabold text-slate-900">
-                    {meta.name}
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0 truncate text-xs font-extrabold text-slate-900">
+                      {meta.name}
+                    </div>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePreview(id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handlePreview(id);
+                        }
+                      }}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-900"
+                    >
+                      <Eye className="h-3 w-3" />
+                      Preview
+                    </span>
                   </div>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
                     {meta.description}
@@ -512,14 +574,62 @@ export function ThemeSettingsPanel() {
           </div>
         </div>
 
+        {/* Intensitas dekorasi & efek ambient */}
+        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="text-xs font-extrabold text-slate-900 sm:text-sm">
+            3. Tingkat Dekorasi &amp; Efek Tema
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
+            Berlaku untuk seluruh halaman web (tidak pernah memengaruhi print, PDF, atau gambar).
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(
+              [
+                {
+                  id: 'full' as ThemeDecorationLevel,
+                  label: 'Penuh',
+                  desc: 'Warna, banner, ornamen gantung & efek ambient.',
+                },
+                {
+                  id: 'minimal' as ThemeDecorationLevel,
+                  label: 'Minimalis',
+                  desc: 'Warna, banner & motif halus tanpa partikel bergerak.',
+                },
+                {
+                  id: 'colors' as ThemeDecorationLevel,
+                  label: 'Warna Saja',
+                  desc: 'Hanya palet warna tema tanpa banner & ornamen.',
+                },
+              ]
+            ).map((opt) => {
+              const active = draftDecorationLevel === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDraftDecorationLevel(opt.id)}
+                  className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                    active
+                      ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600/30'
+                      : 'border-slate-200 bg-white hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="text-xs font-bold text-slate-900">{opt.label}</div>
+                  <div className="mt-0.5 text-[11px] leading-snug text-slate-500">{opt.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Toggle banner ucapan */}
-        <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
           <div className="min-w-0">
             <div className="text-xs font-extrabold text-slate-900 sm:text-sm">
               Tampilkan Banner Ucapan Hari Besar (Global)
             </div>
             <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
-              Menampilkan pita ucapan tipis &amp; elegan di bagian atas halaman. Pengunjung tetap dapat menutupnya sementara.
+              Menampilkan pita ucapan tipis di bagian atas halaman. Pengunjung tetap dapat menutupnya sementara.
             </p>
           </div>
           <button
@@ -539,13 +649,76 @@ export function ThemeSettingsPanel() {
           </button>
         </div>
 
+        {/* Edit Teks Ucapan per Tema */}
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="text-xs font-extrabold text-slate-900 sm:text-sm">
+            4. Edit Ucapan Banner Hari Besar (Custom)
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
+            Kosongkan kotak bila ingin kembali memakai ucapan bawaan dari jadwal. Maksimal 140 karakter.
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {THEME_IDS.filter((id): id is Exclude<ThemeId, 'default'> => id !== 'default').map(
+              (id) => {
+                const meta = THEME_META[id];
+                const val = draftGreetings[id] ?? '';
+                return (
+                  <div key={id} className="rounded-xl border border-slate-200 bg-white p-3">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={`theme-greeting-${id}`}
+                        className="inline-flex items-center gap-2 text-xs font-bold text-slate-900"
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: meta.swatches[1] }}
+                        />
+                        {meta.shortName}
+                      </label>
+                      {val.trim() && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftGreetings((prev) => {
+                              const next = { ...prev };
+                              delete next[id];
+                              return next;
+                            })
+                          }
+                          className="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-red-700"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id={`theme-greeting-${id}`}
+                      type="text"
+                      maxLength={140}
+                      value={val}
+                      onChange={(e) =>
+                        setDraftGreetings((prev) => ({
+                          ...prev,
+                          [id]: e.target.value,
+                        }))
+                      }
+                      placeholder={meta.defaultGreeting}
+                      className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                );
+              }
+            )}
+          </div>
+        </div>
+
         {/* Action buttons */}
         <div className="mt-5 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleSave}
             disabled={saving || resetting}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-60"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-60"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -557,9 +730,9 @@ export function ThemeSettingsPanel() {
 
           <button
             type="button"
-            onClick={handlePreview}
+            onClick={() => handlePreview()}
             disabled={saving || resetting}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-60"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-60"
           >
             <Eye className="h-4 w-4" />
             Preview Lokal
@@ -605,7 +778,7 @@ export function ThemeSettingsPanel() {
               Jadwal Tema Otomatis (WIB / Asia/Jakarta)
             </h4>
             <p className="mt-0.5 text-xs text-slate-500">
-              Sumber: <code>src/data/themeSchedule.json</code> — Jika dua rentang bertumpuk, nilai <strong>priority</strong> lebih tinggi akan diprioritaskan.
+              Sumber: <code>src/data/themeSchedule.json</code>. Jika dua rentang bertumpuk, nilai <strong>priority</strong> lebih tinggi akan diprioritaskan.
             </p>
           </div>
         </div>

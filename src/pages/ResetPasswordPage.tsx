@@ -121,7 +121,7 @@ export function ResetPasswordPage() {
       sideTitle={
         <>
           Lindungi akun Anda dengan{' '}
-          <span className="text-gradient-mint">kata sandi yang kuat.</span>
+          <span className="text-mint-300">kata sandi yang kuat.</span>
         </>
       }
       sideDescription="Tautan pemulihan ini hanya berlaku satu kali selama 30 menit dan otomatis mencabut seluruh sesi lama setelah kata sandi diubah."
@@ -145,7 +145,7 @@ export function ResetPasswordPage() {
             </div>
             <Link
               to="/masuk"
-              className="btn-shine group flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3.5 text-sm font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800"
+              className="group flex w-full items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-ink-800"
             >
               Masuk Sekarang
               <ArrowRight className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-1" />
@@ -162,7 +162,7 @@ export function ResetPasswordPage() {
             </div>
             <Link
               to="/masuk"
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3 text-sm font-bold text-white hover:bg-ink-800"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3 text-sm font-bold text-white hover:bg-ink-800"
             >
               Kembali ke Halaman Masuk
             </Link>
@@ -252,7 +252,7 @@ export function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="btn-shine group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-5 py-3.5 text-sm font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? 'Menyimpan Sandi...' : 'Simpan Kata Sandi Baru'}
                 <ArrowRight className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-1" />

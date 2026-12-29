@@ -42,7 +42,15 @@ function waitForTurnstileReady(timeoutMs = 5000): Promise<void> {
         window.clearInterval(timer);
         reject(new Error('Layanan verifikasi keamanan belum merespons. Silakan muat ulang.'));
       }
-    }, 50);
+    }, 15);
+  });
+}
+
+/** Start fetching the Cloudflare Turnstile script early to overlap with config API calls. */
+export function preloadTurnstileScript(): void {
+  if (typeof window === 'undefined') return;
+  void loadTurnstileScript().catch(() => {
+    // Error is handled when the widget actually mounts.
   });
 }
 
@@ -57,6 +65,12 @@ function loadTurnstileScript(): Promise<void> {
     let settled = false;
     const finishOk = () => {
       if (settled) return;
+      if (window.turnstile && typeof window.turnstile.render === 'function') {
+        settled = true;
+        window.clearTimeout(hardTimeout);
+        resolve();
+        return;
+      }
       waitForTurnstileReady(5000)
         .then(() => {
           if (settled) return;
@@ -158,12 +172,12 @@ export function CloudflareTurnstileWidget({
   onExpireRef.current = onExpire;
   onErrorRef.current = onError;
 
-  // Measure real container width with a 2px deadband so sub-pixel shifts never trigger re-renders
+  // Measure real inner container width (accounting for 8px side breathing room) with a 2px deadband
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el) return;
     const measure = () => {
-      const w = Math.floor(el.getBoundingClientRect().width);
+      const w = Math.floor(el.getBoundingClientRect().width) - 8;
       if (w > 0) {
         setContainerWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
       }
@@ -174,7 +188,7 @@ export function CloudflareTurnstileWidget({
       return () => window.removeEventListener('resize', measure);
     }
     const ro = new ResizeObserver((entries) => {
-      const w = Math.floor(entries[0]?.contentRect?.width ?? 0);
+      const w = Math.floor(entries[0]?.contentRect?.width ?? 0) - 8;
       if (w > 0) {
         setContainerWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
       }
@@ -183,9 +197,9 @@ export function CloudflareTurnstileWidget({
     return () => ro.disconnect();
   }, []);
 
-  // Scale smoothly to match the exact form inner width on narrow mobile (<300px) and crisp 300x65 on desktop
+  // Scale smoothly on narrow screens (<308px) while keeping all four widget borders unclipped
   const fitScale = containerWidth > 0 ? Math.max(0.55, containerWidth / NORMAL_WIDTH) : 1;
-  const scale = Number(Math.min(1, fitScale).toFixed(3));
+  const scale = Math.min(1, Math.floor(fitScale * 1000) / 1000);
   const scaledHeight = Math.ceil(NORMAL_HEIGHT * scale);
 
   // Load script & explicitly render Turnstile widget EXACTLY ONCE per siteKey/theme/retry
@@ -275,30 +289,27 @@ export function CloudflareTurnstileWidget({
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-full min-w-0 max-w-full overflow-hidden ${className}`}
+      className={`relative w-full min-w-0 max-w-full px-1 py-1 ${className}`}
     >
       <div
-        className="relative w-full overflow-hidden rounded-xl"
-        style={{ height: `${scaledHeight}px` }}
+        className="relative flex w-full items-start justify-center"
+        style={{ height: `${scaledHeight + 2}px` }}
       >
         <div
           ref={mountRef}
-          className={`transition-opacity duration-200 ${
+          className={`shrink-0 transition-opacity duration-200 ${
             loading ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
           style={{
-            position: 'absolute',
-            top: 0,
-            left: '50%',
             width: `${NORMAL_WIDTH}px`,
             height: `${NORMAL_HEIGHT}px`,
-            transform: `translateX(-50%)${scale < 1 ? ` scale(${scale})` : ''}`,
+            transform: scale < 1 ? `scale(${scale})` : undefined,
             transformOrigin: 'top center',
           }}
         />
 
         {loading && !loadError && (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-600">
+          <div className="absolute inset-x-0 top-0 mx-auto flex h-[65px] w-full max-w-[300px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-600">
             <ShieldCheck className="h-4 w-4 shrink-0 animate-pulse text-emerald-700" />
             <span className="truncate">Memuat verifikasi keamanan...</span>
           </div>

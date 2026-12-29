@@ -16,6 +16,7 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  Printer,
   RefreshCw,
   ScanFace,
   ShieldAlert,
@@ -55,7 +56,7 @@ import {
   resolveShiftLegend,
   SHIFT_CODE_META,
 } from '../lib/kecamatanSchedule';
-import { downloadScheduleImage, downloadSchedulePdf } from '../lib/pdfGenerator';
+import { downloadScheduleImage, downloadSchedulePdf, printScheduleA4 } from '../lib/pdfGenerator';
 import { apiFetch, formatDateIndo } from '../lib/api';
 import { usePublicSiteConfig } from '../lib/siteConfig';
 import { ManualClockOutCameraModal } from './ManualClockOutCameraModal';
@@ -151,7 +152,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     () => (user?.role === 'super_admin' ? 'Satgas Linmas Kecamatan' : lockedUnitTugas)
   );
   const [selectedScheduleId, setSelectedScheduleId] = useState<string>('');
-  const [downloadingScheduleFmt, setDownloadingScheduleFmt] = useState<'png' | 'pdf' | null>(null);
+  const [downloadingScheduleFmt, setDownloadingScheduleFmt] = useState<'png' | 'pdf' | 'print' | null>(null);
   const [filterUnit, setFilterUnit] = useState<string>('Semua');
   const [catatan, setCatatan] = useState('');
   const [fotoUrl, setFotoUrl] = useState('');
@@ -236,7 +237,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const [manualFallbackExpanded, setManualFallbackExpanded] = useState(false);
   const [previewSelfieUrl, setPreviewSelfieUrl] = useState<string | null>(null);
 
-  // Camera state (cadangan absensi manual — mendukung kamera depan & belakang)
+  // Camera state (cadangan absensi manual, mendukung kamera depan dan belakang)
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
   const [cameraSwitching, setCameraSwitching] = useState(false);
@@ -1640,7 +1641,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
 
   return (
     <div className="space-y-6">
-      {/* BANNER SESI PIKET AKTIF — MEMUDAHKAN ABSEN PULANG / AKHIRI PIKET TERMASUK LEPAS PIKET MALAM KEDUA DI JAM 07:00 WIB */}
+      {/* Banner sesi piket aktif */}
       {myActiveAttendance && myActiveClockOutLock && (
         <section className="relative overflow-hidden rounded-2xl border border-amber-300/90 bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-950 p-5 text-white shadow-lg">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -1657,7 +1658,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               </div>
               <h3 className="font-display text-base sm:text-lg font-extrabold text-white">
                 {myActiveAttendance.shift === 'Malam'
-                  ? 'Piket Malam Sedang Berlangsung — Akhiri Piket / Absen Pulang Pukul 07:00 WIB'
+                  ? 'Piket Malam Sedang Berlangsung: Akhiri Piket / Absen Pulang Pukul 07:00 WIB'
                   : `Piket ${myActiveAttendance.shift} Sedang Berlangsung`}
               </h3>
               <p className="text-xs leading-relaxed text-slate-300 max-w-2xl">
@@ -1689,7 +1690,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 />
                 <span>
                   {myActiveAttendance.autoClockOutDisabled
-                    ? 'Pulang Otomatis NONAKTIF (Mode Lembur — absen manual)'
+                    ? 'Pulang Otomatis NONAKTIF (Mode Lembur, absen manual)'
                     : myActiveAttendance.kegiatanFleksibel && !myActiveAttendance.isWfh
                       ? 'Pulang Otomatis AKTIF (otomatis 2 jam setelah masuk)'
                       : 'Pulang Otomatis AKTIF (otomatis 1 jam setelah jam pulang)'}
@@ -2219,8 +2220,8 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3.5 text-xs text-sky-950">
                   <p className="font-bold">
                     {isDinasLuar
-                      ? 'Mode Dinas Luar Aktif — Jadwal Mandiri'
-                      : 'Mode WFH P3K Aktif — Jadwal Mandiri'}
+                      ? 'Mode Dinas Luar Aktif: Jadwal Mandiri'
+                      : 'Mode WFH P3K Aktif: Jadwal Mandiri'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-sky-800">
                     Tidak terikat jadwal piket, jam buka/tutup shift, maupun status{' '}
@@ -2351,7 +2352,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 </span>
               </div>
 
-              {/* METODE WAJAH: Verifikasi Wajah Langsung (Face Verification + Passive Anti-Spoofing) */}
+              {/* Metode verifikasi wajah */}
               {faceEnabled ? (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2371,7 +2372,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             : isFaceEnrolled
                               ? `Terdaftar · ${faceSampleCount} sampel · Auto-Capture`
                               : faceSampleCount > 0 || user?.faceRegistered
-                                ? `Data wajah lama belum lengkap (${faceSampleCount}/3 sampel) — lengkapi 3–5 sampel`
+                                ? `Data wajah lama belum lengkap (${faceSampleCount}/3 sampel): lengkapi 3-5 sampel`
                                 : 'Belum mendaftar wajah (butuh 3–5 sampel)'}
                         </p>
                       </div>
@@ -2522,7 +2523,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                   </div>
                 )}
 
-              {/* METODE MANUAL: Otomatis terbuka & menjadi utama jika Wajah nonaktif, atau cadangan jika Keduanya aktif */}
+              {/* Metode absensi manual */}
               {manualEnabled ? (
                 <div
                   className={`rounded-2xl border overflow-hidden ${
@@ -2601,7 +2602,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                                 cameraFacing === 'user' ? 'scale-x-[-1]' : ''
                               }`}
                             />
-                            <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                            <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white">
                               <span className="h-2 w-2 rounded-full bg-emerald-400" />
                               {cameraFacing === 'user' ? 'Kamera Depan' : 'Kamera Belakang'}
                             </div>
@@ -2657,7 +2658,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             src={fotoUrl}
                             alt="Foto Bukti Kehadiran Manual"
                             className="w-16 h-16 object-cover rounded-xl border-2 border-emerald-500 shrink-0"
-                          />
+width={64} height={64} />
                           <div className="space-y-1 min-w-0">
                             <p className="text-[11px] font-bold text-emerald-700">
                               Foto cadangan manual siap dikirim.
@@ -2770,7 +2771,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                             src={rec.foto_bukti || rec.fotoUrl}
                             alt={`Foto piket ${rec.namaAnggota}`}
                             className="w-12 h-12 object-cover transition-transform group-hover:scale-105"
-                          />
+width={48} height={48} />
                         </button>
                       )}
                       <div className="space-y-1">
@@ -3025,7 +3026,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         </section>
       </div>
 
-      {/* JADWAL PIKET RESMI KECAMATAN & KELURAHAN */}
+      {/* Jadwal piket resmi */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
@@ -3157,6 +3158,26 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                     disabled={downloadingScheduleFmt !== null}
                     onClick={async () => {
                       setError('');
+                      setDownloadingScheduleFmt('print');
+                      try {
+                        await printScheduleA4(activeSchedule);
+                        setMessage('Jendela cetak A4 Landscape siap dicetak (1 halaman penuh).');
+                      } catch (err) {
+                        setError((err as Error).message || 'Gagal membuka cetak jadwal piket.');
+                      } finally {
+                        setDownloadingScheduleFmt(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-900 cursor-pointer disabled:opacity-50"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-sky-700" />
+                    {downloadingScheduleFmt === 'print' ? 'Menyiapkan...' : 'Cetak A4'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={downloadingScheduleFmt !== null}
+                    onClick={async () => {
+                      setError('');
                       setDownloadingScheduleFmt('pdf');
                       try {
                         const file = await downloadSchedulePdf(activeSchedule);
@@ -3217,9 +3238,9 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                               key={d}
                               title={
                                 tglMerah
-                                  ? `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)} — ${tglMerah}`
+                                  ? `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}: ${tglMerah}`
                                   : isWknd
-                                    ? `${d} — Akhir Pekan (Sabtu/Minggu)`
+                                    ? `${d}: Akhir Pekan (Sabtu/Minggu)`
                                     : `${d} ${formatMonthYearIndo(activeSchedule.year, activeSchedule.month)}`
                               }
                               className={`px-1 py-1.5 border-r last:border-r-0 border-slate-300 text-center min-w-[26px] font-bold ${
@@ -3373,6 +3394,8 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                                 <img
                                   src={tteQrDataUrl}
                                   alt={`QR TTE Elektronik ${activeSchedule.tte.signatureCode}`}
+                                  width={56}
+                                  height={56}
                                   className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
                                 />
                               )}
@@ -3528,7 +3551,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               src={previewSelfieUrl}
               alt="Foto Bukti Kehadiran"
               className="max-h-[75vh] w-full rounded-xl object-contain"
-            />
+width={640} height={400} />
           </div>
         </div>
       )}

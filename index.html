@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LAPOR SiMandja — Satgas Linmas Kecamatan Mandalajati</title>
+    <title>LAPOR SiMandja - Satgas Linmas Kecamatan Mandalajati</title>
     <meta
       name="description"
       content="Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung. Melayani pengaduan Trantibum, kebencanaan, keamanan lingkungan, dan bantuan sosial di Kelurahan Jatihandap, Pasir Impun, Sindangjaya, dan Karangpamulang."
@@ -19,7 +19,7 @@
     <meta name="geo.placename" content="Kecamatan Mandalajati, Kota Bandung" />
     <meta property="og:site_name" content="LAPOR SiMandja" />
     <meta property="og:locale" content="id_ID" />
-    <meta property="og:title" content="LAPOR SiMandja — Satgas Linmas Kecamatan Mandalajati" />
+    <meta property="og:title" content="LAPOR SiMandja - Satgas Linmas Kecamatan Mandalajati" />
     <meta
       property="og:description"
       content="Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung."
@@ -28,7 +28,7 @@
     <!-- Saat deploy ke domain produksi, ganti content og:image & twitter:image ke URL absolut HTTPS agar preview WhatsApp optimal -->
     <meta property="og:image" content="/assets/logo-simandja.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="LAPOR SiMandja — Satgas Linmas Kecamatan Mandalajati" />
+    <meta name="twitter:title" content="LAPOR SiMandja - Satgas Linmas Kecamatan Mandalajati" />
     <meta
       name="twitter:description"
       content="Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung."
@@ -74,6 +74,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="preload" as="image" href="/assets/logo-simandja-light.png" fetchpriority="high" />
     <link rel="preload" as="image" href="/assets/logo-simandja-crest.png" />
+    <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
+    <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin />
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
     <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -91,7 +93,17 @@
     <script>
       (function () {
         try {
-          var allowed = ['default', 'ramadhan', 'idul-fitri', 'kemerdekaan', 'natal', 'tahun-baru', 'imlek'];
+          var allowed = ['default', 'ramadhan', 'idul-fitri', 'kemerdekaan', 'natal', 'tahun-baru', 'imlek', 'linmas-mendagri'];
+          var bgMap = {
+            'default': '#0f4635',
+            'ramadhan': '#0a382b',
+            'idul-fitri': '#0d4630',
+            'kemerdekaan': '#7a111d',
+            'natal': '#0f3b2a',
+            'tahun-baru': '#0c1e4a',
+            'imlek': '#7d1111',
+            'linmas-mendagri': '#1f242b'
+          };
           var raw = window.localStorage.getItem('simandja_theme_cache_v1');
           var theme = 'default';
           if (raw) {
@@ -101,9 +113,29 @@
             }
           }
           document.documentElement.setAttribute('data-theme', theme);
+          var themeBg = bgMap[theme] || bgMap['default'];
+          document.documentElement.style.backgroundColor = themeBg;
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', themeBg);
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'default');
         }
+        try {
+          var a11yRaw = window.localStorage.getItem('simandja_a11y_v1');
+          if (a11yRaw) {
+            var a11y = JSON.parse(a11yRaw);
+            if (a11y && typeof a11y === 'object') {
+              document.documentElement.setAttribute('data-color-mode', a11y.colorMode === 'dark' ? 'dark' : 'light');
+              if (a11y.cvdMode && a11y.cvdMode !== 'none') document.documentElement.setAttribute('data-cvd', a11y.cvdMode);
+              if (a11y.fontScale && a11y.fontScale !== 'normal') document.documentElement.setAttribute('data-a11y-text', a11y.fontScale);
+              if (a11y.highContrast) document.documentElement.setAttribute('data-a11y-contrast', 'high');
+              if (a11y.readableSpacing) document.documentElement.setAttribute('data-a11y-spacing', 'wide');
+              if (a11y.underlineLinks) document.documentElement.setAttribute('data-a11y-links', 'underline');
+              if (a11y.reduceMotion) document.documentElement.setAttribute('data-a11y-motion', 'reduce');
+              if (a11y.focusHighlight) document.documentElement.setAttribute('data-a11y-focus', 'strong');
+            }
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

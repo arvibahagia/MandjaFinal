@@ -148,7 +148,7 @@ export function DistrictReportMap({
       <div className="px-4 sm:px-5 py-3.5 bg-slate-950 text-white flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-400">
-            Peta Kejadian Real-Time Se-Kecamatan Mandalajati
+            Peta Kejadian Kecamatan Mandalajati
           </p>
           <h3 className="font-display font-bold text-sm sm:text-base flex items-center gap-2">
             <MapPin className="w-4 h-4 text-emerald-400" />
@@ -327,7 +327,7 @@ export function DistrictReportMap({
               const mako = projectCoord(-6.8965, 107.6746);
               return (
                 <g transform={`translate(${mako.x}, ${mako.y})`}>
-                  <rect x="-11" y="-11" width="22" height="22" rx="5" fill="#064e3b" stroke="#fff" strokeWidth="2" />
+                  <rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--color-emerald-900, #064e3b)" stroke="#fff" strokeWidth="2" />
                   <text x="0" y="4" textAnchor="middle" className="fill-amber-300 text-[11px] font-bold">
                     M
                   </text>
@@ -401,7 +401,7 @@ export function DistrictReportMap({
                   className="cursor-pointer"
                   onClick={() => setSelectedPinId(p.report.id)}
                 >
-                  <title>{`${p.report.ticketNumber} — ${p.report.judul} (${p.report.tahap})`}</title>
+                  <title>{`${p.report.ticketNumber}: ${p.report.judul} (${p.report.tahap})`}</title>
                   {p.category === 'baru' && (
                     <circle r="15" fill={fillColor} opacity="0.24" />
                   )}

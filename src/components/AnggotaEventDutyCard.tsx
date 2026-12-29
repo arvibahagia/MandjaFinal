@@ -10,7 +10,6 @@ import {
   MapPin,
   RefreshCw,
   ScanFace,
-  Sparkles,
   SwitchCamera,
   Upload,
   X,
@@ -661,7 +660,7 @@ export function AnggotaEventDutyCard({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     {activeEvent.eventType === 'Acara Besar' ? (
-                      <Sparkles className="h-4 w-4 text-rose-600 shrink-0" />
+                      <CalendarDays className="h-4 w-4 text-rose-600 shrink-0" />
                     ) : (
                       <Flag className="h-4 w-4 text-sky-600 shrink-0" />
                     )}
@@ -678,9 +677,10 @@ export function AnggotaEventDutyCard({
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+                  aria-label="Tutup modal absensi"
+                  className="flex h-11 w-11 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -761,7 +761,7 @@ export function AnggotaEventDutyCard({
                         src={photoDataUrl}
                         alt="Pratinjau foto bukti kehadiran acara"
                         className="max-h-60 w-full object-cover"
-                      />
+width={640} height={400} />
                       <button
                         type="button"
                         onClick={() => setPhotoDataUrl('')}
@@ -888,7 +888,7 @@ export function AnggotaEventDutyCard({
                   src={previewUrl}
                   alt="Foto bukti kehadiran acara"
                   className="max-h-[72dvh] max-w-full rounded-xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>

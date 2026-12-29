@@ -55,7 +55,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Siren,
-  Sparkles,
   Star,
   Timer,
   Trash2,
@@ -83,6 +82,7 @@ import {
 } from '../components/DashboardMenuDropdown';
 import { DutyStatusBadge, resolveDutyBadgeFromStatus } from '../components/DutyStatusBadge';
 import { ModalPortal } from '../components/ModalPortal';
+import { DeviceLockModal } from '../components/DeviceLockModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -282,7 +282,7 @@ export function AdminDashboardPage() {
   const activeTabLabel: Record<typeof activeTab, string> = {
     laporan: 'Pusat Pengaduan Warga',
     arsip: 'Arsip Laporan Pengaduan',
-    peta: 'Peta Kejadian Real-Time & Heatmap',
+    peta: 'Peta Kejadian & Heatmap',
     kegiatan: 'Laporan Kegiatan Lapangan',
     absensi: 'Absensi & Piket Anggota',
     acara: 'Penugasan Acara Besar & Absensi Acara',
@@ -618,6 +618,7 @@ export function AdminDashboardPage() {
   >('Semua');
   const [faceSettings, setFaceSettings] = useState<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
   const [previewAttendance, setPreviewAttendance] = useState<AttendanceRecord | null>(null);
+  const [deviceLockUser, setDeviceLockUser] = useState<PublicUser | null>(null);
 
   // Leave Requests State (Izin Anggota Satgas Linmas & Satlinmas Kelurahan)
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
@@ -977,7 +978,7 @@ export function AdminDashboardPage() {
     setFollowUpReportId(preselected?.id || '');
     setFollowUpSearch('');
     setFollowUpNote(
-      `Mohon segera dipercepat penanganannya — pelapor (${selectedChatSession.wargaName}) menghubungi Layanan Pengaduan Langsung untuk follow up laporan ini.`
+      `Mohon segera dipercepat penanganannya: pelapor (${selectedChatSession.wargaName}) menghubungi Layanan Pengaduan Langsung untuk follow up laporan ini.`
     );
     setFollowUpOpen(true);
   };
@@ -2099,7 +2100,7 @@ export function AdminDashboardPage() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-10">
-        <div className="h-[520px] bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] animate-pulse" />
+        <div className="h-[520px] bg-white border border-slate-200/80 rounded-3xl animate-pulse" />
       </div>
     );
   }
@@ -2119,6 +2120,14 @@ export function AdminDashboardPage() {
   }
 
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/');
   };
@@ -3365,7 +3374,7 @@ export function AdminDashboardPage() {
       setAlertTitle('');
       setAlertMessage('');
       setAlertNotice(
-        'Notifikasi darurat massal berhasil dikirim secara real-time ke seluruh dashboard Anggota.'
+        'Notifikasi darurat massal sudah dikirim ke seluruh dashboard Anggota.'
       );
     } catch (err) {
       setAlertError((err as Error).message);
@@ -3887,7 +3896,7 @@ export function AdminDashboardPage() {
               {
                 id: 'popup_home',
                 label: 'Pop-up Beranda',
-                icon: Sparkles,
+                icon: CalendarClock,
                 badge: homePopupCount,
                 onClick: () => selectTab('popup_home'),
               },
@@ -4030,7 +4039,7 @@ export function AdminDashboardPage() {
           printReport || printRecapType ? 'no-print' : ''
         }`}
       >
-        {/* TOP COMMAND BAR (Khusus Mobile/Tablet — Desktop Menyatu di Panel Kiri Full) */}
+        {/* Top command bar (mobile/tablet) */}
         <header className="theme-hero-panel relative z-30 rounded-2xl border p-3 text-white sm:p-3.5 lg:hidden">
           <div className="flex flex-col gap-2.5">
             {/* Identity + Mobile Compact Circular Menu Dropdown */}
@@ -4135,7 +4144,7 @@ export function AdminDashboardPage() {
           </div>
         </header>
 
-        {/* DESKTOP 2-KOLOM FULL KIRI: IDENTITAS + KONTROL + MENU DI KIRI, TAMPILAN TERPILIH DI KANAN */}
+        {/* Desktop 2-column layout */}
         <div className="lg:flex lg:items-start lg:gap-4">
           <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
             <DashboardSidebarMenu
@@ -4230,20 +4239,20 @@ export function AdminDashboardPage() {
             />
           </aside>
 
-          {/* MAIN FOCUSED WORKSPACE */}
+          {/* Main workspace */}
           <div className="min-w-0 flex-1 space-y-5">
           {!isSuperAdmin && !user.kelurahan && (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-950 shadow-sm">
-              Wilayah kelurahan untuk akun Admin Kelurahan ini belum ditetapkan. Seluruh data wilayah dikunci demi keamanan — hubungi Super Admin Kecamatan untuk melengkapi wilayah tugas Anda.
+              Wilayah kelurahan untuk akun Admin Kelurahan ini belum ditetapkan. Seluruh data wilayah dikunci demi keamanan. Hubungi Super Admin Kecamatan untuk melengkapi wilayah tugas Anda.
             </div>
           )}
-          {/* Operational KPI Strip — hanya saat membuka Pusat Pengaduan / Arsip Pengaduan */}
+          {/* Operational KPI strip (pusat & arsip pengaduan) */}
           {(activeTab === 'laporan' || activeTab === 'arsip') && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
               <button
                 type="button"
                 onClick={() => handleKpiCardClick('total')}
-                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left shadow-[0_20px_50px_-45px_rgba(4,35,27,0.4)] transition-all sm:p-4 ${
+                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left transition-all sm:p-4 ${
                   activeTab === 'laporan' && filterTahap === 'SemuaTotal' && filterUrgensi === 'Semua'
                     ? 'border-slate-400 ring-2 ring-slate-300/80'
                     : 'border-slate-200/80 hover:border-slate-300'
@@ -4267,7 +4276,7 @@ export function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => handleKpiCardClick('perlu_tindakan')}
-                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left shadow-[0_20px_50px_-45px_rgba(120,53,15,0.4)] transition-all sm:p-4 ${
+                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left transition-all sm:p-4 ${
                   activeTab === 'laporan' && filterTahap === 'Perlu Tindakan'
                     ? 'border-amber-400 ring-2 ring-amber-300/80'
                     : 'border-slate-200/80 hover:border-amber-300'
@@ -4289,7 +4298,7 @@ export function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => handleKpiCardClick('darurat')}
-                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left shadow-[0_20px_50px_-45px_rgba(127,29,29,0.4)] transition-all sm:p-4 ${
+                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left transition-all sm:p-4 ${
                   activeTab === 'laporan' && filterUrgensi === 'Darurat'
                     ? 'border-red-400 ring-2 ring-red-300/80'
                     : 'border-slate-200/80 hover:border-red-300'
@@ -4305,13 +4314,13 @@ export function AdminDashboardPage() {
                 <p className="font-display mt-2 text-2xl font-extrabold text-red-700 tabular-nums">
                   {kpiSummary.darurat}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">Aktif butuh respons cepat</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">Menunggu penanganan segera</p>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleKpiCardClick('selesai')}
-                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left shadow-[0_20px_50px_-45px_rgba(4,120,87,0.4)] transition-all sm:p-4 ${
+                className={`card-lift relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-3.5 text-left transition-all sm:p-4 ${
                   activeTab === 'arsip'
                     ? 'border-emerald-500 ring-2 ring-emerald-300/80'
                     : 'border-slate-200/80 hover:border-emerald-300'
@@ -4332,11 +4341,11 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB 1 & 2: PUSAT PENGADUAN AKTIF & ARSIP LAPORAN PENGADUAN */}
+          {/* Tab 1 & 2: Pusat dan arsip pengaduan */}
           {(activeTab === 'laporan' || activeTab === 'arsip') && (
             <div id="admin-reports-workspace" className="scroll-mt-24 space-y-4">
               {/* Filter & Search Console */}
-              <div className="space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-[0_24px_60px_-52px_rgba(4,35,27,0.35)]">
+              <div className="space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-4">
                 <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -4411,7 +4420,7 @@ export function AdminDashboardPage() {
                             onClick={() =>
                               setFilterTahap(filterTahap === 'MenungguTolak' ? 'Semua' : 'MenungguTolak')
                             }
-                            className={`cursor-pointer rounded-full border px-3 py-2 text-xs font-bold transition-colors ${
+                            className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                               filterTahap === 'MenungguTolak'
                                 ? 'border-amber-500 bg-amber-500 text-white'
                                 : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
@@ -4434,13 +4443,13 @@ export function AdminDashboardPage() {
                               setShowDispStatsPanel(next);
                               if (next) void loadDispositionStats();
                             }}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50"
                           >
-                            <span className="text-emerald-700">✓ {dispositionSummaryStats.diterima}</span>
+                            <span className="text-emerald-700">Diterima {dispositionSummaryStats.diterima}</span>
                             <span className="text-slate-300">|</span>
-                            <span className="text-slate-600">⏳ {dispositionSummaryStats.menungguKonfirmasi}</span>
+                            <span className="text-slate-600">Menunggu {dispositionSummaryStats.menungguKonfirmasi}</span>
                             <span className="text-slate-300">|</span>
-                            <span className="text-amber-700">⚠ {dispositionSummaryStats.menungguTolak}</span>
+                            <span className="text-amber-700">Tolak {dispositionSummaryStats.menungguTolak}</span>
                             <span className="ml-0.5 text-[10px] text-emerald-800 underline">Rekap</span>
                           </button>
                         )}
@@ -4480,7 +4489,7 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={handleExportDispositionStatsCsv}
-                            className="cursor-pointer rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-50"
+                            className="cursor-pointer rounded-xl border border-emerald-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-50"
                           >
                             Export CSV
                           </button>
@@ -4488,7 +4497,7 @@ export function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => setShowDispStatsPanel(false)}
-                          className="cursor-pointer rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-50"
+                          className="cursor-pointer rounded-xl border border-slate-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Tutup
                         </button>
@@ -4606,14 +4615,14 @@ export function AdminDashboardPage() {
 
               {activeTab === 'laporan' ? (
                 /* Active Status Separation Bar */
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_18px_45px_-40px_rgba(4,35,27,0.3)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5">
                   <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pemisahan Status Pengaduan Aktif">
                     <button
                       type="button"
                       role="tab"
                       aria-selected={filterTahap === 'Semua' || filterTahap === 'Selesai'}
                       onClick={() => setFilterTahap('Semua')}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
                         filterTahap === 'Semua' || filterTahap === 'Selesai'
                           ? 'bg-ink-950 text-white shadow-sm'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -4635,7 +4644,7 @@ export function AdminDashboardPage() {
                           role="tab"
                           aria-selected={isSelected}
                           onClick={() => setFilterTahap(group.status)}
-                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                             isSelected
                               ? 'bg-emerald-700 text-white shadow-sm'
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -4666,7 +4675,7 @@ export function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => selectTab('arsip')}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100"
                     >
                       <Archive className="h-3.5 w-3.5" />
                       <span>Arsip Selesai</span>
@@ -4697,7 +4706,7 @@ export function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => selectTab('laporan')}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-ink-950 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-ink-800"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-ink-800"
                   >
                     <Inbox className="h-3.5 w-3.5 text-mint-300" />
                     Pengaduan Aktif ({reportStatusSections.activeTotal})
@@ -4741,7 +4750,7 @@ export function AdminDashboardPage() {
                             : 'warning'
                       )
                     }
-                    className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold text-white transition-colors ${
+                    className={`cursor-pointer rounded-xl px-3 py-1 text-[11px] font-bold text-white transition-colors ${
                       slaSummary.overdueCount > 0
                         ? 'bg-red-600 hover:bg-red-700'
                         : 'bg-amber-600 hover:bg-amber-700'
@@ -4768,7 +4777,7 @@ export function AdminDashboardPage() {
                         setSelectedReport(target);
                       }
                     }}
-                    className="cursor-pointer rounded-full bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700"
+                    className="cursor-pointer rounded-xl bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700"
                   >
                     Tinjau Permintaan
                   </button>
@@ -4777,7 +4786,7 @@ export function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
                 {/* Left Report Queue */}
-                <div className="max-h-[760px] space-y-4 overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-3.5 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] xl:col-span-5">
+                <div className="max-h-[760px] space-y-4 overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-3.5 xl:col-span-5">
                   {(() => {
                     const renderReportQueueCard = (rep: Report) => {
                       const active = selectedReport?.id === rep.id;
@@ -4799,10 +4808,10 @@ export function AdminDashboardPage() {
                           className={`relative w-full cursor-pointer space-y-1 overflow-hidden rounded-2xl border p-4 text-left transition-all ${
                             active
                               ? isDaruratActive
-                                ? 'border-red-500 bg-red-50/90 shadow-[0_18px_40px_-32px_rgba(220,38,38,0.65)]'
+                                ? 'border-red-500 bg-red-50/90'
                                 : isTinggiActive
-                                  ? 'border-amber-500 bg-amber-50/85 shadow-[0_18px_40px_-32px_rgba(217,119,6,0.55)]'
-                                  : 'border-emerald-500/40 bg-emerald-50/70 shadow-[0_18px_40px_-32px_rgba(4,120,87,0.6)]'
+                                  ? 'border-amber-500 bg-amber-50/85'
+                                  : 'border-emerald-500/40 bg-emerald-50/70'
                               : isDaruratActive
                                 ? 'border-red-300 bg-red-50/60 hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-50'
                                 : isTinggiActive
@@ -4954,7 +4963,7 @@ export function AdminDashboardPage() {
                       }
                       return (
                         <div className="space-y-2.5">
-                          <div className="sticky top-0 z-10 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 backdrop-blur-sm">
+                          <div className="sticky top-0 z-10 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
                             <span className="flex items-center gap-1.5">
                               <Archive className="h-3.5 w-3.5 text-emerald-700" />
                               <span>Arsip Selesai</span>
@@ -5016,7 +5025,7 @@ export function AdminDashboardPage() {
                           nonEmptyActiveGroups.map((group) => (
                             <div key={group.status} className="space-y-2">
                               <div
-                                className={`sticky top-0 z-10 flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold backdrop-blur-sm ${
+                                className={`sticky top-0 z-10 flex items-center justify-between rounded-2xl border px-3 py-2 text-xs font-bold ${
                                   statusBadgeStyle[group.status]
                                 }`}
                               >
@@ -5052,7 +5061,7 @@ export function AdminDashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() => selectTab('arsip')}
-                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-800"
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-800"
                                 >
                                   <Archive className="h-3.5 w-3.5" />
                                   Lihat Arsip Pengaduan ({archivedReports.length})
@@ -5082,7 +5091,7 @@ export function AdminDashboardPage() {
                 </div>
 
                 {/* Right Dispatch Detail Console */}
-                <div className="min-w-0 space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] xl:col-span-7">
+                <div className="min-w-0 space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 xl:col-span-7">
                   {!selectedReport ? (
                     <div className="py-20 text-center text-sm text-slate-500">
                       Pilih salah satu pengaduan di daftar antrean untuk meninjau detail, memperbarui
@@ -5183,7 +5192,7 @@ export function AdminDashboardPage() {
                                 href={`https://wa.me/${waNum}?text=${encodeURIComponent(waText)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-600 hover:bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition-colors"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-600 hover:bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition-colors"
                               >
                                 <MessageSquare className="h-3.5 w-3.5" />
                                 Kirim Update WA
@@ -5194,7 +5203,7 @@ export function AdminDashboardPage() {
                             type="button"
                             disabled={spamLoading}
                             onClick={() => handleToggleSpam(selectedReport)}
-                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                               selectedReport.isSpam
                                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
                                 : 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100'
@@ -5206,7 +5215,7 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() => setPrintReport(selectedReport)}
-                            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-4 py-2 text-xs font-semibold text-white shadow-[0_14px_30px_-18px_rgba(4,11,9,0.9)] transition-all hover:-translate-y-0.5 hover:bg-ink-800"
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-ink-800"
                           >
                             <Printer className="h-4 w-4 text-mint-300" />
                             Cetak / Unduh Resi
@@ -5305,8 +5314,8 @@ export function AdminDashboardPage() {
                                       alt={`Foto Kejadian ${idx + 1}`}
                                       referrerPolicy="no-referrer"
                                       className="h-44 w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                                    />
-                                    <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                                    <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                                       Foto {idx + 1}
                                     </span>
                                   </button>
@@ -5435,17 +5444,27 @@ export function AdminDashboardPage() {
                       </div>
 
                       {/* Penunjukan Anggota Penanganan (Super Admin & Admin Kelurahan Scoped) */}
-                      <div className="space-y-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-xs font-bold tracking-wider text-emerald-950 uppercase">
+                      {(() => {
+                        const hasAssigned =
+                          Array.isArray(selectedReport.assignedUserIds) &&
+                          selectedReport.assignedUserIds.length > 0;
+                        const isLockedByHigherAuthority =
+                          user.role === 'admin_kelurahan' &&
+                          hasAssigned &&
+                          Boolean(selectedReport.disposedByRole) &&
+                          selectedReport.disposedByRole !== 'admin_kelurahan';
+                        return (
+                      <div className="space-y-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3 sm:p-4 overflow-hidden">
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="text-xs font-bold tracking-wider text-emerald-950 uppercase break-words">
                                 {isSuperAdmin
                                   ? 'Disposisi Anggota'
                                   : `Disposisi Kel. ${user.kelurahan || '-'}`}
                               </h3>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${
                                   assignedIds.length > 0
                                     ? 'bg-emerald-700 text-white'
                                     : 'bg-white text-slate-600 border border-slate-200'
@@ -5456,13 +5475,21 @@ export function AdminDashboardPage() {
                                   : 'Belum didisposisikan'}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-slate-600">
-                              Klik tombol di samping untuk memilih siapa yang akan ditugaskan.
+                            {hasAssigned && (
+                              <p className="text-[11px] font-medium text-emerald-900 break-words">
+                                Petugas: {(selectedReport.assignedNames || []).join(', ')}
+                                {selectedReport.assignedBy ? ` · Oleh ${selectedReport.assignedBy}` : ''}
+                              </p>
+                            )}
+                            <p className="text-[11px] leading-snug text-slate-600 break-words">
+                              {isLockedByHigherAuthority
+                                ? 'Mode baca saja: disposisi ini ditetapkan oleh pihak Kecamatan/CS/Superadmin.'
+                                : 'Pilih anggota yang akan ditugaskan menangani laporan ini.'}
                             </p>
                           </div>
-                          <div className="flex shrink-0 flex-wrap items-center gap-2">
-                            {Array.isArray(selectedReport.assignedUserIds) &&
-                              selectedReport.assignedUserIds.length > 0 &&
+                          {!isLockedByHigherAuthority && (
+                          <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end">
+                            {hasAssigned &&
                               !selectedReport.kasusDitutup && (
                                 <button
                                   type="button"
@@ -5471,7 +5498,7 @@ export function AdminDashboardPage() {
                                     setShowDisposisiPicker(false);
                                   }}
                                   disabled={cancelDisposisiSaving || (!isFullReportAdmin && !user.kelurahan)}
-                                  className="cursor-pointer rounded-full border border-rose-300 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-60"
+                                  className="min-w-0 max-w-full cursor-pointer rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold leading-tight text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-60"
                                 >
                                   {showCancelDisposisi ? 'Batal' : 'Batalkan Disposisi'}
                                 </button>
@@ -5482,7 +5509,7 @@ export function AdminDashboardPage() {
                                 setShowDisposisiPicker((v) => !v);
                                 setShowCancelDisposisi(false);
                               }}
-                              className="cursor-pointer rounded-full border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                              className="min-w-0 max-w-full cursor-pointer rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-semibold leading-tight text-emerald-900 transition-colors hover:bg-emerald-100"
                             >
                               {showDisposisiPicker ? 'Tutup Pilihan' : 'Pilih Disposisi'}
                             </button>
@@ -5491,13 +5518,15 @@ export function AdminDashboardPage() {
                                 type="button"
                                 onClick={handleSaveAssignment}
                                 disabled={assignSaving || (!isFullReportAdmin && !user.kelurahan)}
-                                className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                                className="min-w-0 max-w-full cursor-pointer rounded-xl bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold leading-tight text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {assignSaving ? 'Menyimpan...' : 'Simpan Disposisi'}
                               </button>
                             )}
                           </div>
+                          )}
                         </div>
+                        {(() => null)()}
 
                         {showCancelDisposisi && (
                           <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50/90 p-3 space-y-2">
@@ -5519,7 +5548,7 @@ export function AdminDashboardPage() {
                                   setShowCancelDisposisi(false);
                                   setCancelDisposisiReason('');
                                 }}
-                                className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                               >
                                 Tutup
                               </button>
@@ -5527,7 +5556,7 @@ export function AdminDashboardPage() {
                                 type="button"
                                 onClick={handleCancelAssignment}
                                 disabled={cancelDisposisiSaving}
-                                className="cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl bg-rose-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
                               >
                                 {cancelDisposisiSaving ? 'Membatalkan...' : 'Ya, Batalkan Disposisi'}
                               </button>
@@ -5635,7 +5664,7 @@ export function AdminDashboardPage() {
                                             onClick={() =>
                                               handleRejectDispositionDecision(resp.userId, 'Setujui')
                                             }
-                                            className="cursor-pointer rounded-full bg-rose-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60 whitespace-nowrap"
+                                            className="cursor-pointer rounded-xl bg-rose-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60 whitespace-nowrap"
                                           >
                                             {rejectDecisionLoadingId === resp.userId
                                               ? '...'
@@ -5647,7 +5676,7 @@ export function AdminDashboardPage() {
                                             onClick={() =>
                                               handleRejectDispositionDecision(resp.userId, 'Tolak')
                                             }
-                                            className="cursor-pointer rounded-full bg-emerald-700 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap"
+                                            className="cursor-pointer rounded-xl bg-emerald-700 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap"
                                           >
                                             {rejectDecisionLoadingId === resp.userId
                                               ? '...'
@@ -5746,8 +5775,20 @@ export function AdminDashboardPage() {
                           </div>
                         )}
                       </div>
+                        );
+                      })()}
 
                       {/* Dispatch Action Form */}
+                      {user.role === 'admin_kelurahan' &&
+                      Boolean(selectedReport.disposedByRole) &&
+                      selectedReport.disposedByRole !== 'admin_kelurahan' ? (
+                        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-950">
+                          <p className="font-bold">Tahapan Laporan Terkunci (Mode Baca)</p>
+                          <p className="mt-1 text-[11px] leading-relaxed text-amber-900/90">
+                            Laporan ini didisposisikan oleh pihak Kecamatan/CS/Superadmin sehingga pembaruan tahapan hanya dapat dilakukan oleh petugas penerima disposisi atau pihak Kecamatan/CS/Superadmin.
+                          </p>
+                        </div>
+                      ) : (
                       <form
                         onSubmit={handleReportUpdate}
                         className="space-y-3.5 rounded-2xl border border-slate-200 bg-slate-50 p-4"
@@ -5796,12 +5837,13 @@ export function AdminDashboardPage() {
                         <div className="flex flex-wrap items-center gap-3">
                           <button
                             type="submit"
-                            className="cursor-pointer rounded-full bg-ink-950 px-5 py-2.5 text-xs font-semibold text-white shadow-[0_14px_30px_-18px_rgba(4,11,9,0.9)] transition-all hover:-translate-y-0.5 hover:bg-ink-800"
+                            className="cursor-pointer rounded-xl bg-ink-950 px-5 py-2.5 text-xs font-semibold text-white transition-all hover:bg-ink-800"
                           >
                             Simpan Pembaruan Laporan
                           </button>
                         </div>
                       </form>
+                      )}
 
                       {/* Timeline History */}
                       <div className="space-y-2">
@@ -5858,7 +5900,7 @@ export function AdminDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setShowReviewsPanel((v) => !v)}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 cursor-pointer"
                             >
                               {showReviewsPanel ? 'Tutup Ulasan' : 'Lihat Ulasan'}
                             </button>
@@ -5867,7 +5909,7 @@ export function AdminDashboardPage() {
                                 type="button"
                                 disabled={reviewReplyLoading}
                                 onClick={handleCloseCaseDirect}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-full transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition-colors cursor-pointer"
                               >
                                 <Lock className="w-3 h-3" />
                                 Tutup Kasus
@@ -5955,7 +5997,7 @@ export function AdminDashboardPage() {
                                       type="button"
                                       disabled={reviewReplyLoading || reviewReplyText.trim().length < 3}
                                       onClick={() => handleSendReviewReply(false)}
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 rounded-full transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
                                     >
                                       <Send className="w-3.5 h-3.5" />
                                       Balas Ulasan
@@ -5964,7 +6006,7 @@ export function AdminDashboardPage() {
                                       type="button"
                                       disabled={reviewReplyLoading || reviewReplyText.trim().length < 3}
                                       onClick={() => handleSendReviewReply(true)}
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-950 hover:bg-slate-800 disabled:opacity-50 rounded-full transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-950 hover:bg-slate-800 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
                                     >
                                       <Lock className="w-3.5 h-3.5" />
                                       Balas &amp; Tutup Kasus
@@ -5983,7 +6025,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: PANTAU, EDIT & HAPUS LAPORAN KEGIATAN ANGGOTA (TANPA MEMBUAT KEGIATAN BARU) */}
+          {/* Tab laporan kegiatan anggota */}
           {activeTab === 'kegiatan' && (
             <div className="space-y-4">
               <div className="bg-slate-900 text-slate-200 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -6004,7 +6046,7 @@ export function AdminDashboardPage() {
                 </button>
               </div>
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col md:flex-row md:items-center gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 flex flex-col md:flex-row md:items-center gap-3">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -6112,7 +6154,7 @@ export function AdminDashboardPage() {
               })()}
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-                <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-3.5 space-y-2.5 max-h-[720px] overflow-y-auto">
+                <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-3.5 space-y-2.5 max-h-[720px] overflow-y-auto">
                   {filteredActivities.length === 0 ? (
                     <div className="py-9 text-center text-xs text-slate-500">
                       Belum ada laporan kegiatan anggota yang sesuai filter.
@@ -6187,7 +6229,7 @@ export function AdminDashboardPage() {
                   )}
                 </div>
 
-                <div className="xl:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+                <div className="xl:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
                   {!selectedActivity ? (
                     <div className="py-20 text-center text-sm text-slate-500">
                       Pilih salah satu laporan kegiatan di sebelah kiri untuk memantau detail foto, lokasi, dan catatan anggota Linmas.
@@ -6313,7 +6355,7 @@ export function AdminDashboardPage() {
                                 alt={selectedActivity.judul}
                                 referrerPolicy="no-referrer"
                                 className="w-full max-h-72 object-cover rounded-xl border border-slate-200"
-                              />
+width={640} height={400} />
                             );
                           }
                           return (
@@ -6329,7 +6371,7 @@ export function AdminDashboardPage() {
                                     alt={`${selectedActivity.judul} (${idx + 1})`}
                                     referrerPolicy="no-referrer"
                                     className="h-36 w-full object-cover rounded-xl border border-slate-200"
-                                  />
+width={640} height={400} />
                                 ))}
                               </div>
                             </div>
@@ -6378,7 +6420,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: PENUGASAN ACARA BESAR / ACARA TERTENTU & ABSENSI ACARA */}
+          {/* Tab penugasan dan absensi acara */}
           {activeTab === 'acara' && (
             <Suspense fallback={<LazyPanelFallback label="Memuat panel penugasan acara..." />}>
               <AdminEventDutyPanel
@@ -6389,10 +6431,10 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: PANTAU ABSENSI ANGGOTA KECAMATAN & KELURAHAN (MONITORING & KONTROL BIOMETRIK) */}
+          {/* Tab monitoring absensi anggota */}
           {activeTab === 'absensi' && (
             <div className="space-y-4">
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-900">
                     Pantauan Absensi, Biometrik Wajah &amp; WFH P3K
@@ -6501,7 +6543,7 @@ export function AdminDashboardPage() {
                 onUpdated={(next) => setFaceSettings(next)}
               />
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 flex flex-col gap-3">
                 <div className="flex flex-col md:flex-row md:items-center gap-3">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -6572,7 +6614,7 @@ export function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+              <div className="bg-white border border-slate-200/80 rounded-3xl overflow-hidden">
                 {filteredAttendance.length === 0 ? (
                   <div className="py-9 text-center text-xs text-slate-500">
                     Tidak ada catatan absensi anggota yang sesuai filter.
@@ -6616,7 +6658,7 @@ export function AdminDashboardPage() {
                                       src={photoSrc}
                                       alt={`Foto absensi ${rec.namaAnggota}`}
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                    />
+width={640} height={400} />
                                     <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/35 flex items-center justify-center transition-colors">
                                       <Maximize2 className="w-3.5 h-3.5 text-white opacity-0 group-hover:opacity-100" />
                                     </span>
@@ -6809,7 +6851,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: KELOLA JADWAL PIKET (FOTO KE JADWAL AI & AUTO GENERATE BULAN BERIKUTNYA) */}
+          {/* Tab kelola jadwal piket */}
           {activeTab === 'jadwal' && (
             <Suspense fallback={<LazyPanelFallback label="Memuat jadwal piket..." />}>
               <ScheduleManagerPanel user={user} />
@@ -6819,7 +6861,7 @@ export function AdminDashboardPage() {
           {/* TAB: MENU IZIN ANGGOTA (Sakit / Cuti / Lainnya) */}
           {activeTab === 'izin' && (
             <div className="space-y-4">
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-900">
                     Pantauan &amp; Persetujuan Izin Anggota
@@ -6847,7 +6889,7 @@ export function AdminDashboardPage() {
                 </div>
               )}
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col md:flex-row md:items-center gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 flex flex-col md:flex-row md:items-center gap-3">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -6902,7 +6944,7 @@ export function AdminDashboardPage() {
 
               <div className="space-y-3">
                 {filteredLeaves.length === 0 ? (
-                  <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] py-9 text-center text-xs text-slate-500">
+                  <div className="bg-white border border-slate-200/80 rounded-3xl py-9 text-center text-xs text-slate-500">
                     Tidak ada pengajuan izin anggota yang sesuai filter.
                   </div>
                 ) : (
@@ -6920,7 +6962,7 @@ export function AdminDashboardPage() {
                     return (
                       <div
                         key={lv.id}
-                        className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 space-y-3"
+                        className="bg-white border border-slate-200/80 rounded-3xl p-5 space-y-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                           <div className="space-y-1">
@@ -6936,7 +6978,7 @@ export function AdminDashboardPage() {
                             <h3 className="font-display text-base font-bold text-slate-900">
                               {lv.jenisIzin}
                               {lv.jenisIzin === 'Izin Lainnya' && lv.jenisLainnya
-                                ? ` — ${lv.jenisLainnya}`
+                                ? `: ${lv.jenisLainnya}`
                                 : ''}
                             </h3>
                           </div>
@@ -6958,7 +7000,7 @@ export function AdminDashboardPage() {
                             alt={`Lampiran izin ${lv.namaAnggota}`}
                             referrerPolicy="no-referrer"
                             className="max-h-52 rounded-xl border border-slate-200 object-cover"
-                          />
+width={640} height={400} />
                         )}
 
                         {lv.catatanAdmin && (
@@ -6974,7 +7016,7 @@ export function AdminDashboardPage() {
                             <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
                               <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                               <span>
-                                Mode Pantau (Read-Only) — Keputusan izin diproses oleh Admin
+                                Mode Pantau (Read-Only): Keputusan izin diproses oleh Admin
                                 Kelurahan {lv.unitTugas}.
                               </span>
                             </div>
@@ -7018,7 +7060,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB 2: LIVE AGENT ADMIN CHAT (KHUSUS SUPER ADMIN KECAMATAN) */}
+          {/* Tab live agent admin chat */}
           {activeTab === 'chat' && isSuperAdmin && (
             <div
               className={
@@ -7029,7 +7071,7 @@ export function AdminDashboardPage() {
             >
               {/* Bar Kontrol: Pisahkan Scroll Chat vs Scroll Web + Mode Layar Penuh */}
               <div
-                className={`flex min-w-0 items-center justify-between gap-1.5 border border-slate-200/85 bg-white/95 px-2 py-1.5 backdrop-blur-md sm:gap-2 sm:px-3 ${
+                className={`flex min-w-0 items-center justify-between gap-1.5 border border-slate-200/85 bg-white/95 px-2 py-1.5 sm:gap-2 sm:px-3 ${
                   liveChatFullscreen
                     ? 'shrink-0 border-x-0 border-t-0 shadow-xs'
                     : 'rounded-2xl shadow-xs'
@@ -7045,7 +7087,7 @@ export function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => switchLiveChatScrollMode('chat')}
-                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold transition-all sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[10px] font-bold transition-all sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${
                           liveChatScrollMode === 'chat'
                             ? 'bg-emerald-800 text-white shadow-xs'
                             : 'text-slate-600 hover:text-ink-950'
@@ -7057,7 +7099,7 @@ export function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => switchLiveChatScrollMode('web')}
-                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold transition-all sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[10px] font-bold transition-all sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${
                           liveChatScrollMode === 'web'
                             ? 'bg-ink-950 text-mint-300 shadow-xs'
                             : 'text-slate-600 hover:text-ink-950'
@@ -7075,7 +7117,7 @@ export function AdminDashboardPage() {
                       <span className="truncate">
                         <span className="sm:hidden">Live Chat</span>
                         <span className="hidden sm:inline">
-                          Layanan Pengaduan Langsung — Layar Penuh
+                          Layanan Pengaduan Langsung: Layar Penuh
                         </span>
                       </span>
                     </div>
@@ -7085,7 +7127,7 @@ export function AdminDashboardPage() {
                     <span className="hidden text-[11px] font-medium text-slate-500 xl:inline">
                       {liveChatScrollMode === 'chat'
                         ? 'Gulir di dalam kotak khusus untuk chat; gunakan Scroll Web untuk menggulir halaman.'
-                        : 'Scroll chat dikunci — geser di mana saja untuk menggulir halaman website.'}
+                        : 'Scroll chat dikunci. Geser di mana saja untuk menggulir halaman website.'}
                     </span>
                   )}
                 </div>
@@ -7095,7 +7137,7 @@ export function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900 sm:px-2.5 sm:text-[11px]"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900 sm:px-2.5 sm:text-[11px]"
                       title="Gulir halaman web ke paling atas"
                     >
                       <ArrowUp className="h-3 w-3 shrink-0" />
@@ -7142,7 +7184,7 @@ export function AdminDashboardPage() {
                 className={`flex w-full min-w-0 overflow-hidden bg-white transition-colors ${
                   liveChatFullscreen
                     ? 'min-h-0 flex-1 rounded-none border-0 shadow-none'
-                    : `h-[calc(100dvh-8.25rem)] min-h-[420px] rounded-2xl border shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] sm:h-[calc(100dvh-8.75rem)] sm:rounded-3xl lg:h-[calc(100dvh-7.5rem)] lg:min-h-[540px] ${
+                    : `h-[calc(100dvh-8.25rem)] min-h-[420px] rounded-2xl border sm:h-[calc(100dvh-8.75rem)] sm:rounded-3xl lg:h-[calc(100dvh-7.5rem)] lg:min-h-[540px] ${
                         liveChatScrollMode === 'web'
                           ? 'border-emerald-400/70 ring-2 ring-emerald-500/15'
                           : 'border-slate-200/80'
@@ -7350,7 +7392,7 @@ export function AdminDashboardPage() {
                   <div className="flex-1 flex items-center justify-center text-xs text-slate-500 p-6 text-center">
                     {chatView === 'arsip'
                       ? 'Pilih percakapan yang telah ditutup di sebelah kiri untuk melihat riwayat arsip.'
-                      : 'Pilih sesi percakapan warga di sebelah kiri untuk membalas secara real-time.'}
+                      : 'Pilih sesi percakapan warga di sebelah kiri untuk membalas.'}
                   </div>
                 ) : (
                   <>
@@ -7516,7 +7558,7 @@ export function AdminDashboardPage() {
                                   src={m.imageUrl}
                                   alt="Foto lampiran chat"
                                   className="max-h-48 w-full object-cover"
-                                />
+width={640} height={400} />
                               </button>
                             )}
                             {m.text && <p className="whitespace-pre-line">{m.text}</p>}
@@ -7566,7 +7608,7 @@ export function AdminDashboardPage() {
                                 src={chatPendingImage}
                                 alt="Pratinjau foto balasan"
                                 className="h-11 w-11 rounded-lg object-cover border border-emerald-300 shrink-0"
-                              />
+width={44} height={44} />
                               <span className="truncate text-xs font-semibold text-emerald-900">
                                 Foto lampiran siap dikirim
                               </span>
@@ -7664,11 +7706,11 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB 3: MANAJEMEN AKUN & DATABASE (SUPER ADMIN & SCOPED ADMIN KELURAHAN) */}
+          {/* Tab manajemen akun dan database */}
           {activeTab === 'akun' && canManageUsers && (
             <div className="space-y-5">
               {isSuperAdmin && dbStatus && (
-                <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
                       <Database className="w-5 h-5" />
@@ -7727,7 +7769,7 @@ export function AdminDashboardPage() {
               )}
 
               {/* Log Audit Aktivitas Admin */}
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 sm:p-5 space-y-3.5">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5 space-y-3.5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 flex items-center justify-center shrink-0">
@@ -7781,7 +7823,7 @@ export function AdminDashboardPage() {
                       key={cat.key}
                       type="button"
                       onClick={() => setAuditCategoryFilter(cat.key)}
-                      className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      className={`cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-bold transition-colors ${
                         auditCategoryFilter === cat.key
                           ? 'bg-ink-950 text-white'
                           : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -7867,7 +7909,7 @@ export function AdminDashboardPage() {
               </div>
 
               {isSuperAdmin && (
-                <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
                     <h3 className="font-display font-bold text-sm text-slate-900">
                       Ekspor Data Akun (Anggota, Warga &amp; Admin Kelurahan)
@@ -7915,7 +7957,7 @@ export function AdminDashboardPage() {
               )}
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-              <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+              <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display font-bold text-sm text-slate-900">
@@ -7969,7 +8011,7 @@ export function AdminDashboardPage() {
                               src={u.avatarUrl}
                               alt={u.namaLengkap}
                               className="w-10 h-10 rounded-full object-cover border border-slate-300 shrink-0"
-                            />
+width={40} height={40} />
                           ) : (
                             <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
                               <UserCog className="w-5 h-5" />
@@ -8073,6 +8115,21 @@ export function AdminDashboardPage() {
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {(isSuperAdmin || user.role === 'cs') && u.role === 'anggota' && (
+                            <button
+                              type="button"
+                              onClick={() => setDeviceLockUser(u)}
+                              title="Kelola kunci ID perangkat (1 akun = 1 HP) untuk anggota ini"
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border cursor-pointer ${
+                                u.deviceLockEnabled
+                                  ? 'text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border-emerald-300'
+                                  : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border-slate-300'
+                              }`}
+                            >
+                              <Lock className="w-3.5 h-3.5" />
+                              {u.deviceLockEnabled ? `Lock HP (${u.registeredDeviceCount ?? 0})` : 'Lock ID HP'}
+                            </button>
+                          )}
                           {isSuperAdmin &&
                             u.role === 'anggota' &&
                             ((u.faceSampleCount ?? 0) > 0 || u.faceRegistered) && (
@@ -8193,7 +8250,7 @@ export function AdminDashboardPage() {
                             src={editAvatar}
                             alt="Avatar"
                             className="w-12 h-12 rounded-full object-cover border border-slate-300"
-                          />
+width={48} height={48} />
                         ) : null}
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl cursor-pointer">
                           <Camera className="w-3.5 h-3.5" />
@@ -8566,7 +8623,7 @@ export function AdminDashboardPage() {
           {/* TAB: MANAJEMEN KTA ANGGOTA (KHUSUS SUPER ADMIN) */}
           {activeTab === 'kta' && isSuperAdmin && (
             <div className="space-y-5">
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display font-bold text-base text-slate-900">
                     Kartu Tanda Anggota (KTA) Satgas Linmas &amp; Satlinmas Kelurahan
@@ -8610,7 +8667,7 @@ export function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
                 {/* Left Directory of KTA */}
-                <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+                <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl overflow-hidden">
                   <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row gap-2.5">
                     <div className="relative flex-1">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -8660,7 +8717,7 @@ export function AdminDashboardPage() {
                                   src={card.fotoUrl}
                                   alt={card.namaLengkap}
                                   className="w-11 h-12 rounded-xl object-cover border border-slate-300 shrink-0"
-                                />
+width={640} height={400} />
                               ) : (
                                 <div className="w-11 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
                                   <BadgeCheck className="w-5 h-5" />
@@ -8849,7 +8906,7 @@ export function AdminDashboardPage() {
                           src={ktaFoto}
                           alt="Pas Foto KTA"
                           className="w-14 h-16 rounded-xl object-cover border border-slate-300"
-                        />
+width={640} height={400} />
                       ) : (
                         <div className="w-14 h-16 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
                           <Camera className="w-5 h-5" />
@@ -9116,7 +9173,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: PETA KEJADIAN REAL-TIME & HEATMAP (SUPER ADMIN ONLY) */}
+          {/* Tab peta kejadian dan heatmap */}
           {activeTab === 'peta' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memuat peta wilayah..." />}>
               <DistrictReportMap
@@ -9130,7 +9187,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: RIWAYAT KINERJA INDIVIDU & TEMUAN PATROLI */}
+          {/* Tab riwayat kinerja dan temuan patroli */}
           {activeTab === 'kinerja' && (
             <div className="space-y-5">
               <Suspense fallback={<LazyPanelFallback label="Memuat laporan bulanan pimpinan..." />}>
@@ -9458,7 +9515,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: NOTIFIKASI DARURAT MASSAL (SUPER ADMIN ONLY) */}
+          {/* Tab notifikasi darurat massal */}
           {activeTab === 'darurat' && isSuperAdmin && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
               <form
@@ -9474,7 +9531,7 @@ export function AdminDashboardPage() {
                       Kirim Siaga Darurat Massal
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Notifikasi langsung tampil di seluruh dashboard Anggota secara real-time.
+                      Notifikasi langsung tampil di seluruh dashboard Anggota.
                     </p>
                   </div>
                 </div>
@@ -9542,7 +9599,7 @@ export function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={alertSending}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-red-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-red-600/25 hover:bg-red-700 disabled:opacity-60"
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-red-600/25 hover:bg-red-700 disabled:opacity-60"
                 >
                   <Siren className="h-4 w-4" />
                   {alertSending
@@ -9606,7 +9663,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: INFO KHUSUS ANGGOTA (SUPER ADMIN & ADMIN KELURAHAN UNTUK KELURAHANNYA SENDIRI) */}
+          {/* Tab info khusus anggota */}
           {activeTab === 'info_khusus' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
               {(isSuperAdmin || (user.role === 'admin_kelurahan' && Boolean(user.kelurahan))) && (
@@ -9774,7 +9831,7 @@ export function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={annSending}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-emerald-800 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-emerald-800/20 hover:bg-emerald-900 disabled:opacity-60"
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-emerald-800/20 hover:bg-emerald-900 disabled:opacity-60"
                 >
                   <Send className="h-4 w-4" />
                   {annSending ? 'Mengirim Informasi...' : 'Kirim Informasi Khusus'}
@@ -9942,7 +9999,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: CHAT KOORDINASI (GRUP 4 KELURAHAN + CHAT PRIBADI ANGGOTA) */}
+          {/* Tab chat koordinasi */}
           {activeTab === 'koordinasi' && (
             <Suspense fallback={<LazyPanelFallback label="Memuat chat koordinasi..." />}>
               <InternalChatPanel
@@ -9954,7 +10011,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: POP-UP BERANDA (KHUSUS SUPER ADMIN) */}
+          {/* Tab pop-up beranda */}
           {activeTab === 'popup_home' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memuat pengelola pop-up..." />}>
               <HomePopupManagerPanel onCountChange={setHomePopupCount} />
@@ -9968,7 +10025,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: CEK KESEHATAN WEBSITE & SERVER (KHUSUS SUPER ADMIN) */}
+          {/* Tab kesehatan website dan server */}
           {activeTab === 'system_health' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memeriksa kesehatan server..." />}>
               <SystemHealthPanel />
@@ -10063,7 +10120,7 @@ export function AdminDashboardPage() {
                   e.preventDefault();
                   handleSaveMaintenance(maintenance.enabled);
                 }}
-                className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-4"
+                className="bg-white border border-slate-200/80 rounded-3xl p-6 space-y-4"
               >
                 <div>
                   <h3 className="font-display font-bold text-sm text-slate-900">
@@ -10570,7 +10627,7 @@ export function AdminDashboardPage() {
                   <>
                     Percakapan bersama <strong>{confirmDeleteChat.wargaName}</strong> sudah dialihkan
                     dan sedang ditangani unit lain. Menghapus hanya akan{' '}
-                    <strong>menghilangkan chat dari dashboard Anda</strong> — petugas tujuan tetap
+                    <strong>menghilangkan chat dari dashboard Anda</strong>. Petugas tujuan tetap
                     menangani percakapan bersama warga.
                   </>
                 ) : (
@@ -10825,7 +10882,7 @@ export function AdminDashboardPage() {
                   </h3>
                   <p className="text-[11px] text-amber-50">
                     Mengirim resi &amp; notifikasi prioritas dari sesi chat{' '}
-                    <span className="font-bold">{selectedChatSession.wargaName}</span> — laporan
+                    <span className="font-bold">{selectedChatSession.wargaName}</span>: laporan
                     otomatis naik paling atas di Super Admin &amp; Admin Kelurahan terkait.
                   </p>
                 </div>
@@ -10977,7 +11034,7 @@ export function AdminDashboardPage() {
                   alt={reportPhotoPreview.caption}
                   referrerPolicy="no-referrer"
                   className="max-h-[75vh] w-auto rounded-2xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>
@@ -11022,7 +11079,7 @@ export function AdminDashboardPage() {
                         src={previewAttendance.foto_bukti || previewAttendance.fotoUrl}
                         alt={`Selfie datang ${previewAttendance.namaAnggota}`}
                         className="mx-auto max-h-[42vh] w-auto rounded-2xl object-contain border border-white/10"
-                      />
+width={640} height={400} />
                     </div>
                     <div className="space-y-1.5 text-center">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-teal-300">
@@ -11032,7 +11089,7 @@ export function AdminDashboardPage() {
                         src={previewAttendance.foto_bukti_pulang}
                         alt={`Selfie pulang ${previewAttendance.namaAnggota}`}
                         className="mx-auto max-h-[42vh] w-auto rounded-2xl object-contain border border-teal-400/30"
-                      />
+width={640} height={400} />
                     </div>
                   </div>
                 ) : (
@@ -11041,7 +11098,7 @@ export function AdminDashboardPage() {
                       src={previewAttendance.foto_bukti || previewAttendance.fotoUrl}
                       alt={`Selfie absensi ${previewAttendance.namaAnggota}`}
                       className="max-h-[52vh] w-auto rounded-2xl object-contain border border-white/10"
-                    />
+width={640} height={400} />
                   </div>
                 )}
               </div>
@@ -11198,7 +11255,7 @@ export function AdminDashboardPage() {
                   src={previewFaceRefUser.faceSampleUrl}
                   alt={`Foto acuan wajah ${previewFaceRefUser.namaLengkap}`}
                   className="max-h-[52vh] w-auto rounded-2xl border border-white/15 object-contain"
-                />
+width={640} height={400} />
               </div>
               <div className="space-y-2.5 bg-white p-4 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -11230,6 +11287,13 @@ export function AdminDashboardPage() {
         busy={transferringChat}
         onClose={() => setShowTransferChatModal(false)}
         onSubmit={handleTransferChat}
+      />
+      <DeviceLockModal
+        user={deviceLockUser}
+        onClose={() => setDeviceLockUser(null)}
+        onUpdated={() => {
+          void fetchUsers();
+        }}
       />
       </div>
     </div>

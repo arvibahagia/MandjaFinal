@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { apiFetch } from '../lib/api';
+import { getPageText, usePublicSiteConfig } from '../lib/siteConfig';
 import { downloadCsvFile } from '../lib/sla';
 import {
   JENIS_LAPORAN_LIST,
@@ -80,6 +81,7 @@ const URGENSI_META: Record<string, { barClass: string; badgeClass: string; desc:
 };
 
 export function StatsPage() {
+  const { siteConfig } = usePublicSiteConfig();
   const { subscribeWsEvent } = useAuth();
   const [stats, setStats] = useState<ReportStats | null>(null);
   const [mapReports, setMapReports] = useState<Report[]>([]);
@@ -351,7 +353,7 @@ export function StatsPage() {
     {
       label: 'Prioritas Darurat',
       value: scopedView.darurat,
-      hint: `${viewTotal > 0 ? Math.round((scopedView.darurat / viewTotal) * 100) : 0}% berkategori respons cepat`,
+      hint: `${viewTotal > 0 ? Math.round((scopedView.darurat / viewTotal) * 100) : 0}% berstatus darurat`,
       icon: AlertTriangle,
       color: 'text-red-600',
       chip: 'bg-red-50 text-red-600 border-red-200',
@@ -361,20 +363,26 @@ export function StatsPage() {
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Dasbor Analitik Transparansi"
+        eyebrow={getPageText(siteConfig, 'stats.eyebrow', 'Data Laporan Wilayah')}
         title={
           <>
-            Statistik penanganan laporan{' '}
-            <span className="text-gradient-mint">masyarakat.</span>
+            {getPageText(siteConfig, 'stats.title', 'Statistik penanganan laporan')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'stats.accent', 'masyarakat.')}
+            </span>
           </>
         }
-        description="Ringkasan performa respons, rasio penyelesaian kasus, klasifikasi gangguan trantibum, dan peta daerah rawan di 4 kelurahan Kecamatan Mandalajati."
+        description={getPageText(
+          siteConfig,
+          'stats.desc',
+          'Ringkasan performa respons, rasio penyelesaian kasus, klasifikasi gangguan trantibum, dan peta daerah rawan di 4 kelurahan Kecamatan Mandalajati.'
+        )}
         icon={BarChart3}
         meta={
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
             <span className="inline-flex items-center gap-1.5 font-medium text-mint-300">
               <span className="h-2 w-2 rounded-full bg-mint-400" />
-              Sinkronisasi Real-Time
+              Data Terkini
             </span>
             <span className="text-slate-600">·</span>
             <span className="font-mono tabular-nums">
@@ -385,7 +393,7 @@ export function StatsPage() {
         actions={
           <Link
             to="/buat-laporan"
-            className="btn-shine group inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+            className="group inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform"
           >
             Buat Laporan Kejadian
             <ArrowUpRight className="h-4 w-4 transition-transform group-hover:rotate-45" />
@@ -394,7 +402,7 @@ export function StatsPage() {
       />
 
       {/* Analytical Control Bar */}
-      <div className="border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+      <div className="border-b border-slate-200/90 bg-white/90">
         <div className="container-shell space-y-2.5 py-3.5">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -546,7 +554,7 @@ export function StatsPage() {
       </div>
 
       <div className="container-shell space-y-5 py-8 sm:py-10">
-        {/* RINGKASAN KINERJA Card (Sesuai Gambar Referensi) */}
+        {/* Ringkasan kinerja */}
         <Reveal>
           <section className="relative overflow-hidden rounded-[28px] border border-emerald-200/75 bg-gradient-to-br from-white via-[#f7fbf8] to-emerald-50/75 p-5 shadow-[0_24px_60px_-42px_rgba(4,35,27,0.35)] sm:p-7">
             <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
@@ -556,13 +564,13 @@ export function StatsPage() {
                     <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     Ringkasan Kinerja
                   </span>
-                  <span className="font-mono text-xs font-medium text-slate-400 tabular-nums">
+                  <span className="font-mono text-xs font-medium text-slate-500 tabular-nums">
                     Diperbarui {updatedTimeText}
                   </span>
                   <button
                     type="button"
                     onClick={() => fetchStatsAndMap(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 text-slate-600 ${refreshing ? 'animate-spin text-emerald-700' : ''}`}
@@ -828,7 +836,7 @@ export function StatsPage() {
                           </span>
                           <span className="shrink-0 font-mono text-[11px] font-bold text-slate-700 tabular-nums">
                             {item.count}{' '}
-                            <span className="font-normal text-slate-400">({item.percentage}%)</span>
+                            <span className="font-normal text-slate-500">({item.percentage}%)</span>
                           </span>
                         </div>
                         <div className="h-1.5 overflow-hidden rounded-full bg-slate-200/70">
@@ -896,7 +904,7 @@ export function StatsPage() {
                         </div>
                         <span className="shrink-0 font-mono text-[11px] font-bold text-ink-950 tabular-nums">
                           {item.count}{' '}
-                          <span className="font-normal text-slate-400">({item.percentage}%)</span>
+                          <span className="font-normal text-slate-500">({item.percentage}%)</span>
                         </span>
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200/75">
@@ -933,7 +941,7 @@ export function StatsPage() {
                     Distribusi Tahapan Penanganan
                   </h2>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    Posisi laporan pada 5 tahapan transparansi publik.
+                    Jumlah laporan di setiap tahap penanganan.
                   </p>
                 </div>
                 <span className="font-mono text-xs font-bold text-slate-500 tabular-nums">
@@ -976,7 +984,7 @@ export function StatsPage() {
                       </span>
                       <span className="font-mono font-bold text-ink-950 tabular-nums">
                         {item.count}{' '}
-                        <span className="font-normal text-slate-400">({pct}%)</span>
+                        <span className="font-normal text-slate-500">({pct}%)</span>
                       </span>
                     </div>
                   );
@@ -1036,13 +1044,13 @@ export function StatsPage() {
                           }`}
                         />
                         <span className="font-semibold text-slate-800">{item.urgensi}</span>
-                        <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+                        <span className="hidden truncate text-[11px] text-slate-500 sm:inline">
                           · {meta?.desc}
                         </span>
                       </div>
                       <span className="shrink-0 font-mono font-bold text-ink-950 tabular-nums">
                         {item.count}{' '}
-                        <span className="font-normal text-slate-400">({pct}%)</span>
+                        <span className="font-normal text-slate-500">({pct}%)</span>
                       </span>
                     </div>
                   );
@@ -1057,7 +1065,7 @@ export function StatsPage() {
           <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
-                <p className="eyebrow text-amber-600">Transparansi Mutu Layanan</p>
+                <p className="eyebrow text-amber-600">Penilaian Warga</p>
                 <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
                   Indeks Kepuasan Warga
                   {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
@@ -1123,7 +1131,7 @@ export function StatsPage() {
                 <p className="mt-2 text-xs font-semibold text-slate-600">
                   Belum ada ulasan kepuasan pada filter ini.
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-400">
+                <p className="mt-0.5 text-[11px] text-slate-500">
                   Rating warga akan otomatis terakumulasi setelah pelapor menilai laporan yang sudah
                   selesai.
                 </p>
@@ -1161,8 +1169,7 @@ export function StatsPage() {
         </Reveal>
 
         <p className="pt-1 text-center text-[11px] text-slate-500">
-          Statistik dan peta rawan tersinkronisasi otomatis secara real-time dengan laporan warga
-          dan tindak lanjut petugas.
+          Angka statistik dan peta rawan mengikuti laporan warga serta pembaruan dari petugas.
         </p>
       </div>
     </div>

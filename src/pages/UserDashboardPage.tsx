@@ -22,7 +22,6 @@ import {
   Send,
   Settings,
   ShieldCheck,
-  Sparkles,
   Star,
   Trash2,
   User as UserIcon,
@@ -93,6 +92,7 @@ function getWibGreeting(): string {
 export function UserDashboardPage() {
   const { user, loading, logout, subscribeWsEvent, notifications, markNotificationsReadBy } =
     useAuth();
+  const confirmAction = useConfirm();
   const location = useLocation();
   const navigate = useNavigate();
   const navState = location.state as {
@@ -267,6 +267,14 @@ export function UserDashboardPage() {
   }
 
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/');
   };
@@ -393,7 +401,7 @@ export function UserDashboardPage() {
   return (
     <div className="page-canvas">
       <div className="relative mx-auto w-full max-w-[96rem] space-y-4 px-3.5 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-4">
-        {/* DESKTOP 2-KOLOM: SIDEBAR EKSKLUSIF DI KIRI, RUANG LAYANAN WARGA DI KANAN */}
+        {/* Desktop 2-column layout */}
         <div className="lg:flex lg:items-start lg:gap-4">
           <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
             <DashboardSidebarMenu
@@ -410,7 +418,7 @@ export function UserDashboardPage() {
                         src={user.avatarUrl}
                         alt={user.namaLengkap}
                         className="h-11 w-11 shrink-0 rounded-2xl border border-mint-400/35 object-cover shadow-lg shadow-black/30"
-                      />
+width={44} height={44} />
                     ) : (
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-mint-400/30 bg-gradient-to-br from-mint-400/20 to-emerald-500/10 text-mint-300">
                         <UserIcon className="h-5 w-5" />
@@ -432,7 +440,7 @@ export function UserDashboardPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <Link
                       to="/buat-laporan"
-                      className="btn-shine inline-flex items-center justify-center gap-1.5 rounded-xl bg-mint-400 px-2.5 py-2 text-[11px] font-extrabold whitespace-nowrap text-ink-950 transition-all hover:bg-mint-300"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-mint-400 px-2.5 py-2 text-[11px] font-extrabold whitespace-nowrap text-ink-950 transition-all hover:bg-mint-300"
                     >
                       <FilePlus2 className="h-3.5 w-3.5" />
                       Buat Laporan
@@ -452,7 +460,7 @@ export function UserDashboardPage() {
           </aside>
 
           <div className="min-w-0 flex-1 space-y-5">
-            {/* HERO SAMBUTAN EKSKLUSIF WARGA (Obsidian Emerald Ambient Glass) */}
+            {/* Hero sambutan warga */}
             <section className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-5 text-white sm:p-7">
               <div
                 aria-hidden="true"
@@ -470,8 +478,8 @@ export function UserDashboardPage() {
               <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 font-mono text-[10px] font-bold tracking-widest text-mint-300 uppercase backdrop-blur-xs">
-                      <Sparkles className="h-3 w-3" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 font-mono text-[10px] font-bold tracking-widest text-mint-300 uppercase">
+                      <ShieldCheck className="h-3 w-3" />
                       Portal Resmi Warga Mandalajati
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-emerald-100">
@@ -488,9 +496,8 @@ export function UserDashboardPage() {
                       </span>
                     </h1>
                     <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-                      Pantau setiap langkah penanganan laporan Anda secara transparan, unduh resi
-                      QR resmi kapan saja, dan sampaikan ulasan langsung kepada Satgas Linmas
-                      Kecamatan Mandalajati.
+                      Pantau status laporan Anda, unduh resi QR, dan kirim penilaian setelah
+                      penanganan selesai.
                     </p>
                   </div>
                 </div>
@@ -498,14 +505,14 @@ export function UserDashboardPage() {
                 <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                   <Link
                     to="/buat-laporan"
-                    className="btn-shine inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-emerald-300 px-5 py-3 text-xs font-extrabold text-ink-950 shadow-[0_14px_34px_-12px_rgba(94,234,180,0.65)] transition-all hover:-translate-y-0.5 hover:brightness-105"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-emerald-300 px-5 py-3 text-xs font-extrabold text-ink-950 transition-all hover:brightness-105"
                   >
                     <FilePlus2 className="h-4 w-4" />
                     Buat Laporan Baru
                   </Link>
                   <Link
                     to="/cek-status"
-                    className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-xs font-bold text-white backdrop-blur-xs transition-all hover:border-mint-400/40 hover:bg-white/[0.12]"
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-xs font-bold text-white transition-all hover:border-mint-400/40 hover:bg-white/[0.12]"
                   >
                     <Search className="h-3.5 w-3.5 text-mint-300" />
                     Lacak Tiket
@@ -514,9 +521,9 @@ export function UserDashboardPage() {
               </div>
             </section>
 
-            {/* 4 KARTU STATISTIK BENTO INTERAKTIF */}
+            {/* Kartu statistik ringkasan */}
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 hover:border-slate-300 sm:p-5">
+              <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 sm:p-5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] font-semibold tracking-wide text-slate-500">
                     Total Laporan
@@ -534,7 +541,7 @@ export function UserDashboardPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('Aktif')}
-                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 sm:p-5 ${
+                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left transition-all sm:p-5 ${
                   statusFilter === 'Aktif'
                     ? 'border-amber-400/70 bg-gradient-to-br from-amber-50/70 to-white ring-2 ring-amber-400/20'
                     : 'border-slate-200/80 bg-white hover:border-amber-300'
@@ -559,7 +566,7 @@ export function UserDashboardPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('Selesai')}
-                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 sm:p-5 ${
+                className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 text-left transition-all sm:p-5 ${
                   statusFilter === 'Selesai'
                     ? 'border-emerald-500/70 bg-gradient-to-br from-emerald-50/80 to-white ring-2 ring-emerald-500/20'
                     : 'border-slate-200/80 bg-white hover:border-emerald-300'
@@ -581,7 +588,7 @@ export function UserDashboardPage() {
                 </p>
               </button>
 
-              <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 sm:p-5">
+              <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 transition-all hover:-translate-y-0.5 sm:p-5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] font-semibold tracking-wide text-slate-500">
                     Tingkat Tuntas
@@ -602,7 +609,7 @@ export function UserDashboardPage() {
               </div>
             </div>
 
-            {/* STRIP AKSES CEPAT LAYANAN WARGA */}
+            {/* Akses cepat layanan */}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {quickServices.map((svc) => {
                 const Icon = svc.icon;
@@ -610,7 +617,7 @@ export function UserDashboardPage() {
                   <Link
                     key={svc.to}
                     to={svc.to}
-                    className="group flex items-start justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-white hover:shadow-md"
+                    className="group flex items-start justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-xs transition-all hover:border-emerald-300 hover:bg-white hover:shadow-md"
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span
@@ -671,8 +678,8 @@ export function UserDashboardPage() {
               </div>
             )}
 
-            {/* DAFTAR RIWAYAT LAPORAN + VISUAL 5-STEP TIMELINE + RESI + ULASAN */}
-            <section className="relative space-y-5 overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-4 shadow-[0_30px_80px_-55px_rgba(4,35,27,0.35)] sm:p-6 lg:p-7">
+            {/* Daftar riwayat laporan */}
+            <section className="relative space-y-5 overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-4 sm:p-6 lg:p-7">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div className="space-y-1">
                   <p className="eyebrow text-emerald-700">
@@ -807,7 +814,7 @@ export function UserDashboardPage() {
                   {reports.length === 0 ? (
                     <Link
                       to="/buat-laporan"
-                      className="btn-shine inline-flex items-center gap-2 rounded-2xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-black/15 transition-all hover:-translate-y-0.5 hover:bg-emerald-900"
+                      className="inline-flex items-center gap-2 rounded-2xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-emerald-900"
                     >
                       <FilePlus2 className="h-4 w-4 text-mint-300" />
                       Buat Laporan Pertama
@@ -850,8 +857,8 @@ export function UserDashboardPage() {
                         id={`report-card-${rep.id}`}
                         className={`group/card relative space-y-4 overflow-hidden rounded-[24px] border p-4 transition-all duration-200 sm:p-6 ${
                           isHighlighted
-                            ? 'border-emerald-500/50 bg-gradient-to-br from-emerald-50/60 via-white to-mint-50/30 shadow-[0_24px_60px_-38px_rgba(4,120,87,0.5)]'
-                            : 'border-slate-200/85 bg-gradient-to-br from-white via-white to-slate-50/60 shadow-[0_14px_38px_-32px_rgba(4,35,27,0.3)] hover:border-emerald-300/80 hover:shadow-[0_22px_50px_-34px_rgba(4,120,87,0.28)]'
+                            ? 'border-emerald-500/50 bg-gradient-to-br from-emerald-50/60 via-white to-mint-50/30'
+                            : 'border-slate-200/85 bg-gradient-to-br from-white via-white to-slate-50/60 hover:border-emerald-300/80 hover:'
                         }`}
                       >
                         {/* Garis Aksen Kiri Berwarna Sesuai Urgensi / Highlight */}
@@ -951,7 +958,7 @@ export function UserDashboardPage() {
                                       loading="lazy"
                                       decoding="async"
                                       className="h-full w-full object-cover"
-                                    />
+width={640} height={400} />
                                   </button>
                                 ))}
                               </div>
@@ -996,7 +1003,7 @@ export function UserDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedReceipt(rep)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-2 text-xs font-bold text-white shadow-[0_12px_28px_-14px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-emerald-900"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-2 text-xs font-bold text-white transition-all hover:bg-emerald-900"
                             >
                               <Printer className="h-3.5 w-3.5 text-mint-300" />
                               Resi QR
@@ -1004,7 +1011,7 @@ export function UserDashboardPage() {
                           </div>
                         </div>
 
-                        {/* VISUAL 5-TAHAP STEPPER TIMELINE */}
+                        {/* Stepper 5 tahap laporan */}
                         <div className="space-y-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5 pl-4 sm:p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span className="font-bold text-emerald-950">
@@ -1065,7 +1072,7 @@ export function UserDashboardPage() {
                           </div>
                         </div>
 
-                        {/* PANEL ULASAN PELAPOR & BALASAN SUPER ADMIN */}
+                        {/* Panel ulasan pelapor */}
                         {openReviewId === rep.id && (
                           <div className="ml-1.5 space-y-4 rounded-2xl border border-emerald-200/60 bg-white p-4 shadow-inner sm:p-5">
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -1315,7 +1322,7 @@ export function UserDashboardPage() {
                 type="button"
                 onClick={() => setPreviewPhoto(null)}
                 aria-label="Tutup pratinjau foto"
-                className="absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs transition-colors hover:bg-white/25"
+                className="absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1327,8 +1334,8 @@ export function UserDashboardPage() {
                   src={previewPhoto.src}
                   alt={previewPhoto.caption}
                   className="max-h-[82vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
-                />
-                <p className="rounded-full border border-white/10 bg-black/60 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-xs">
+width={640} height={400} />
+                <p className="rounded-full border border-white/10 bg-black/60 px-4 py-1.5 text-xs font-semibold text-white">
                   {previewPhoto.caption}
                 </p>
               </div>

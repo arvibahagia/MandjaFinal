@@ -4,28 +4,36 @@ import {
   ArrowUpRight,
   BellRing,
   Clock,
+  Info,
   LockKeyhole,
   MapPin,
   QrCode,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { JENIS_LAPORAN_LIST, KELURAHAN_LIST } from '../types';
+import { getPageText, usePublicSiteConfig } from '../lib/siteConfig';
 import { PageHero } from '../components/ui/PageHero';
 import { Reveal } from '../components/ui/motion';
 
 export function AboutPage() {
+  const { siteConfig } = usePublicSiteConfig();
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Profil Sistem Pengaduan Resmi"
+        eyebrow={getPageText(siteConfig, 'about.eyebrow', 'Profil Sistem Pengaduan Resmi')}
         title={
           <>
-            LAPOR SiMandja — kanal resmi warga{' '}
-            <span className="text-gradient-mint">Mandalajati.</span>
+            {getPageText(siteConfig, 'about.title', 'LAPOR SiMandja: kanal resmi warga')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'about.accent', 'Mandalajati.')}
+            </span>
           </>
         }
-        description="Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung. Menghubungkan warga langsung dengan personel piket dan admin kelurahan."
+        description={getPageText(
+          siteConfig,
+          'about.desc',
+          'Sistem Informasi Pengaduan Masyarakat Satgas Linmas Kecamatan Mandalajati, Kota Bandung. Menghubungkan warga langsung dengan personel piket dan admin kelurahan.'
+        )}
         icon={ShieldCheck}
         meta={
           <div className="flex flex-wrap gap-2">
@@ -43,7 +51,7 @@ export function AboutPage() {
         actions={
           <Link
             to="/buat-laporan"
-            className="btn-shine group inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+            className="group inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform"
           >
             Buat Laporan
             <ArrowUpRight className="h-4 w-4 transition-transform group-hover:rotate-45" />
@@ -57,7 +65,7 @@ export function AboutPage() {
           <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100">
-                <Sparkles className="h-5 w-5" />
+                <Info className="h-5 w-5" />
               </span>
               <div>
                 <p className="eyebrow text-emerald-700">Gambaran Umum</p>
@@ -74,8 +82,9 @@ export function AboutPage() {
               <p>
                 Sistem ini dibangun untuk mempercepat respons penanganan gangguan ketenteraman dan
                 ketertiban umum (Trantibum), deteksi dini kebencanaan, keamanan lingkungan, serta
-                bantuan sosial kemasyarakatan secara transparan, akuntabel, dan aman selaras dengan
-                prinsip UU Pelindungan Data Pribadi.
+                bantuan sosial kemasyarakatan. Warga bisa memantau prosesnya sendiri dari awal
+                sampai selesai, sementara data pribadi tetap dilindungi sesuai UU Pelindungan Data
+                Pribadi.
               </p>
             </div>
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -120,16 +129,16 @@ export function AboutPage() {
               </span>
             </div>
 
-            <ol className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+            <ol className="mt-6 grid grid-cols-1 gap-x-8 gap-y-2.5 md:grid-cols-2 lg:grid-cols-3">
               {JENIS_LAPORAN_LIST.map((kategori, idx) => (
                 <li
                   key={kategori}
-                  className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-white hover:shadow-md hover:shadow-emerald-950/5"
+                  className="flex items-start gap-3 border-b border-slate-100 py-3 transition-colors hover:text-ink-950"
                 >
-                  <span className="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 font-mono text-[10px] font-bold text-emerald-800 tabular-nums">
+                  <span className="w-7 shrink-0 font-mono text-[11px] font-bold text-emerald-700 tabular-nums">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
-                  <span className="text-sm leading-snug font-semibold text-slate-700 transition-colors group-hover:text-ink-950">
+                  <span className="text-sm leading-snug font-semibold text-slate-700">
                     {kategori}
                   </span>
                 </li>
@@ -151,40 +160,44 @@ export function AboutPage() {
               </p>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="mt-5 divide-y divide-slate-100">
               {[
                 {
                   icon: LockKeyhole,
                   title: 'Opsi Anonim & Verifikasi',
                   desc: 'Pelapor dapat menyembunyikan identitas pada halaman status publik dan resi. Pengiriman dilindungi verifikasi ringan WhatsApp serta batas maksimal 5 laporan per hari (WIB).',
-                  tone: 'bg-emerald-50 text-emerald-800 ring-emerald-100',
+                  tone: 'bg-emerald-50 text-emerald-800',
                 },
                 {
                   icon: BellRing,
-                  title: 'Notifikasi Real-Time ke Piket',
-                  desc: 'Begitu laporan dikirim, sistem mengirim notifikasi pesan dan sinyal suara secara real-time ke piket Mako serta Admin Kelurahan terkait.',
-                  tone: 'bg-amber-50 text-amber-700 ring-amber-100',
+                  title: 'Notifikasi ke Piket',
+                  desc: 'Begitu laporan dikirim, sistem mengirim notifikasi pesan dan bunyi peringatan ke piket Mako serta Admin Kelurahan terkait.',
+                  tone: 'bg-amber-50 text-amber-700',
                 },
                 {
                   icon: QrCode,
                   title: 'Resi QR & Pelacakan 5 Tahap',
-                  desc: 'Pelapor menerima nomor tiket resmi dan dapat mengunduh resi ber-QR Code untuk memantau lima tahap penanganan secara transparan.',
-                  tone: 'bg-slate-100 text-slate-700 ring-slate-200',
+                  desc: 'Pelapor menerima nomor tiket resmi dan dapat mengunduh resi ber-QR Code untuk memantau lima tahap penanganan secara terbuka.',
+                  tone: 'bg-slate-100 text-slate-700',
                 },
               ].map(({ icon: Icon, title, desc, tone }) => (
                 <div
                   key={title}
-                  className="card-lift rounded-2xl border border-slate-200 bg-slate-50/60 p-5"
+                  className="flex items-start gap-4 py-4 first:pt-1 last:pb-1"
                 >
                   <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${tone}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <h3 className="font-display mt-4 text-sm leading-snug font-bold text-ink-950">
-                    {title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{desc}</p>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-sm leading-snug font-bold text-ink-950">
+                      {title}
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-[13px]">
+                      {desc}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -196,7 +209,7 @@ export function AboutPage() {
                 </span>
                 <div>
                   <p className="font-display text-sm font-bold">
-                    Lacak Status Laporan Secara Transparan
+                    Cek Status Laporan Anda
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">
                     Masukkan nomor tiket atau pindai QR pada resi laporan untuk memantau tindak lanjut petugas.
@@ -205,7 +218,7 @@ export function AboutPage() {
               </div>
               <Link
                 to="/cek-status"
-                className="group inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-4 py-2.5 text-xs font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+                className="group inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-mint-400 px-4 py-2.5 text-xs font-bold whitespace-nowrap text-ink-950 transition-transform"
               >
                 Cek Status Tiket
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

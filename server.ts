@@ -3015,6 +3015,11 @@ function sanitizeUser(u: StoredUser, opts?: { includeFaceSample?: boolean }) {
     ...(opts?.includeFaceSample ? { faceSampleUrl: u.faceSampleUrl } : {}),
     faceRegisteredAt: u.faceRegisteredAt,
     allowFaceReenroll: Boolean(u.allowFaceReenroll),
+    deviceLockEnabled: Boolean((u as any).deviceLockEnabled),
+    allowDeviceChange: Boolean((u as any).allowDeviceChange),
+    registeredDeviceCount: Array.isArray((u as any).registeredDevices)
+      ? (u as any).registeredDevices.filter((d: any) => d && d.isActive !== false).length
+      : 0,
     isP3k: isUserP3kEligible(u),
     dutyStatus: u.role === 'anggota' ? getAnggotaDutyStatus(u.id) : undefined,
     activeSessionCount: db.sessions.filter(
@@ -7052,19 +7057,66 @@ async function startServer() {
   }
 
   function getGoogleOAuthConfig(req?: express.Request) {
-    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
-    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
-    const explicitRedirect = (process.env.GOOGLE_REDIRECT_URI || '').trim();
-    const redirectUri = explicitRedirect
-      ? explicitRedirect
-      : req
-        ? `${getRequestPublicOrigin(req)}/api/auth/google/callback`
-        : '';
+    const saved = db.googleOAuthSettings;
+    const envClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const envClientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    const envRedirect = (process.env.GOOGLE_REDIRECT_URI || '').trim();
+
+    let clientId = envClientId;
+    let clientSecret = envClientSecret;
+    let explicitRedirect = envRedirect;
+    let enabled = Boolean(envClientId && envClientSecret);
+    let source: 'dashboard' | 'env' | 'none' =
+      envClientId || envClientSecret ? 'env' : 'none';
+    let clientSecretLast4 = envClientSecret ? envClientSecret.slice(-4) : '';
+    let updatedAt: string | undefined;
+    let updatedBy: string | undefined;
+
+    if (saved) {
+      const decryptedSecret = saved.clientSecretEnc
+        ? decryptSecretValue({
+            name: 'GOOGLE_CLIENT_SECRET',
+            label: 'Google OAuth Client Secret',
+            ...saved.clientSecretEnc,
+            updatedAt: saved.updatedAt || '',
+            updatedBy: saved.updatedBy || '',
+          })
+        : null;
+      clientId = (saved.clientId || '').trim() || envClientId;
+      clientSecret = decryptedSecret || envClientSecret;
+      explicitRedirect = (saved.redirectUri || '').trim() || envRedirect;
+      enabled = Boolean(saved.enabled);
+      source =
+        saved.clientId || saved.clientSecretEnc || saved.redirectUri
+          ? 'dashboard'
+          : envClientId || envClientSecret
+            ? 'env'
+            : 'none';
+      clientSecretLast4 =
+        saved.clientSecretEnc?.last4 || (clientSecret ? clientSecret.slice(-4) : '');
+      updatedAt = saved.updatedAt;
+      updatedBy = saved.updatedBy;
+    }
+
+    const configured = Boolean(clientId && clientSecret);
+    const activeForPublic = enabled && configured;
+    const defaultRedirect = req ? `${getRequestPublicOrigin(req)}/api/auth/google/callback` : '';
+    const redirectUri = explicitRedirect || defaultRedirect;
+
     return {
+      enabled,
       clientId,
       clientSecret,
+      hasClientSecret: Boolean(clientSecret),
+      clientSecretLast4,
+      explicitRedirect,
+      defaultRedirect,
       redirectUri,
-      configured: Boolean(clientId && clientSecret),
+      source,
+      configured,
+      activeForPublic,
+      updatedAt,
+      updatedBy,
     };
   }
 
@@ -7146,7 +7198,7 @@ async function startServer() {
 
   app.get('/api/auth/google/config', (_req, res) => {
     const cfg = getGoogleOAuthConfig();
-    res.json({ enabled: cfg.configured, configured: cfg.configured });
+    res.json({ enabled: cfg.activeForPublic, configured: cfg.configured });
   });
 
   app.get('/api/auth/google/start', (req, res) => {
@@ -7160,8 +7212,12 @@ async function startServer() {
       : undefined;
 
     const cfg = getGoogleOAuthConfig(req);
-    if (!cfg.configured) {
+    if (!cfg.activeForPublic) {
       res.redirect(302, `${returnPath}?googleError=not_configured`);
+      return;
+    }
+    if (db.maintenance?.enabled && mode === 'register') {
+      res.redirect(302, '/masuk?googleError=maintenance');
       return;
     }
 
@@ -7218,7 +7274,7 @@ async function startServer() {
     }
 
     const cfg = getGoogleOAuthConfig(req);
-    if (!cfg.configured) {
+    if (!cfg.activeForPublic) {
       res.redirect(302, `${returnPath}?googleError=not_configured`);
       return;
     }
@@ -7278,6 +7334,10 @@ async function startServer() {
       const existingUser = db.users.find((u) => u.email.trim().toLowerCase() === cleanEmail);
 
       if (state.mode === 'register') {
+        if (db.maintenance?.enabled) {
+          res.redirect(302, '/masuk?googleError=maintenance');
+          return;
+        }
         if (existingUser) {
           res.redirect(
             302,
@@ -7401,6 +7461,14 @@ async function startServer() {
   // Auth: Register (Strict Validation, Strong Password, IP Rate Limit, Stateless HMAC + In-Memory Addition Math Verification)
   app.post('/api/auth/register', async (req, res) => {
     try {
+      if (db.maintenance?.enabled) {
+        res.status(503).json({
+          error:
+            'Portal sedang dalam pemeliharaan (Mode Maintenance). Pendaftaran akun baru ditutup sementara; hanya Super Admin yang dapat masuk.',
+          maintenance: true,
+        });
+        return;
+      }
       const ip = getClientIp(req);
       const now = Date.now();
       const windowMs = 30 * 60 * 1000;
@@ -7482,7 +7550,7 @@ async function startServer() {
         cleanEmail.length > 254 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)
       ) {
-        res.status(400).json({ error: 'Format email aktif tidak valid.' });
+        res.status(400).json({ error: 'Pastikan email yang Anda masukkan benar' });
         return;
       }
       if (Buffer.byteLength(rawPassword, 'utf8') > 72) {
@@ -8142,6 +8210,62 @@ async function startServer() {
         }
         user.emailVerified = true;
         user.verificationToken = undefined;
+      }
+
+      // [15] Device ID Lock (1 Akun = 1 HP): strictly scoped to role === 'anggota' ONLY
+      const uAny = user as any;
+      if (user.role === 'anggota' && Boolean(uAny.deviceLockEnabled)) {
+        const rawDeviceId = String(req.body?.deviceId || req.headers['x-device-id'] || '').trim();
+        const rawDeviceLabel = String(req.body?.deviceLabel || req.headers['user-agent'] || 'Perangkat HP')
+          .trim()
+          .slice(0, 120);
+        const fallbackSeed = `${String(req.headers['user-agent'] || 'unknown')}|${String(req.headers['accept-language'] || '')}`;
+        const deviceSeed = rawDeviceId.length >= 8 ? rawDeviceId : fallbackSeed;
+        const deviceIdHash = crypto.createHash('sha256').update(`simandja-dev:${deviceSeed}`).digest('hex');
+        const deviceIdShort = deviceIdHash.slice(0, 10).toUpperCase();
+        const nowIso = new Date().toISOString();
+
+        if (!Array.isArray(uAny.registeredDevices)) uAny.registeredDevices = [];
+        const activeDevices = uAny.registeredDevices.filter((d: any) => d && d.isActive !== false);
+
+        if (activeDevices.length === 0) {
+          // Auto-register & lock the first device on successful login
+          uAny.registeredDevices.push({
+            id: `dev-${crypto.randomUUID().slice(0, 8)}`,
+            deviceIdHash,
+            deviceIdShort,
+            deviceLabel: rawDeviceLabel || 'HP Utama',
+            isActive: true,
+            lastLoginAt: nowIso,
+            createdAt: nowIso,
+          });
+        } else {
+          const matched = activeDevices.find((d: any) => d.deviceIdHash === deviceIdHash);
+          if (matched) {
+            matched.lastLoginAt = nowIso;
+            if (rawDeviceLabel) matched.deviceLabel = rawDeviceLabel;
+          } else {
+            if (!Array.isArray(uAny.pendingDeviceAttempts)) uAny.pendingDeviceAttempts = [];
+            uAny.pendingDeviceAttempts = [
+              {
+                deviceIdHash,
+                deviceIdShort,
+                deviceLabel: rawDeviceLabel || 'Perangkat Tidak Dikenal',
+                attemptedAt: nowIso,
+                ip,
+              },
+              ...uAny.pendingDeviceAttempts.filter((a: any) => a?.deviceIdHash !== deviceIdHash),
+            ].slice(0, 5);
+            saveDatabase();
+            res.status(403).json({
+              error:
+                'Akun ini terkunci pada perangkat lain. Silakan hubungi Admin untuk mengizinkan atau mereset perangkat.',
+              deviceLocked: true,
+              deviceIdShort,
+            });
+            return;
+          }
+        }
       }
 
       loginAttemptStore.delete(accountAttemptKey);
@@ -9434,6 +9558,19 @@ async function startServer() {
       return;
     }
 
+    // [16] Hierarchical disposition authority: Admin Kelurahan cannot modify disposition created by higher authority (CS/Superadmin/Admin Kecamatan)
+    const hasExistingDisposition = Array.isArray(report.assignedUserIds) && report.assignedUserIds.length > 0;
+    const isHigherDisposed =
+      hasExistingDisposition &&
+      Boolean(report.disposedByRole) &&
+      report.disposedByRole !== 'admin_kelurahan';
+    if (user.role === 'admin_kelurahan' && isHigherDisposed) {
+      res.status(403).json({
+        error: 'Disposisi ini ditetapkan oleh pihak Kecamatan/CS/Superadmin sehingga tidak dapat diubah oleh Admin Kelurahan.',
+      });
+      return;
+    }
+
     const { assignedUserIds } = req.body ?? {};
     const idList = Array.isArray(assignedUserIds)
       ? Array.from(new Set(assignedUserIds.map((v) => String(v))))
@@ -9450,11 +9587,16 @@ async function startServer() {
       return true;
     });
 
+    const nowIso = new Date().toISOString();
     report.assignedUserIds = validAnggota.map((u) => u.id);
     report.assignedNames = validAnggota.map((u) => u.namaLengkap);
     report.assignedBy = validAnggota.length > 0 ? `${user.namaLengkap} (${formatActorRoleLabel(user.role)})` : undefined;
-    report.assignedAt = validAnggota.length > 0 ? new Date().toISOString() : undefined;
-    report.updatedAt = new Date().toISOString();
+    report.assignedAt = validAnggota.length > 0 ? nowIso : undefined;
+    report.disposedByUserId = validAnggota.length > 0 ? user.id : undefined;
+    report.disposedByRole = validAnggota.length > 0 ? user.role : undefined;
+    report.disposedByName = validAnggota.length > 0 ? user.namaLengkap : undefined;
+    report.disposedAt = validAnggota.length > 0 ? nowIso : undefined;
+    report.updatedAt = nowIso;
 
     if (!db.reportDispositionResponses) db.reportDispositionResponses = {};
     if (validAnggota.length === 0) {
@@ -9624,6 +9766,18 @@ async function startServer() {
       return;
     }
 
+    // [16] Hierarchical disposition authority: Admin Kelurahan cannot cancel disposition created by CS/Superadmin/Admin Kecamatan
+    if (
+      user.role === 'admin_kelurahan' &&
+      Boolean(report.disposedByRole) &&
+      report.disposedByRole !== 'admin_kelurahan'
+    ) {
+      res.status(403).json({
+        error: 'Disposisi ini ditetapkan oleh pihak Kecamatan/CS/Superadmin sehingga tidak dapat dibatalkan oleh Admin Kelurahan.',
+      });
+      return;
+    }
+
     const prevIds = Array.isArray(report.assignedUserIds) ? report.assignedUserIds.slice() : [];
     const prevNames = Array.isArray(report.assignedNames) ? report.assignedNames.slice() : [];
     if (prevIds.length === 0) {
@@ -9637,6 +9791,10 @@ async function startServer() {
     report.assignedNames = [];
     report.assignedBy = undefined;
     report.assignedAt = undefined;
+    report.disposedByUserId = undefined;
+    report.disposedByRole = undefined;
+    report.disposedByName = undefined;
+    report.disposedAt = undefined;
     report.updatedAt = new Date().toISOString();
 
     if (db.reportDispositionResponses && db.reportDispositionResponses[report.id]) {
@@ -10152,13 +10310,23 @@ async function startServer() {
       return;
     }
 
-    if (user.role === 'admin_kelurahan' && (!user.kelurahan || report.kelurahan !== user.kelurahan)) {
-      res.status(403).json({
-        error: user.kelurahan
-          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses laporan di wilayah ${user.kelurahan}.`
-          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
-      });
-      return;
+    if (user.role === 'admin_kelurahan') {
+      if (!user.kelurahan || report.kelurahan !== user.kelurahan) {
+        res.status(403).json({
+          error: user.kelurahan
+            ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses laporan di wilayah ${user.kelurahan}.`
+            : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+        });
+        return;
+      }
+      // [16] Admin Kelurahan may only update stage if Admin Kelurahan created the disposition on this ticket
+      const hasDisposer = Boolean(report.disposedByRole);
+      if (hasDisposer && report.disposedByRole !== 'admin_kelurahan') {
+        res.status(403).json({
+          error: 'Tahapan laporan ini hanya dapat diubah oleh petugas penerima disposisi atau pihak Kecamatan/CS/Superadmin.',
+        });
+        return;
+      }
     }
 
     if (user.role === 'anggota') {
@@ -10900,6 +11068,15 @@ async function startServer() {
       res.status(400).json({ error: 'Tahap petugas harus Menuju Lokasi, Sedang Ditangani, atau Selesai.' });
       return;
     }
+    // [9] Strict forward-only state machine: Menuju Lokasi -> Sedang Ditangani -> Selesai
+    const currentStageIdx = report.officerStage ? validStages.indexOf(report.officerStage) : -1;
+    const targetStageIdx = validStages.indexOf(stage);
+    if (targetStageIdx <= currentStageIdx) {
+      res.status(400).json({
+        error: `Status lapangan bersifat satu arah (tidak dapat mundur dari "${report.officerStage}"). Silakan lanjutkan ke tahap berikutnya.`,
+      });
+      return;
+    }
 
     const rawNote = String(catatan ?? '').trim();
     if (rawNote.length > 1500) {
@@ -11525,6 +11702,269 @@ async function startServer() {
       message: `Data wajah ${target.namaLengkap} berhasil direset. Pegawai dapat mendaftar wajah ulang.`,
       user: sanitizeUser(target),
     });
+  });
+
+  // [15] Device ID Lock Management (1 Akun = 1 HP) — Super Admin & CS only, scoped to Anggota accounts
+  const requireDeviceLockManager = (actor: User): boolean =>
+    actor.role === 'super_admin' || actor.role === 'cs';
+
+  app.get('/api/admin/users/:id/devices', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mengelola Lock ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    const tAny = target as any;
+    res.json({
+      deviceLockEnabled: Boolean(tAny.deviceLockEnabled),
+      allowDeviceChange: Boolean(tAny.allowDeviceChange),
+      registeredDevices: Array.isArray(tAny.registeredDevices) ? tAny.registeredDevices : [],
+      pendingDeviceAttempts: Array.isArray(tAny.pendingDeviceAttempts) ? tAny.pendingDeviceAttempts : [],
+    });
+  });
+
+  app.post('/api/admin/users/:id/device-allow-change', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Super Admin yang dapat mengizinkan perubahan ID perangkat anggota.',
+      });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Fitur ini hanya berlaku untuk akun Anggota Satgas & Satlinmas.' });
+      return;
+    }
+    const allow = Boolean(req.body?.allow);
+    (target as any).allowDeviceChange = allow;
+    saveDatabase();
+    res.json({
+      ok: true,
+      allowDeviceChange: allow,
+      message: allow
+        ? `Izin ubah ID perangkat diaktifkan untuk ${target.namaLengkap}.`
+        : `Izin ubah ID perangkat dicabut untuk ${target.namaLengkap}.`,
+      user: sanitizeUser(target),
+    });
+  });
+
+  app.get('/api/anggota/device-lock', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Endpoint ini khusus untuk akun Anggota.' });
+      return;
+    }
+    const uAny = user as any;
+    const registered = Array.isArray(uAny.registeredDevices)
+      ? uAny.registeredDevices
+          .filter((d: any) => d && d.isActive !== false)
+          .map((d: any) => ({
+            id: d.id,
+            deviceIdShort: d.deviceIdShort,
+            deviceLabel: d.deviceLabel,
+            isActive: true,
+            lastLoginAt: d.lastLoginAt,
+            createdAt: d.createdAt,
+          }))
+      : [];
+    res.json({
+      deviceLockEnabled: Boolean(uAny.deviceLockEnabled),
+      allowDeviceChange: Boolean(uAny.allowDeviceChange),
+      registeredDevices: registered,
+    });
+  });
+
+  app.post('/api/anggota/device-lock/bind', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Endpoint ini khusus untuk akun Anggota.' });
+      return;
+    }
+    const uAny = user as any;
+    if (!Array.isArray(uAny.registeredDevices)) uAny.registeredDevices = [];
+    const activeDevices = uAny.registeredDevices.filter((d: any) => d && d.isActive !== false);
+    const alreadyLocked = Boolean(uAny.deviceLockEnabled) && activeDevices.length > 0;
+    if (alreadyLocked && !Boolean(uAny.allowDeviceChange)) {
+      res.status(403).json({
+        error: 'ID perangkat sudah dikunci. Hubungi Super Admin untuk mengizinkan perubahan ID perangkat.',
+      });
+      return;
+    }
+
+    const rawId = String(req.body?.deviceId || '').trim();
+    const deviceLabel = String(req.body?.deviceLabel || req.headers['user-agent'] || 'Perangkat HP')
+      .trim()
+      .slice(0, 120);
+    if (rawId.length < 8) {
+      res.status(400).json({ error: 'ID perangkat tidak valid. Silakan klik Deteksi ID Perangkat.' });
+      return;
+    }
+
+    const deviceIdHash = crypto.createHash('sha256').update(`simandja-dev:${rawId}`).digest('hex');
+    const deviceIdShort = deviceIdHash.slice(0, 10).toUpperCase();
+    const nowIso = new Date().toISOString();
+
+    const record = {
+      id: `dev-${crypto.randomUUID().slice(0, 8)}`,
+      deviceIdHash,
+      deviceIdShort,
+      deviceLabel: deviceLabel || 'HP Anggota',
+      isActive: true,
+      lastLoginAt: nowIso,
+      createdAt: nowIso,
+    };
+
+    uAny.registeredDevices = [record];
+    uAny.deviceLockEnabled = true;
+    uAny.allowDeviceChange = false;
+    uAny.pendingDeviceAttempts = [];
+    saveDatabase();
+
+    res.json({
+      ok: true,
+      message: `ID perangkat ${record.deviceLabel} (${deviceIdShort}) berhasil dikunci.`,
+      deviceLockEnabled: true,
+      allowDeviceChange: false,
+      registeredDevices: [
+        {
+          id: record.id,
+          deviceIdShort: record.deviceIdShort,
+          deviceLabel: record.deviceLabel,
+          isActive: true,
+          lastLoginAt: record.lastLoginAt,
+          createdAt: record.createdAt,
+        },
+      ],
+      user: sanitizeUser(user),
+    });
+  });
+
+  app.patch('/api/admin/users/:id/device-lock', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mengubah status Lock ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Lock ID Perangkat hanya berlaku untuk akun Anggota Satgas & Satlinmas.' });
+      return;
+    }
+    const enabled = Boolean(req.body?.enabled);
+    (target as any).deviceLockEnabled = enabled;
+    saveDatabase();
+    res.json({ ok: true, deviceLockEnabled: enabled, user: sanitizeUser(target) });
+  });
+
+  app.post('/api/admin/users/:id/devices/reset', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mereset ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    const tAny = target as any;
+    tAny.registeredDevices = [];
+    tAny.pendingDeviceAttempts = [];
+    // Revoke existing sessions so new device binds cleanly
+    db.sessions = db.sessions.filter((s) => s.userId !== target.id);
+    saveDatabase();
+    res.json({ ok: true, message: 'ID perangkat berhasil direset.', user: sanitizeUser(target) });
+  });
+
+  app.post('/api/admin/users/:id/devices', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat menambahkan ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Whitelist perangkat hanya berlaku untuk akun Anggota Satgas & Satlinmas.' });
+      return;
+    }
+    const rawId = String(req.body?.deviceId || '').trim();
+    const rawHash = String(req.body?.deviceIdHash || '').trim();
+    const deviceLabel = String(req.body?.deviceLabel || 'HP Terdaftar').trim().slice(0, 120);
+    if (!rawId && !rawHash) {
+      res.status(400).json({ error: 'Token / ID Perangkat wajib diisi.' });
+      return;
+    }
+    const deviceIdHash =
+      rawHash && /^[a-f0-9]{32,128}$/i.test(rawHash)
+        ? rawHash.toLowerCase()
+        : crypto.createHash('sha256').update(`simandja-dev:${rawId}`).digest('hex');
+    const deviceIdShort = String(req.body?.deviceIdShort || deviceIdHash.slice(0, 10)).toUpperCase();
+    const nowIso = new Date().toISOString();
+    const tAny = target as any;
+    if (!Array.isArray(tAny.registeredDevices)) tAny.registeredDevices = [];
+    const existing = tAny.registeredDevices.find((d: any) => d?.deviceIdHash === deviceIdHash);
+    if (existing) {
+      existing.isActive = true;
+      existing.deviceLabel = deviceLabel;
+      existing.lastLoginAt = nowIso;
+    } else {
+      tAny.registeredDevices.push({
+        id: `dev-${crypto.randomUUID().slice(0, 8)}`,
+        deviceIdHash,
+        deviceIdShort,
+        deviceLabel,
+        isActive: true,
+        lastLoginAt: nowIso,
+        createdAt: nowIso,
+      });
+    }
+    if (Array.isArray(tAny.pendingDeviceAttempts)) {
+      tAny.pendingDeviceAttempts = tAny.pendingDeviceAttempts.filter((a: any) => a?.deviceIdHash !== deviceIdHash);
+    }
+    saveDatabase();
+    res.status(201).json({ ok: true, registeredDevices: tAny.registeredDevices, user: sanitizeUser(target) });
+  });
+
+  app.delete('/api/admin/users/:id/devices/:deviceId', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat menghapus ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    const tAny = target as any;
+    const before = Array.isArray(tAny.registeredDevices) ? tAny.registeredDevices.length : 0;
+    if (Array.isArray(tAny.registeredDevices)) {
+      tAny.registeredDevices = tAny.registeredDevices.filter((d: any) => d?.id !== req.params.deviceId);
+    }
+    if ((tAny.registeredDevices?.length || 0) === before) {
+      res.status(404).json({ error: 'Perangkat tidak ditemukan pada akun ini.' });
+      return;
+    }
+    saveDatabase();
+    res.json({ ok: true, registeredDevices: tAny.registeredDevices, user: sanitizeUser(target) });
   });
 
   app.delete('/api/admin/users/:id', requireAuth, (req: AuthedRequest, res) => {
@@ -13306,9 +13746,13 @@ async function startServer() {
       type: 'face_settings:updated',
       payload: nextSettings,
     });
+    const enrolledUserCount = db.users.filter(
+      (u) => u.role === 'anggota' && (Boolean(u.faceRegistered) || (Array.isArray(u.faceEmbeddings) && u.faceEmbeddings.length > 0))
+    ).length;
     res.json({
-      message: `Pengaturan absensi (${modeLabel}) berhasil disimpan dan langsung berlaku untuk seluruh anggota.`,
+      message: `Pengaturan absensi (${modeLabel}) berhasil disimpan. Seluruh data daftar wajah (${enrolledUserCount} anggota) tetap aman tersimpan.`,
       settings: nextSettings,
+      enrolledUserCount,
     });
   });
 
@@ -15841,6 +16285,7 @@ async function startServer() {
       },
     ],
     shiftHours: DEFAULT_SHIFT_HOURS,
+    showHeroLiveBadge: true,
   };
 
   const API_KEY_PRESETS: Array<{ name: string; label: string; description: string }> = [
@@ -16741,6 +17186,81 @@ async function startServer() {
     });
   });
 
+  app.get('/api/admin/google-oauth-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses pengaturan Google OAuth.' });
+      return;
+    }
+    const cfg = getGoogleOAuthConfig(req);
+    res.json({
+      enabled: cfg.enabled,
+      clientId: cfg.clientId,
+      hasClientSecret: cfg.hasClientSecret,
+      clientSecretLast4: cfg.clientSecretLast4,
+      redirectUri: cfg.explicitRedirect,
+      defaultRedirectUri: cfg.defaultRedirect,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.put('/api/admin/google-oauth-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan Google OAuth.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const prev = db.googleOAuthSettings;
+    const enabled = body.enabled !== undefined ? Boolean(body.enabled) : Boolean(prev?.enabled);
+    const clientId = String(body.clientId ?? prev?.clientId ?? '').trim().slice(0, 260);
+    const redirectUriRaw = String(body.redirectUri ?? prev?.redirectUri ?? '').trim().slice(0, 300);
+    if (redirectUriRaw && !/^https?:\/\//i.test(redirectUriRaw)) {
+      res.status(400).json({ error: 'Redirect URI harus diawali dengan http:// atau https://.' });
+      return;
+    }
+    const clearClientSecret = Boolean(body.clearClientSecret);
+    const rawSecret = typeof body.clientSecret === 'string' ? body.clientSecret.trim() : '';
+
+    let clientSecretEnc = clearClientSecret ? undefined : prev?.clientSecretEnc;
+    if (rawSecret) {
+      const enc = encryptSecretValue(rawSecret);
+      clientSecretEnc = {
+        ciphertext: enc.ciphertext,
+        iv: enc.iv,
+        authTag: enc.authTag,
+        last4: enc.last4,
+      };
+    }
+
+    db.googleOAuthSettings = {
+      enabled,
+      clientId,
+      clientSecretEnc,
+      redirectUri: redirectUriRaw || undefined,
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.currentUser!.namaLengkap,
+    };
+    saveDatabase();
+    const cfg = getGoogleOAuthConfig(req);
+    res.json({
+      ok: true,
+      enabled: cfg.enabled,
+      clientId: cfg.clientId,
+      hasClientSecret: cfg.hasClientSecret,
+      clientSecretLast4: cfg.clientSecretLast4,
+      redirectUri: cfg.explicitRedirect,
+      defaultRedirectUri: cfg.defaultRedirect,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
   app.post('/api/admin/whatsapp-settings/test', requireAuth, async (req: AuthedRequest, res) => {
     if (req.currentUser!.role !== 'super_admin') {
       res.status(403).json({ error: 'Hanya Super Admin yang dapat menguji pengiriman WhatsApp API.' });
@@ -17147,6 +17667,15 @@ async function startServer() {
       ...DEFAULT_SHIFT_HOURS,
       ...(db.siteConfig?.shiftHours || {}),
     },
+    showHeroLiveBadge: db.siteConfig?.showHeroLiveBadge !== false,
+    pageTexts:
+      db.siteConfig?.pageTexts && typeof db.siteConfig.pageTexts === 'object'
+        ? db.siteConfig.pageTexts
+        : {},
+    hiddenSections:
+      db.siteConfig?.hiddenSections && typeof db.siteConfig.hiddenSections === 'object'
+        ? db.siteConfig.hiddenSections
+        : {},
     jenisKegiatanList: getEffectiveJenisKegiatanList(),
     jenisLaporanList: getEffectiveJenisLaporanList(),
   });
@@ -17359,6 +17888,43 @@ async function startServer() {
         )
       : getEffectiveJenisLaporanList();
 
+    const showHeroLiveBadge =
+      typeof body.showHeroLiveBadge === 'boolean'
+        ? body.showHeroLiveBadge
+        : current.showHeroLiveBadge !== false;
+
+    const sanitizePageTexts = (raw: unknown): Record<string, string> => {
+      const out: Record<string, string> = {};
+      if (!raw || typeof raw !== 'object') return out;
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (!/^[a-z0-9._-]{1,64}$/i.test(k)) continue;
+        if (typeof v === 'string') {
+          const cleaned = v.trim().slice(0, 1000);
+          if (cleaned) out[k] = cleaned;
+        }
+      }
+      return out;
+    };
+
+    const sanitizeHiddenSections = (raw: unknown): Record<string, boolean> => {
+      const out: Record<string, boolean> = {};
+      if (!raw || typeof raw !== 'object') return out;
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (!/^[a-z0-9._-]{1,64}$/i.test(k)) continue;
+        if (v === true) out[k] = true;
+      }
+      return out;
+    };
+
+    const pageTexts =
+      body.pageTexts !== undefined
+        ? sanitizePageTexts(body.pageTexts)
+        : sanitizePageTexts(current.pageTexts);
+    const hiddenSections =
+      body.hiddenSections !== undefined
+        ? sanitizeHiddenSections(body.hiddenSections)
+        : sanitizeHiddenSections(current.hiddenSections);
+
     const nextConfig: SiteConfig = {
       whatsappNumber: waDigits || current.whatsappNumber,
       whatsappDisplay: waDisplay || current.whatsappDisplay,
@@ -17370,6 +17936,9 @@ async function startServer() {
       emergencyPhones,
       operationalHours,
       shiftHours,
+      showHeroLiveBadge,
+      pageTexts,
+      hiddenSections,
       jenisKegiatanList,
       jenisLaporanList,
       updatedAt: new Date().toISOString(),
@@ -17384,7 +17953,7 @@ async function startServer() {
       details: `Memperbarui konfigurasi situs (${nextConfig.officialChannels.length} kanal resmi, ${nextConfig.emergencyPhones.length} kontak darurat).`,
     });
     saveDatabase();
-    broadcastAll({ type: 'site_config:updated', payload: { updatedAt: nextConfig.updatedAt } });
+    broadcastAll({ type: 'site_config:updated', payload: { updatedAt: nextConfig.updatedAt, siteConfig: nextConfig } });
     res.json({ siteConfig: nextConfig });
   });
 
@@ -17426,6 +17995,25 @@ async function startServer() {
     }
 
     const current = normalizeThemeSettings(db.themeSettings ?? DEFAULT_THEME_SETTINGS);
+    const rawLevel = body.theme_decoration_level;
+    const validLevel =
+      rawLevel === 'full' || rawLevel === 'minimal' || rawLevel === 'colors'
+        ? rawLevel
+        : undefined;
+    if (rawLevel !== undefined && !validLevel) {
+      res.status(400).json({
+        error: 'Tingkat dekorasi tema tidak valid. Pilih "full", "minimal", atau "colors".',
+      });
+      return;
+    }
+    const rawGreetings =
+      body.theme_greetings && typeof body.theme_greetings === 'object'
+        ? (body.theme_greetings as Record<string, unknown>)
+        : undefined;
+    const nextGreetings = normalizeThemeSettings({
+      theme_greetings: rawGreetings ?? current.theme_greetings,
+    }).theme_greetings;
+
     const nextSettings: ThemeSettings = {
       theme_mode: isValidThemeMode(body.theme_mode) ? body.theme_mode : current.theme_mode,
       active_manual_theme: isValidThemeId(body.active_manual_theme)
@@ -17435,6 +18023,8 @@ async function startServer() {
         typeof body.show_theme_banner === 'boolean'
           ? body.show_theme_banner
           : current.show_theme_banner,
+      theme_decoration_level: validLevel ?? current.theme_decoration_level ?? 'full',
+      ...(nextGreetings ? { theme_greetings: nextGreetings } : {}),
       updated_by: req.currentUser!.namaLengkap || req.currentUser!.username,
       updated_at: new Date().toISOString(),
     };
@@ -17445,7 +18035,7 @@ async function startServer() {
       action: 'Perbarui Tema Website',
       category: 'sistem',
       targetLabel: 'Pengaturan Tema Global',
-      details: `Mode: ${nextSettings.theme_mode}, Tema Manual: ${nextSettings.active_manual_theme}, Tema Aktif: ${resolved.theme}, Banner: ${nextSettings.show_theme_banner ? 'Aktif' : 'Nonaktif'}.`,
+      details: `Mode: ${nextSettings.theme_mode}, Tema Manual: ${nextSettings.active_manual_theme}, Tema Aktif: ${resolved.theme}, Dekorasi: ${nextSettings.theme_decoration_level}, Banner: ${nextSettings.show_theme_banner ? 'Aktif' : 'Nonaktif'}.`,
     });
     saveDatabase();
     broadcastAll({
@@ -24153,11 +24743,12 @@ async function startServer() {
 
     app.use(
       express.static(distDir, {
+        index: false,
         maxAge: '1d',
         etag: true,
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-cache');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
           } else if (
             filePath.includes(`${path.sep}assets${path.sep}`) &&
             /\.[a-zA-Z0-9_-]{6,}\.(js|css)$/.test(filePath)
@@ -24175,8 +24766,37 @@ async function startServer() {
     app.get('*', (req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       const acceptEncoding = String(req.headers['accept-encoding'] || '');
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
       res.setHeader('Vary', 'Accept-Encoding');
+
+      // Inject live maintenance state into HTML so frame 1 never flashes HomePage or any other page
+      if (fs.existsSync(indexHtml)) {
+        try {
+          const maintPayload = db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG;
+          const safeJson = JSON.stringify({
+            enabled: Boolean(maintPayload.enabled),
+            title: String(maintPayload.title || DEFAULT_MAINTENANCE_CONFIG.title),
+            message: String(maintPayload.message || DEFAULT_MAINTENANCE_CONFIG.message),
+            estimatedEnd: String(maintPayload.estimatedEnd || ''),
+            updatedAt: maintPayload.updatedAt || '',
+          }).replace(/</g, '\\u003c');
+          const html = fs.readFileSync(indexHtml, 'utf8');
+          const injected = html.replace(
+            '</head>',
+            `<script>window.__SIMANDJA_MAINTENANCE__=${safeJson};</script></head>`
+          );
+          if (maintPayload.enabled) {
+            res.setHeader('X-Maintenance-Mode', '1');
+          }
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.send(injected);
+          return;
+        } catch {
+          // fall back to static file sending
+        }
+      }
+
       if (/\bbr\b/i.test(acceptEncoding) && fs.existsSync(`${indexHtml}.br`)) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Content-Encoding', 'br');

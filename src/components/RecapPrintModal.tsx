@@ -334,7 +334,8 @@ export function RecapPrintModal({
     const resolvedLogoSrc =
       logoSrc && logoSrc.startsWith('/') ? `${window.location.origin}${logoSrc}` : logoSrc;
     const logoImgHtml = resolvedLogoSrc
-      ? `<img src="${escapeHtml(resolvedLogoSrc)}" alt="Lambang Satlinmas" style="width:62px;height:62px;object-fit:contain;" />`
+      ? `<img src="${escapeHtml(resolvedLogoSrc)}" alt="Lambang Satlinmas" style="width:62px;height:62px;object-fit:contain;"
+width={640} height={400} />`
       : '';
 
     const summaryCardsHtml =
@@ -384,7 +385,8 @@ export function RecapPrintModal({
                     includePhotos
                       ? `<td class="center">${
                           safePhoto
-                            ? `<img src="${escapeHtml(safePhoto)}" alt="Foto kegiatan" style="width:68px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" />`
+                            ? `<img src="${escapeHtml(safePhoto)}" alt="Foto kegiatan" style="width:68px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;"
+width={640} height={400} />`
                             : '<span class="sub">—</span>'
                         }</td>`
                       : ''
@@ -965,7 +967,7 @@ export function RecapPrintModal({
                                   alt={act.judul}
                                   referrerPolicy="no-referrer"
                                   className="w-16 h-12 object-cover rounded border border-slate-300 mx-auto"
-                                />
+width={640} height={400} />
                               ) : (
                                 <span className="text-[11px] text-slate-400">—</span>
                               )}

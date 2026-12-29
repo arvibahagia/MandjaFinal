@@ -233,7 +233,7 @@ export function analyzeFakeGpsSamples(
       break;
     }
 
-    // 1. Akurasi buatan / terlalu sempurna (<= 1 meter atau 0) — ciri kuat Mock Location / DevTools
+    // 1. Akurasi buatan / terlalu sempurna (<= 1 meter atau 0): ciri kuat Mock Location / DevTools
     if (s.accuracy === null || !Number.isFinite(s.accuracy) || s.accuracy <= 1) {
       reasons.push(
         `Akurasi GPS tidak wajar (${s.accuracy ?? 0} m), terindikasi aplikasi Fake GPS / Mock Location.`
@@ -247,7 +247,7 @@ export function analyzeFakeGpsSamples(
       break;
     }
 
-    // 3. Ketinggian 0 mdpl persis di wilayah Bandung (~700-850 mdpl) — ciri khas aplikasi Mock Location Android
+    // 3. Ketinggian 0 mdpl persis di wilayah Bandung (~700-850 mdpl): ciri khas aplikasi Mock Location Android
     if (
       typeof s.altitude === 'number' &&
       Number.isFinite(s.altitude) &&
@@ -288,7 +288,7 @@ export function analyzeFakeGpsSamples(
       const dtSec = Math.max(0.25, Math.abs(dtMs) / 1000);
       if (distMeters > 80 && distMeters / dtSec > 40) {
         reasons.push(
-          `Terdeteksi lompatan lokasi tidak wajar (${Math.round(distMeters)} m dalam ${dtSec.toFixed(1)} dtk — indikasi Fake GPS).`
+          `Terdeteksi lompatan lokasi tidak wajar (${Math.round(distMeters)} m dalam ${dtSec.toFixed(1)} dtk, indikasi Fake GPS).`
         );
         break;
       }
@@ -552,7 +552,7 @@ export async function compareFaceSnapshots(
       return {
         matched: false,
         similarity: similarityPct,
-        reason: `Wajah tidak sesuai dengan sampel terdaftar (kecocokan ${similarityPct}%, minimal 65%). Tidak dapat absen — gunakan wajah pemilik akun yang menghadap lurus ke kamera.`,
+        reason: `Wajah tidak sesuai dengan sampel terdaftar (kecocokan ${similarityPct}%, minimal 65%). Tidak dapat absen. Gunakan wajah pemilik akun yang menghadap lurus ke kamera.`,
       };
     }
     return {

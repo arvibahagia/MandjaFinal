@@ -90,19 +90,19 @@ export default function OperationalToolsPanel({
   const [patrolLogs, setPatrolLogs] = useState<PatrolLog[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
 
-  // Forms — Koreksi
+  // Forms: Koreksi
   const [corDate, setCorDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [corShift, setCorShift] = useState<'Pagi' | 'Malam' | 'Non Shift'>('Pagi');
   const [corIn, setCorIn] = useState('');
   const [corOut, setCorOut] = useState('');
   const [corReason, setCorReason] = useState('');
 
-  // Forms — Tukar Shift
+  // Forms: Tukar shift
   const [swapPeerId, setSwapPeerId] = useState('');
   const [swapDate, setSwapDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [swapReason, setSwapReason] = useState('');
 
-  // Forms — Patroli
+  // Forms: Patroli
   const [cpName, setCpName] = useState('');
   const [cpLoc, setCpLoc] = useState('');
   const [cpDesc, setCpDesc] = useState('');
@@ -126,7 +126,7 @@ export default function OperationalToolsPanel({
   const [qrPreviewUrl, setQrPreviewUrl] = useState('');
   const [qrThumbs, setQrThumbs] = useState<Record<string, string>>({});
 
-  // Forms — Inventaris
+  // Forms: Inventaris
   const [invName, setInvName] = useState('');
   const [invCat, setInvCat] = useState('Komunikasi (HT)');
   const [invQty, setInvQty] = useState(1);
@@ -151,7 +151,7 @@ export default function OperationalToolsPanel({
   const [editInvNotes, setEditInvNotes] = useState('');
   const [savingInvEdit, setSavingInvEdit] = useState(false);
 
-  // Filters — Koreksi, Tukar, KPI
+  // Filters: Koreksi, tukar, KPI
   const [corStatusFilter, setCorStatusFilter] = useState('all');
   const [swapStatusFilter, setSwapStatusFilter] = useState('all');
   const [kpiUnitFilter, setKpiUnitFilter] = useState<'all' | UnitAbsensi>('all');
@@ -383,7 +383,8 @@ export default function OperationalToolsPanel({
         <div class="hdr">LAPOR SiMandja · Pos Patroli Linmas</div>
         <div class="ttl">${esc(cp.name)}</div>
         <div class="loc">${esc(cp.lokasi)}</div>
-        <img src="${dataUrl}" alt="QR ${esc(cp.code)}" />
+        <img src="${dataUrl}" alt="QR ${esc(cp.code)}"
+width={640} height={400} />
         <div class="code">${esc(cp.code)}</div>
         <div class="unit">${esc(cp.unitScope)}</div>
       </div>
@@ -1023,7 +1024,7 @@ export default function OperationalToolsPanel({
         </div>
       )}
 
-      {/* KOREKSI ABSENSI */}
+      {/* Koreksi absensi */}
       {tab === 'koreksi' && (
         <div className="space-y-4">
           {isAnggota && (
@@ -1122,7 +1123,7 @@ export default function OperationalToolsPanel({
                         <p className="text-[11px] text-slate-500">{c.alasan}</p>
                         {isSuperAdmin && Boolean(c.kelurahan) && c.status === 'Menunggu' && (
                           <p className="text-[11px] font-semibold text-amber-700">
-                            Mode baca saja — diputuskan oleh Admin Kelurahan {c.kelurahan}.
+                            Mode baca saja: diputuskan oleh Admin Kelurahan {c.kelurahan}.
                           </p>
                         )}
                       </div>
@@ -1157,7 +1158,7 @@ export default function OperationalToolsPanel({
         </div>
       )}
 
-      {/* TUKAR SHIFT */}
+      {/* Tukar shift */}
       {tab === 'tukar' && (
         <div className="space-y-4">
           {isAnggota && (
@@ -1238,7 +1239,7 @@ export default function OperationalToolsPanel({
                         <p className="text-[11px] text-slate-500">{s.unitTugas} · {s.alasan}</p>
                         {isSuperAdmin && Boolean(s.kelurahan) && s.status === 'Menunggu Admin' && (
                           <p className="text-[11px] font-semibold text-amber-700">
-                            Mode baca saja — diputuskan oleh Admin Kelurahan {s.kelurahan}.
+                            Mode baca saja: diputuskan oleh Admin Kelurahan {s.kelurahan}.
                           </p>
                         )}
                       </div>
@@ -1418,7 +1419,8 @@ export default function OperationalToolsPanel({
                 )}
               </div>
               {checkinPhoto && (
-                <img src={checkinPhoto} alt="Preview bukti patroli" className="h-24 w-24 rounded-xl object-cover border border-slate-200" />
+                <img src={checkinPhoto} alt="Preview bukti patroli" className="h-24 w-24 rounded-xl object-cover border border-slate-200"
+width={96} height={96} />
               )}
               <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                 <QrCode className="w-3.5 h-3.5" /> Catat Check-In Patroli
@@ -1466,7 +1468,8 @@ export default function OperationalToolsPanel({
                       title="Lihat / cetak QR Code"
                     >
                       {qrThumbs[cp.id] ? (
-                        <img src={qrThumbs[cp.id]} alt={`QR ${cp.code}`} className="w-full h-full object-contain" />
+                        <img src={qrThumbs[cp.id]} alt={`QR ${cp.code}`} className="w-full h-full object-contain"
+width={640} height={400} />
                       ) : (
                         <QrCode className="w-6 h-6 text-slate-400" />
                       )}
@@ -1580,7 +1583,7 @@ export default function OperationalToolsPanel({
                             {l.scanCode}
                           </span>
                         )}
-                        <span>— {l.namaAnggota}</span>
+                        <span>: {l.namaAnggota}</span>
                       </div>
                       {l.catatan ? <span className="block text-[11px] text-slate-500">{l.catatan}</span> : null}
                       <div className="flex flex-wrap items-center gap-2">
@@ -1627,7 +1630,7 @@ export default function OperationalToolsPanel({
         </div>
       )}
 
-      {/* INVENTARIS / SARPRAS */}
+      {/* Inventaris dan sarpras */}
       {tab === 'inventaris' && (
         <div className="space-y-4">
           {/* Ringkasan KPI inventaris */}
@@ -1836,7 +1839,8 @@ export default function OperationalToolsPanel({
             </div>
             <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 p-4">
               {qrPreviewUrl ? (
-                <img src={qrPreviewUrl} alt={`QR ${qrPreviewCp.code}`} className="w-56 h-56 rounded-xl bg-white p-2 border border-slate-200" />
+                <img src={qrPreviewUrl} alt={`QR ${qrPreviewCp.code}`} className="w-56 h-56 rounded-xl bg-white p-2 border border-slate-200"
+width={640} height={400} />
               ) : (
                 <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-400">Memuat QR...</div>
               )}
@@ -1875,7 +1879,7 @@ export default function OperationalToolsPanel({
         </div>
       )}
 
-      {/* MODAL: EDIT TITIK PATROLI */}
+      {/* Modal edit titik patroli */}
       {editingCp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <form onSubmit={saveEditCheckpoint} className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl space-y-3">
@@ -1925,7 +1929,7 @@ export default function OperationalToolsPanel({
         </div>
       )}
 
-      {/* MODAL: EDIT INVENTARIS */}
+      {/* Modal edit inventaris */}
       {editingInv && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <form onSubmit={saveEditInventory} className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl space-y-3">
@@ -2003,7 +2007,7 @@ export default function OperationalToolsPanel({
         }}
       />
 
-      {/* MODAL: PEMINJAMAN / RIWAYAT SERAH TERIMA INVENTARIS */}
+      {/* Modal riwayat peminjaman inventaris */}
       {loanItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">

@@ -21,6 +21,8 @@ import {
   buildTelUrl,
   buildWaUrl,
   sanitizePublicHref,
+  getPageText,
+  isSectionVisible,
   usePublicSiteConfig,
 } from '../lib/siteConfig';
 
@@ -86,41 +88,53 @@ export function ContactPage() {
   return (
     <div className="theme-page-bg">
       <PageHero
-        eyebrow="Kontak & Bantuan Resmi"
+        eyebrow={getPageText(siteConfig, 'contact.eyebrow', 'Kontak & Bantuan Resmi')}
         title={
           <>
-            Kami siap mendengar,{' '}
-            <span className="text-gradient-mint">kapan pun Anda butuh.</span>
+            {getPageText(siteConfig, 'contact.title', 'Hubungi piket Mako')}{' '}
+            <span className="text-mint-300">
+              {getPageText(siteConfig, 'contact.accent', 'Mandalajati.')}
+            </span>
           </>
         }
-        description="Hubungi piket Mako Satgas Linmas Kecamatan Mandalajati melalui kanal resmi di bawah ini, atau mulai percakapan langsung dengan admin."
+        description={getPageText(
+          siteConfig,
+          'contact.desc',
+          'Hubungi piket Mako Satgas Linmas Kecamatan Mandalajati melalui kanal resmi di bawah ini, atau mulai percakapan langsung dengan admin.'
+        )}
         icon={Headphones}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <a
               href={emergencyTelHref}
-              className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-900/35 ring-1 ring-rose-300/40 transition-all hover:-translate-y-0.5 hover:bg-rose-700"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-900/35 ring-1 ring-rose-300/40 transition-all hover:bg-rose-700"
             >
               <span className="relative flex h-2.5 w-2.5 shrink-0">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/80 opacity-75" />
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
               </span>
               <PhoneCall className="h-4 w-4 shrink-0" />
               <span>Bantuan Darurat {emergencyNumber}</span>
             </a>
-            <Link
-              to="/darurat"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+            <a
+              href="#nomor-layanan-darurat"
+              onClick={(e) => {
+                e.preventDefault();
+                document
+                  .getElementById('nomor-layanan-darurat')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
             >
               Nomor Darurat Lainnya
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </a>
           </div>
         }
       />
 
       <div className="container-shell space-y-6 py-10 sm:py-12">
         {/* Compact Panic Button Strip */}
+        {isSectionVisible(siteConfig, 'contact.panicStrip') && (
         <Reveal>
           <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex items-start gap-3">
@@ -139,54 +153,66 @@ export function ContactPage() {
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <a
                 href={emergencyTelHref}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-rose-700"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-rose-700 sm:min-h-0"
               >
                 <PhoneCall className="h-3.5 w-3.5" />
                 Panggil {emergencyNumber}
               </a>
-              <Link
-                to="/darurat"
-                className="inline-flex items-center justify-center gap-1 rounded-full border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100"
+              <a
+                href="#nomor-layanan-darurat"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document
+                    .getElementById('nomor-layanan-darurat')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100 sm:min-h-0"
               >
                 Lihat Semua
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </a>
             </div>
           </div>
         </Reveal>
+        )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {channels.map(({ href, icon: Icon, label, value, action, tone, external }, index) => (
-            <Reveal key={`${label}-${href}-${index}`} delay={index * 0.07}>
+        <Reveal>
+          <div className="grid grid-cols-1 divide-y divide-slate-200 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm md:grid-cols-3 md:divide-x md:divide-y-0">
+            {channels.map(({ href, icon: Icon, label, value, action, tone, external }, index) => (
               <a
+                key={`${label}-${href}-${index}`}
                 href={href}
                 target={external ? '_blank' : undefined}
                 rel={external ? 'noopener noreferrer' : undefined}
-                className="card-lift group flex h-full flex-col justify-between gap-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm"
+                className="group flex flex-col justify-between gap-5 p-6 transition-colors hover:bg-slate-50/80"
               >
                 <div>
                   <span
-                    className={`flex h-11 w-11 items-center justify-center rounded-xl ring-1 ${tone}`}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <p className="mt-4 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                  <p className="mt-3.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                     {label}
                   </p>
                   <p className="mt-1 text-sm font-bold break-all text-ink-950">{value}</p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
                   {action}
-                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:rotate-45" />
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:rotate-45" aria-hidden="true" />
                 </span>
               </a>
-            </Reveal>
-          ))}
-        </div>
+            ))}
+          </div>
+        </Reveal>
 
         {/* Emergency Contacts Directory */}
+        {isSectionVisible(siteConfig, 'contact.emergencyList') && (
         <Reveal delay={0.1}>
-          <section className="overflow-hidden rounded-3xl border border-red-200/80 bg-white p-6 shadow-sm sm:p-7">
+          <section
+            id="nomor-layanan-darurat"
+            className="scroll-mt-24 overflow-hidden rounded-3xl border border-red-200/80 bg-white p-6 shadow-sm sm:p-7"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-600 text-white shadow-lg shadow-red-600/25">
@@ -194,7 +220,7 @@ export function ContactPage() {
                 </span>
                 <div>
                   <p className="font-mono text-[10px] font-bold tracking-wider text-red-700 uppercase">
-                    Kontak Darurat Terpadu · Klik Langsung Telepon / WhatsApp
+                    Nomor Darurat · Pilih Telepon atau WhatsApp
                   </p>
                   <h2 className="font-display text-lg font-extrabold text-ink-950 sm:text-xl">
                     Nomor Layanan Darurat Kota Bandung &amp; Nasional
@@ -229,6 +255,8 @@ export function ContactPage() {
                         <img
                           src={c.logoUrl}
                           alt={`Logo ${c.name}`}
+                          width={48}
+                          height={48}
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"
@@ -263,22 +291,22 @@ export function ContactPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     {c.primaryTelHref && (
                       <a
                         href={c.primaryTelHref}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-ink-950 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-ink-800"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-ink-800 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
-                        <PhoneCall className="h-3 w-3 text-mint-300" />
-                        Telpon {c.primaryNumber}
+                        <PhoneCall className="h-3 w-3 text-mint-300" aria-hidden="true" />
+                        Telepon {c.primaryNumber}
                       </a>
                     )}
                     {c.secondaryTelHref && (
                       <a
                         href={c.secondaryTelHref}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-white px-3 py-1.5 text-[11px] font-bold text-ink-950 transition-colors hover:bg-slate-50"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-current/25 bg-white px-3.5 py-2 text-[11px] font-bold text-ink-950 transition-colors hover:bg-slate-50 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
-                        <Phone className="h-3 w-3" />
+                        <Phone className="h-3 w-3" aria-hidden="true" />
                         {c.secondaryNumber}
                       </a>
                     )}
@@ -287,9 +315,9 @@ export function ContactPage() {
                         href={c.whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-emerald-800"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-emerald-800 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
-                        <MessageCircle className="h-3 w-3" />
+                        <MessageCircle className="h-3 w-3" aria-hidden="true" />
                         WhatsApp
                       </a>
                     )}
@@ -300,36 +328,29 @@ export function ContactPage() {
             </div>
           </section>
         </Reveal>
+        )}
 
         <Reveal delay={0.15}>
           <div className="relative overflow-hidden rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-            >
-              <div className="absolute -top-24 right-[-10%] h-64 w-64 animate-aurora rounded-full bg-emerald-500/25 blur-[90px]" />
-              <div className="bg-grid-mint absolute inset-0 opacity-20" />
-            </div>
             <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-xl space-y-3">
                 <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold text-mint-300">
-                  <MessageCircle className="h-4 w-4" />
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   Layanan Pengaduan Langsung
                   <span className="rounded-full border border-mint-400/25 bg-mint-400/10 px-2 py-0.5 font-mono text-[10px] tracking-wide">
                     LIVE CHAT
                   </span>
                 </div>
                 <h2 className="font-display text-2xl leading-tight font-bold text-balance">
-                  Butuh konsultasi atau koordinasi cepat dengan admin?
+                  Perlu bicara langsung dengan admin piket?
                 </h2>
                 <p className="text-sm leading-relaxed text-slate-400">
-                  Gunakan layanan pengaduan langsung untuk berkomunikasi secara real-time dengan
-                  Admin Mako Kecamatan Mandalajati.
+                  Kirim pesan langsung ke admin piket Mako Kecamatan Mandalajati.
                 </p>
               </div>
               <Link
                 to="/layanan-pengaduan-langsung"
-                className="btn-shine group inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-mint-400 px-5 py-3.5 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform hover:-translate-y-0.5"
+                className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-mint-400 px-5 py-3.5 text-sm font-bold whitespace-nowrap text-ink-950 transition-transform"
               >
                 Mulai Percakapan
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

@@ -7,7 +7,6 @@ import {
   MinusCircle,
   MoonStar,
   ShieldCheck,
-  Sparkles,
   Sun,
   Sunrise,
 } from 'lucide-react';
@@ -174,7 +173,7 @@ const VARIANT_CONFIG: Record<DutyBadgeVariant, VariantVisualConfig> = {
     },
   },
   acara_besar: {
-    icon: Sparkles,
+    icon: CalendarCheck2,
     defaultCode: 'ACARA BESAR',
     defaultSublabel: 'Penugasan Acara Besar',
     isLive: true,
@@ -500,7 +499,7 @@ export function DutyStatusBadge({
     return (
       <div
         title={title || `${label} · ${resolvedSublabel}`}
-        className={`relative overflow-hidden rounded-xl border px-2.5 py-2 backdrop-blur-md transition-all ${palette.container} ${className}`}
+        className={`relative overflow-hidden rounded-xl border px-2.5 py-2 transition-all ${palette.container} ${className}`}
       >
         {surface === 'dark' && (
           <span
@@ -518,11 +517,6 @@ export function DutyStatusBadge({
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="relative flex h-2 w-2 shrink-0">
-                  {cfg.isLive && (
-                    <span
-                      className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${palette.ping}`}
-                    />
-                  )}
                   <span className={`relative inline-flex h-2 w-2 rounded-full ${palette.dot}`} />
                 </span>
                 <span className={`truncate text-xs font-extrabold tracking-tight ${palette.label}`}>
@@ -548,14 +542,9 @@ export function DutyStatusBadge({
     return (
       <span
         title={title || `${label} · ${resolvedSublabel}`}
-        className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold leading-tight backdrop-blur-sm ${palette.container} ${className}`}
+        className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold leading-tight ${palette.container} ${className}`}
       >
         <span className="relative flex h-1.5 w-1.5 shrink-0">
-          {cfg.isLive && (
-            <span
-              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${palette.ping}`}
-            />
-          )}
           <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${palette.dot}`} />
         </span>
         <Icon className={`h-2.5 w-2.5 shrink-0 ${surface === 'dark' ? palette.label : palette.sublabel}`} />
@@ -567,7 +556,7 @@ export function DutyStatusBadge({
   return (
     <span
       title={title || `${label} · ${resolvedSublabel}`}
-      className={`relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1 text-xs font-bold leading-tight backdrop-blur-md ${palette.container} ${className}`}
+      className={`relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1 text-xs font-bold leading-tight ${palette.container} ${className}`}
     >
       {surface === 'dark' && (
         <span

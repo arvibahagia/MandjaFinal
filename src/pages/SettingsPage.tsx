@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmProvider';
 import { ModalPortal } from '../components/ModalPortal';
+import { AnggotaDeviceLockCard } from '../components/AnggotaDeviceLockCard';
 import { apiFetch, compressImageFile, getDashboardRouteForRole } from '../lib/api';
 import {
   getKodeWilayah,
@@ -216,7 +217,7 @@ export function SettingsPage() {
     setEmailMsg('');
     const cleanEmail = newEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-      setEmailErr('Masukkan format alamat email baru yang valid.');
+      setEmailErr('Pastikan email yang Anda masukkan benar');
       return;
     }
     if (!isEmailChangeExempt) {
@@ -444,6 +445,14 @@ export function SettingsPage() {
   };
 
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/');
   };
@@ -462,7 +471,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
           >
             <LogOut className="h-3.5 w-3.5" />
             Keluar dari Akun
@@ -516,7 +525,7 @@ export function SettingsPage() {
                     src={avatarUrl}
                     alt={user.namaLengkap}
                     className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-2xl object-cover border border-slate-300"
-                  />
+width={64} height={64} />
                 ) : (
                   <div className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400">
                     <UserIcon className="w-7 h-7 sm:w-8 sm:h-8" />
@@ -711,7 +720,7 @@ export function SettingsPage() {
               </div>
             )}
 
-            {/* Simplified Account & Security Section — ONLY TWO MAIN ACTIONS */}
+            {/* Account and security section */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
               <div className="flex items-center gap-2 border-b border-slate-200/80 px-5 py-3.5">
                 <ShieldCheck className="h-4 w-4 text-emerald-800" />
@@ -783,6 +792,12 @@ export function SettingsPage() {
             </div>
           </form>
         </div>
+
+        {isAnggota && (
+          <div className="mt-5">
+            <AnggotaDeviceLockCard />
+          </div>
+        )}
       </div>
 
       {/* Modal: Ubah Email */}

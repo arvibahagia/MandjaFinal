@@ -104,6 +104,7 @@ interface AuthContextValue {
   wsRef: React.MutableRefObject<WebSocket | null>;
   subscribeWsEvent: (handler: (event: { type: string; payload: unknown }) => void) => () => void;
   maintenance: MaintenanceConfig;
+  maintenanceLoaded: boolean;
   serverDown: boolean;
   refreshMaintenance: () => Promise<void>;
   tteSettings: TteSettings;
@@ -127,6 +128,53 @@ const DEFAULT_MAINTENANCE: MaintenanceConfig = {
     'Portal LAPOR SiMandja Satgas Linmas Kecamatan Mandalajati sedang menjalani pemeliharaan terjadwal untuk peningkatan layanan dan keamanan. Silakan kembali beberapa saat lagi atau hubungi posko Mako di WhatsApp 0811131025 untuk keadaan darurat.',
   estimatedEnd: '',
 };
+
+const MAINTENANCE_CACHE_KEY = 'simandja_maintenance_cache_v1';
+
+function readInitialMaintenanceState(): { value: MaintenanceConfig; loaded: boolean } {
+  if (typeof window !== 'undefined') {
+    const w = window as Window & { __SIMANDJA_MAINTENANCE__?: Partial<MaintenanceConfig> };
+    if (w.__SIMANDJA_MAINTENANCE__ && typeof w.__SIMANDJA_MAINTENANCE__.enabled === 'boolean') {
+      return {
+        value: {
+          ...DEFAULT_MAINTENANCE,
+          ...w.__SIMANDJA_MAINTENANCE__,
+          enabled: Boolean(w.__SIMANDJA_MAINTENANCE__.enabled),
+        },
+        loaded: true,
+      };
+    }
+    try {
+      const raw = window.localStorage.getItem(MAINTENANCE_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<MaintenanceConfig>;
+        if (parsed && typeof parsed.enabled === 'boolean') {
+          return {
+            value: {
+              ...DEFAULT_MAINTENANCE,
+              ...parsed,
+              enabled: Boolean(parsed.enabled),
+            },
+            loaded: parsed.enabled === true,
+          };
+        }
+      }
+    } catch {
+      // ignore storage failure
+    }
+  }
+  return { value: DEFAULT_MAINTENANCE, loaded: false };
+}
+
+function persistMaintenanceCache(next: MaintenanceConfig) {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(MAINTENANCE_CACHE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage failure
+  }
+}
 
 const DEFAULT_TTE_SETTINGS: TteSettings = {
   kecamatan: {
@@ -200,7 +248,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionNotice, setSessionNotice] = useState<string>('');
   const [authToast, setAuthToast] = useState<AuthToast | null>(null);
   const authToastTimerRef = useRef<number | undefined>(undefined);
-  const [maintenance, setMaintenance] = useState<MaintenanceConfig>(DEFAULT_MAINTENANCE);
+  const initialMaint = useRef<{ value: MaintenanceConfig; loaded: boolean } | null>(null);
+  if (initialMaint.current === null) {
+    initialMaint.current = readInitialMaintenanceState();
+  }
+  const [maintenance, setMaintenance] = useState<MaintenanceConfig>(initialMaint.current.value);
+  const [maintenanceLoaded, setMaintenanceLoaded] = useState<boolean>(initialMaint.current.loaded);
   const [serverDown, setServerDown] = useState(false);
   const [tteSettings, setTteSettings] = useState<TteSettings>(DEFAULT_TTE_SETTINGS);
   const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlert[]>([]);
@@ -244,9 +297,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setServerDown(false);
       if (res.maintenance) {
         setMaintenance(res.maintenance);
+        persistMaintenanceCache(res.maintenance);
       }
     } catch {
       // ignore transient maintenance check error
+    } finally {
+      setMaintenanceLoaded(true);
     }
   }, []);
 
@@ -614,7 +670,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const target = resolveNotificationTarget(latest, currUser.role);
             showDeviceNotification({
               title: getNotificationBadgeHeading(latest),
-              body: `${latest.judul} — ${latest.message}`,
+              body: `${latest.judul}: ${latest.message}`,
               url: target.url,
               tag: `notif-${latest.id}`,
             });
@@ -950,6 +1006,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (parsed.type === 'maintenance:updated' && parsed.payload) {
             const nextMaint = parsed.payload as MaintenanceConfig;
             setMaintenance(nextMaint);
+            setMaintenanceLoaded(true);
+            persistMaintenanceCache(nextMaint);
             if (nextMaint.enabled && userRef.current && userRef.current.role !== 'super_admin') {
               setAuthToken(null);
               setToken(null);
@@ -1061,7 +1119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               const target = resolveNotificationTarget(notif, curr.role);
               showDeviceNotification({
                 title: getNotificationBadgeHeading(notif),
-                body: `${notif.judul} — ${notif.message}`,
+                body: `${notif.judul}: ${notif.message}`,
                 url: target.url,
                 tag: `notif-${notif.id}`,
                 urgent: notif.type === 'emergency',
@@ -1167,6 +1225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         wsRef,
         subscribeWsEvent,
         maintenance,
+        maintenanceLoaded,
         serverDown,
         refreshMaintenance,
         tteSettings,

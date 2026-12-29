@@ -170,7 +170,7 @@ export const ManualClockOutCameraModal: React.FC<ManualClockOutCameraModalProps>
       <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-950 text-white shadow-2xl">
         <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold">Foto Bukti Langsung — Akhiri Piket</h3>
+            <h3 className="truncate text-sm font-bold">Foto Bukti Langsung: Akhiri Piket</h3>
             <p className="truncate text-[11px] text-slate-400">
               Cadangan Manual · {employeeName} ({shiftLabel})
             </p>
@@ -197,7 +197,7 @@ export const ManualClockOutCameraModal: React.FC<ManualClockOutCameraModalProps>
                   src={capturedPhoto}
                   alt="Pratinjau foto akhiri piket"
                   className="aspect-[4/3] w-full object-cover"
-                />
+width={640} height={400} />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <button

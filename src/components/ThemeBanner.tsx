@@ -93,6 +93,21 @@ function ThemeOrnamentSvg({ theme }: { theme: ThemeId }) {
           <line x1="17" y1="6.3" x2="17" y2="19.7" stroke="#fde047" strokeWidth="1" opacity="0.65" />
         </svg>
       );
+    case 'linmas-mendagri':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 28 28" className="h-4.5 w-4.5 shrink-0" fill="none">
+          <path
+            d="M14 2.5 L23 6 V13.5 C23 19.3 18.8 23.8 14 25.6 C9.2 23.8 5 19.3 5 13.5 V6 Z"
+            fill="#991b1b"
+            stroke="#f5c43d"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M14 6.5 L15.5 10.6 L19.8 10.8 L16.4 13.4 L17.6 17.6 L14 15.1 L10.4 17.6 L11.6 13.4 L8.2 10.8 L12.5 10.6 Z"
+            fill="#fde047"
+          />
+        </svg>
+      );
     default:
       return null;
   }
@@ -142,12 +157,12 @@ export function ThemeBanner() {
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-400/60 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 px-3 py-1.5 text-center text-[11px] font-bold text-slate-950 shadow-xs">
           <span className="inline-flex items-center gap-1.5">
             <Eye className="h-3.5 w-3.5" />
-            Mode Pratinjau Lokal — Tema: {meta.shortName} (tidak terlihat oleh pengunjung lain)
+            Mode Pratinjau Lokal: {meta.shortName} (tidak terlihat oleh pengunjung lain)
           </span>
           <button
             type="button"
             onClick={clearPreview}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-slate-950/15 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 transition hover:bg-slate-950/25"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-slate-950/15 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 transition hover:bg-slate-950/25"
           >
             Tutup Preview
           </button>
@@ -175,44 +190,36 @@ export function ThemeBanner() {
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
           />
 
-          <div className="container-shell relative z-10 flex min-h-10.5 items-center justify-between gap-2 py-1.5">
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-3">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/12 shadow-[0_0_16px_-4px_rgba(255,255,255,0.55)] ring-1 ring-white/15 backdrop-blur-xs">
+          <div className="container-shell relative z-10 flex min-h-11 items-center justify-between gap-2 py-1.5">
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5 sm:gap-3">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10">
                 <ThemeOrnamentSvg theme={activeResolved.theme} />
               </span>
               <span
-                className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase shadow-xs backdrop-blur-xs sm:inline-flex"
+                className="hidden shrink-0 items-center rounded-lg border border-white/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide sm:inline-flex"
                 style={{
                   backgroundColor: 'var(--theme-banner-badge-bg)',
                   color: 'var(--theme-banner-badge-text)',
                 }}
               >
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden="true" />
                 {meta.shortName}
               </span>
-              <p className="truncate text-center text-[11px] font-bold tracking-[0.02em] drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)] sm:text-xs">
+              <p className="truncate text-center text-xs font-semibold tracking-[0.01em] sm:text-[13px]">
                 {activeResolved.greeting}
                 <span
-                  className="ml-2 hidden font-medium opacity-90 md:inline"
+                  className="ml-2 hidden font-normal opacity-90 md:inline"
                   style={{ color: 'var(--theme-banner-subtext)' }}
                 >
                   · Satgas Linmas Kecamatan Mandalajati
                 </span>
               </p>
-              <span className="hidden h-1 w-1 rounded-full bg-white/45 lg:inline-block" aria-hidden="true" />
-              <span
-                className="hidden text-[11px] font-semibold opacity-85 lg:inline"
-                style={{ color: 'var(--theme-banner-subtext)' }}
-              >
-                Siaga 24/7
-              </span>
             </div>
             <button
               type="button"
               onClick={handleDismiss}
               aria-label="Tutup banner ucapan"
               title="Tutup sementara"
-              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/8 opacity-85 transition duration-200 hover:scale-105 hover:bg-white/20 hover:opacity-100"
+              className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/10 opacity-90 transition-colors hover:bg-white/20 hover:opacity-100 sm:h-7 sm:w-7"
             >
               <X className="h-3.5 w-3.5" />
             </button>

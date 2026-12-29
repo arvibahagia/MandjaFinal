@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ExternalLink,
   Megaphone,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -252,15 +251,17 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                     <img
                       src={active.imageUrl}
                       alt={active.title}
+                      width={640}
+                      height={360}
                       className="h-full w-full object-cover"
                     />
                   </div>
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/75 via-transparent to-ink-950/35" />
 
                   <span
-                    className={`absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase backdrop-blur-md ${theme.badgeBg} ${theme.badgeText}`}
+                    className={`absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${theme.badgeBg} ${theme.badgeText}`}
                   >
-                    <Sparkles className="h-3 w-3" />
+                    <Megaphone className="h-3 w-3" />
                     {active.badge || 'Pengumuman'}
                   </span>
 
@@ -268,7 +269,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                     type="button"
                     onClick={handleClose}
                     aria-label="Tutup pengumuman"
-                    className="absolute top-2.5 right-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-ink-950/60 text-white backdrop-blur-md transition-colors hover:bg-ink-950/85"
+                    className="absolute top-2.5 right-2.5 flex h-11 w-11 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-ink-950/60 text-white transition-colors hover:bg-ink-950/85"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -301,7 +302,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                       type="button"
                       onClick={handleClose}
                       aria-label="Tutup pengumuman"
-                      className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+                      className="flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -402,7 +403,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                       <Link
                         to={active.buttonUrl!}
                         onClick={handleClose}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
                       >
                         {active.buttonLabel}
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -413,7 +414,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={handleClose}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-md transition-colors ${theme.ctaBg} ${theme.ctaHover}`}
                       >
                         {active.buttonLabel}
                         <ExternalLink className="h-3.5 w-3.5" />

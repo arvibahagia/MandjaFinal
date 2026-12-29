@@ -337,7 +337,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                   aria-checked={faceEnabled}
                   disabled={!isSuperAdmin}
                   onClick={toggleFace}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-y-2.5 before:inset-x-0 sm:before:hidden ${
                     faceEnabled ? 'bg-emerald-600' : 'bg-slate-300'
                   } ${isSuperAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
                 >
@@ -357,7 +357,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                     <p className="text-[11px] text-slate-500">
                       {manualEnabled
                         ? 'Aktif (kamera langsung tanpa galeri)'
-                        : 'Dinonaktifkan — wajib pakai wajah'}
+                        : 'Dinonaktifkan: wajib pakai wajah'}
                     </p>
                   </div>
                 </div>
@@ -368,7 +368,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                   aria-checked={manualEnabled}
                   disabled={!isSuperAdmin}
                   onClick={toggleManual}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-y-2.5 before:inset-x-0 sm:before:hidden ${
                     manualEnabled ? 'bg-amber-600' : 'bg-slate-300'
                   } ${isSuperAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
                 >
@@ -396,7 +396,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
             </div>
 
             <div className="grid gap-3 md:grid-cols-3">
-              {/* MIN_SIMILARITY */}
+              {/* Minimum similarity */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -510,7 +510,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
           {isSuperAdmin && (
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 sm:flex-row sm:items-center">
               <p className="text-[11px] font-medium text-slate-600">
-                Perubahan langsung diterapkan secara real-time ke seluruh halaman absensi Anggota (datang &amp; pulang).
+                Perubahan langsung berlaku di halaman absensi datang dan pulang Anggota.
               </p>
               <button
                 type="button"

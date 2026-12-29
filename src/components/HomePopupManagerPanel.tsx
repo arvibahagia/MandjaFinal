@@ -8,7 +8,6 @@ import {
   Link2,
   Megaphone,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -26,7 +25,7 @@ const THEME_OPTIONS: Array<{
   { value: 'emerald', label: 'Hijau Resmi', swatch: 'bg-emerald-700' },
   { value: 'amber', label: 'Kuning Info', swatch: 'bg-amber-500' },
   { value: 'rose', label: 'Merah Penting', swatch: 'bg-red-700' },
-  { value: 'slate', label: 'Gelap Modern', swatch: 'bg-ink-950' },
+  { value: 'slate', label: 'Gelap', swatch: 'bg-ink-950' },
 ];
 
 const FREQUENCY_OPTIONS: Array<{ value: HomePopupFrequency; label: string; desc: string }> = [
@@ -367,7 +366,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                 <div className="flex shrink-0 items-center justify-between gap-2 bg-ink-950 px-4 py-3 text-white sm:px-5">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-mint-300">
-                      <Sparkles className="h-4 w-4" />
+                      <Megaphone className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
                       <h2 className="font-display truncate text-xs font-extrabold sm:text-sm">
@@ -382,7 +381,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                     type="button"
                     onClick={resetForm}
                     aria-label="Tutup modal pop-up beranda"
-                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
+                    className="flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -511,7 +510,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                   src={imageUrl}
                   alt="Preview banner"
                   className="aspect-[16/9] w-full object-cover"
-                />
+width={640} height={400} />
               </div>
             )}
           </div>
@@ -547,7 +546,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                     setButtonLabel(ql.label);
                     setButtonUrl(ql.url);
                   }}
-                  className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-emerald-300 hover:text-emerald-800"
+                  className="cursor-pointer rounded-xl border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-emerald-300 hover:text-emerald-800"
                 >
                   + {ql.label}
                 </button>
@@ -590,7 +589,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
             <button
               type="button"
               onClick={() => setPreviewList([buildDraftPreview()])}
-              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
             >
               <Eye className="h-4 w-4" />
               Pratinjau
@@ -598,7 +597,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex flex-[1.4] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-900/20 transition-colors hover:bg-emerald-900 disabled:opacity-60"
+              className="inline-flex flex-[1.4] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-900/20 transition-colors hover:bg-emerald-900 disabled:opacity-60"
             >
               <Plus className="h-4 w-4" />
               {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Publikasikan Pop-up'}
@@ -628,7 +627,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                   resetForm();
                   setFormModalOpen(true);
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-900"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-900"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Buat Pop-up
@@ -637,7 +636,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
               <button
                 type="button"
                 onClick={() => setPreviewList(popups.filter((p) => p.active))}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-900"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-900"
               >
                 <Eye className="h-3.5 w-3.5" />
                 Uji Pop-up Aktif
@@ -684,7 +683,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                             src={item.imageUrl}
                             alt={item.title}
                             className="h-full w-full object-cover"
-                          />
+width={640} height={400} />
                         </div>
                       )}
                       <div className="min-w-0 flex-1 space-y-1.5">

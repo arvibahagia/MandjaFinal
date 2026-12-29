@@ -655,7 +655,7 @@ export function InternalChatPanel({
       >
         {/* Compact Modern Control Bar: Scroll Chat vs Scroll Web + Fullscreen */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 border border-slate-200/85 bg-white/95 px-3 py-1.5 backdrop-blur-md ${
+          className={`flex flex-wrap items-center justify-between gap-2 border border-slate-200/85 bg-white/95 px-3 py-1.5 ${
             isFullscreen ? 'shrink-0 border-x-0 border-t-0 shadow-xs' : 'rounded-2xl shadow-xs'
           }`}
         >
@@ -669,7 +669,7 @@ export function InternalChatPanel({
                 <button
                   type="button"
                   onClick={() => switchScrollMode('chat')}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold transition-all ${
                     scrollMode === 'chat'
                       ? 'bg-emerald-800 text-white shadow-xs'
                       : 'text-slate-600 hover:text-ink-950'
@@ -681,7 +681,7 @@ export function InternalChatPanel({
                 <button
                   type="button"
                   onClick={() => switchScrollMode('web')}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold transition-all ${
                     scrollMode === 'web'
                       ? 'bg-ink-950 text-mint-300 shadow-xs'
                       : 'text-slate-600 hover:text-ink-950'
@@ -696,7 +696,7 @@ export function InternalChatPanel({
                 <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-800 text-mint-300">
                   <MessageSquare className="h-3.5 w-3.5" />
                 </span>
-                <span>{canUseGroup ? 'Chat Koordinasi — Layar Penuh' : 'Chat Pimpinan — Layar Penuh'}</span>
+                <span>{canUseGroup ? 'Chat Koordinasi: Layar Penuh' : 'Chat Pimpinan: Layar Penuh'}</span>
               </div>
             )}
 
@@ -704,7 +704,7 @@ export function InternalChatPanel({
               <span className="hidden text-[11px] font-medium text-slate-500 xl:inline">
                 {scrollMode === 'chat'
                   ? 'Geser di dalam kotak untuk chat; mentok atas/bawah otomatis lanjut scroll web.'
-                  : 'Scroll chat dikunci — geser di mana saja untuk menggulir halaman web.'}
+                  : 'Scroll chat dikunci. Geser di mana saja untuk menggulir halaman web.'}
               </span>
             )}
           </div>
@@ -714,7 +714,7 @@ export function InternalChatPanel({
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
                 title="Gulir halaman web ke paling atas"
               >
                 <ArrowUp className="h-3 w-3" />
@@ -762,7 +762,7 @@ export function InternalChatPanel({
               }`
         }`}
       >
-        {/* LEFT PANE: GROUP + DIRECT LIST */}
+        {/* Left pane: conversation list */}
         <aside
           className={`flex w-full shrink-0 flex-col border-r border-slate-200/80 bg-slate-50/70 lg:w-[320px] xl:w-[340px] ${
             selected ? 'hidden lg:flex' : 'flex'
@@ -824,7 +824,7 @@ export function InternalChatPanel({
                     key={chip.id}
                     type="button"
                     onClick={() => setContactFilter(chip.id)}
-                    className={`cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                    className={`cursor-pointer rounded-xl px-2.5 py-1 text-[10px] font-bold transition-colors ${
                       contactFilter === chip.id
                         ? 'bg-mint-400 text-ink-950'
                         : 'bg-white/10 text-slate-200 hover:bg-white/20'
@@ -971,6 +971,8 @@ export function InternalChatPanel({
                             <img
                               src={person.avatarUrl}
                               alt={person.namaLengkap}
+                              width={40}
+                              height={40}
                               className="h-10 w-10 rounded-xl object-cover border border-black/10"
                             />
                           ) : (
@@ -1047,7 +1049,7 @@ export function InternalChatPanel({
           </div>
         </aside>
 
-        {/* RIGHT PANE: ACTIVE CONVERSATION */}
+        {/* Right pane: active conversation */}
         <section
           className={`flex min-w-0 flex-1 flex-col bg-[#f4f7f5] ${
             selected ? 'flex' : 'hidden lg:flex'
@@ -1091,7 +1093,21 @@ export function InternalChatPanel({
                           {group.name}
                         </h3>
                         <p className="truncate text-[11px] text-emerald-700 font-semibold">
-                          {group.memberCount} anggota · {group.onlineCount} online
+                          {(() => {
+                            const membersList = Array.isArray(group.members) ? group.members : [];
+                            const anggotaCount = membersList.filter((m) => m.role === 'anggota').length;
+                            const adminCount = membersList.filter((m) => m.role !== 'anggota').length;
+                            const summary =
+                              membersList.length > 0
+                                ? [
+                                    anggotaCount > 0 ? `${anggotaCount} Anggota` : '',
+                                    adminCount > 0 ? `${adminCount} Admin` : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(', ')
+                                : `${group.memberCount} Anggota`;
+                            return `${summary} · ${group.onlineCount} online`;
+                          })()}
                         </p>
                       </div>
                     </>
@@ -1102,6 +1118,8 @@ export function InternalChatPanel({
                           <img
                             src={activePeer.avatarUrl}
                             alt={activePeer.namaLengkap}
+                            width={40}
+                            height={40}
                             className="h-10 w-10 rounded-xl object-cover border border-slate-200"
                           />
                         ) : (
@@ -1152,7 +1170,7 @@ export function InternalChatPanel({
                     </button>
                   )}
 
-                  {/* Optional Start / End button — SUPER ADMIN ONLY on Direct Chats */}
+                  {/* Optional start/end button (super admin only on direct chats) */}
                   {isSuperAdmin && selected.type === 'direct' && (
                     isEndedThread ? (
                       <button
@@ -1178,7 +1196,7 @@ export function InternalChatPanel({
                     )
                   )}
 
-                  {/* Clear / Delete entire conversation — SUPER ADMIN ONLY */}
+                  {/* Clear or delete conversation (super admin only) */}
                   {isSuperAdmin && messages.length > 0 && (
                     <button
                       type="button"
@@ -1293,7 +1311,7 @@ export function InternalChatPanel({
                     groupedMessages.map((groupDay) => (
                       <div key={groupDay.dayKey} className="space-y-2.5">
                         <div className="sticky top-1.5 z-10 flex justify-center pointer-events-none">
-                          <span className="rounded-full border border-slate-200/80 bg-white/85 px-3 py-0.5 text-[10px] font-bold tracking-wide text-slate-600 shadow-xs backdrop-blur-md">
+                          <span className="rounded-full border border-slate-200/80 bg-white/85 px-3 py-0.5 text-[10px] font-bold tracking-wide text-slate-600 shadow-xs">
                             {groupDay.label}
                           </span>
                         </div>
@@ -1354,6 +1372,8 @@ export function InternalChatPanel({
                                     <img
                                       src={msg.imageUrl}
                                       alt="Lampiran chat"
+                                      width={480}
+                                      height={320}
                                       className="max-h-60 w-full object-cover"
                                     />
                                   </button>
@@ -1434,7 +1454,7 @@ export function InternalChatPanel({
                     <button
                       type="button"
                       onClick={() => switchScrollMode('chat')}
-                      className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-mint-400/40 bg-ink-950/90 px-3 py-1 text-[10px] font-bold text-mint-300 shadow-lg backdrop-blur-md transition-transform hover:scale-[1.02] active:scale-95"
+                      className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-mint-400/40 bg-ink-950/90 px-3 py-1 text-[10px] font-bold text-mint-300 shadow-lg transition-transform hover:scale-[1.02] active:scale-95"
                     >
                       <ArrowUpDown className="h-3 w-3" />
                       <span>Mode Scroll Web · Ketuk untuk Scroll Chat</span>
@@ -1461,7 +1481,7 @@ export function InternalChatPanel({
                       if (scrollMode !== 'chat') switchScrollMode('chat');
                       scrollToBottom(true);
                     }}
-                    className={`pointer-events-auto group flex cursor-pointer items-center gap-2 rounded-full border backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 ${
+                    className={`pointer-events-auto group flex cursor-pointer items-center gap-2 rounded-full border transition-all duration-200 active:translate-y-0 active:scale-95 ${
                       pendingNewCount > 0
                         ? 'theme-btn-primary border-mint-400/45 py-1.5 pr-2 pl-3 text-white'
                         : 'border-slate-200/90 bg-white/92 py-1.5 pr-2 pl-3 text-ink-950 shadow-[0_12px_28px_-10px_rgba(4,35,27,0.32)] hover:border-emerald-300 hover:bg-ink-950 hover:text-white'
@@ -1470,7 +1490,6 @@ export function InternalChatPanel({
                     {pendingNewCount > 0 ? (
                       <>
                         <span className="relative flex h-2 w-2 shrink-0">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
                           <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
                         </span>
                         <span className="font-mono text-[11px] font-extrabold tabular-nums text-mint-300">
@@ -1519,7 +1538,7 @@ export function InternalChatPanel({
                       src={draftImage}
                       alt="Pratinjau lampiran"
                       className="h-full w-full object-cover"
-                    />
+width={640} height={400} />
                     <button
                       type="button"
                       onClick={() => setDraftImage('')}
@@ -1589,7 +1608,7 @@ export function InternalChatPanel({
                     isLockedForCurrentUser || sending || (!draftText.trim() && !draftImage)
                   }
                   aria-label="Kirim pesan"
-                  className="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 text-xs font-bold text-white shadow-md shadow-emerald-950/15 transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-45 sm:px-4"
+                  className="flex h-11 sm:h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 text-xs font-bold text-white shadow-md shadow-emerald-950/15 transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-45 sm:px-4"
                 >
                   {sending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

@@ -14,7 +14,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -443,7 +442,7 @@ export function AdminEventDutyPanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
-                <Sparkles className="h-3.5 w-3.5" />
+                <CalendarDays className="h-3.5 w-3.5" />
                 Status Acara Besar &amp; Acara Tertentu
               </span>
               <span className="font-mono text-[11px] text-slate-500">
@@ -811,7 +810,7 @@ export function AdminEventDutyPanel({
                         }`}
                       >
                         {t === 'Acara Besar' ? (
-                          <Sparkles className="h-4 w-4 text-rose-600" />
+                          <Flag className="h-4 w-4 text-rose-600" />
                         ) : (
                           <Flag className="h-4 w-4 text-sky-600" />
                         )}
@@ -974,7 +973,7 @@ export function AdminEventDutyPanel({
 
                       <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
                         {filteredMemberOptions.length === 0 ? (
-                          <p className="p-3 text-center text-xs text-slate-400">
+                          <p className="p-3 text-center text-xs text-slate-500">
                             Tidak ada anggota yang cocok.
                           </p>
                         ) : (
@@ -1142,7 +1141,7 @@ export function AdminEventDutyPanel({
                               src={att.fotoUrl}
                               alt={`Bukti hadir ${att.namaAnggota}`}
                               className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                            />
+width={640} height={400} />
                             <span className="absolute right-1 bottom-1 rounded bg-slate-950/75 px-1 py-0.5 text-[9px] font-bold text-white">
                               Hadir
                             </span>
@@ -1244,7 +1243,7 @@ export function AdminEventDutyPanel({
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700"
                                 >
                                   <span>{u.namaLengkap}</span>
-                                  <span className="text-[10px] text-slate-400">
+                                  <span className="text-[10px] text-slate-500">
                                     · {u.unitTugas || u.kelurahan || 'Kecamatan'}
                                   </span>
                                 </span>
@@ -1295,7 +1294,7 @@ export function AdminEventDutyPanel({
                   src={lightboxPhoto.url}
                   alt={lightboxPhoto.caption}
                   className="max-h-[72dvh] max-w-full rounded-xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>

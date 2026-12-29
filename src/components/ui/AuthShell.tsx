@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Radio, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Radio, ShieldCheck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { HorizontalLogo } from '../LinmasLogo';
 import { EASE_OUT } from './motion';
@@ -25,8 +25,6 @@ export function AuthShell({
   return (
     <div className="page-canvas">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="theme-glow-primary absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full blur-[100px]" />
-        <div className="theme-glow-secondary absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full blur-[100px]" />
       </div>
 
       <div className="relative container-shell py-8 sm:py-12 lg:py-14">
@@ -34,9 +32,6 @@ export function AuthShell({
           {/* Brand panel */}
           <aside className="theme-hero-panel relative hidden min-w-0 flex-col justify-between overflow-hidden p-8 text-white lg:flex lg:p-10 xl:p-12">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="theme-glow-primary absolute -top-24 -left-16 h-72 w-72 animate-aurora rounded-full blur-[90px]" />
-              <div className="theme-glow-secondary absolute right-[-20%] bottom-[-10%] h-80 w-80 animate-aurora-slow rounded-full blur-[100px]" />
-              <div className="bg-grid-mint absolute inset-0 opacity-35" />
               <div className="theme-motif-overlay absolute inset-0" />
             </div>
 
@@ -51,7 +46,7 @@ export function AuthShell({
 
               <div className="mt-10 space-y-4">
                 <p className="eyebrow text-mint-300">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <ShieldCheck className="h-3.5 w-3.5" />
                   Akses Resmi Terproteksi
                 </p>
                 <h2 className="font-display text-2xl leading-[1.18] font-extrabold tracking-tight text-balance xl:text-[2rem]">
@@ -104,7 +99,7 @@ export function AuthShell({
               <Link
                 to="/"
                 aria-label="Kembali ke beranda"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>

@@ -101,7 +101,7 @@ export function PublicInfoPage() {
 
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const pageUrl = `${origin}/informasi/${encodeURIComponent(activePost.slug)}`;
-    const pageTitle = activePost.seoTitle?.trim() || `${activePost.judul} — LAPOR SiMandja`;
+    const pageTitle = activePost.seoTitle?.trim() || `${activePost.judul} | LAPOR SiMandja`;
     const desc = (activePost.seoDescription || activePost.deskripsi || activePost.isi || '')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
@@ -189,7 +189,7 @@ export function PublicInfoPage() {
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-      setCommentError('Masukkan alamat email yang valid untuk mengirim komentar.');
+      setCommentError('Pastikan email yang Anda masukkan benar');
       return;
     }
     if (cleanText.length < 3) {
@@ -244,7 +244,7 @@ export function PublicInfoPage() {
         <div className="relative container-shell max-w-6xl py-10 sm:py-12">
           <Link
             to="/informasi-publik"
-            className="group mb-6 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-900"
+            className="group mb-6 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-900"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
             Kembali ke Informasi Publik
@@ -275,6 +275,8 @@ export function PublicInfoPage() {
                     <img
                       src={activePost.gambarUrl}
                       alt={activePost.judul}
+                      width={960}
+                      height={540}
                       decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
@@ -310,7 +312,7 @@ export function PublicInfoPage() {
                         href={`https://wa.me/?text=${encodeURIComponent(`${activePost.judul}\n${window.location.href}`)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100"
+                        className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 transition-colors hover:bg-emerald-100"
                       >
                         Bagikan WA
                       </a>
@@ -327,7 +329,7 @@ export function PublicInfoPage() {
                           }
                         }}
                         id="copy-article-link-btn"
-                        className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-50"
+                        className="cursor-pointer rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-50"
                       >
                         Salin Tautan
                       </button>
@@ -490,7 +492,7 @@ export function PublicInfoPage() {
                     <button
                       type="submit"
                       disabled={submittingComment}
-                      className="btn-shine group inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="group inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Send className="h-4 w-4 text-mint-300" />
                       {submittingComment ? 'Mengirim...' : 'Kirim Komentar'}
@@ -587,7 +589,7 @@ export function PublicInfoPage() {
         title={
           <>
             Informasi publik untuk{' '}
-            <span className="text-gradient-mint">warga Mandalajati.</span>
+            <span className="text-mint-300">warga Mandalajati.</span>
           </>
         }
         description="Berita lapangan, pengumuman kewaspadaan bencana, jadwal patroli Trantibum, dan sosialisasi layanan masyarakat."
@@ -621,18 +623,13 @@ export function PublicInfoPage() {
       />
 
       <div className="container-shell pt-8 pb-24 sm:py-12">
-        {/* Modern Category Explorer & Search Command Deck */}
+        {/* Filter kategori dan pencarian */}
         <section
           aria-label="Eksplorasi Kategori Informasi Publik"
           className="relative overflow-hidden rounded-[26px] border border-slate-200/90 bg-white shadow-[0_24px_60px_-38px_rgba(4,11,9,0.28)]"
         >
           {/* Top dark-ink command bar */}
           <div className="relative overflow-hidden bg-ink-950 px-5 py-4 text-white sm:px-6 sm:py-5">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-20 -right-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-[70px]"
-            />
-            <div className="bg-grid-mint pointer-events-none absolute inset-0 opacity-20" />
 
             <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-3.5 sm:items-center">
@@ -654,7 +651,7 @@ export function PublicInfoPage() {
                   <h2 className="font-display mt-0.5 truncate text-base font-bold text-white sm:text-lg">
                     {selectedTag === 'Semua' ? 'Semua Topik Publikasi' : selectedTag}
                     <span className="ml-2 hidden text-xs font-normal text-slate-400 sm:inline">
-                      — {activeCategoryMeta.subtitle}
+                      : {activeCategoryMeta.subtitle}
                     </span>
                   </h2>
                 </div>
@@ -793,7 +790,7 @@ export function PublicInfoPage() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-ink-800"
+                className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-ink-800"
               >
                 <RotateCcw className="h-3.5 w-3.5 text-mint-300" />
                 Tampilkan Semua Informasi
@@ -817,6 +814,8 @@ export function PublicInfoPage() {
                         <img
                           src={post.gambarUrl}
                           alt={post.judul}
+                          width={640}
+                          height={400}
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"
@@ -829,7 +828,7 @@ export function PublicInfoPage() {
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-ink-950/65 via-ink-950/10 to-transparent" />
                       {primaryTag && (
-                        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-ink-950/75 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
+                        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-ink-950/75 px-2.5 py-1 text-[10px] font-semibold text-white">
                           <PrimaryIcon className="h-3 w-3 text-mint-300" />
                           {primaryTag}
                         </span>

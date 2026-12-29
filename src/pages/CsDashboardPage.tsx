@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive,
+  BarChart3,
   ArrowRightLeft,
   CheckCircle2,
   Download,
@@ -19,7 +20,6 @@ import {
   Send,
   Settings,
   ShieldAlert,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -615,7 +615,7 @@ export function CsDashboardPage() {
     const ok = await confirm({
       title: isLockedByOther ? 'Hapus dari Dashboard Anda?' : 'Hapus Sesi Live Chat?',
       message: isLockedByOther
-        ? `Percakapan dengan ${selectedSession.wargaName} sudah dialihkan dan sedang ditangani unit lain. Menghapus hanya akan menghilangkan chat ini dari dashboard Anda — petugas tujuan tetap menangani percakapan.`
+        ? `Percakapan dengan ${selectedSession.wargaName} sudah dialihkan dan sedang ditangani unit lain. Menghapus hanya akan menghilangkan chat ini dari dashboard Anda. Petugas tujuan tetap menangani percakapan.`
         : `Apakah Anda yakin ingin menghapus permanen seluruh percakapan dengan ${selectedSession.wargaName}? Tindakan ini tidak dapat dibatalkan.`,
       confirmLabel: 'Yakin, Hapus',
       cancelLabel: 'Tidak',
@@ -979,7 +979,7 @@ export function CsDashboardPage() {
                     type="button"
                     disabled={presenceBusy}
                     onClick={() => void handleSetPresence(m)}
-                    className={`cursor-pointer rounded-full px-2.5 py-1 capitalize transition-colors ${
+                    className={`cursor-pointer rounded-xl px-2.5 py-1 capitalize transition-colors ${
                       presenceMode === m ? 'bg-emerald-400 text-emerald-950' : 'text-emerald-100 hover:text-white'
                     }`}
                   >
@@ -990,14 +990,14 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={() => void handleRefreshAll()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                 Muat Ulang
               </button>
               <Link
                 to="/pengaturan"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 hover:bg-white/20"
               >
                 <Settings className="h-3.5 w-3.5" />
                 Akun
@@ -1005,10 +1005,18 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={async () => {
+                  const ok = await confirm({
+                    title: 'Konfirmasi Keluar',
+                    message: 'Apakah kamu yakin ingin keluar?',
+                    confirmLabel: 'Ya, Keluar',
+                    cancelLabel: 'Batal',
+                    variant: 'danger',
+                  });
+                  if (!ok) return;
                   await logout();
                   navigate('/');
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-rose-500/90 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-600"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-500/90 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-600"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Keluar
@@ -1028,7 +1036,7 @@ export function CsDashboardPage() {
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 backdrop-blur-xs"
+                className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2"
               >
                 <p className="text-[10px] font-semibold text-emerald-200/80 uppercase">{item.label}</p>
                 <p className={`mt-0.5 font-mono text-lg font-black ${item.tone}`}>{item.val}</p>
@@ -1042,7 +1050,7 @@ export function CsDashboardPage() {
               { id: 'chat' as const, label: 'Live Chat Masuk', icon: MessageSquare, badge: kpi.unreadChats || kpi.waitingChats },
               { id: 'laporan' as const, label: 'Semua Pengaduan Masyarakat', icon: Inbox, badge: kpi.activeReportsCount },
               { id: 'akun' as const, label: 'Kelola Akun Pengguna', icon: Users, badge: 0 },
-              { id: 'rekap' as const, label: 'Rekap & Performa CS', icon: Sparkles, badge: kpi.pendingRejects },
+              { id: 'rekap' as const, label: 'Rekap & Performa CS', icon: BarChart3, badge: kpi.pendingRejects },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = view === tab.id;
@@ -1098,11 +1106,11 @@ export function CsDashboardPage() {
           </div>
         )}
 
-        {/* ==================== VIEW 1: LIVE CHAT OMNICHANNEL ==================== */}
+        {/* View 1: Live chat omnichannel */}
         {view === 'chat' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Chat Queue */}
-            <aside className="flex max-h-[380px] min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_20px_50px_-32px_rgba(4,35,27,0.22)] backdrop-blur-sm lg:col-span-4 lg:h-[calc(100vh-230px)] lg:max-h-none lg:min-h-[600px]">
+            <aside className="flex max-h-[380px] min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 shadow-[0_20px_50px_-32px_rgba(4,35,27,0.22)] lg:col-span-4 lg:h-[calc(100vh-230px)] lg:max-h-none lg:min-h-[600px]">
               <div className="space-y-2.5 border-b border-slate-100 bg-gradient-to-b from-slate-50/90 to-white p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -1354,7 +1362,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={chatBusy}
                             onClick={() => void handleAcceptChat()}
-                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
+                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-700 to-teal-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-emerald-900/20 transition-all hover:brightness-110"
                           >
                             Terima Chat
                           </button>
@@ -1365,7 +1373,7 @@ export function CsDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setShowTransferModal(true)}
-                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 transition-colors hover:bg-indigo-100"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 transition-colors hover:bg-indigo-100"
                             >
                               <ArrowRightLeft className="h-3.5 w-3.5" />
                               Alihkan Chat
@@ -1376,7 +1384,7 @@ export function CsDashboardPage() {
                                 setConvertKel(selectedSession.targetKelurahan || 'Jatihandap');
                                 setShowConvertModal(true);
                               }}
-                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                             >
                               <FilePlus2 className="h-3.5 w-3.5" />
                               Jadikan Laporan
@@ -1384,7 +1392,7 @@ export function CsDashboardPage() {
                             <button
                               type="button"
                               onClick={() => setShowFollowUpModal(true)}
-                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
+                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-900 transition-colors hover:bg-sky-100"
                             >
                               Follow Up
                             </button>
@@ -1392,7 +1400,7 @@ export function CsDashboardPage() {
                               type="button"
                               disabled={chatBusy}
                               onClick={() => void handleCloseChat()}
-                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
+                              className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
                             >
                               Tutup
                             </button>
@@ -1402,7 +1410,7 @@ export function CsDashboardPage() {
                         type="button"
                         onClick={() => setChatFullscreen((v) => !v)}
                         title={chatFullscreen ? 'Keluar layar penuh (Esc)' : 'Perbesar layar penuh'}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
                       >
                         {chatFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                         <span>{chatFullscreen ? 'Kecilkan' : 'Full-Size'}</span>
@@ -1463,7 +1471,7 @@ export function CsDashboardPage() {
                                   src={msg.imageUrl}
                                   alt="Lampiran chat"
                                   className="max-h-60 rounded-xl object-cover transition-transform hover:scale-[1.02]"
-                                />
+width={640} height={400} />
                               </a>
                             )}
                             {msg.text && <p className="mt-1 whitespace-pre-line">{msg.text}</p>}
@@ -1537,9 +1545,9 @@ export function CsDashboardPage() {
                         <button
                           type="button"
                           onClick={() => setShowQuickReplies((v) => !v)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/70 transition-colors hover:bg-emerald-100"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/70 transition-colors hover:bg-emerald-100"
                         >
-                          <Sparkles className="h-3 w-3" />
+                          <MessageSquare className="h-3 w-3" />
                           {showQuickReplies ? 'Sembunyikan Template' : 'Template Jawaban Cepat'}
                         </button>
                         {chatImage && (
@@ -1566,7 +1574,7 @@ export function CsDashboardPage() {
                             src={chatImage}
                             alt="Pratinjau lampiran"
                             className="h-16 w-16 rounded-2xl border border-slate-200 object-cover shadow-xs"
-                          />
+width={64} height={64} />
                           <button
                             type="button"
                             onClick={() => setChatImage('')}
@@ -1631,7 +1639,7 @@ export function CsDashboardPage() {
           </div>
         )}
 
-        {/* ==================== VIEW 2: SEMUA PENGADUAN MASYARAKAT ==================== */}
+        {/* View 2: Semua pengaduan masyarakat */}
         {view === 'laporan' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Reports Queue */}
@@ -1787,21 +1795,21 @@ export function CsDashboardPage() {
                     <div className="flex flex-wrap gap-1.5">
                       <Link
                         to={`/cek-status/${encodeURIComponent(selectedReport.ticketNumber)}`}
-                        className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
                       >
                         Cek Status
                       </Link>
                       <button
                         type="button"
                         onClick={() => void handleToggleSpam()}
-                        className="cursor-pointer rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                        className="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
                       >
                         {selectedReport.isSpam ? 'Bukan Spam' : 'Tandai Spam'}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleCloseCase()}
-                        className="cursor-pointer rounded-full border border-slate-800 bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800"
+                        className="cursor-pointer rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800"
                       >
                         {selectedReport.kasusDitutup ? 'Buka Kasus' : 'Tutup Kasus'}
                       </button>
@@ -1823,26 +1831,26 @@ export function CsDashboardPage() {
                             src={src}
                             alt={`Bukti ${i + 1}`}
                             className="h-28 w-36 rounded-2xl border border-slate-200 object-cover"
-                          />
+width={640} height={400} />
                         ))}
                       </div>
                     )}
                   </div>
 
                   {/* Disposisi & Persetujuan Tolak */}
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-extrabold text-emerald-950">
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 sm:p-4 space-y-3 overflow-hidden">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="text-xs font-extrabold text-emerald-950 break-words">
                           Disposisi Petugas Lapangan
                         </p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-[11px] leading-snug text-slate-600 break-words">
                           {selectedReport.assignedNames?.length
                             ? `Ditugaskan ke: ${selectedReport.assignedNames.join(', ')}`
                             : 'Belum ada petugas yang ditugaskan.'}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex w-full min-w-0 flex-wrap gap-1.5 sm:w-auto sm:justify-end">
                         {Boolean(selectedReport.assignedUserIds?.length) && !selectedReport.kasusDitutup && (
                           <button
                             type="button"
@@ -1850,7 +1858,7 @@ export function CsDashboardPage() {
                               setShowCancelDisp((v) => !v);
                               setShowDisposisiPicker(false);
                             }}
-                            className="cursor-pointer rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
+                            className="min-w-0 max-w-full cursor-pointer rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-bold leading-tight text-rose-800 hover:bg-rose-100"
                           >
                             {showCancelDisp ? 'Batal' : 'Batalkan Disposisi'}
                           </button>
@@ -1861,7 +1869,7 @@ export function CsDashboardPage() {
                             setShowDisposisiPicker((v) => !v);
                             setShowCancelDisp(false);
                           }}
-                          className="cursor-pointer rounded-full border border-emerald-300 bg-white px-3 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
+                          className="min-w-0 max-w-full cursor-pointer rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-bold leading-tight text-emerald-900 hover:bg-emerald-100"
                         >
                           {showDisposisiPicker ? 'Tutup Pilihan' : 'Pilih Disposisi'}
                         </button>
@@ -1870,7 +1878,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={assignBusy}
                             onClick={() => void handleSaveAssign()}
-                            className="cursor-pointer rounded-full bg-emerald-800 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-900"
+                            className="min-w-0 max-w-full cursor-pointer rounded-xl bg-emerald-800 px-3 py-1.5 text-[11px] font-bold leading-tight text-white hover:bg-emerald-900"
                           >
                             Simpan Disposisi
                           </button>
@@ -1892,7 +1900,7 @@ export function CsDashboardPage() {
                             type="button"
                             disabled={assignBusy}
                             onClick={() => void handleCancelDisp()}
-                            className="cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                            className="cursor-pointer rounded-xl bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
                           >
                             Ya, Batalkan Disposisi
                           </button>
@@ -1953,7 +1961,7 @@ export function CsDashboardPage() {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1">
                               <span>
-                                <strong>{resp.userName}</strong> —{' '}
+                                <strong>{resp.userName}</strong>:{' '}
                                 {isPending
                                   ? 'Ajukan Tolak (Menunggu Persetujuan)'
                                   : resp.status === 'Ditolak'
@@ -1983,7 +1991,7 @@ export function CsDashboardPage() {
                                   type="button"
                                   disabled={rejectBusyId === resp.userId}
                                   onClick={() => void handleRejectDecision(resp.userId, 'Setujui')}
-                                  className="cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[10px] font-bold text-white hover:bg-rose-700"
+                                  className="cursor-pointer rounded-xl bg-rose-600 px-3 py-1 text-[10px] font-bold text-white hover:bg-rose-700"
                                 >
                                   Setujui &amp; Lepas
                                 </button>
@@ -1991,7 +1999,7 @@ export function CsDashboardPage() {
                                   type="button"
                                   disabled={rejectBusyId === resp.userId}
                                   onClick={() => void handleRejectDecision(resp.userId, 'Tolak')}
-                                  className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1 text-[10px] font-bold text-white hover:bg-emerald-800"
+                                  className="cursor-pointer rounded-xl bg-emerald-700 px-3 py-1 text-[10px] font-bold text-white hover:bg-emerald-800"
                                 >
                                   Tolak (Tetap Tugas)
                                 </button>
@@ -2034,7 +2042,7 @@ export function CsDashboardPage() {
                       <button
                         type="submit"
                         disabled={progressBusy}
-                        className="cursor-pointer rounded-full bg-emerald-800 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-60"
+                        className="cursor-pointer rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-60"
                       >
                         {progressBusy ? 'Menyimpan...' : 'Simpan Progres'}
                       </button>
@@ -2069,7 +2077,7 @@ export function CsDashboardPage() {
                         <button
                           type="submit"
                           disabled={reviewBusy || !reviewReply.trim()}
-                          className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                          className="cursor-pointer rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
                         >
                           Balas
                         </button>
@@ -2082,7 +2090,7 @@ export function CsDashboardPage() {
           </div>
         )}
 
-        {/* ==================== VIEW: KELOLA AKUN PENGGUNA ==================== */}
+        {/* View: Kelola akun pengguna */}
         {view === 'akun' && (
           <CsAccountManagerPanel
             currentUserRole={user.role}
@@ -2091,7 +2099,7 @@ export function CsDashboardPage() {
           />
         )}
 
-        {/* ==================== VIEW 3: REKAP & PERFORMA CS ==================== */}
+        {/* View 3: Rekap dan performa CS */}
         {view === 'rekap' && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -2122,7 +2130,7 @@ export function CsDashboardPage() {
                   type="button"
                   disabled={!dispStats?.officers?.length}
                   onClick={handleExportCsv}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-50"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export CSV
@@ -2218,14 +2226,14 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowConvertModal(false)}
-                className="cursor-pointer rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
+                className="cursor-pointer rounded-xl border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={convertBusy}
-                className="cursor-pointer rounded-full bg-emerald-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-900"
+                className="cursor-pointer rounded-xl bg-emerald-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-900"
               >
                 {convertBusy ? 'Membuat...' : 'Buat Tiket'}
               </button>
@@ -2262,14 +2270,14 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowFollowUpModal(false)}
-                className="cursor-pointer rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
+                className="cursor-pointer rounded-xl border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={followUpBusy}
-                className="cursor-pointer rounded-full bg-sky-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-sky-800"
+                className="cursor-pointer rounded-xl bg-sky-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-sky-800"
               >
                 {followUpBusy ? 'Mengirim...' : 'Kirim Follow Up'}
               </button>

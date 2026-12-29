@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Accessibility,
   AlertTriangle,
   ArrowUp,
   Bell,
@@ -18,12 +19,13 @@ import {
   MapPin,
   Megaphone,
   Menu,
+  Moon,
   Phone,
   Radio,
   Settings,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
+  Sun,
   Twitter,
   User as UserIcon,
   UserPlus,
@@ -34,6 +36,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useAccessibility } from '../context/AccessibilityContext';
 import { PwaInstallBanner } from './PwaInstallBanner';
 import { formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import {
@@ -45,13 +48,16 @@ import {
   buildWaUrl,
   notifySiteConfigUpdated,
   sanitizePublicHref,
+  getPageText,
+  isSectionVisible,
   usePublicSiteConfig,
 } from '../lib/siteConfig';
-import { isLinmasRwMember, ReportNotification } from '../types';
+import { isLinmasRwMember, ReportNotification, type SiteConfig } from '../types';
 import { HorizontalLogo, LinmasEmblem } from './LinmasLogo';
 import { EASE_OUT } from './ui/motion';
 import { FloatingLiveChat } from './FloatingLiveChat';
 import { ModalPortal } from './ModalPortal';
+import { useConfirm } from './ConfirmProvider';
 import { DevicePermissionsCard } from './DevicePermissionsCard';
 import { ThemeBanner } from './ThemeBanner';
 import { ThemeAmbientEffects, ThemeHeaderDecorations } from './ThemeAmbientEffects';
@@ -101,6 +107,7 @@ function getWibClockSnapshot(now: Date) {
 
 const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
   const [snap, setSnap] = useState(() => getWibClockSnapshot(new Date()));
+  const { settings, toggleColorMode, togglePanel, activeA11yCount } = useAccessibility();
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -162,6 +169,36 @@ const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
               WIB
             </span>
           </div>
+          <span aria-hidden="true" className="hidden h-3 w-px bg-white/15 sm:block" />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={toggleColorMode}
+              aria-label={settings.colorMode === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              title={settings.colorMode === 'dark' ? 'Mode terang' : 'Mode gelap'}
+              className="relative inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-slate-200 transition-colors hover:border-mint-400/40 hover:text-mint-300 before:absolute before:-inset-2 sm:before:hidden"
+            >
+              {settings.colorMode === 'dark' ? (
+                <Sun className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-mint-300" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={togglePanel}
+              aria-label="Pengaturan aksesibilitas"
+              title="Aksesibilitas & tampilan"
+              className="relative inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.06] px-1.5 text-[10px] font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:text-mint-300 before:absolute before:-inset-2 sm:before:hidden"
+            >
+              <Accessibility className="h-3.5 w-3.5 text-mint-300" aria-hidden="true" />
+              {activeA11yCount > 0 && (
+                <span className="font-mono text-[9px] font-bold text-mint-300 tabular-nums">
+                  {activeA11yCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -194,6 +231,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
     authToast,
     dismissAuthToast,
     maintenance,
+    maintenanceLoaded,
+    serverDown,
     activeEmergencyBanner,
     dismissEmergencyBanner,
     specialAnnouncements,
@@ -299,7 +338,16 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
     };
   }, [notifOpen]);
 
+  const confirmAction = useConfirm();
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     closeAllHeaderOverlays();
     navigate('/');
@@ -320,7 +368,9 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
   const isDedicatedMaintenanceScreen =
     location.pathname === '/maintenance' ||
-    (maintenance.enabled && user?.role !== 'super_admin' && location.pathname !== '/masuk');
+    serverDown ||
+    (!maintenanceLoaded && location.pathname !== '/masuk') ||
+    (maintenance.enabled && user?.role !== 'super_admin');
 
   const isInfoNotifDashboard =
     !isDedicatedMaintenanceScreen &&
@@ -344,7 +394,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     return subscribeWsEvent((evt) => {
       if (evt.type === 'site_config:updated') {
-        notifySiteConfigUpdated();
+        const payload = evt.payload as { siteConfig?: SiteConfig } | undefined;
+        notifySiteConfigUpdated(payload?.siteConfig);
       }
     });
   }, [subscribeWsEvent]);
@@ -433,9 +484,9 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       {/* Main sticky navigation */}
       {!isDedicatedMaintenanceScreen && (
         <header
-          className={`no-print theme-site-header sticky top-0 z-40 border-b transition-all duration-500 ${
+          className={`no-print theme-site-header sticky top-0 z-40 border-b ${
             isScrolled
-              ? 'is-scrolled shadow-[0_1px_4px_rgba(4,11,9,0.08)]'
+              ? 'is-scrolled'
               : 'backdrop-blur-md'
           }`}
         >
@@ -446,7 +497,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           >
             <div className="theme-glow-primary absolute -top-20 left-[-6%] h-40 w-72 rounded-full blur-3xl" />
             <div className="theme-glow-secondary absolute right-[-4%] -bottom-24 h-40 w-80 rounded-full blur-3xl" />
-            <div className="bg-grid-mint absolute inset-0 opacity-[0.14]" />
             <div className="theme-motif-overlay absolute inset-0" />
           </div>
           <div className="container-shell relative flex h-[76px] items-center justify-between gap-2.5 lg:h-[80px] xl:gap-4">
@@ -454,7 +504,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               to="/"
               onClick={closeAllHeaderOverlays}
               className="shrink-0 rounded-xl transition-transform duration-300 hover:scale-[1.015]"
-              aria-label="LAPOR SiMandja — Beranda"
+              aria-label="LAPOR SiMandja - Beranda"
             >
               <HorizontalLogo light />
             </Link>
@@ -471,7 +521,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     key={item.to}
                     to={item.to}
                     onClick={closeAllHeaderOverlays}
-                    className={`relative shrink-0 rounded-full px-2 py-1.5 text-[11.5px] font-semibold whitespace-nowrap transition-colors xl:px-3 xl:py-2 xl:text-[13px] ${
+                    className={`relative shrink-0 rounded-xl px-2 py-1.5 text-[11.5px] font-semibold whitespace-nowrap transition-colors xl:px-3 xl:py-2 xl:text-[13px] ${
                       active
                         ? 'text-ink-950'
                         : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
@@ -495,7 +545,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <Link
                     to="/masuk"
                     onClick={closeAllHeaderOverlays}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white xl:px-3.5 xl:py-2 xl:text-[13px]"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white xl:px-3.5 xl:py-2 xl:text-[13px]"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     Masuk
@@ -503,7 +553,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <Link
                     to="/daftar"
                     onClick={closeAllHeaderOverlays}
-                    className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-3 py-2 text-[12px] font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300 xl:px-4 xl:py-2.5 xl:text-[13px]"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-mint-400 px-3 py-2 text-[12px] font-bold whitespace-nowrap text-ink-950 transition-all hover:bg-mint-300 xl:px-4 xl:py-2.5 xl:text-[13px]"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     Daftar
@@ -739,7 +789,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                       onClick={closeAllHeaderOverlays}
                       title="Pengaturan Profil"
                       aria-label="Pengaturan Profil"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] p-2 text-xs font-semibold whitespace-nowrap text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white xl:px-3"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs font-semibold whitespace-nowrap text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white xl:px-3"
                     >
                       <Settings className="h-3.5 w-3.5" />
                       <span className="hidden xl:inline">Pengaturan</span>
@@ -749,7 +799,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     <Link
                       to={workspaceLink.to}
                       onClick={closeAllHeaderOverlays}
-                      className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-3 py-2 text-[11.5px] font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300 xl:px-3.5 xl:text-xs"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-mint-400 px-3 py-2 text-[11.5px] font-bold whitespace-nowrap text-ink-950 transition-all hover:bg-mint-300 xl:px-3.5 xl:text-xs"
                     >
                       {user.role === 'pelapor' ? (
                         <UserIcon className="h-3.5 w-3.5" />
@@ -762,7 +812,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <button
                     onClick={handleLogout}
                     type="button"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-red-400/20 bg-red-500/10 px-2.5 py-2 text-[11.5px] font-semibold whitespace-nowrap text-red-200 transition-colors hover:border-red-400/30 hover:bg-red-500/20 xl:px-3 xl:text-xs"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-red-400/20 bg-red-500/10 px-2.5 py-2 text-[11.5px] font-semibold whitespace-nowrap text-red-200 transition-colors hover:border-red-400/30 hover:bg-red-500/20 xl:px-3 xl:text-xs"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Keluar
@@ -777,7 +827,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   setNotifOpen(false);
                   setMobileOpen((prev) => !prev);
                 }}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 transition-colors hover:bg-white/[0.08] lg:hidden"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 transition-colors hover:bg-white/[0.08] lg:hidden"
                 aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
                 aria-expanded={mobileOpen}
               >
@@ -789,8 +839,11 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           {/* Scroll progress */}
           <motion.div
             aria-hidden="true"
-            style={{ scaleX: progressX }}
-            className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-emerald-500 via-mint-400 to-lime-glow"
+            style={{
+              scaleX: progressX,
+              background: 'var(--theme-ribbon, linear-gradient(90deg, #0f4635 0%, #2ed99a 50%, #d3f56b 100%))',
+            }}
+            className="absolute inset-x-0 bottom-0 h-[2px] origin-left"
           />
 
           {/* Mobile drawer */}
@@ -855,7 +908,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           <Link
                             to={workspaceLink.to}
                             onClick={closeAllHeaderOverlays}
-                            className="rounded-full bg-mint-400 px-4 py-2.5 text-xs font-bold text-ink-950"
+                            className="rounded-xl bg-mint-400 px-4 py-2.5 text-xs font-bold text-ink-950"
                           >
                             {workspaceLink.label} · {user.username}
                           </Link>
@@ -864,7 +917,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           <Link
                             to="/pengaturan"
                             onClick={closeAllHeaderOverlays}
-                            className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-slate-200"
+                            className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-slate-200"
                           >
                             Pengaturan Profil
                           </Link>
@@ -872,7 +925,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                         <button
                           type="button"
                           onClick={handleLogout}
-                          className="cursor-pointer rounded-full border border-red-400/20 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-200"
+                          className="cursor-pointer rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-200"
                         >
                           Keluar
                         </button>
@@ -882,14 +935,14 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                         <Link
                           to="/masuk"
                           onClick={closeAllHeaderOverlays}
-                          className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200"
+                          className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200"
                         >
                           Masuk
                         </Link>
                         <Link
                           to="/daftar"
                           onClick={closeAllHeaderOverlays}
-                          className="rounded-full bg-mint-400 px-4 py-2.5 text-sm font-bold text-ink-950"
+                          className="rounded-xl bg-mint-400 px-4 py-2.5 text-sm font-bold text-ink-950"
                         >
                           Daftar Akun
                         </Link>
@@ -904,7 +957,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         </header>
       )}
 
-      {/* Modern Top Live Marquee for Informasi Khusus & Pengumuman Resmi (Hanya Dashboard Anggota & Admin Kelurahan) */}
+      {/* Ticker pengumuman untuk dashboard anggota dan admin kelurahan */}
       {isInfoNotifDashboard && infoFeeds.length > 0 && (
         <div className="no-print theme-strip-dark relative z-30 w-full max-w-full overflow-hidden border-b border-mint-400/20 text-white shadow-sm">
           <div className="container-shell flex h-9 min-w-0 items-center gap-2 overflow-hidden sm:gap-3">
@@ -914,10 +967,9 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 setSelectedFeedId(infoFeeds[0]?.id || null);
                 openLoginPopup();
               }}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-mint-300 transition-colors hover:bg-mint-400/25 sm:px-2.5"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-mint-400/30 bg-mint-400/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-mint-300 transition-colors hover:bg-mint-400/25 sm:px-2.5"
             >
               <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
               </span>
               <Megaphone className="h-3 w-3 shrink-0" />
@@ -954,11 +1006,11 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                       </span>
                     )}
                     <span className="hidden text-slate-400 md:inline">
-                      — {item.content.slice(0, 75)}
+                      : {item.content.slice(0, 75)}
                       {item.content.length > 75 ? '…' : ''}
                     </span>
                     <span aria-hidden="true" className="ml-2 text-mint-500/40">
-                      ✦
+                      ·
                     </span>
                   </button>
                 ))}
@@ -971,7 +1023,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 setSelectedFeedId(infoFeeds[0]?.id || null);
                 openLoginPopup();
               }}
-              className="hidden shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-bold text-slate-200 transition-colors hover:border-mint-400/40 hover:text-mint-300 sm:inline-flex"
+              className="hidden shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-bold text-slate-200 transition-colors hover:border-mint-400/40 hover:text-mint-300 sm:inline-flex"
             >
               Pop-up Info
             </button>
@@ -1180,7 +1232,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     setSelectedFeedId(null);
                     dismissLoginPopup();
                   }}
-                  className="cursor-pointer rounded-full bg-ink-950 px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-900"
+                  className="cursor-pointer rounded-xl bg-ink-950 px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-900"
                 >
                   Mengerti &amp; Tutup
                 </button>
@@ -1197,7 +1249,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           <div className="container-shell flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
             <span className="flex items-center gap-2">
               <Wrench className="h-4 w-4 shrink-0" />
-              Mode Maintenance AKTIF — pengunjung umum melihat halaman pemeliharaan.
+              Mode Maintenance aktif: pengunjung umum melihat halaman pemeliharaan.
             </span>
             <div className="flex items-center gap-2">
               <Link
@@ -1235,7 +1287,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             className="no-print pointer-events-none fixed bottom-3.5 left-3 z-[150] w-[min(280px,calc(100vw-5.25rem))] sm:bottom-4 sm:left-4 sm:w-[308px]"
           >
             <div
-              className={`pointer-events-auto relative overflow-hidden rounded-xl border px-3 py-2 text-white shadow-[0_16px_40px_-14px_rgba(4,11,9,0.65)] backdrop-blur-md sm:px-3.5 sm:py-2.5 ${
+              className={`pointer-events-auto relative overflow-hidden rounded-xl border px-3 py-2 text-white shadow-[0_16px_40px_-14px_rgba(4,11,9,0.65)] sm:px-3.5 sm:py-2.5 ${
                 authToast.type === 'success'
                   ? 'border-mint-400/35 bg-[#061913]/95'
                   : authToast.type === 'warning'
@@ -1373,14 +1425,14 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     navigate(base, { state: { focusTab: 'laporan', navNonce } });
                   }
                 }}
-                className="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-red-800 transition-colors hover:bg-red-50 sm:px-3.5 sm:py-1.5 sm:text-xs"
+                className="cursor-pointer rounded-xl bg-white px-2.5 py-1 text-[11px] font-bold text-red-800 transition-colors hover:bg-red-50 sm:px-3.5 sm:py-1.5 sm:text-xs"
               >
                 Buka Dashboard
               </button>
               <button
                 type="button"
                 onClick={dismissEmergencyBanner}
-                className="cursor-pointer rounded-full border border-white/30 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/10 sm:px-3 sm:py-1.5 sm:text-xs"
+                className="cursor-pointer rounded-xl border border-white/30 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/10 sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 Tutup
               </button>
@@ -1403,7 +1455,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   {incomingAlert.urgensi}
                 </p>
                 <p className="line-clamp-1 text-[11px] text-slate-700 sm:text-xs">
-                  Kel. {incomingAlert.kelurahan} — {incomingAlert.judul}
+                  Kel. {incomingAlert.kelurahan}: {incomingAlert.judul}
                 </p>
               </div>
             </div>
@@ -1418,7 +1470,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     state: { focusReportId: reportId, navNonce: Date.now() },
                   });
                 }}
-                className="cursor-pointer rounded-full bg-ink-950 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-ink-800 sm:px-3.5 sm:py-1.5 sm:text-xs"
+                className="cursor-pointer rounded-xl bg-ink-950 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-ink-800 sm:px-3.5 sm:py-1.5 sm:text-xs"
               >
                 Tindak Lanjuti
               </button>
@@ -1460,7 +1512,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   dismissPelaporAlert();
                   void handleOpenNotification(current);
                 }}
-                className="cursor-pointer rounded-full bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-900 sm:px-3.5 sm:py-1.5 sm:text-xs"
+                className="cursor-pointer rounded-xl bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-900 sm:px-3.5 sm:py-1.5 sm:text-xs"
               >
                 {getNotificationActionLabel(pelaporAlert, user?.role)}
               </button>
@@ -1488,47 +1540,52 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         </motion.div>
       </main>
 
-      {/* Footer (disembunyikan di halaman maintenance, dashboard CS & layanan pengaduan langsung) */}
+      {/* Footer (disembunyikan di maintenance, dashboard admin/CS/anggota & layanan pengaduan langsung) */}
       {!isDedicatedMaintenanceScreen &&
-        location.pathname !== '/cs' &&
+        !location.pathname.startsWith('/admin') &&
+        !location.pathname.startsWith('/cs') &&
+        !location.pathname.startsWith('/anggota') &&
         location.pathname !== '/layanan-pengaduan-langsung' &&
         location.pathname !== '/live-agent' && (
-        <footer className="no-print relative mt-20 overflow-hidden bg-ink-950 text-slate-400">
+        <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden text-emerald-100/80">
+          {/* Gold trim accent line along top edge of footer */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-emerald-500/15 blur-[120px]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-0 bottom-0 h-[300px] w-[300px] rounded-full bg-lime-glow/10 blur-[100px]"
-          />
-          <div
-            aria-hidden="true"
-            className="bg-grid-mint mask-fade-b pointer-events-none absolute inset-0 opacity-30"
+            className="h-[3px] w-full"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(180,130,28,0.35) 0%, #c9972c 18%, #f5d77a 42%, #fff1b8 50%, #f5d77a 58%, #c9972c 82%, rgba(180,130,28,0.35) 100%)',
+            }}
           />
 
           {/* Footer CTA */}
-          <div className="relative border-b border-white/[0.07]">
+          {isSectionVisible(siteConfig, 'footer.cta') && (
+          <div className="relative border-b border-white/[0.1]">
             <div className="container-shell flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="eyebrow text-mint-300">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Kanal pengaduan resmi
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {getPageText(siteConfig, 'footer.eyebrow', 'Kanal pengaduan resmi')}
                 </p>
                 <h2 className="font-display text-2xl leading-tight font-extrabold text-white text-balance sm:text-3xl">
-                  Ada kejadian di lingkungan Anda?{' '}
-                  <span className="text-gradient-mint">Jangan diamkan.</span>
+                  {getPageText(siteConfig, 'footer.title', 'Ada kejadian di lingkungan Anda?')}{' '}
+                  <span className="text-mint-300">
+                    {getPageText(siteConfig, 'footer.accent', 'Jangan diamkan.')}
+                  </span>
                 </h2>
-                <p className="max-w-xl text-sm leading-relaxed text-slate-400">
-                  Satu laporan warga bisa mencegah gangguan yang lebih besar. Tim piket Satgas
-                  Linmas siap menerima dan menindaklanjuti aduan Anda.
+                <p className="max-w-xl text-sm leading-relaxed text-emerald-100/85">
+                  {getPageText(
+                    siteConfig,
+                    'footer.desc',
+                    'Satu laporan warga bisa mencegah gangguan yang lebih besar. Tim piket Satgas Linmas siap menerima dan menindaklanjuti aduan Anda.'
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {user && user.role !== 'pelapor' ? (
                   <Link
                     to={getDashboardRouteForRole(user.role)}
-                    className="btn-shine inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-mint-500/20 transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-mint-500/20 transition-transform"
                   >
                     Buka Dashboard
                     <ArrowUp className="h-4 w-4 rotate-45" />
@@ -1536,7 +1593,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 ) : (
                   <Link
                     to="/buat-laporan"
-                    className="btn-shine inline-flex items-center gap-2 rounded-full bg-mint-400 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-mint-500/20 transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-mint-500/20 transition-transform"
                   >
                     Buat Laporan Sekarang
                     <ArrowUp className="h-4 w-4 rotate-45" />
@@ -1546,7 +1603,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   href={buildWaUrl(siteConfig.whatsappNumber)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.08]"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.08]"
                 >
                   <Phone className="h-4 w-4 text-mint-400" />
                   {siteConfig.whatsappLabel || 'WhatsApp Piket'}
@@ -1554,6 +1611,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
+          )}
 
           <div className="relative container-shell pt-12 pb-6">
             <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
@@ -1848,8 +1906,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           rel="noopener noreferrer"
                           title={soc.label}
                           aria-label={`${soc.label} Satgas Linmas Kecamatan Mandalajati`}
-                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-300 transition-all hover:-translate-y-0.5 hover:border-mint-400/40 hover:bg-mint-400/10 hover:text-mint-300 ${
-                            isKnownIcon ? 'w-9' : 'px-3 text-[11px] font-semibold'
+                          className={`inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-300 transition-all hover:border-mint-400/40 hover:bg-mint-400/10 hover:text-mint-300 ${
+                            isKnownIcon ? 'w-11 sm:w-9' : 'px-3 text-[11px] font-semibold'
                           }`}
                         >
                           <Icon className="h-4 w-4 shrink-0" />
@@ -1900,11 +1958,11 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             exit={{ opacity: 0, scale: 0.8, y: 10 }}
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             aria-label="Kembali ke atas"
-            className={`no-print fixed right-4 sm:right-5 z-40 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-ink-950 text-white shadow-[0_16px_40px_-16px_rgba(4,11,9,0.9)] ring-1 ring-white/10 transition-colors hover:bg-ink-800 ${
+            className={`no-print fixed right-4 sm:right-6 z-40 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-ink-950 text-white shadow-xl ring-1 ring-white/10 transition-colors hover:bg-ink-800 ${
               !isStaffUser &&
               location.pathname !== '/layanan-pengaduan-langsung' &&
               location.pathname !== '/live-agent'
-                ? 'bottom-18 sm:bottom-20'
+                ? 'bottom-24 sm:bottom-28'
                 : 'bottom-4 sm:bottom-5'
             }`}
           >

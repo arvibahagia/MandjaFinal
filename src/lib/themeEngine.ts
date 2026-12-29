@@ -7,9 +7,11 @@ export type ThemeId =
   | 'kemerdekaan'
   | 'natal'
   | 'tahun-baru'
-  | 'imlek';
+  | 'imlek'
+  | 'linmas-mendagri';
 
 export type ThemeMode = 'auto' | 'manual';
+export type ThemeDecorationLevel = 'full' | 'minimal' | 'colors';
 
 export interface ThemeScheduleEntry {
   theme: Exclude<ThemeId, 'default'>;
@@ -23,6 +25,8 @@ export interface ThemeSettings {
   theme_mode: ThemeMode;
   active_manual_theme: ThemeId;
   show_theme_banner: boolean;
+  theme_decoration_level?: ThemeDecorationLevel;
+  theme_greetings?: Partial<Record<Exclude<ThemeId, 'default'>, string>>;
   updated_by?: string;
   updated_at?: string;
 }
@@ -47,6 +51,7 @@ export interface ResolvedThemeInfo {
   activeScheduleEntry: ThemeScheduleEntry | null;
   nextScheduleEntry: ThemeScheduleEntry | null;
   showBanner: boolean;
+  decorationLevel: ThemeDecorationLevel;
 }
 
 export const THEME_IDS: ThemeId[] = [
@@ -57,12 +62,16 @@ export const THEME_IDS: ThemeId[] = [
   'natal',
   'tahun-baru',
   'imlek',
+  'linmas-mendagri',
 ];
+
+export const THEME_DECORATION_LEVELS: ThemeDecorationLevel[] = ['full', 'minimal', 'colors'];
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   theme_mode: 'auto',
   active_manual_theme: 'default',
   show_theme_banner: true,
+  theme_decoration_level: 'full',
 };
 
 export const THEME_CACHE_STORAGE_KEY = 'simandja_theme_cache_v1';
@@ -73,71 +82,81 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
     id: 'default',
     name: 'Default (Resmi SiMandja)',
     shortName: 'Default',
-    description: 'Tema resmi hijau zamrud gelap & mint khas Satgas Linmas Kecamatan Mandalajati.',
+    description: 'Tema resmi hijau emerald & mint khas Satgas Linmas Kecamatan Mandalajati.',
     defaultGreeting: '',
-    swatches: ['#040b09', '#12b57d', '#5eeab4'],
+    swatches: ['#0f4635', '#12b57d', '#5eeab4'],
     badgeText: 'Resmi',
-    themeColor: '#040b09',
+    themeColor: '#0f4635',
   },
   ramadhan: {
     id: 'ramadhan',
     name: 'Ramadhan',
     shortName: 'Ramadhan',
-    description: 'Nuansa hijau zamrud & emas lembut dengan aksen bulan sabit & lentera minimalis.',
+    description: 'Nuansa zamrud jernih & emas sampanye dengan ornamen lentera fanous dan bintang 8-sudut.',
     defaultGreeting: 'Marhaban ya Ramadhan',
-    swatches: ['#06241b', '#0f766e', '#e5b95c'],
+    swatches: ['#0a382b', '#115744', '#ecc66b'],
     badgeText: 'Islami',
-    themeColor: '#06241b',
+    themeColor: '#0a382b',
   },
   'idul-fitri': {
     id: 'idul-fitri',
     name: 'Idul Fitri',
     shortName: 'Idul Fitri',
-    description: 'Nuansa hijau ketupat, krem bersih, dan aksen emas hangat untuk hari kemenangan.',
+    description: 'Nuansa hijau ketupat segar, krem hangat, dan emas lembut untuk hari kemenangan.',
     defaultGreeting: 'Selamat Hari Raya Idul Fitri, Mohon Maaf Lahir & Batin',
-    swatches: ['#0b3524', '#1f7a4c', '#d4a648'],
+    swatches: ['#0d4630', '#176846', '#eab949'],
     badgeText: 'Lebaran',
-    themeColor: '#0b3524',
+    themeColor: '#0d4630',
   },
   kemerdekaan: {
     id: 'kemerdekaan',
     name: 'Kemerdekaan RI (17 Agustus)',
     shortName: 'Kemerdekaan RI',
-    description: 'Nuansa merah putih elegan dengan aksen pita tipis penuh semangat kebangsaan.',
+    description: 'Nuansa merah marun merdeka berwibawa, putih mutiara, dan aksen emas Garuda halus.',
     defaultGreeting: 'Dirgahayu Republik Indonesia',
-    swatches: ['#4a0c14', '#b91c1c', '#f8fafc'],
+    swatches: ['#7a111d', '#a61b29', '#f3c969'],
     badgeText: 'Nasional',
-    themeColor: '#4a0c14',
+    themeColor: '#7a111d',
   },
   natal: {
     id: 'natal',
     name: 'Natal',
     shortName: 'Natal',
-    description: 'Nuansa hijau pinus & merah maroon elegan dengan aksen bintang halus.',
+    description: 'Nuansa hijau pinus Nordik, velvet burgundy, dan emas antik dengan salju 3-lapis halus.',
     defaultGreeting: 'Selamat Hari Natal',
-    swatches: ['#0d2b1f', '#8b1e2d', '#d9b56c'],
+    swatches: ['#0f3b2a', '#8f1f30', '#e8c274'],
     badgeText: 'Perayaan',
-    themeColor: '#0d2b1f',
+    themeColor: '#0f3b2a',
   },
   'tahun-baru': {
     id: 'tahun-baru',
     name: 'Tahun Baru',
     shortName: 'Tahun Baru',
-    description: 'Nuansa midnight navy & emas/perak elegan dengan aksen kembang api minimalis.',
+    description: 'Nuansa midnight sapphire modern & emas sampanye dengan kembang api garis halus.',
     defaultGreeting: 'Selamat Tahun Baru',
-    swatches: ['#0b1630', '#1e3a8a', '#f0c363'],
+    swatches: ['#0c1e4a', '#163478', '#f3ca5e'],
     badgeText: 'Tahunan',
-    themeColor: '#0b1630',
+    themeColor: '#0c1e4a',
   },
   imlek: {
     id: 'imlek',
     name: 'Imlek',
     shortName: 'Imlek',
-    description: 'Nuansa merah crimson & emas mewah dengan aksen lampion minimalis.',
+    description: 'Nuansa imperial crimson kaya & emas berkilau dengan lampion dan kelopak bunga mei.',
     defaultGreeting: 'Gong Xi Fa Cai',
-    swatches: ['#450a0a', '#991b1b', '#eab308'],
+    swatches: ['#7d1111', '#a81a1a', '#f7c948'],
     badgeText: 'Tradisi',
-    themeColor: '#450a0a',
+    themeColor: '#7d1111',
+  },
+  'linmas-mendagri': {
+    id: 'linmas-mendagri',
+    name: 'Linmas Mendagri (Permendagri 11/2023)',
+    shortName: 'Linmas Mendagri',
+    description: 'Seragam abu-abu resmi Satlinmas Permendagri No. 11/2023 dengan bordir emas, aksen perisai merah, dan gelembung chat petugas Linmas.',
+    defaultGreeting: 'Siaga Melindungi Masyarakat · Permendagri 11/2023',
+    swatches: ['#3c424a', '#5c646e', '#f5c43d'],
+    badgeText: 'Resmi RI',
+    themeColor: '#3c424a',
   },
 };
 
@@ -160,6 +179,27 @@ export function isValidThemeMode(value: unknown): value is ThemeMode {
   return value === 'auto' || value === 'manual';
 }
 
+export function isValidDecorationLevel(value: unknown): value is ThemeDecorationLevel {
+  return typeof value === 'string' && (THEME_DECORATION_LEVELS as string[]).includes(value);
+}
+
+export function normalizeThemeGreetings(
+  raw: unknown
+): Partial<Record<Exclude<ThemeId, 'default'>, string>> {
+  const result: Partial<Record<Exclude<ThemeId, 'default'>, string>> = {};
+  if (!raw || typeof raw !== 'object') return result;
+  const src = raw as Record<string, unknown>;
+  for (const id of THEME_IDS) {
+    if (id === 'default') continue;
+    const val = src[id];
+    if (typeof val === 'string') {
+      const cleaned = val.trim().slice(0, 140);
+      if (cleaned) result[id] = cleaned;
+    }
+  }
+  return result;
+}
+
 export function normalizeThemeSettings(raw: unknown): ThemeSettings {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const mode: ThemeMode = isValidThemeMode(src.theme_mode) ? src.theme_mode : 'auto';
@@ -168,10 +208,16 @@ export function normalizeThemeSettings(raw: unknown): ThemeSettings {
     : 'default';
   const showBanner =
     typeof src.show_theme_banner === 'boolean' ? src.show_theme_banner : true;
+  const decorationLevel: ThemeDecorationLevel = isValidDecorationLevel(src.theme_decoration_level)
+    ? src.theme_decoration_level
+    : 'full';
+  const greetings = normalizeThemeGreetings(src.theme_greetings);
   const result: ThemeSettings = {
     theme_mode: mode,
     active_manual_theme: manual,
     show_theme_banner: showBanner,
+    theme_decoration_level: decorationLevel,
+    theme_greetings: greetings,
   };
   if (typeof src.updated_by === 'string' && src.updated_by.trim()) {
     result.updated_by = src.updated_by.trim();
@@ -245,40 +291,56 @@ export function resolveEffectiveTheme(
   const wibDate = getWibDateString(date);
   const activeScheduleEntry = getActiveScheduleEntry(wibDate, schedule);
   const nextScheduleEntry = getNextScheduleEntry(wibDate, schedule);
+  const decorationLevel: ThemeDecorationLevel = isValidDecorationLevel(
+    settings.theme_decoration_level
+  )
+    ? settings.theme_decoration_level
+    : 'full';
+  const customGreetings = normalizeThemeGreetings(settings.theme_greetings);
 
   if (settings.theme_mode === 'manual') {
     const manualTheme = isValidThemeId(settings.active_manual_theme)
       ? settings.active_manual_theme
       : 'default';
     const meta = THEME_META[manualTheme];
+    const customGreeting = manualTheme !== 'default' ? customGreetings[manualTheme] : '';
     return {
       theme: manualTheme,
       mode: 'manual',
       greeting:
         manualTheme === 'default'
           ? ''
-          : activeScheduleEntry?.theme === manualTheme
-            ? activeScheduleEntry.greeting
-            : meta.defaultGreeting,
+          : customGreeting ||
+            (activeScheduleEntry?.theme === manualTheme
+              ? activeScheduleEntry.greeting
+              : meta.defaultGreeting),
       source: manualTheme === 'default' ? 'default' : 'manual',
       wibDate,
       activeScheduleEntry,
       nextScheduleEntry,
-      showBanner: Boolean(settings.show_theme_banner && manualTheme !== 'default'),
+      showBanner: Boolean(
+        settings.show_theme_banner && manualTheme !== 'default' && decorationLevel !== 'colors'
+      ),
+      decorationLevel,
     };
   }
 
   // Auto mode
   if (activeScheduleEntry) {
+    const customGreeting = customGreetings[activeScheduleEntry.theme];
     return {
       theme: activeScheduleEntry.theme,
       mode: 'auto',
-      greeting: activeScheduleEntry.greeting || THEME_META[activeScheduleEntry.theme].defaultGreeting,
+      greeting:
+        customGreeting ||
+        activeScheduleEntry.greeting ||
+        THEME_META[activeScheduleEntry.theme].defaultGreeting,
       source: 'schedule',
       wibDate,
       activeScheduleEntry,
       nextScheduleEntry,
-      showBanner: Boolean(settings.show_theme_banner),
+      showBanner: Boolean(settings.show_theme_banner && decorationLevel !== 'colors'),
+      decorationLevel,
     };
   }
 
@@ -291,16 +353,24 @@ export function resolveEffectiveTheme(
     activeScheduleEntry: null,
     nextScheduleEntry,
     showBanner: false,
+    decorationLevel,
   };
 }
 
-export function applyThemeToDocument(theme: ThemeId): void {
+export function applyThemeToDocument(
+  theme: ThemeId,
+  decorationLevel: ThemeDecorationLevel = 'full'
+): void {
   if (typeof document === 'undefined') return;
   const safeTheme = isValidThemeId(theme) ? theme : 'default';
+  const safeLevel = isValidDecorationLevel(decorationLevel) ? decorationLevel : 'full';
   document.documentElement.setAttribute('data-theme', safeTheme);
+  document.documentElement.setAttribute('data-theme-decor', safeLevel);
+  const themeColor = THEME_META[safeTheme].themeColor;
+  document.documentElement.style.backgroundColor = themeColor;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', THEME_META[safeTheme].themeColor);
+    metaTheme.setAttribute('content', themeColor);
   }
 }
 

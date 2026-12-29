@@ -62,7 +62,7 @@ export function LocationPickerMap({
       pinIconRef.current ||
       L.divIcon({
         className: '',
-        html: `<div style="width:26px;height:26px;border-radius:9999px;background:#047857;border:3px solid #ffffff;box-shadow:0 6px 18px rgba(4,11,9,0.45);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:9999px;background:#d3f56b;"></div></div>`,
+        html: `<div style="width:26px;height:26px;border-radius:9999px;background:var(--color-emerald-700,#047857);border:3px solid #ffffff;box-shadow:0 6px 18px rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:9999px;background:var(--color-lime-glow,#d3f56b);"></div></div>`,
         iconSize: [26, 26],
         iconAnchor: [13, 13],
       });
@@ -305,7 +305,7 @@ export function LocationPickerMap({
             type="button"
             disabled={locating}
             onClick={handleLocateCurrentPosition}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-600 bg-emerald-700 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-600 bg-emerald-700 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:opacity-60"
           >
             {locating ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -318,7 +318,7 @@ export function LocationPickerMap({
             <button
               type="button"
               onClick={handleRecenterKelurahan}
-              className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10.5px] font-bold text-emerald-800 hover:bg-emerald-100"
+              className="cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10.5px] font-bold text-emerald-800 hover:bg-emerald-100"
             >
               Fokus Kel. {kelurahan}
             </button>

@@ -34,7 +34,7 @@ export function HorizontalLogo({
     >
       <img
         src={light ? OFFICIAL_LOGO_HORIZONTAL_LIGHT : OFFICIAL_LOGO_HORIZONTAL}
-        alt="LAPOR SiMandja — Satgas Linmas Kecamatan Mandalajati"
+        alt="LAPOR SiMandja - Satgas Linmas Kecamatan Mandalajati"
         width={560}
         height={168}
         loading="eager"

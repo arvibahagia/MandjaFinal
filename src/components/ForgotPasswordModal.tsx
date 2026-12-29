@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, MailCheck, X } from 'lucide-react';
 import { apiFetch } from '../lib/api';
-import { CloudflareTurnstileWidget } from './CloudflareTurnstileWidget';
+import { CloudflareTurnstileWidget, preloadTurnstileScript } from './CloudflareTurnstileWidget';
 
 interface Props {
   open: boolean;
@@ -42,6 +42,7 @@ export default function ForgotPasswordModal({ open, initialEmail = '', onClose }
     setTurnstileCfgLoading(true);
     (async () => {
       try {
+        preloadTurnstileScript();
         const res = await apiFetch<TurnstileConfig>('/api/auth/turnstile-config', {
           cache: 'no-store',
         });

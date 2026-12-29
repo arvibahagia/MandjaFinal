@@ -17,16 +17,16 @@ interface ChimeNote {
 }
 
 const STANDARD_CHIME_NOTES: ChimeNote[] = [
-  { freq: 659.25, startSec: 0.0, durationSec: 0.22, amp: 0.55 }, // E5
-  { freq: 880.0, startSec: 0.13, durationSec: 0.26, amp: 0.62 }, // A5
-  { freq: 1174.66, startSec: 0.27, durationSec: 0.36, amp: 0.52 }, // D6
+  { freq: 523.25, startSec: 0.0, durationSec: 0.65, amp: 0.42 }, // C5 — warm civic bell
+  { freq: 659.25, startSec: 0.14, durationSec: 0.72, amp: 0.44 }, // E5
+  { freq: 783.99, startSec: 0.28, durationSec: 0.95, amp: 0.48 }, // G5 — dignified resolve
 ];
 
 const EMERGENCY_CHIME_NOTES: ChimeNote[] = [
-  { freq: 880.0, startSec: 0.0, durationSec: 0.2, amp: 0.72 },
-  { freq: 1174.66, startSec: 0.17, durationSec: 0.22, amp: 0.78 },
-  { freq: 880.0, startSec: 0.4, durationSec: 0.2, amp: 0.72 },
-  { freq: 1174.66, startSec: 0.57, durationSec: 0.34, amp: 0.8 },
+  { freq: 587.33, startSec: 0.0, durationSec: 0.48, amp: 0.62 }, // D5
+  { freq: 880.0, startSec: 0.18, durationSec: 0.56, amp: 0.66 }, // A5
+  { freq: 587.33, startSec: 0.48, durationSec: 0.48, amp: 0.62 }, // D5
+  { freq: 880.0, startSec: 0.66, durationSec: 0.76, amp: 0.68 }, // A5
 ];
 
 export function isNotificationSoundMuted(): boolean {
@@ -56,26 +56,27 @@ function synthesizeWavBlobUrl(notes: ChimeNote[], totalSec: number): string | nu
     return null;
   }
   try {
-    const sampleRate = 22050;
+    const sampleRate = 44100;
     const numSamples = Math.ceil(sampleRate * totalSec);
     const pcm = new Float32Array(numSamples);
 
     for (const note of notes) {
       const startSample = Math.floor(note.startSec * sampleRate);
       const lenSamples = Math.floor(note.durationSec * sampleRate);
-      const attackSamples = Math.max(1, Math.floor(0.012 * sampleRate));
+      const attackSamples = Math.max(1, Math.floor(0.018 * sampleRate));
       for (let i = 0; i < lenSamples; i += 1) {
         const idx = startSample + i;
         if (idx >= numSamples) break;
         const t = i / sampleRate;
-        const attack = i < attackSamples ? i / attackSamples : 1;
-        const decay = Math.exp((-4.2 * i) / lenSamples);
-        const env = attack * decay;
-        // Fundamental + gentle 2nd harmonic so chime cuts clearly through phone speakers
+        const attack = i < attackSamples ? Math.sin((i / attackSamples) * (Math.PI / 2)) : 1;
+        const decay = Math.exp((-3.6 * i) / lenSamples);
+        const harmonicDecay = Math.exp((-6.4 * i) / lenSamples);
+        // Warm formal glass-bell overtone blend (fundamental + soft octave + subtle 3rd)
         const wave =
-          0.78 * Math.sin(2 * Math.PI * note.freq * t) +
-          0.22 * Math.sin(2 * Math.PI * note.freq * 2 * t);
-        pcm[idx] += wave * note.amp * env;
+          0.74 * Math.sin(2 * Math.PI * note.freq * t) * decay +
+          0.19 * Math.sin(2 * Math.PI * note.freq * 2 * t) * harmonicDecay +
+          0.07 * Math.sin(2 * Math.PI * note.freq * 3 * t) * (harmonicDecay * decay);
+        pcm[idx] += wave * note.amp * attack;
       }
     }
 
@@ -103,7 +104,7 @@ function synthesizeWavBlobUrl(notes: ChimeNote[], totalSec: number): string | nu
     view.setUint32(40, numSamples * 2, true);
 
     for (let i = 0; i < numSamples; i += 1) {
-      const clamped = Math.max(-0.98, Math.min(0.98, pcm[i]));
+      const clamped = Math.max(-0.96, Math.min(0.96, pcm[i]));
       view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
     }
 
@@ -269,34 +270,40 @@ function playViaWebAudio(notes: ChimeNote[]): boolean {
   try {
     const ctx = getAudioContext();
     if (!ctx || ctx.state !== 'running') return false;
-    const now = ctx.currentTime + 0.01;
+    const now = ctx.currentTime + 0.015;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2400, now);
+    filter.Q.setValueAtTime(0.6, now);
+    filter.connect(ctx.destination);
+
     for (const note of notes) {
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
       const gain = ctx.createGain();
+      const harmonicGain = ctx.createGain();
 
       osc1.type = 'sine';
-      osc2.type = 'triangle';
+      osc2.type = 'sine';
       osc1.frequency.setValueAtTime(note.freq, now + note.startSec);
       osc2.frequency.setValueAtTime(note.freq * 2, now + note.startSec);
 
-      const peak = Math.min(0.62, note.amp * 0.78);
-      gain.gain.setValueAtTime(0.001, now + note.startSec);
-      gain.gain.linearRampToValueAtTime(peak, now + note.startSec + 0.016);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + note.startSec + note.durationSec);
+      const peak = Math.min(0.48, note.amp * 0.76);
+      gain.gain.setValueAtTime(0.0001, now + note.startSec);
+      gain.gain.linearRampToValueAtTime(peak, now + note.startSec + 0.022);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + note.startSec + note.durationSec);
 
-      const harmonicGain = ctx.createGain();
-      harmonicGain.gain.setValueAtTime(0.24, now + note.startSec);
+      harmonicGain.gain.setValueAtTime(0.18, now + note.startSec);
 
       osc1.connect(gain);
       osc2.connect(harmonicGain);
       harmonicGain.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(filter);
 
       osc1.start(now + note.startSec);
       osc2.start(now + note.startSec);
-      osc1.stop(now + note.startSec + note.durationSec + 0.03);
-      osc2.stop(now + note.startSec + note.durationSec + 0.03);
+      osc1.stop(now + note.startSec + note.durationSec + 0.04);
+      osc2.stop(now + note.startSec + note.durationSec + 0.04);
     }
     return true;
   } catch {

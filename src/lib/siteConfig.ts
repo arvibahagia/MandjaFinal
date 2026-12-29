@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CustomPageItem, ShiftHoursConfig, SiteConfig } from '../types';
-import { apiFetch } from './api';
+import { apiFetch, clearPublicApiCache } from './api';
 
 export const DEFAULT_SHIFT_HOURS: ShiftHoursConfig = {
   pagiStart: '07:00',
@@ -88,7 +88,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     {
       id: 'damkar',
       name: 'Pemadam Kebakaran & Penyelamatan',
-      subtitle: 'Diskar PB Kota Bandung — Kebakaran, Evakuasi & Penyelamatan',
+      subtitle: 'Diskar PB Kota Bandung: Kebakaran, Evakuasi & Penyelamatan',
       logoUrl: '/assets/emergency/damkar-113.png',
       primaryNumber: '113',
       secondaryNumber: '(022) 113',
@@ -126,7 +126,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     {
       id: 'tagana',
       name: 'Tagana Dinas Sosial',
-      subtitle: 'Taruna Siaga Bencana — Bantuan Sosial & Pengungsian',
+      subtitle: 'Taruna Siaga Bencana: Bantuan Sosial & Pengungsian',
       logoUrl: '/assets/emergency/tagana-dinsos.png',
       primaryNumber: '0822-9835-5523',
       whatsappNumber: '0822-9835-5523',
@@ -143,7 +143,26 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     },
   ],
   shiftHours: DEFAULT_SHIFT_HOURS,
+  showHeroLiveBadge: true,
+  pageTexts: {},
+  hiddenSections: {},
 };
+
+export function getPageText(
+  config: SiteConfig | undefined | null,
+  key: string,
+  fallback: string
+): string {
+  const custom = config?.pageTexts?.[key];
+  return typeof custom === 'string' && custom.trim() ? custom.trim() : fallback;
+}
+
+export function isSectionVisible(
+  config: SiteConfig | undefined | null,
+  key: string
+): boolean {
+  return config?.hiddenSections?.[key] !== true;
+}
 
 export const SITE_CONFIG_UPDATED_EVENT = 'simandja:site-config-updated';
 
@@ -173,9 +192,14 @@ export function buildTelUrl(raw: string | undefined): string {
   return cleaned ? `tel:${cleaned}` : '#';
 }
 
-export function notifySiteConfigUpdated() {
+export function notifySiteConfigUpdated(nextSiteConfig?: SiteConfig) {
+  clearPublicApiCache();
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(SITE_CONFIG_UPDATED_EVENT));
+    window.dispatchEvent(
+      new CustomEvent<{ siteConfig?: SiteConfig }>(SITE_CONFIG_UPDATED_EVENT, {
+        detail: nextSiteConfig ? { siteConfig: nextSiteConfig } : undefined,
+      })
+    );
   }
 }
 
@@ -186,10 +210,16 @@ export function usePublicSiteConfig() {
 
   useEffect(() => {
     let active = true;
-    const load = () => {
+    const load = (bypassCache = false) => {
+      if (bypassCache) {
+        clearPublicApiCache();
+      }
+      const reqInit: RequestInit | undefined = bypassCache
+        ? { cache: 'no-store', headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } }
+        : undefined;
       Promise.all([
-        apiFetch<{ siteConfig: SiteConfig }>('/api/site-config').catch(() => null),
-        apiFetch<{ pages: CustomPageItem[] }>('/api/custom-pages/public').catch(() => null),
+        apiFetch<{ siteConfig: SiteConfig }>('/api/site-config', reqInit).catch(() => null),
+        apiFetch<{ pages: CustomPageItem[] }>('/api/custom-pages/public', reqInit).catch(() => null),
       ]).then(([cfgRes, pagesRes]) => {
         if (!active) return;
         if (cfgRes?.siteConfig) {
@@ -202,11 +232,20 @@ export function usePublicSiteConfig() {
       });
     };
 
-    load();
-    window.addEventListener(SITE_CONFIG_UPDATED_EVENT, load);
+    const handleUpdated = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ siteConfig?: SiteConfig } | undefined>).detail;
+      if (detail?.siteConfig && active) {
+        setSiteConfig({ ...DEFAULT_SITE_CONFIG, ...detail.siteConfig });
+        setLoaded(true);
+      }
+      load(true);
+    };
+
+    load(false);
+    window.addEventListener(SITE_CONFIG_UPDATED_EVENT, handleUpdated);
     return () => {
       active = false;
-      window.removeEventListener(SITE_CONFIG_UPDATED_EVENT, load);
+      window.removeEventListener(SITE_CONFIG_UPDATED_EVENT, handleUpdated);
     };
   }, []);
 

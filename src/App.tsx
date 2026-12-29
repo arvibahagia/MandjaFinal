@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { GlobalLayout } from './components/GlobalLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { AccessibilityProvider } from './context/AccessibilityContext';
+import { AccessibilityWidget } from './components/AccessibilityWidget';
 import { ConfirmProvider } from './components/ConfirmProvider';
 import { HomePage } from './pages/HomePage';
 
@@ -197,12 +199,28 @@ class AppErrorBoundary extends React.Component<
   }
 }
 
+function MaintenanceCheckFallback() {
+  return (
+    <div
+      className="flex min-h-screen items-center justify-center bg-ink-950 text-slate-300"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-mint-400/25 border-t-mint-400" />
+        <p className="text-xs font-medium tracking-wide text-slate-400">Memeriksa status layanan...</p>
+      </div>
+    </div>
+  );
+}
+
 function AppRoutes() {
-  const { user, maintenance, serverDown } = useAuth();
+  const { user, maintenance, maintenanceLoaded, serverDown } = useAuth();
   const location = useLocation();
 
-  // Warm up key citizen page chunks during idle time (skip on Save-Data / slow 2G connections)
+  // Warm up key citizen page chunks during idle time (skip during maintenance or slow connections)
   useEffect(() => {
+    if (!maintenanceLoaded || maintenance.enabled || serverDown) return;
     const conn = (navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string };
     }).connection;
@@ -227,7 +245,11 @@ function AppRoutes() {
     }
     const timer = window.setTimeout(prefetchCoreRoutes, 2000);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [maintenanceLoaded, maintenance.enabled, serverDown]);
+
+  if (!maintenanceLoaded && !serverDown && location.pathname !== '/masuk') {
+    return <MaintenanceCheckFallback />;
+  }
 
   const isMaintenanceBlocked =
     serverDown ||
@@ -235,7 +257,7 @@ function AppRoutes() {
 
   if (isMaintenanceBlocked) {
     return (
-      <Suspense fallback={<RouteLoadingFallback />}>
+      <Suspense fallback={<MaintenanceCheckFallback />}>
         <Routes>
           <Route path="*" element={<MaintenancePage />} />
         </Routes>
@@ -296,11 +318,14 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <ThemeProvider>
-            <ConfirmProvider>
-              <GlobalLayout>
-                <AppRoutes />
-              </GlobalLayout>
-            </ConfirmProvider>
+            <AccessibilityProvider>
+              <ConfirmProvider>
+                <GlobalLayout>
+                  <AppRoutes />
+                </GlobalLayout>
+                <AccessibilityWidget />
+              </ConfirmProvider>
+            </AccessibilityProvider>
           </ThemeProvider>
         </AuthProvider>
       </BrowserRouter>

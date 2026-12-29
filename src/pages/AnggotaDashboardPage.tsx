@@ -170,6 +170,14 @@ export function AnggotaDashboardPage() {
       ? siteConfig.jenisKegiatanList
       : JENIS_KEGIATAN_LIST;
   const handleLogoutAnggota = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/masuk');
   };
@@ -723,7 +731,7 @@ export function AnggotaDashboardPage() {
         todayWibStr <= l.tanggalSelesai
     );
 
-    // 1. Prioritas utama: Izin resmi yang SUDAH DISETUJUI Admin untuk tanggal hari ini -> status terbaca IZIN
+    // 1. Prioritas utama: izin resmi yang disetujui untuk hari ini
     if (approvedLeaveToday || dutyStatus?.dutyType === 'Izin') {
       const leaveKind = approvedLeaveToday
         ? approvedLeaveToday.jenisIzin === 'Izin Lainnya' && approvedLeaveToday.jenisLainnya
@@ -1039,7 +1047,7 @@ export function AnggotaDashboardPage() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-12">
-        <div className="h-72 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] animate-pulse" />
+        <div className="h-72 bg-white border border-slate-200/80 rounded-3xl animate-pulse" />
       </div>
     );
   }
@@ -1371,6 +1379,22 @@ export function AnggotaDashboardPage() {
 
   const handleOfficerStageStep = async (stage: OfficerStage) => {
     if (!selectedReport) return;
+    const stageOrder: OfficerStage[] = ['Menuju Lokasi', 'Sedang Ditangani', 'Selesai'];
+    const currentIdx = selectedReport.officerStage
+      ? stageOrder.indexOf(selectedReport.officerStage)
+      : -1;
+    const targetIdx = stageOrder.indexOf(stage);
+    if (targetIdx <= currentIdx) return;
+
+    const ok = await confirmAction({
+      title: 'Konfirmasi Status Lapangan',
+      message: `Apakah Anda yakin ingin mengubah status menjadi ${stage}?`,
+      confirmLabel: 'Ya, Lanjutkan',
+      cancelLabel: 'Batal',
+      variant: stage === 'Selesai' ? 'primary' : 'warning',
+    });
+    if (!ok) return;
+
     setStageUpdating(stage);
     setMessage('');
     setError('');
@@ -1879,7 +1903,7 @@ export function AnggotaDashboardPage() {
             : 'space-y-5 px-4 py-5 sm:px-6 lg:px-5 lg:py-6'
         }`}
       >
-      {/* TOP BAR PETUGAS LAPANGAN — Khusus Mobile/Tablet (Desktop Menyatu di Panel Kiri Full) */}
+      {/* Top bar petugas lapangan (mobile/tablet) */}
       <header className="theme-hero-panel relative z-30 rounded-2xl border p-3 text-white sm:p-3.5 lg:hidden">
         <div className="flex flex-col gap-2.5">
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5">
@@ -1997,7 +2021,7 @@ export function AnggotaDashboardPage() {
         </div>
       </header>
 
-      {/* DESKTOP 2-KOLOM FULL KIRI: IDENTITAS + KONTROL + MENU DI KIRI, TAMPILAN TERPILIH DI KANAN */}
+      {/* Desktop 2-column layout */}
       <div className="lg:flex lg:items-start lg:gap-4">
         <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
           <DashboardSidebarMenu
@@ -2243,7 +2267,7 @@ export function AnggotaDashboardPage() {
         </section>
       )}
 
-      {/* Notifikasi HP & Browser Banner — hanya di tab Pengaduan */}
+      {/* Banner notifikasi HP dan browser (tab pengaduan) */}
       {activeMode === 'pengaduan' && notifPermission !== 'granted' && !inAppNotifActive && (
         <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
@@ -2279,7 +2303,7 @@ export function AnggotaDashboardPage() {
       )}
 
       {activeMode === 'info_khusus' ? (
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] space-y-5">
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-800 text-mint-300">
@@ -2426,8 +2450,8 @@ export function AnggotaDashboardPage() {
           <section
             className={`relative space-y-4 overflow-hidden rounded-3xl border p-8 text-center sm:p-10 ${
               dutyStatus.dutyType === 'Izin'
-                ? 'border-violet-200/80 bg-gradient-to-br from-violet-50 via-white to-white shadow-[0_30px_80px_-55px_rgba(109,40,217,0.35)]'
-                : 'border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white shadow-[0_30px_80px_-55px_rgba(120,53,15,0.4)]'
+                ? 'border-violet-200/80 bg-gradient-to-br from-violet-50 via-white to-white'
+                : 'border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white'
             }`}
           >
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -2480,7 +2504,7 @@ export function AnggotaDashboardPage() {
                 <button
                   type="button"
                   onClick={() => switchMode('izin')}
-                  className="btn-shine inline-flex cursor-pointer items-center gap-2 rounded-full bg-violet-700 px-5 py-2.5 text-xs font-bold text-white shadow-[0_14px_30px_-18px_rgba(109,40,217,0.85)] transition-all hover:-translate-y-0.5 hover:bg-violet-800"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-violet-800"
                 >
                   <CalendarOff className="h-4 w-4 text-violet-200" />
                   Lihat Detail Izin Saya
@@ -2489,7 +2513,7 @@ export function AnggotaDashboardPage() {
                 <button
                   type="button"
                   onClick={() => switchMode('absensi')}
-                  className="btn-shine inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-xs font-bold text-white shadow-[0_14px_30px_-18px_rgba(4,11,9,0.9)] transition-all hover:-translate-y-0.5 hover:bg-ink-800"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-ink-800"
                 >
                   <CalendarClock className="h-4 w-4 text-mint-300" />
                   Buka Absensi &amp; Jadwal Piket
@@ -2498,7 +2522,7 @@ export function AnggotaDashboardPage() {
               <button
                 type="button"
                 onClick={() => switchMode('kegiatan')}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
               >
                 <ClipboardCheck className="h-4 w-4" />
                 Buka Laporan Kegiatan Lapangan
@@ -2506,7 +2530,7 @@ export function AnggotaDashboardPage() {
             </div>
           </section>
         ) : (activeMode === 'pengaduan' ? activeReports.length === 0 : archivedReports.length === 0) ? (
-          <section className="relative space-y-3 overflow-hidden rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-white p-8 text-center shadow-[0_30px_80px_-55px_rgba(4,120,87,0.4)] sm:p-10">
+          <section className="relative space-y-3 overflow-hidden rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-white p-8 text-center sm:p-10">
             <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-lg shadow-emerald-700/20">
               {activeMode === 'arsip' ? (
                 <Archive className="h-7 w-7" />
@@ -2538,7 +2562,7 @@ export function AnggotaDashboardPage() {
                   <button
                     type="button"
                     onClick={() => switchMode('arsip')}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
                   >
                     <Archive className="h-4 w-4" />
                     Buka Arsip Pengaduan ({archivedReports.length})
@@ -2550,7 +2574,7 @@ export function AnggotaDashboardPage() {
         ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left List of Reports */}
-          <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] lg:col-span-5">
+          <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-sm font-bold tracking-wider text-ink-950 uppercase">
                 {activeMode === 'arsip'
@@ -2586,14 +2610,14 @@ export function AnggotaDashboardPage() {
               <button
                 type="button"
                 onClick={() => setOnlyPendingConfirm((v) => !v)}
-                className={`w-full cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                className={`w-full cursor-pointer rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors ${
                   onlyPendingConfirm
                     ? 'border-amber-500 bg-amber-500 text-white'
                     : 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
                 }`}
               >
                 {onlyPendingConfirm
-                  ? `Menampilkan Menunggu Konfirmasi Saya (${pendingConfirmCount}) — Klik untuk Semua`
+                  ? `Menampilkan Menunggu Konfirmasi Saya (${pendingConfirmCount}): Klik untuk Semua`
                   : `Menunggu Konfirmasi Saya (${pendingConfirmCount})`}
               </button>
             )}
@@ -2624,10 +2648,10 @@ export function AnggotaDashboardPage() {
                     className={`relative w-full cursor-pointer space-y-1 overflow-hidden rounded-2xl border p-4 text-left transition-all ${
                       active
                         ? isDaruratActive
-                          ? 'border-red-500 bg-red-50/90 shadow-[0_18px_40px_-32px_rgba(220,38,38,0.65)]'
+                          ? 'border-red-500 bg-red-50/90'
                           : isTinggiActive
-                            ? 'border-amber-500 bg-amber-50/85 shadow-[0_18px_40px_-32px_rgba(217,119,6,0.55)]'
-                            : 'border-emerald-500/40 bg-emerald-50/70 shadow-[0_18px_40px_-32px_rgba(4,120,87,0.6)]'
+                            ? 'border-amber-500 bg-amber-50/85'
+                            : 'border-emerald-500/40 bg-emerald-50/70'
                         : isDaruratActive
                           ? 'border-red-300 bg-red-50/60 hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-50'
                           : isTinggiActive
@@ -2731,7 +2755,7 @@ export function AnggotaDashboardPage() {
           </div>
 
           {/* Right Update Progress Form */}
-          <div className="min-w-0 space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] lg:col-span-7">
+          <div className="min-w-0 space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 lg:col-span-7">
             {!selectedReport ? (
               <p className="py-9 text-center text-sm text-slate-500">
                 Pilih laporan di sebelah kiri untuk memperbarui progres penanganan lapangan.
@@ -2779,7 +2803,7 @@ export function AnggotaDashboardPage() {
                           href={`https://www.google.com/maps?q=${selectedReport.latitude},${selectedReport.longitude}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-100"
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-100"
                         >
                           <Navigation className="h-3 w-3" />
                           Petunjuk Arah GPS
@@ -2831,8 +2855,8 @@ export function AnggotaDashboardPage() {
                                 alt={`Foto bukti kejadian ${idx + 1}`}
                                 referrerPolicy="no-referrer"
                                 className="h-40 w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                              />
-                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+width={640} height={400} />
+                              <span className="absolute bottom-2 left-2 rounded-md bg-ink-950/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                                 Foto {idx + 1}
                               </span>
                             </button>
@@ -2914,7 +2938,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => setShowRejectDisposisiForm((v) => !v)}
-                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                               >
                                 {showRejectDisposisiForm ? 'Batal' : 'Ajukan Tolak / Lepas Tugas'}
                               </button>
@@ -2928,7 +2952,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => handleRespondDisposition('Diterima')}
-                                className="cursor-pointer rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {dispositionActionLoading ? 'Memproses...' : 'Batalkan & Terima'}
                               </button>
@@ -2939,7 +2963,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => handleRespondDisposition('Diterima')}
-                                className="cursor-pointer rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {dispositionActionLoading ? 'Memproses...' : 'Terima Disposisi'}
                               </button>
@@ -2947,7 +2971,7 @@ export function AnggotaDashboardPage() {
                                 type="button"
                                 disabled={dispositionActionLoading}
                                 onClick={() => setShowRejectDisposisiForm((v) => !v)}
-                                className="cursor-pointer rounded-full border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                                className="cursor-pointer rounded-xl border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                               >
                                 {showRejectDisposisiForm ? 'Batal' : 'Tolak Disposisi'}
                               </button>
@@ -2976,7 +3000,7 @@ export function AnggotaDashboardPage() {
                                 setShowRejectDisposisiForm(false);
                                 setRejectDisposisiReason('');
                               }}
-                              className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                              className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                             >
                               Tutup
                             </button>
@@ -2984,7 +3008,7 @@ export function AnggotaDashboardPage() {
                               type="button"
                               disabled={dispositionActionLoading || rejectDisposisiReason.trim().length < 3}
                               onClick={() => handleRespondDisposition('Ditolak')}
-                              className="cursor-pointer rounded-full bg-rose-600 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                              className="cursor-pointer rounded-xl bg-rose-600 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                             >
                               {dispositionActionLoading ? 'Mengirim...' : 'Kirim Penolakan'}
                             </button>
@@ -3024,14 +3048,18 @@ export function AnggotaDashboardPage() {
                       );
                       const isDoneOrActive = currentIdx >= idx;
                       const isCurrent = selectedReport.officerStage === item.stage;
+                      const isLocked = currentIdx >= idx || selectedReport.tahap === 'Selesai';
                       const isLoading = stageUpdating === item.stage;
                       return (
                         <button
                           key={item.stage}
                           type="button"
-                          disabled={stageUpdating !== null}
+                          disabled={stageUpdating !== null || isLocked}
                           onClick={() => handleOfficerStageStep(item.stage)}
-                          className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-all cursor-pointer disabled:opacity-60 ${
+                          title={isLocked ? `Tahap ${item.stage} sudah terkunci` : `Ubah status ke ${item.stage}`}
+                          className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-all ${
+                            isLocked ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                          } disabled:opacity-65 ${
                             isCurrent
                               ? 'border-emerald-700 bg-emerald-800 text-white shadow-sm'
                               : isDoneOrActive
@@ -3040,8 +3068,8 @@ export function AnggotaDashboardPage() {
                           }`}
                         >
                           <span className="text-xs font-extrabold flex items-center gap-1.5">
-                            {isCurrent ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-mint-300 shrink-0" />
+                            {isCurrent || isDoneOrActive ? (
+                              <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? 'text-mint-300' : 'text-emerald-700'}`} />
                             ) : null}
                             {isLoading ? 'Memproses...' : item.title}
                           </span>
@@ -3136,7 +3164,7 @@ export function AnggotaDashboardPage() {
                           src={fotoUrl}
                           alt="Pratinjau dokumentasi"
                           className="h-16 w-16 rounded-xl border border-slate-300 object-cover"
-                        />
+width={64} height={64} />
                       )}
                     </div>
                   </div>
@@ -3145,7 +3173,7 @@ export function AnggotaDashboardPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="btn-shine inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_14px_30px_-18px_rgba(4,11,9,0.9)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Send className="h-4 w-4 text-mint-300" />
                       {submitting ? 'Mengirim Progres...' : 'Kirim Update Progres'}
@@ -3178,7 +3206,7 @@ export function AnggotaDashboardPage() {
                           alt="Dokumentasi"
                           referrerPolicy="no-referrer"
                           className="mt-1.5 max-h-36 rounded-lg border border-slate-200"
-                        />
+width={640} height={400} />
                       )}
                     </div>
                   ))}
@@ -3191,7 +3219,7 @@ export function AnggotaDashboardPage() {
       ) : activeMode === 'kegiatan' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Form: Laporan Kegiatan Satgas Linmas & Satlinmas */}
-          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Tambah Laporan Kegiatan
@@ -3361,7 +3389,7 @@ export function AnggotaDashboardPage() {
                           src={url}
                           alt={`Foto kegiatan ${idx + 1}`}
                           className="h-20 w-full object-cover rounded-xl border border-slate-200"
-                        />
+width={640} height={400} />
                         <button
                           type="button"
                           onClick={() =>
@@ -3461,14 +3489,14 @@ export function AnggotaDashboardPage() {
           </section>
 
           {/* Right Log: Daftar Laporan Kegiatan Terkirim */}
-          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
                   Riwayat Laporan Kegiatan ({filteredActivities.length})
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Pantauan real-time laporan kegiatan Satgas Linmas Kecamatan &amp; Satlinmas Kelurahan.
+                  Pantauan laporan kegiatan Satgas Linmas Kecamatan &amp; Satlinmas Kelurahan.
                 </p>
               </div>
               <select
@@ -3576,7 +3604,7 @@ export function AnggotaDashboardPage() {
                               alt={act.judul}
                               referrerPolicy="no-referrer"
                               className="w-full max-h-56 object-cover rounded-xl border border-slate-200"
-                            />
+width={640} height={400} />
                           );
                         }
                         return (
@@ -3592,7 +3620,7 @@ export function AnggotaDashboardPage() {
                                   alt={`${act.judul} (${idx + 1})`}
                                   referrerPolicy="no-referrer"
                                   className="h-32 w-full object-cover rounded-xl border border-slate-200"
-                                />
+width={640} height={400} />
                               ))}
                             </div>
                           </div>
@@ -3616,7 +3644,7 @@ export function AnggotaDashboardPage() {
       {activeMode === 'patroli' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Form: Lapor Temuan Masalah Saat Patroli Rutin */}
-          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
@@ -3722,7 +3750,7 @@ export function AnggotaDashboardPage() {
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs font-semibold text-slate-700">
                     Lokasi / Titik Koordinat *
                   </label>
@@ -3730,10 +3758,10 @@ export function AnggotaDashboardPage() {
                     type="button"
                     onClick={handleDetectPatrolGps}
                     disabled={patrolGpsLoading}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
                   >
-                    <Navigation className="h-3 w-3" />
-                    {patrolGpsLoading ? 'Mengambil GPS...' : 'Ambil Koordinat GPS'}
+                    <Navigation className="h-3 w-3 shrink-0" />
+                    <span>{patrolGpsLoading ? 'Mengambil...' : 'Ambil GPS'}</span>
                   </button>
                 </div>
                 <input
@@ -3808,7 +3836,7 @@ export function AnggotaDashboardPage() {
                     src={patrolFotoUrl}
                     alt="Pratinjau Temuan Patroli"
                     className="mt-2 w-full max-h-52 object-cover rounded-xl border border-slate-200"
-                  />
+width={640} height={400} />
                 )}
               </div>
 
@@ -3828,7 +3856,7 @@ export function AnggotaDashboardPage() {
           </section>
 
           {/* Right Log: Daftar Temuan Patroli Rutin */}
-          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Riwayat Temuan Patroli Saya ({patrolFindings.length})
@@ -3918,7 +3946,7 @@ export function AnggotaDashboardPage() {
                           alt={item.judul}
                           referrerPolicy="no-referrer"
                           className="w-full max-h-56 object-cover rounded-xl border border-slate-200"
-                        />
+width={640} height={400} />
                       )}
 
                       {item.catatanAdmin && (
@@ -3938,7 +3966,7 @@ export function AnggotaDashboardPage() {
       {activeMode === 'izin' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Form: Pengajuan Izin Anggota Satgas Linmas & Satlinmas Kelurahan */}
-          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Ajukan Izin Anggota
@@ -4089,7 +4117,7 @@ export function AnggotaDashboardPage() {
                     src={leaveFotoUrl}
                     alt="Lampiran izin"
                     className="mt-2 w-full max-h-48 object-cover rounded-xl border border-slate-200"
-                  />
+width={640} height={400} />
                 )}
               </div>
 
@@ -4105,7 +4133,7 @@ export function AnggotaDashboardPage() {
           </section>
 
           {/* Right Log: Riwayat Pengajuan Izin */}
-          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
@@ -4161,7 +4189,7 @@ export function AnggotaDashboardPage() {
                           <h3 className="font-display text-base font-bold text-slate-900">
                             {lv.jenisIzin}
                             {lv.jenisIzin === 'Izin Lainnya' && lv.jenisLainnya
-                              ? ` — ${lv.jenisLainnya}`
+                              ? `: ${lv.jenisLainnya}`
                               : ''}
                           </h3>
                         </div>
@@ -4186,7 +4214,7 @@ export function AnggotaDashboardPage() {
                           alt="Lampiran izin"
                           referrerPolicy="no-referrer"
                           className="max-h-48 rounded-xl border border-slate-200 object-cover"
-                        />
+width={640} height={400} />
                       )}
 
                       {lv.catatanAdmin && (
@@ -4346,7 +4374,7 @@ export function AnggotaDashboardPage() {
                   alt={reportPhotoPreview.caption}
                   referrerPolicy="no-referrer"
                   className="max-h-[75vh] w-auto rounded-2xl object-contain"
-                />
+width={640} height={400} />
               </div>
             </div>
           </div>

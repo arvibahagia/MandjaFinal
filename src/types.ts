@@ -341,6 +341,9 @@ export interface PublicUser {
   dutyStatus?: AnggotaDutyStatus;
   activeSessionCount?: number;
   faceRegistered?: boolean;
+  deviceLockEnabled?: boolean;
+  allowDeviceChange?: boolean;
+  registeredDeviceCount?: number;
   faceSampleCount?: number;
   faceSampleUrl?: string;
   faceRegisteredAt?: string;
@@ -479,6 +482,10 @@ export interface Report {
   assignedNames?: string[];
   assignedBy?: string;
   assignedAt?: string;
+  disposedByUserId?: string;
+  disposedByRole?: Role;
+  disposedByName?: string;
+  disposedAt?: string;
   dispositionResponses?: Record<string, DispositionResponse>;
   reviews?: ReportReview[];
   kasusDitutup?: boolean;
@@ -802,6 +809,9 @@ export interface SiteConfig {
   emergencyPhones: EmergencyPhoneItem[];
   operationalHours: OperationalHourItem[];
   shiftHours?: ShiftHoursConfig;
+  showHeroLiveBadge?: boolean;
+  pageTexts?: Record<string, string>;
+  hiddenSections?: Record<string, boolean>;
   jenisKegiatanList?: string[];
   jenisLaporanList?: string[];
   updatedAt?: string;

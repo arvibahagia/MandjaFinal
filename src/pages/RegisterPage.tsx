@@ -9,17 +9,19 @@ import {
   Radio,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   UserPlus,
+  X,
   XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { HorizontalLogo } from '../components/LinmasLogo';
-import { CloudflareTurnstileWidget } from '../components/CloudflareTurnstileWidget';
+import { CloudflareTurnstileWidget, preloadTurnstileScript } from '../components/CloudflareTurnstileWidget';
+import { ModalPortal } from '../components/ModalPortal';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { EASE_OUT } from '../components/ui/motion';
+import { PrivasiContent, SyaratContent } from './LegalPage';
 import { KELURAHAN_LIST, type Kelurahan } from '../types';
 
 interface TurnstileConfig {
@@ -62,12 +64,33 @@ export function RegisterPage() {
   const [googleDuplicateEmail, setGoogleDuplicateEmail] = useState('');
   const [usernameWarning, setUsernameWarning] = useState('');
   const [emailWarning, setEmailWarning] = useState('');
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [termsError, setTermsError] = useState('');
+  const [legalPreview, setLegalPreview] = useState<'privasi' | 'syarat' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const submitInFlightRef = useRef(false);
   const googleInFlightRef = useRef(false);
   const verifyInFlightRef = useRef(false);
   const resendInFlightRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{ enabled?: boolean }>('/api/auth/google/config', {
+          cache: 'no-store',
+        });
+        if (active) setGoogleOAuthEnabled(Boolean(res?.enabled));
+      } catch {
+        if (active) setGoogleOAuthEnabled(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Email OTP Verification Step (required for new pelapor accounts)
   const initialVerifyEmail = (() => {
@@ -145,6 +168,7 @@ export function RegisterPage() {
     let active = true;
     (async () => {
       try {
+        preloadTurnstileScript();
         const res = await apiFetch<TurnstileConfig>('/api/auth/turnstile-config', {
           cache: 'no-store',
         });
@@ -272,6 +296,7 @@ export function RegisterPage() {
     }
     setError('');
     setTurnstileError('');
+    setTermsError('');
     setAlreadyRegistered(false);
     setUsernameWarning('');
     setEmailWarning('');
@@ -287,7 +312,7 @@ export function RegisterPage() {
       return;
     }
     if (!emailValid || email.trim().length > 254) {
-      setError('Format email aktif tidak valid. Contoh: nama@email.com');
+      setError('Pastikan email yang Anda masukkan benar');
       return;
     }
     if (!kelurahan || !KELURAHAN_LIST.includes(kelurahan)) {
@@ -306,6 +331,12 @@ export function RegisterPage() {
     }
     if (!passwordsMatch) {
       setError('Kata Sandi dan Ulangi Kata Sandi harus sama.');
+      return;
+    }
+    if (!agreedTerms) {
+      setTermsError(
+        'Harap centang persetujuan Kebijakan Privasi dan Syarat & Ketentuan terlebih dahulu.'
+      );
       return;
     }
     if (turnstileCfg.enabled && !turnstileToken) {
@@ -419,8 +450,6 @@ export function RegisterPage() {
   return (
     <div className="page-canvas">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-10 left-[-6%] h-72 w-72 animate-aurora rounded-full bg-emerald-300/25 blur-[100px]" />
-        <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
       </div>
 
       <div className="relative container-shell py-6 sm:py-8 lg:py-12">
@@ -428,9 +457,6 @@ export function RegisterPage() {
           {/* Brand panel (desktop) */}
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink-950 p-6 text-white lg:flex xl:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="absolute -top-24 -left-16 h-64 w-64 animate-aurora rounded-full bg-emerald-500/25 blur-[90px]" />
-              <div className="absolute right-[-20%] bottom-[-10%] h-72 w-72 animate-aurora-slow rounded-full bg-mint-400/15 blur-[100px]" />
-              <div className="bg-grid-mint absolute inset-0 opacity-30" />
             </div>
 
             <div className="relative">
@@ -444,16 +470,16 @@ export function RegisterPage() {
 
               <div className="mt-5 space-y-2.5 xl:mt-6">
                 <p className="eyebrow text-[10px] text-mint-300">
-                  <Sparkles className="h-3 w-3" />
-                  Akses Resmi Terproteksi
+                  <UserPlus className="h-3 w-3" />
+                  Pendaftaran Akun Warga
                 </p>
                 <h2 className="font-display text-xl leading-[1.2] font-extrabold tracking-tight text-balance xl:text-[1.35rem]">
-                  Warga yang peduli adalah{' '}
-                  <span className="text-gradient-mint">sensor pertama keamanan.</span>
+                  Daftar untuk melapor{' '}
+                  <span className="text-mint-300">lebih mudah.</span>
                 </h2>
                 <p className="text-[13px] leading-relaxed text-slate-400">
-                  Bergabunglah dengan warga Mandalajati yang aktif melaporkan gangguan di
-                  lingkungannya secara aman dan terdokumentasi.
+                  Simpan riwayat laporan Anda, terima pembaruan status, dan unduh resi QR dari
+                  satu akun.
                 </p>
               </div>
 
@@ -472,7 +498,6 @@ export function RegisterPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2 text-[11px] font-semibold text-white">
                     <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
                     </span>
                     Piket Siaga Mako
@@ -504,7 +529,7 @@ export function RegisterPage() {
               <Link
                 to="/"
                 aria-label="Kembali ke beranda"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink-950"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink-950"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
@@ -534,8 +559,8 @@ export function RegisterPage() {
                 <span className="text-gradient-ink">berkontribusi.</span>
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                Lengkapi data akun Anda dan selesaikan verifikasi keamanan singkat —
-                akun langsung aktif siap digunakan untuk melapor.
+                Lengkapi data akun Anda dan selesaikan verifikasi keamanan singkat.
+                Akun langsung aktif dan siap digunakan untuk melapor.
               </p>
             </motion.div>
 
@@ -550,7 +575,7 @@ export function RegisterPage() {
                     <Link
                       to="/masuk"
                       state={{ prefillIdentifier: googleDuplicateEmail || email.trim() || username.trim() }}
-                      className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ink-950 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-ink-800"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-ink-950 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-ink-800"
                     >
                       Masuk Sekarang
                       <ArrowRight className="h-3.5 w-3.5 text-mint-300" />
@@ -634,7 +659,7 @@ export function RegisterPage() {
                     <button
                       type="submit"
                       disabled={verifyBusy || verifyCode.length !== 6}
-                      className="btn-shine flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                      className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400"
                     >
                       <CheckCircle2 className="h-4 w-4 text-mint-300" />
                       {verifyBusy ? 'Memverifikasi...' : 'Verifikasi & Aktifkan Akun'}
@@ -703,7 +728,7 @@ export function RegisterPage() {
                         );
                       }}
                       placeholder="Contoh: ahmad_123"
-                      className={`auth-input min-h-[40px] py-2 font-mono text-sm ${
+                      className={`auth-input min-h-[44px] py-2 font-mono text-sm ${
                         usernameWarning ? 'border-red-400 bg-red-50/40' : ''
                       }`}
                     />
@@ -740,8 +765,8 @@ export function RegisterPage() {
                       autoComplete="name"
                       value={namaLengkap}
                       onChange={(e) => setNamaLengkap(e.target.value)}
-                      placeholder="Nama lengkap sesuai KTP"
-                      className="auth-input min-h-[40px] py-2 text-sm"
+                      placeholder="Nama lengkap (KTP)"
+                      className="auth-input min-h-[44px] py-2 text-sm"
                     />
                   </div>
                 </div>
@@ -765,7 +790,7 @@ export function RegisterPage() {
                         setEmail(e.target.value);
                       }}
                       placeholder="nama@email.com"
-                      className={`auth-input min-h-[40px] py-2 text-sm ${
+                      className={`auth-input min-h-[44px] py-2 text-sm ${
                         emailWarning ? 'border-red-400 bg-red-50/40' : ''
                       }`}
                     />
@@ -786,7 +811,7 @@ export function RegisterPage() {
                       required
                       value={kelurahan}
                       onChange={(e) => setKelurahan(e.target.value as Kelurahan | '')}
-                      className="auth-input min-h-[40px] bg-white py-2 text-sm"
+                      className="auth-input min-h-[44px] bg-white py-2 text-sm"
                     >
                       <option value="">-- Pilih Kelurahan --</option>
                       {KELURAHAN_LIST.map((k) => (
@@ -817,7 +842,7 @@ export function RegisterPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Min. 8 karakter"
-                        className="auth-input min-h-[40px] py-2 pr-10 text-sm"
+                        className="auth-input min-h-[44px] py-2 pr-10 text-sm"
                       />
                       <button
                         type="button"
@@ -847,7 +872,7 @@ export function RegisterPage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang kata sandi"
-                      className={`auth-input min-h-[40px] py-2 text-sm ${
+                      className={`auth-input min-h-[44px] py-2 text-sm ${
                         confirmPassword.length === 0
                           ? ''
                           : passwordsMatch
@@ -958,7 +983,7 @@ export function RegisterPage() {
                   )}
                 </div>
 
-                {/* Verifikasi Keamanan Cloudflare Turnstile — langsung tanpa kotak pembungkus */}
+                {/* Verifikasi keamanan Cloudflare Turnstile tanpa kotak pembungkus */}
                 <div className="space-y-1.5">
                   {turnstileCfgLoading ? (
                     <div className="flex min-h-[58px] w-full items-center justify-center text-xs font-medium text-slate-500">
@@ -992,27 +1017,91 @@ export function RegisterPage() {
                   )}
                 </div>
 
+                {/* Persetujuan Kebijakan Privasi & Syarat Ketentuan */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="register-agree-terms"
+                    className={`flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-xs leading-relaxed transition-colors ${
+                      termsError
+                        ? 'border-red-300 bg-red-50/70 text-red-900'
+                        : agreedTerms
+                          ? 'border-emerald-300 bg-emerald-50/50 text-slate-800'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-emerald-300'
+                    }`}
+                  >
+                    <input
+                      id="register-agree-terms"
+                      type="checkbox"
+                      checked={agreedTerms}
+                      onChange={(e) => {
+                        setAgreedTerms(e.target.checked);
+                        if (e.target.checked) setTermsError('');
+                      }}
+                      aria-invalid={Boolean(termsError)}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-emerald-700"
+                    />
+                    <span className="min-w-0">
+                      Saya telah membaca dan menyetujui{' '}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setLegalPreview('privasi');
+                        }}
+                        className="inline cursor-pointer font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                      >
+                        Kebijakan Privasi
+                      </button>{' '}
+                      serta{' '}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setLegalPreview('syarat');
+                        }}
+                        className="inline cursor-pointer font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                      >
+                        Syarat &amp; Ketentuan
+                      </button>{' '}
+                      penggunaan LAPOR SiMandja.
+                    </span>
+                  </label>
+
+                  {termsError && (
+                    <p className="flex items-start gap-1.5 text-xs font-semibold text-red-700">
+                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 break-words">{termsError}</span>
+                    </p>
+                  )}
+                </div>
+
                 <button
                   type="submit"
                   disabled={submitting || googleBusy}
-                  className="btn-shine group flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
+                  className="group flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
                 >
                   <UserPlus className="h-4 w-4 shrink-0 text-mint-300" />
                   {submitting ? 'Memproses Pendaftaran...' : 'Daftar Akun Baru'}
                 </button>
 
-                <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs font-medium text-slate-400">atau</span>
-                  <span className="h-px flex-1 bg-slate-200" />
-                </div>
+                {googleOAuthEnabled && (
+                  <>
+                    <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
+                      <span className="h-px flex-1 bg-slate-200" />
+                      <span className="text-xs font-medium text-slate-400">atau</span>
+                      <span className="h-px flex-1 bg-slate-200" />
+                    </div>
 
-                <GoogleSignInButton
-                  onClick={handleGoogleRegister}
-                  disabled={submitting}
-                  loading={googleBusy}
-                  label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
-                />
+                    <GoogleSignInButton
+                      onClick={handleGoogleRegister}
+                      disabled={submitting}
+                      loading={googleBusy}
+                      label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+                    />
+                  </>
+                )}
               </form>
               )}
 
@@ -1027,10 +1116,105 @@ export function RegisterPage() {
         </div>
 
         <p className="mt-3.5 text-center text-[10px] leading-relaxed text-slate-500 sm:text-[11px]">
-          Dengan melanjutkan, Anda menyetujui perlindungan data pribadi sesuai UU PDP dan ketentuan
-          layanan LAPOR SiMandja.
+          Data pribadi Anda dikelola sesuai{' '}
+          <button
+            type="button"
+            onClick={() => setLegalPreview('privasi')}
+            className="cursor-pointer font-medium text-emerald-800 underline underline-offset-2"
+          >
+            Kebijakan Privasi
+          </button>{' '}
+          dan{' '}
+          <button
+            type="button"
+            onClick={() => setLegalPreview('syarat')}
+            className="cursor-pointer font-medium text-emerald-800 underline underline-offset-2"
+          >
+            Syarat &amp; Ketentuan
+          </button>{' '}
+          LAPOR SiMandja.
         </p>
       </div>
+
+      {legalPreview && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-6"
+            onClick={() => setLegalPreview(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="register-legal-modal-title"
+              className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLegalPreview('privasi')}
+                    className={`min-h-[38px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      legalPreview === 'privasi'
+                        ? 'bg-emerald-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    Kebijakan Privasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLegalPreview('syarat')}
+                    className={`min-h-[38px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      legalPreview === 'syarat'
+                        ? 'bg-emerald-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    Syarat &amp; Ketentuan
+                  </button>
+                </div>
+                <h2 id="register-legal-modal-title" className="sr-only">
+                  {legalPreview === 'privasi' ? 'Kebijakan Privasi' : 'Syarat & Ketentuan'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setLegalPreview(null)}
+                  aria-label="Tutup"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-slate-700 sm:px-6">
+                {legalPreview === 'privasi' ? <PrivasiContent /> : <SyaratContent />}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5 sm:px-6">
+                <button
+                  type="button"
+                  onClick={() => setLegalPreview(null)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAgreedTerms(true);
+                    setTermsError('');
+                    setLegalPreview(null);
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-900"
+                >
+                  Saya Setuju &amp; Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }
