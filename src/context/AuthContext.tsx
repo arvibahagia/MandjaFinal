@@ -289,6 +289,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userRef = useRef<PublicUser | null>(user);
   userRef.current = user;
 
+  // Show success alert after Google OAuth register/login redirect and clean query string
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const url = new URL(window.location.href);
+      const welcome = url.searchParams.get('welcome');
+      const loginFlag = url.searchParams.get('login');
+      if (welcome !== 'google' && loginFlag !== 'google') return;
+
+      if (welcome === 'google') {
+        showAuthToast({
+          type: 'success',
+          title: 'Berhasil Daftar',
+          message: `Selamat datang, ${user.namaLengkap || 'Warga'}! Akun Google Anda berhasil terdaftar dan langsung masuk.`,
+        });
+        url.searchParams.delete('welcome');
+      } else if (loginFlag === 'google') {
+        showAuthToast({
+          type: 'success',
+          title: 'Berhasil Masuk',
+          message: `Selamat datang kembali, ${user.namaLengkap || 'Pengguna'}! Anda berhasil masuk dengan akun Google.`,
+        });
+        url.searchParams.delete('login');
+      }
+
+      const nextSearch = url.searchParams.toString();
+      const nextPath = `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`;
+      window.history.replaceState({}, document.title, nextPath);
+    } catch {
+      // ignore URL parsing error
+    }
+  }, [user, showAuthToast]);
+
   const refreshMaintenance = useCallback(async () => {
     try {
       const res = await apiFetch<{ maintenance: MaintenanceConfig }>('/api/maintenance', {

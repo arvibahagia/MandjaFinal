@@ -7453,7 +7453,7 @@ async function startServer() {
       saveDatabase();
 
       setAuthCookie(res, req, token, state.rememberMe);
-      res.redirect(302, getDashboardPathForRole(existingUser.role));
+      res.redirect(302, `${getDashboardPathForRole(existingUser.role)}?login=google`);
     } catch (err) {
       console.error('[auth/google/callback] error:', err);
       res.redirect(302, `${returnPath}?googleError=failed`);
