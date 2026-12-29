@@ -69,7 +69,7 @@ export function RegisterPage() {
   const [legalPreview, setLegalPreview] = useState<'privasi' | 'syarat' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(true);
   const submitInFlightRef = useRef(false);
   const googleInFlightRef = useRef(false);
   const verifyInFlightRef = useRef(false);
@@ -79,12 +79,14 @@ export function RegisterPage() {
     let active = true;
     (async () => {
       try {
-        const res = await apiFetch<{ enabled?: boolean }>('/api/auth/google/config', {
-          cache: 'no-store',
-        });
-        if (active) setGoogleOAuthEnabled(Boolean(res?.enabled));
+        const res = await apiFetch<{ enabled?: boolean; explicitlyDisabled?: boolean }>(
+          '/api/auth/google/config',
+          { cache: 'no-store' }
+        );
+        if (active) setGoogleOAuthEnabled(!res?.explicitlyDisabled);
       } catch {
-        if (active) setGoogleOAuthEnabled(false);
+        // Keep button visible on transient error; /start handles not_configured cleanly
+        if (active) setGoogleOAuthEnabled(true);
       }
     })();
     return () => {

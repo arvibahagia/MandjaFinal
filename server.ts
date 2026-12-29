@@ -7198,7 +7198,12 @@ async function startServer() {
 
   app.get('/api/auth/google/config', (_req, res) => {
     const cfg = getGoogleOAuthConfig();
-    res.json({ enabled: cfg.activeForPublic, configured: cfg.configured });
+    const explicitlyDisabled = Boolean(db.googleOAuthSettings && !db.googleOAuthSettings.enabled);
+    res.json({
+      enabled: cfg.activeForPublic,
+      configured: cfg.configured,
+      explicitlyDisabled,
+    });
   });
 
   app.get('/api/auth/google/start', (req, res) => {

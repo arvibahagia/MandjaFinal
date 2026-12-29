@@ -44,7 +44,15 @@ import {
   type SocialLinkItem,
 } from '../types';
 
-type SubTab = 'kontak' | 'darurat' | 'kategori' | 'halaman' | 'teks' | 'tema' | 'apikey';
+type SubTab =
+  | 'kontak'
+  | 'darurat'
+  | 'kategori'
+  | 'halaman'
+  | 'teks'
+  | 'tema'
+  | 'apikey'
+  | 'google_oauth';
 
 const SOCIAL_PLATFORMS = [
   'instagram',
@@ -512,6 +520,7 @@ export function SiteConfigManagerPanel({
             { id: 'halaman' as const, label: `Halaman (${pages.length})`, icon: FileText },
             { id: 'teks' as const, label: 'Teks & Elemen', icon: FileText },
             { id: 'tema' as const, label: 'Tema Website', icon: Palette },
+            { id: 'google_oauth' as const, label: 'Login Google', icon: Globe },
             { id: 'apikey' as const, label: 'API Key Server', icon: KeyRound },
           ].map(({ id, label, icon: Icon }) => (
             <button
@@ -1357,9 +1366,17 @@ export function SiteConfigManagerPanel({
         </div>
       )}
 
+      {/* DEDICATED TAB: GOOGLE OAUTH 2.0 LOGIN & REGISTER */}
+      {subTab === 'google_oauth' && (
+        <div className="space-y-5">
+          <GoogleOAuthSettingsCard />
+        </div>
+      )}
+
       {/* TAB 4: ENCRYPTED SERVER API KEY VAULT */}
       {subTab === 'apikey' && (
         <div className="space-y-5">
+          <GoogleOAuthSettingsCard />
           <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
             <div className="space-y-1">
@@ -1571,7 +1588,6 @@ export function SiteConfigManagerPanel({
           <SmtpSettingsCard />
           <WhatsappSettingsCard />
           <TurnstileSettingsCard />
-          <GoogleOAuthSettingsCard />
         </div>
       )}
 
