@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserPlus,
+  X,
   XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -17,7 +18,9 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { HorizontalLogo } from '../components/LinmasLogo';
 import { CloudflareTurnstileWidget, preloadTurnstileScript } from '../components/CloudflareTurnstileWidget';
+import { ModalPortal } from '../components/ModalPortal';
 import { EASE_OUT } from '../components/ui/motion';
+import { PrivasiContent, SyaratContent } from './LegalPage';
 import { KELURAHAN_LIST, type Kelurahan } from '../types';
 
 interface TurnstileConfig {
@@ -61,6 +64,7 @@ export function RegisterPage() {
   const [emailWarning, setEmailWarning] = useState('');
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [termsError, setTermsError] = useState('');
+  const [legalPreview, setLegalPreview] = useState<'privasi' | 'syarat' | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Email OTP Verification Step (required for new pelapor accounts)
@@ -938,23 +942,29 @@ export function RegisterPage() {
                     />
                     <span className="min-w-0">
                       Saya telah membaca dan menyetujui{' '}
-                      <Link
-                        to="/privasi"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setLegalPreview('privasi');
+                        }}
+                        className="inline cursor-pointer font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
                       >
                         Kebijakan Privasi
-                      </Link>{' '}
+                      </button>{' '}
                       serta{' '}
-                      <Link
-                        to="/syarat-ketentuan"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setLegalPreview('syarat');
+                        }}
+                        className="inline cursor-pointer font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
                       >
                         Syarat &amp; Ketentuan
-                      </Link>{' '}
+                      </button>{' '}
                       penggunaan LAPOR SiMandja.
                     </span>
                   </label>
@@ -990,19 +1000,104 @@ export function RegisterPage() {
 
         <p className="mt-3.5 text-center text-[10px] leading-relaxed text-slate-500 sm:text-[11px]">
           Data pribadi Anda dikelola sesuai{' '}
-          <Link to="/privasi" className="font-medium text-emerald-800 underline underline-offset-2">
+          <button
+            type="button"
+            onClick={() => setLegalPreview('privasi')}
+            className="cursor-pointer font-medium text-emerald-800 underline underline-offset-2"
+          >
             Kebijakan Privasi
-          </Link>{' '}
+          </button>{' '}
           dan{' '}
-          <Link
-            to="/syarat-ketentuan"
-            className="font-medium text-emerald-800 underline underline-offset-2"
+          <button
+            type="button"
+            onClick={() => setLegalPreview('syarat')}
+            className="cursor-pointer font-medium text-emerald-800 underline underline-offset-2"
           >
             Syarat &amp; Ketentuan
-          </Link>{' '}
+          </button>{' '}
           LAPOR SiMandja.
         </p>
       </div>
+
+      {legalPreview && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-6"
+            onClick={() => setLegalPreview(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="register-legal-modal-title"
+              className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLegalPreview('privasi')}
+                    className={`min-h-[38px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      legalPreview === 'privasi'
+                        ? 'bg-emerald-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    Kebijakan Privasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLegalPreview('syarat')}
+                    className={`min-h-[38px] cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      legalPreview === 'syarat'
+                        ? 'bg-emerald-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    Syarat &amp; Ketentuan
+                  </button>
+                </div>
+                <h2 id="register-legal-modal-title" className="sr-only">
+                  {legalPreview === 'privasi' ? 'Kebijakan Privasi' : 'Syarat & Ketentuan'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setLegalPreview(null)}
+                  aria-label="Tutup"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-slate-700 sm:px-6">
+                {legalPreview === 'privasi' ? <PrivasiContent /> : <SyaratContent />}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5 sm:px-6">
+                <button
+                  type="button"
+                  onClick={() => setLegalPreview(null)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAgreedTerms(true);
+                    setTermsError('');
+                    setLegalPreview(null);
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-900"
+                >
+                  Saya Setuju &amp; Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }

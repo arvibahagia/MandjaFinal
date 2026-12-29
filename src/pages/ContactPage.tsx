@@ -107,13 +107,19 @@ export function ContactPage() {
               <PhoneCall className="h-4 w-4 shrink-0" />
               <span>Bantuan Darurat {emergencyNumber}</span>
             </a>
-            <Link
-              to="/darurat"
+            <a
+              href="#nomor-layanan-darurat"
+              onClick={(e) => {
+                e.preventDefault();
+                document
+                  .getElementById('nomor-layanan-darurat')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
             >
               Nomor Darurat Lainnya
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </a>
           </div>
         }
       />
@@ -143,13 +149,19 @@ export function ContactPage() {
                 <PhoneCall className="h-3.5 w-3.5" />
                 Panggil {emergencyNumber}
               </a>
-              <Link
-                to="/darurat"
+              <a
+                href="#nomor-layanan-darurat"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document
+                    .getElementById('nomor-layanan-darurat')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
                 className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100 sm:min-h-0"
               >
                 Lihat Semua
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </a>
             </div>
           </div>
         </Reveal>
@@ -186,7 +198,10 @@ export function ContactPage() {
 
         {/* Emergency Contacts Directory */}
         <Reveal delay={0.1}>
-          <section className="overflow-hidden rounded-3xl border border-red-200/80 bg-white p-6 shadow-sm sm:p-7">
+          <section
+            id="nomor-layanan-darurat"
+            className="scroll-mt-24 overflow-hidden rounded-3xl border border-red-200/80 bg-white p-6 shadow-sm sm:p-7"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-600 text-white shadow-lg shadow-red-600/25">
