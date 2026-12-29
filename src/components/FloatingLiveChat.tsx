@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useConfirm } from './ConfirmProvider';
 import {
   CitizenChatConnectionBanner,
@@ -56,6 +57,8 @@ function getSessionIdentity(): StoredIdentity | null {
 
 export function FloatingLiveChat() {
   const { user, presence, refreshPresence, wsRef, subscribeWsEvent } = useAuth();
+  const { activeResolved } = useTheme();
+  const isLinmasTheme = activeResolved.theme === 'linmas-mendagri';
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -889,35 +892,67 @@ export function FloatingLiveChat() {
       </AnimatePresence>
 
       {/* Floating Chat Bubble Trigger */}
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? 'Tutup gelembung chat pengaduan' : 'Buka Posko SiMandja Live Chat'}
-        className="group relative inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-ink-950 p-2 text-white ring-1 ring-mint-400/45 transition-all hover:bg-ink-800 sm:px-4 sm:py-2.5"
-      >
-        <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-mint-400 text-ink-950 shadow-[0_0_20px_-4px_rgba(94,234,180,0.65)] sm:h-9 sm:w-9">
-          {open ? <X className="h-5 w-5" /> : <Headset className="h-5 w-5" />}
-          {!open && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-              {presence.adminOnline ? (
-                <>
-                  <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-lime-glow" />
-                </>
-              ) : (
-                <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-amber-400" />
-              )}
+      {isLinmasTheme && !open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Buka Posko SiMandja Live Chat"
+          className="group relative inline-flex h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full border-[3.5px] border-white bg-[#262b32] shadow-[0_14px_32px_-8px_rgba(20,24,30,0.68)] ring-2 ring-[#f5c43d]/65 transition-transform duration-200 hover:scale-105 active:scale-95 sm:h-[74px] sm:w-[74px]"
+        >
+          <img
+            src="/assets/linmas-mendagri-avatar.jpg"
+            alt="Petugas Linmas SiMandja"
+            className="h-full w-full rounded-full object-cover object-top"
+          />
+          {/* Crisp white speech-bubble tail */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-1 bottom-0.5 h-4 w-4 rotate-12 rounded-br-[4px] border-r-[3px] border-b-[3px] border-white bg-white shadow-xs"
+          />
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-[#262b32]">
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${
+                presence.adminOnline ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+            />
+          </span>
+          {unreadCount > 0 && (
+            <span className="absolute -top-1.5 -left-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-white bg-[#b91c1c] px-1.5 font-mono text-[10px] font-extrabold text-white shadow-sm">
+              {unreadCount}
             </span>
           )}
-        </span>
-        <span className="hidden pr-1 text-xs font-bold tracking-tight sm:inline">
-          {open ? 'Tutup Chat' : 'Posko SiMandja'}
-        </span>
-        {unreadCount > 0 && !open && (
-          <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-lime-glow px-1.5 font-mono text-[10px] font-extrabold text-ink-950">
-            {unreadCount}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-label={open ? 'Tutup gelembung chat pengaduan' : 'Buka Posko SiMandja Live Chat'}
+          className="group relative inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-ink-950 p-2 text-white ring-1 ring-mint-400/45 transition-all hover:bg-ink-800 sm:px-4 sm:py-2.5"
+        >
+          <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-mint-400 text-ink-950 shadow-[0_0_20px_-4px_rgba(94,234,180,0.65)] sm:h-9 sm:w-9">
+            {open ? <X className="h-5 w-5" /> : <Headset className="h-5 w-5" />}
+            {!open && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                {presence.adminOnline ? (
+                  <>
+                    <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-lime-glow" />
+                  </>
+                ) : (
+                  <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-amber-400" />
+                )}
+              </span>
+            )}
           </span>
-        )}
-      </button>
+          <span className="hidden pr-1 text-xs font-bold tracking-tight sm:inline">
+            {open ? 'Tutup Chat' : 'Posko SiMandja'}
+          </span>
+          {unreadCount > 0 && !open && (
+            <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-lime-glow px-1.5 font-mono text-[10px] font-extrabold text-ink-950">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+      )}
 
       {lightboxImage && (
         <div

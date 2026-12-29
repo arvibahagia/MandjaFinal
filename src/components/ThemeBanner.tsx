@@ -93,6 +93,21 @@ function ThemeOrnamentSvg({ theme }: { theme: ThemeId }) {
           <line x1="17" y1="6.3" x2="17" y2="19.7" stroke="#fde047" strokeWidth="1" opacity="0.65" />
         </svg>
       );
+    case 'linmas-mendagri':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 28 28" className="h-4.5 w-4.5 shrink-0" fill="none">
+          <path
+            d="M14 2.5 L23 6 V13.5 C23 19.3 18.8 23.8 14 25.6 C9.2 23.8 5 19.3 5 13.5 V6 Z"
+            fill="#991b1b"
+            stroke="#f5c43d"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M14 6.5 L15.5 10.6 L19.8 10.8 L16.4 13.4 L17.6 17.6 L14 15.1 L10.4 17.6 L11.6 13.4 L8.2 10.8 L12.5 10.6 Z"
+            fill="#fde047"
+          />
+        </svg>
+      );
     default:
       return null;
   }

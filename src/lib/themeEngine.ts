@@ -7,7 +7,8 @@ export type ThemeId =
   | 'kemerdekaan'
   | 'natal'
   | 'tahun-baru'
-  | 'imlek';
+  | 'imlek'
+  | 'linmas-mendagri';
 
 export type ThemeMode = 'auto' | 'manual';
 export type ThemeDecorationLevel = 'full' | 'minimal' | 'colors';
@@ -61,6 +62,7 @@ export const THEME_IDS: ThemeId[] = [
   'natal',
   'tahun-baru',
   'imlek',
+  'linmas-mendagri',
 ];
 
 export const THEME_DECORATION_LEVELS: ThemeDecorationLevel[] = ['full', 'minimal', 'colors'];
@@ -145,6 +147,16 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
     swatches: ['#7d1111', '#a81a1a', '#f7c948'],
     badgeText: 'Tradisi',
     themeColor: '#7d1111',
+  },
+  'linmas-mendagri': {
+    id: 'linmas-mendagri',
+    name: 'Linmas Mendagri (Permendagri 11/2023)',
+    shortName: 'Linmas Mendagri',
+    description: 'Seragam abu-abu resmi Satlinmas Permendagri No. 11/2023 dengan bordir emas, aksen perisai merah, dan gelembung chat petugas Linmas.',
+    defaultGreeting: 'Siaga Melindungi Masyarakat · Permendagri 11/2023',
+    swatches: ['#3c424a', '#5c646e', '#f5c43d'],
+    badgeText: 'Resmi RI',
+    themeColor: '#3c424a',
   },
 };
 

@@ -328,6 +328,56 @@ export function ThemeHeaderDecorations() {
             </div>
           </>
         )}
+
+        {theme === 'linmas-mendagri' && (
+          <>
+            <div className="ambient-pendant ambient-pendant--left left-4">
+              <svg width="46" height="92" viewBox="0 0 46 92" fill="none">
+                <line x1="23" y1="0" x2="23" y2="20" stroke="#f5c43d" strokeWidth="1.2" strokeOpacity="0.8" />
+                <path
+                  d="M23 20 L38 26 V40 C38 51 31 59 23 63 C15 59 8 51 8 40 V26 Z"
+                  fill="#3c424a"
+                  stroke="#f5c43d"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M23 25 L34 29.5 V39.5 C34 48 28.8 54.4 23 57.6 C17.2 54.4 12 48 12 39.5 V29.5 Z"
+                  fill="#991b1b"
+                  stroke="#fde68a"
+                  strokeWidth="0.7"
+                />
+                <path
+                  d="M23 32 L25 37.5 L30.8 37.8 L26.2 41.3 L27.8 46.8 L23 43.6 L18.2 46.8 L19.8 41.3 L15.2 37.8 L21 37.5 Z"
+                  fill="#fde047"
+                />
+                <line x1="23" y1="63" x2="23" y2="78" stroke="#f5c43d" strokeWidth="1.1" strokeOpacity="0.75" />
+                <circle cx="23" cy="80" r="2.2" fill="#e2e8f0" />
+              </svg>
+            </div>
+            <div className="ambient-pendant ambient-pendant--right right-4">
+              <svg width="46" height="92" viewBox="0 0 46 92" fill="none">
+                <line x1="23" y1="0" x2="23" y2="20" stroke="#f5c43d" strokeWidth="1.2" strokeOpacity="0.8" />
+                <path
+                  d="M23 20 L38 26 V40 C38 51 31 59 23 63 C15 59 8 51 8 40 V26 Z"
+                  fill="#3c424a"
+                  stroke="#f5c43d"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M23 25 L34 29.5 V39.5 C34 48 28.8 54.4 23 57.6 C17.2 54.4 12 48 12 39.5 V29.5 Z"
+                  fill="#262b32"
+                  stroke="#e2e8f0"
+                  strokeWidth="0.7"
+                />
+                <path d="M16 37 L23 31 L30 37" stroke="#f5c43d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M16 44 L23 38 L30 44" stroke="#f5c43d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M16 51 L23 45 L30 51" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <line x1="23" y1="63" x2="23" y2="78" stroke="#f5c43d" strokeWidth="1.1" strokeOpacity="0.75" />
+                <circle cx="23" cy="80" r="2.2" fill="#f5c43d" />
+              </svg>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -887,6 +937,49 @@ function ImlekAmbient() {
   );
 }
 
+function LinmasAmbient() {
+  const sparks = useMemo<StaticSparkSpec[]>(() => {
+    const rand = seededRandom(112023);
+    return Array.from({ length: 14 }, (_, i) => ({
+      id: i,
+      left: `${6 + rand() * 88}%`,
+      top: `${12 + rand() * 76}%`,
+      size: 2.5 + rand() * 3,
+      duration: `${(4.2 + rand() * 3.8).toFixed(2)}s`,
+      delay: `${(-rand() * 5).toFixed(2)}s`,
+      opacity: Number((0.28 + rand() * 0.34).toFixed(2)),
+      variant: i % 3 === 0 ? 'gold' : 'silver',
+      mobileVisible: i < 6,
+    }));
+  }, []);
+
+  return (
+    <div aria-hidden="true" className="no-print theme-ambient-layer pointer-events-none fixed inset-0 z-[5] overflow-hidden">
+      {sparks.map((s) => (
+        <span
+          key={s.id}
+          className={`ramadhan-spark ${s.variant === 'gold' ? 'is-gold' : ''} ${s.mobileVisible ? '' : 'hidden sm:block'}`}
+          style={
+            {
+              left: s.left,
+              top: s.top,
+              width: `${s.size}px`,
+              height: `${s.size}px`,
+              background:
+                s.variant === 'gold'
+                  ? 'radial-gradient(circle, #fde047 0%, rgba(245,196,61,0.35) 55%, transparent 100%)'
+                  : 'radial-gradient(circle, #f1f5f9 0%, rgba(148,163,184,0.3) 55%, transparent 100%)',
+              animationDuration: s.duration,
+              animationDelay: s.delay,
+              '--ambient-peak': s.opacity,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 const AMBIENT_MAP: Partial<Record<ThemeId, React.ComponentType>> = {
   ramadhan: RamadhanAmbient,
   'idul-fitri': IdulFitriAmbient,
@@ -894,6 +987,7 @@ const AMBIENT_MAP: Partial<Record<ThemeId, React.ComponentType>> = {
   natal: NatalAmbient,
   'tahun-baru': TahunBaruAmbient,
   imlek: ImlekAmbient,
+  'linmas-mendagri': LinmasAmbient,
 };
 
 /**

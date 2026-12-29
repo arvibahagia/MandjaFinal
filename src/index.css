@@ -1547,6 +1547,102 @@ html[data-theme="imlek"] {
   --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect x='14' y='14' width='36' height='36' fill='none' stroke='%23f7c948' stroke-width='0.75' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='6' fill='none' stroke='%23f7c948' stroke-width='0.7'/%3E%3Ccircle cx='32' cy='32' r='1.6' fill='%23fde047' fill-opacity='0.55'/%3E%3C/svg%3E");
 }
 
+/* LINMAS MENDAGRI — Permendagri No. 11 Tahun 2023 Official Gray Uniform, Gold Embroidery & Shield Red */
+html[data-theme="linmas-mendagri"] {
+  --color-ink-950: #1f242b;
+  --color-ink-900: #262b32;
+  --color-ink-850: #313740;
+  --color-ink-800: #3c424a;
+  --color-ink-700: #495059;
+  --color-ink-600: #5c646e;
+  --color-ink-500: #6f7883;
+  --color-mint-200: #fef08a;
+  --color-mint-300: #fde047;
+  --color-mint-400: #f5c43d;
+  --color-mint-500: #d9a520;
+  --color-mint-600: #a1740b;
+  --color-lime-glow: #fde68a;
+
+  --color-emerald-50: #f4f5f7;
+  --color-emerald-100: #e7e9ed;
+  --color-emerald-200: #d1d5dc;
+  --color-emerald-300: #b2b8c2;
+  --color-emerald-400: #87909c;
+  --color-emerald-500: #626b76;
+  --color-emerald-600: #4b535d;
+  --color-emerald-700: #3c424a;
+  --color-emerald-800: #2e343b;
+  --color-emerald-900: #252a30;
+  --color-emerald-950: #171b20;
+
+  --color-teal-50: #f6f7f8;
+  --color-teal-100: #eceef1;
+  --color-teal-200: #d8dce2;
+  --color-teal-300: #b8bfc9;
+  --color-teal-400: #8f97a3;
+  --color-teal-500: #68717d;
+  --color-teal-600: #525962;
+  --color-teal-700: #434952;
+  --color-teal-800: #353b42;
+  --color-teal-900: #292e35;
+  --color-teal-950: #1a1e23;
+
+  --theme-strip-bg: #1f242b;
+  --theme-strip-dark-bg: linear-gradient(90deg, #262b32 0%, #3c424a 50%, #262b32 100%);
+  --theme-header-bg: linear-gradient(135deg, #3c424a 0%, #525962 52%, #434952 100%);
+  --theme-header-scrolled-bg: rgba(60, 66, 74, 0.96);
+  --theme-header-border: rgba(245, 196, 61, 0.36);
+  --theme-header-border-scrolled: rgba(245, 196, 61, 0.56);
+  --theme-header-shadow: rgba(20, 24, 30, 0.62);
+  --theme-accent: #3c424a;
+  --theme-accent-glow-1: rgba(92, 100, 110, 0.24);
+  --theme-accent-glow-2: rgba(245, 196, 61, 0.16);
+  --theme-grid-line: rgba(255, 255, 255, 0.06);
+  --theme-canvas-tint-1: rgba(60, 66, 74, 0.07);
+  --theme-canvas-tint-2: rgba(92, 100, 110, 0.09);
+  --theme-canvas-bg: #f2f3f5;
+  --theme-text-primary: #1a1e23;
+  --theme-text-secondary: #3c424a;
+  --theme-text-muted: #5f6772;
+  --theme-surface-card: #ffffff;
+  --theme-surface-subtle: #e9ebef;
+  --theme-border-soft: rgba(38, 43, 50, 0.12);
+  --theme-border-accent: rgba(245, 196, 61, 0.44);
+  --theme-focus-ring: #3c424a;
+  --theme-focus-glow: rgba(245, 196, 61, 0.26);
+  --theme-spotlight-color: rgba(245, 196, 61, 0.14);
+  --theme-scrollbar-track: #e6e8ec;
+  --theme-scrollbar-thumb: #9aa2ad;
+  --theme-sidebar-thumb: rgba(245, 196, 61, 0.35);
+  --theme-sidebar-thumb-hover: rgba(245, 196, 61, 0.62);
+  --theme-chat-dots-bg: #f2f3f5;
+  --theme-chat-dots-color: rgba(38, 43, 50, 0.07);
+  --theme-shadow-card-hover: 0 24px 54px -28px rgba(20, 24, 30, 0.32);
+  --theme-hero-panel-bg: linear-gradient(135deg, #434a53 0%, #5c646e 52%, #4b525b 100%);
+  --theme-hero-panel-border: rgba(245, 196, 61, 0.38);
+  --theme-hero-panel-shadow: 0 30px 72px -38px rgba(20, 24, 30, 0.62);
+  --theme-btn-primary-bg: linear-gradient(110deg, #262b32 0%, #3c424a 58%, #525962 100%);
+  --theme-btn-primary-shadow: 0 14px 30px -14px rgba(31, 36, 43, 0.62);
+  --theme-bubble-sent-bg: linear-gradient(135deg, #2d333b 0%, #434a53 60%, #5c646e 100%);
+  --theme-bubble-sent-shadow: 0 12px 26px -14px rgba(26, 30, 35, 0.5);
+  --theme-text-grad-hero: linear-gradient(104deg, #ffffff 0%, #e7e9ed 46%, #fde047 100%);
+  --theme-text-grad-ink: linear-gradient(100deg, #1f242b 10%, #434952 55%, #8f6508 100%);
+  --theme-chat-header-bg:
+    radial-gradient(240px 120px at 10% 10%, rgba(245, 196, 61, 0.2), transparent 72%),
+    linear-gradient(145deg, #4a515a 0%, #323840 58%, #1f242b 100%);
+  --theme-banner-bg: linear-gradient(90deg, #2b3139 0%, #4a515a 50%, #2b3139 100%);
+  --theme-banner-border: rgba(245, 196, 61, 0.48);
+  --theme-banner-text: #f8fafc;
+  --theme-banner-subtext: #fde68a;
+  --theme-banner-badge-bg: rgba(245, 196, 61, 0.22);
+  --theme-banner-badge-text: #fde047;
+  --theme-ribbon: linear-gradient(90deg, #262b32 0%, #b91c1c 18%, #525962 42%, #f5c43d 50%, #525962 58%, #b91c1c 82%, #262b32 100%);
+  --theme-selection-bg: #f5c43d;
+  --theme-selection-text: #1a1e23;
+  --theme-motif-opacity: 0.14;
+  --theme-motif-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M32 10 L46 15 V30 C46 40 39 48 32 52 C25 48 18 40 18 30 V15 Z' fill='none' stroke='%23f5c43d' stroke-width='0.75'/%3E%3Cpath d='M22 36 L32 28 L42 36' fill='none' stroke='%23e2e8f0' stroke-width='0.65' stroke-opacity='0.55'/%3E%3C/svg%3E");
+}
+
 .theme-utility-strip {
   background: var(--theme-strip-bg, #040b09);
   transition: background 0.4s ease;
@@ -2538,6 +2634,11 @@ html[data-a11y-focus='strong'] :focus-visible {
   html[data-color-mode='dark'][data-theme='imlek'] body,
   html[data-color-mode='dark'][data-theme='imlek'] .theme-page-bg {
     background-color: #1a0707 !important;
+  }
+
+  html[data-color-mode='dark'][data-theme='linmas-mendagri'] body,
+  html[data-color-mode='dark'][data-theme='linmas-mendagri'] .theme-page-bg {
+    background-color: #14171c !important;
   }
 
   /* Keep print preview containers in official civic palette regardless of active holiday theme */
