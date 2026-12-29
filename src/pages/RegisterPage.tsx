@@ -69,10 +69,28 @@ export function RegisterPage() {
   const [legalPreview, setLegalPreview] = useState<'privasi' | 'syarat' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const submitInFlightRef = useRef(false);
   const googleInFlightRef = useRef(false);
   const verifyInFlightRef = useRef(false);
   const resendInFlightRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{ enabled?: boolean }>('/api/auth/google/config', {
+          cache: 'no-store',
+        });
+        if (active) setGoogleOAuthEnabled(Boolean(res?.enabled));
+      } catch {
+        if (active) setGoogleOAuthEnabled(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Email OTP Verification Step (required for new pelapor accounts)
   const initialVerifyEmail = (() => {
@@ -1068,18 +1086,22 @@ export function RegisterPage() {
                   {submitting ? 'Memproses Pendaftaran...' : 'Daftar Akun Baru'}
                 </button>
 
-                <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs font-medium text-slate-400">atau</span>
-                  <span className="h-px flex-1 bg-slate-200" />
-                </div>
+                {googleOAuthEnabled && (
+                  <>
+                    <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
+                      <span className="h-px flex-1 bg-slate-200" />
+                      <span className="text-xs font-medium text-slate-400">atau</span>
+                      <span className="h-px flex-1 bg-slate-200" />
+                    </div>
 
-                <GoogleSignInButton
-                  onClick={handleGoogleRegister}
-                  disabled={submitting}
-                  loading={googleBusy}
-                  label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
-                />
+                    <GoogleSignInButton
+                      onClick={handleGoogleRegister}
+                      disabled={submitting}
+                      loading={googleBusy}
+                      label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+                    />
+                  </>
+                )}
               </form>
               )}
 

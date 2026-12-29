@@ -64,9 +64,27 @@ export function LoginPage() {
   const [registerNotice] = useState(() => locState?.registerSuccess || '');
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const submitInFlightRef = useRef(false);
   const googleInFlightRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{ enabled?: boolean }>('/api/auth/google/config', {
+          cache: 'no-store',
+        });
+        if (active) setGoogleOAuthEnabled(Boolean(res?.enabled));
+      } catch {
+        if (active) setGoogleOAuthEnabled(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Cloudflare Turnstile verification (login)
   const [turnstileCfg, setTurnstileCfg] = useState<TurnstileConfig>({
@@ -495,18 +513,22 @@ export function LoginPage() {
           </button>
         </form>
 
-        <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
-          <span className="h-px flex-1 bg-slate-200" />
-          <span className="text-xs font-medium text-slate-400">atau</span>
-          <span className="h-px flex-1 bg-slate-200" />
-        </div>
+        {googleOAuthEnabled && (
+          <>
+            <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
+              <span className="h-px flex-1 bg-slate-200" />
+              <span className="text-xs font-medium text-slate-400">atau</span>
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
 
-        <GoogleSignInButton
-          onClick={handleGoogleSignIn}
-          disabled={submitting}
-          loading={googleBusy}
-          label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
-        />
+            <GoogleSignInButton
+              onClick={handleGoogleSignIn}
+              disabled={submitting}
+              loading={googleBusy}
+              label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+            />
+          </>
+        )}
 
         <p className="pt-1 text-center text-sm text-slate-600">
           <button

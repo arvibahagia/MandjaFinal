@@ -7057,19 +7057,66 @@ async function startServer() {
   }
 
   function getGoogleOAuthConfig(req?: express.Request) {
-    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
-    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
-    const explicitRedirect = (process.env.GOOGLE_REDIRECT_URI || '').trim();
-    const redirectUri = explicitRedirect
-      ? explicitRedirect
-      : req
-        ? `${getRequestPublicOrigin(req)}/api/auth/google/callback`
-        : '';
+    const saved = db.googleOAuthSettings;
+    const envClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const envClientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    const envRedirect = (process.env.GOOGLE_REDIRECT_URI || '').trim();
+
+    let clientId = envClientId;
+    let clientSecret = envClientSecret;
+    let explicitRedirect = envRedirect;
+    let enabled = Boolean(envClientId && envClientSecret);
+    let source: 'dashboard' | 'env' | 'none' =
+      envClientId || envClientSecret ? 'env' : 'none';
+    let clientSecretLast4 = envClientSecret ? envClientSecret.slice(-4) : '';
+    let updatedAt: string | undefined;
+    let updatedBy: string | undefined;
+
+    if (saved) {
+      const decryptedSecret = saved.clientSecretEnc
+        ? decryptSecretValue({
+            name: 'GOOGLE_CLIENT_SECRET',
+            label: 'Google OAuth Client Secret',
+            ...saved.clientSecretEnc,
+            updatedAt: saved.updatedAt || '',
+            updatedBy: saved.updatedBy || '',
+          })
+        : null;
+      clientId = (saved.clientId || '').trim() || envClientId;
+      clientSecret = decryptedSecret || envClientSecret;
+      explicitRedirect = (saved.redirectUri || '').trim() || envRedirect;
+      enabled = Boolean(saved.enabled);
+      source =
+        saved.clientId || saved.clientSecretEnc || saved.redirectUri
+          ? 'dashboard'
+          : envClientId || envClientSecret
+            ? 'env'
+            : 'none';
+      clientSecretLast4 =
+        saved.clientSecretEnc?.last4 || (clientSecret ? clientSecret.slice(-4) : '');
+      updatedAt = saved.updatedAt;
+      updatedBy = saved.updatedBy;
+    }
+
+    const configured = Boolean(clientId && clientSecret);
+    const activeForPublic = enabled && configured;
+    const defaultRedirect = req ? `${getRequestPublicOrigin(req)}/api/auth/google/callback` : '';
+    const redirectUri = explicitRedirect || defaultRedirect;
+
     return {
+      enabled,
       clientId,
       clientSecret,
+      hasClientSecret: Boolean(clientSecret),
+      clientSecretLast4,
+      explicitRedirect,
+      defaultRedirect,
       redirectUri,
-      configured: Boolean(clientId && clientSecret),
+      source,
+      configured,
+      activeForPublic,
+      updatedAt,
+      updatedBy,
     };
   }
 
@@ -7151,7 +7198,7 @@ async function startServer() {
 
   app.get('/api/auth/google/config', (_req, res) => {
     const cfg = getGoogleOAuthConfig();
-    res.json({ enabled: cfg.configured, configured: cfg.configured });
+    res.json({ enabled: cfg.activeForPublic, configured: cfg.configured });
   });
 
   app.get('/api/auth/google/start', (req, res) => {
@@ -7165,7 +7212,7 @@ async function startServer() {
       : undefined;
 
     const cfg = getGoogleOAuthConfig(req);
-    if (!cfg.configured) {
+    if (!cfg.activeForPublic) {
       res.redirect(302, `${returnPath}?googleError=not_configured`);
       return;
     }
@@ -7223,7 +7270,7 @@ async function startServer() {
     }
 
     const cfg = getGoogleOAuthConfig(req);
-    if (!cfg.configured) {
+    if (!cfg.activeForPublic) {
       res.redirect(302, `${returnPath}?googleError=not_configured`);
       return;
     }
@@ -17115,6 +17162,81 @@ async function startServer() {
       hasSecretKey: cfg.hasSecretKey,
       secretKeyLast4: cfg.secretKeyLast4,
       theme: cfg.theme,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.get('/api/admin/google-oauth-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengakses pengaturan Google OAuth.' });
+      return;
+    }
+    const cfg = getGoogleOAuthConfig(req);
+    res.json({
+      enabled: cfg.enabled,
+      clientId: cfg.clientId,
+      hasClientSecret: cfg.hasClientSecret,
+      clientSecretLast4: cfg.clientSecretLast4,
+      redirectUri: cfg.explicitRedirect,
+      defaultRedirectUri: cfg.defaultRedirect,
+      source: cfg.source,
+      configured: cfg.configured,
+      activeForPublic: cfg.activeForPublic,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    });
+  });
+
+  app.put('/api/admin/google-oauth-settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan Google OAuth.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const prev = db.googleOAuthSettings;
+    const enabled = body.enabled !== undefined ? Boolean(body.enabled) : Boolean(prev?.enabled);
+    const clientId = String(body.clientId ?? prev?.clientId ?? '').trim().slice(0, 260);
+    const redirectUriRaw = String(body.redirectUri ?? prev?.redirectUri ?? '').trim().slice(0, 300);
+    if (redirectUriRaw && !/^https?:\/\//i.test(redirectUriRaw)) {
+      res.status(400).json({ error: 'Redirect URI harus diawali dengan http:// atau https://.' });
+      return;
+    }
+    const clearClientSecret = Boolean(body.clearClientSecret);
+    const rawSecret = typeof body.clientSecret === 'string' ? body.clientSecret.trim() : '';
+
+    let clientSecretEnc = clearClientSecret ? undefined : prev?.clientSecretEnc;
+    if (rawSecret) {
+      const enc = encryptSecretValue(rawSecret);
+      clientSecretEnc = {
+        ciphertext: enc.ciphertext,
+        iv: enc.iv,
+        authTag: enc.authTag,
+        last4: enc.last4,
+      };
+    }
+
+    db.googleOAuthSettings = {
+      enabled,
+      clientId,
+      clientSecretEnc,
+      redirectUri: redirectUriRaw || undefined,
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.currentUser!.namaLengkap,
+    };
+    saveDatabase();
+    const cfg = getGoogleOAuthConfig(req);
+    res.json({
+      ok: true,
+      enabled: cfg.enabled,
+      clientId: cfg.clientId,
+      hasClientSecret: cfg.hasClientSecret,
+      clientSecretLast4: cfg.clientSecretLast4,
+      redirectUri: cfg.explicitRedirect,
+      defaultRedirectUri: cfg.defaultRedirect,
       source: cfg.source,
       configured: cfg.configured,
       activeForPublic: cfg.activeForPublic,

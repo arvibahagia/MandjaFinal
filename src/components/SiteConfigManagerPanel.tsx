@@ -23,6 +23,7 @@ import { TelegramBotSettingsCard } from './TelegramBotSettingsCard';
 import { SmtpSettingsCard } from './SmtpSettingsCard';
 import { WhatsappSettingsCard } from './WhatsappSettingsCard';
 import { TurnstileSettingsCard } from './TurnstileSettingsCard';
+import { GoogleOAuthSettingsCard } from './GoogleOAuthSettingsCard';
 import { ThemeSettingsPanel } from './ThemeSettingsPanel';
 import { PageTextsEditorPanel } from './PageTextsEditorPanel';
 import {
@@ -1568,6 +1569,7 @@ export function SiteConfigManagerPanel({
           <SmtpSettingsCard />
           <WhatsappSettingsCard />
           <TurnstileSettingsCard />
+          <GoogleOAuthSettingsCard />
         </div>
       )}
 
