@@ -1900,24 +1900,33 @@ async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> 
   const headRowTopH = 5.2;
   const headRowDayH = 5.8;
   const totalHeadMm = headRowTopH + headRowDayH;
-  const availableBodyMm = Math.max(20, availableTableMm - totalHeadMm);
 
-  // Dynamic row height fills the full A4 landscape page without overflowing page 1
+  // Dynamic row height fills the full A4 landscape page without ever spilling onto page 2
+  const safetyBufferMm = 5;
+  const availableBodyMm = Math.max(20, availableTableMm - totalHeadMm - safetyBufferMm);
   const rawRowMm = availableBodyMm / memberCount;
-  const rowH = Math.max(2.7, Math.min(13.5, rawRowMm));
-  const dynamicFontSize = Math.max(4.4, Math.min(8.6, rowH * 1.05));
-  const dynamicNameFontSize = Math.max(4.3, Math.min(8.0, rowH * 0.96));
-  const dynamicPadY = Math.max(0.15, Math.min(1.0, (rowH - dynamicFontSize * 0.3528) / 2.6));
+  const rowH = Math.max(2.6, Math.min(12.6, rawRowMm));
+  const dynamicFontSize = Math.max(4.4, Math.min(8.4, rowH * 0.98));
+  const dynamicNameFontSize = Math.max(4.3, Math.min(7.8, rowH * 0.9));
+  const dynamicPadY = Math.max(0.15, Math.min(0.8, (rowH - dynamicFontSize * 0.3528) / 3.0));
 
   // Build 2-row AutoTable Head (merged NO / NAMA ANGGOTA / TIPE + TANGGAL group) & Body
   const headRow1 = [
-    { content: 'NO', rowSpan: 2, styles: { valign: 'middle' as const, halign: 'center' as const } },
+    {
+      content: 'NO',
+      rowSpan: 2,
+      styles: { valign: 'middle' as const, halign: 'center' as const, minCellHeight: totalHeadMm },
+    },
     {
       content: 'NAMA ANGGOTA',
       rowSpan: 2,
-      styles: { valign: 'middle' as const, halign: 'left' as const },
+      styles: { valign: 'middle' as const, halign: 'left' as const, minCellHeight: totalHeadMm },
     },
-    { content: 'TIPE', rowSpan: 2, styles: { valign: 'middle' as const, halign: 'center' as const } },
+    {
+      content: 'TIPE',
+      rowSpan: 2,
+      styles: { valign: 'middle' as const, halign: 'center' as const, minCellHeight: totalHeadMm },
+    },
     {
       content: `TANGGAL (${formatMonthYearIndo(schedule.year, schedule.month)})`,
       colSpan: totalDays,
@@ -1960,7 +1969,6 @@ async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> 
     styles: {
       fontSize: dynamicFontSize,
       cellPadding: { top: dynamicPadY, bottom: dynamicPadY, left: 0.6, right: 0.6 },
-      minCellHeight: rowH,
       lineColor: [100, 116, 139],
       lineWidth: 0.16,
       valign: 'middle',
@@ -1971,10 +1979,14 @@ async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> 
       fillColor: [226, 232, 240],
       textColor: [15, 23, 42],
       fontStyle: 'bold',
-      fontSize: Math.max(5.6, Math.min(7.2, dynamicFontSize)),
+      fontSize: Math.max(5.4, Math.min(6.8, dynamicFontSize)),
+      cellPadding: { top: 0.7, bottom: 0.7, left: 0.5, right: 0.5 },
       halign: 'center',
       lineColor: [71, 85, 105],
       lineWidth: 0.2,
+    },
+    bodyStyles: {
+      minCellHeight: rowH,
     },
     columnStyles: colStyles,
     didParseCell: (data) => {
