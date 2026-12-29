@@ -920,8 +920,8 @@ html[data-theme="default"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #04100d 0%, #071f18 50%, #04100d 100%);
   --theme-header-bg: linear-gradient(135deg, #040b09 0%, #071813 60%, #040b09 100%);
   --theme-header-scrolled-bg: rgba(4, 11, 9, 0.96);
-  --theme-header-border: rgba(255, 255, 255, 0.08);
-  --theme-header-border-scrolled: rgba(94, 234, 180, 0.22);
+  --theme-header-border: rgba(94, 234, 180, 0.34);
+  --theme-header-border-scrolled: rgba(94, 234, 180, 0.62);
   --theme-accent: #0f9d6b;
   --theme-accent-glow-1: rgba(16, 185, 129, 0.18);
   --theme-accent-glow-2: rgba(94, 234, 180, 0.13);
@@ -1015,8 +1015,8 @@ html[data-theme="ramadhan"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #031610 0%, #0a3628 50%, #031610 100%);
   --theme-header-bg: linear-gradient(135deg, #031610 0%, #093527 52%, #041d15 100%);
   --theme-header-scrolled-bg: rgba(3, 22, 16, 0.96);
-  --theme-header-border: rgba(236, 195, 88, 0.28);
-  --theme-header-border-scrolled: rgba(236, 195, 88, 0.46);
+  --theme-header-border: rgba(236, 195, 88, 0.5);
+  --theme-header-border-scrolled: rgba(236, 195, 88, 0.78);
   --theme-accent: #c59528;
   --theme-accent-glow-1: rgba(20, 184, 166, 0.22);
   --theme-accent-glow-2: rgba(236, 195, 88, 0.24);
@@ -1110,8 +1110,8 @@ html[data-theme="idul-fitri"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #062418 0%, #144d35 50%, #062418 100%);
   --theme-header-bg: linear-gradient(135deg, #062418 0%, #124b33 50%, #082d1e 100%);
   --theme-header-scrolled-bg: rgba(6, 36, 24, 0.96);
-  --theme-header-border: rgba(232, 193, 90, 0.3);
-  --theme-header-border-scrolled: rgba(232, 193, 90, 0.48);
+  --theme-header-border: rgba(232, 193, 90, 0.52);
+  --theme-header-border-scrolled: rgba(232, 193, 90, 0.78);
   --theme-accent: #1f7a4c;
   --theme-accent-glow-1: rgba(52, 211, 153, 0.2);
   --theme-accent-glow-2: rgba(232, 193, 90, 0.26);
@@ -1205,8 +1205,8 @@ html[data-theme="kemerdekaan"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #36070c 0%, #7d1420 50%, #36070c 100%);
   --theme-header-bg: linear-gradient(135deg, #36070c 0%, #6d101b 54%, #3c080f 100%);
   --theme-header-scrolled-bg: rgba(54, 7, 12, 0.96);
-  --theme-header-border: rgba(255, 255, 255, 0.24);
-  --theme-header-border-scrolled: rgba(255, 255, 255, 0.4);
+  --theme-header-border: rgba(255, 255, 255, 0.46);
+  --theme-header-border-scrolled: rgba(255, 255, 255, 0.74);
   --theme-accent: #b91c1c;
   --theme-accent-glow-1: rgba(220, 38, 38, 0.3);
   --theme-accent-glow-2: rgba(255, 255, 255, 0.16);
@@ -1300,8 +1300,8 @@ html[data-theme="natal"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #0a1f16 0%, #4b1520 50%, #0a1f16 100%);
   --theme-header-bg: linear-gradient(135deg, #0a1f16 0%, #153b2a 50%, #491520 100%);
   --theme-header-scrolled-bg: rgba(10, 31, 22, 0.96);
-  --theme-header-border: rgba(229, 190, 106, 0.3);
-  --theme-header-border-scrolled: rgba(229, 190, 106, 0.48);
+  --theme-header-border: rgba(229, 190, 106, 0.52);
+  --theme-header-border-scrolled: rgba(229, 190, 106, 0.78);
   --theme-accent: #8b1e2d;
   --theme-accent-glow-1: rgba(139, 30, 45, 0.3);
   --theme-accent-glow-2: rgba(229, 190, 106, 0.22);
@@ -1395,8 +1395,8 @@ html[data-theme="tahun-baru"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #060d1f 0%, #152b61 50%, #060d1f 100%);
   --theme-header-bg: linear-gradient(135deg, #060d1f 0%, #122756 52%, #081229 100%);
   --theme-header-scrolled-bg: rgba(6, 13, 31, 0.96);
-  --theme-header-border: rgba(240, 195, 81, 0.28);
-  --theme-header-border-scrolled: rgba(240, 195, 81, 0.48);
+  --theme-header-border: rgba(240, 195, 81, 0.5);
+  --theme-header-border-scrolled: rgba(240, 195, 81, 0.78);
   --theme-accent: #1e3a8a;
   --theme-accent-glow-1: rgba(59, 130, 246, 0.3);
   --theme-accent-glow-2: rgba(240, 195, 81, 0.24);
@@ -1490,8 +1490,8 @@ html[data-theme="imlek"] {
   --theme-strip-dark-bg: linear-gradient(90deg, #330505 0%, #831414 50%, #330505 100%);
   --theme-header-bg: linear-gradient(135deg, #330505 0%, #6e1010 52%, #3b0606 100%);
   --theme-header-scrolled-bg: rgba(51, 5, 5, 0.96);
-  --theme-header-border: rgba(250, 204, 21, 0.32);
-  --theme-header-border-scrolled: rgba(250, 204, 21, 0.52);
+  --theme-header-border: rgba(250, 204, 21, 0.54);
+  --theme-header-border-scrolled: rgba(250, 204, 21, 0.82);
   --theme-accent: #991b1b;
   --theme-accent-glow-1: rgba(220, 38, 38, 0.32);
   --theme-accent-glow-2: rgba(250, 204, 21, 0.26);
@@ -1553,13 +1553,13 @@ html[data-theme="imlek"] {
 
 .theme-site-header {
   background: var(--theme-header-bg, #040b09);
-  border-bottom-color: var(--theme-header-border, rgba(255, 255, 255, 0.06));
+  border-bottom-color: var(--theme-header-border, rgba(94, 234, 180, 0.34));
   transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
 }
 
 .theme-site-header.is-scrolled {
-  background: var(--theme-header-scrolled-bg, rgba(4, 11, 9, 0.95));
-  border-bottom-color: var(--theme-header-border-scrolled, rgba(94, 234, 180, 0.18));
+  background: var(--theme-header-scrolled-bg, rgba(4, 11, 9, 0.96));
+  border-bottom-color: var(--theme-header-border-scrolled, rgba(94, 234, 180, 0.62));
 }
 
 @keyframes theme-ribbon-shimmer {
