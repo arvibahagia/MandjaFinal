@@ -18520,15 +18520,38 @@ async function startServer() {
     })),
   ];
 
-  const isSatgasKecamatanUser = (u: StoredUser): boolean =>
-    u.role === 'anggota' &&
-    !isLinmasRwUser(u) &&
-    (u.memberCategory === 'satgas' ||
-      u.unitTugas === 'Satgas Linmas Kecamatan' ||
-      (!u.kelurahan && u.memberCategory !== 'satlinmas'));
+  const isSatgasKecamatanUser = (u: StoredUser): boolean => {
+    if (u.role !== 'anggota' || isLinmasRwUser(u)) return false;
+    const cat = String(u.memberCategory || '').trim().toLowerCase();
+    const unit = String(u.unitTugas || '').trim().toLowerCase();
+    if (cat === 'satgas' || cat.includes('kecamatan')) return true;
+    if (unit === 'satgas linmas kecamatan' || unit.includes('kecamatan') || unit.includes('satgas')) {
+      return true;
+    }
+    const linkedKta = Array.isArray(db.ktaCards)
+      ? db.ktaCards.find((k) => k.userId === u.id)
+      : undefined;
+    if (linkedKta) {
+      const ktaCat = String(linkedKta.memberCategory || '').trim().toLowerCase();
+      const ktaUnit = String(linkedKta.unitTugas || '').trim().toLowerCase();
+      if (
+        ktaCat === 'satgas' ||
+        ktaUnit === 'satgas linmas kecamatan' ||
+        ktaUnit.includes('kecamatan') ||
+        ktaUnit.includes('satgas')
+      ) {
+        return true;
+      }
+    }
+    return !u.kelurahan && cat !== 'satlinmas';
+  };
 
-  const isSatlinmasKelurahanUser = (u: StoredUser): boolean =>
-    u.role === 'anggota' && !isSatgasKecamatanUser(u) && !isLinmasRwUser(u);
+  const isSatlinmasKelurahanUser = (u: StoredUser): boolean => {
+    if (u.role !== 'anggota' || isLinmasRwUser(u) || isSatgasKecamatanUser(u)) return false;
+    const unit = String(u.unitTugas || '').trim();
+    if (unit) return KELURAHAN_LIST.includes(unit as Kelurahan);
+    return Boolean(u.kelurahan && KELURAHAN_LIST.includes(u.kelurahan));
+  };
 
   const isUserInInternalGroup = (u: StoredUser, channelKey: string): boolean => {
     if (!u || (u.status || 'Aktif') !== 'Aktif') return false;
