@@ -52,7 +52,7 @@ import {
   isSectionVisible,
   usePublicSiteConfig,
 } from '../lib/siteConfig';
-import { isLinmasRwMember, ReportNotification } from '../types';
+import { isLinmasRwMember, ReportNotification, type SiteConfig } from '../types';
 import { HorizontalLogo, LinmasEmblem } from './LinmasLogo';
 import { EASE_OUT } from './ui/motion';
 import { FloatingLiveChat } from './FloatingLiveChat';
@@ -394,7 +394,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     return subscribeWsEvent((evt) => {
       if (evt.type === 'site_config:updated') {
-        notifySiteConfigUpdated();
+        const payload = evt.payload as { siteConfig?: SiteConfig } | undefined;
+        notifySiteConfigUpdated(payload?.siteConfig);
       }
     });
   }, [subscribeWsEvent]);

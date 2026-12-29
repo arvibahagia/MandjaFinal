@@ -82,25 +82,35 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const refreshTheme = useCallback(async () => {
     try {
-      const res = await apiFetch<ThemeApiResponse>('/api/settings/theme');
+      const res = await apiFetch<ThemeApiResponse>('/api/settings/theme', {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+      });
       if (res?.settings) {
         const normalized = normalizeThemeSettings(res.settings);
+        const nextSchedule =
+          Array.isArray(res.schedule) && res.schedule.length > 0 ? res.schedule : schedule;
+        const now = new Date();
         setSettings(normalized);
         if (Array.isArray(res.schedule) && res.schedule.length > 0) {
           setSchedule(res.schedule);
         }
-        setTickDate(new Date());
+        setTickDate(now);
+        const resolvedNow = resolveEffectiveTheme(normalized, now, nextSchedule);
+        applyThemeToDocument(resolvedNow.theme, resolvedNow.decorationLevel);
+        saveThemeCache(resolvedNow.theme, normalized);
       }
     } catch {
       // Keep current/cached theme gracefully if offline
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [schedule]);
 
   useEffect(() => {
     void refreshTheme();
-  }, [refreshTheme]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Real-time update across all visitors via WebSocket broadcast
   useEffect(() => {
@@ -108,22 +118,33 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (evt.type === 'theme_settings:updated') {
         const payload = evt.payload as { settings?: ThemeSettings } | undefined;
         if (payload?.settings) {
-          setSettings(normalizeThemeSettings(payload.settings));
-          setTickDate(new Date());
+          const normalized = normalizeThemeSettings(payload.settings);
+          const now = new Date();
+          const resolvedNow = resolveEffectiveTheme(normalized, now, schedule);
+          setSettings(normalized);
+          setPreviewDraft(null);
+          setTickDate(now);
+          applyThemeToDocument(resolvedNow.theme, resolvedNow.decorationLevel);
+          saveThemeCache(resolvedNow.theme, normalized);
         } else {
           void refreshTheme();
         }
       }
     });
-  }, [subscribeWsEvent, refreshTheme]);
+  }, [subscribeWsEvent, refreshTheme, schedule]);
 
   const startPreview = useCallback((draft: ThemeSettings) => {
-    setPreviewDraft(normalizeThemeSettings(draft));
-  }, []);
+    const normalized = normalizeThemeSettings(draft);
+    const resolvedPreview = resolveEffectiveTheme(normalized, new Date(), schedule);
+    applyThemeToDocument(resolvedPreview.theme, resolvedPreview.decorationLevel);
+    setPreviewDraft(normalized);
+  }, [schedule]);
 
   const clearPreview = useCallback(() => {
     setPreviewDraft(null);
-  }, []);
+    const resolvedServer = resolveEffectiveTheme(settings, new Date(), schedule);
+    applyThemeToDocument(resolvedServer.theme, resolvedServer.decorationLevel);
+  }, [settings, schedule]);
 
   const saveThemeSettings = useCallback(
     async (next: Partial<ThemeSettings>): Promise<ThemeApiResponse> => {
@@ -133,16 +154,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       });
       if (res?.settings) {
         const normalized = normalizeThemeSettings(res.settings);
+        const nextSchedule =
+          Array.isArray(res.schedule) && res.schedule.length > 0 ? res.schedule : schedule;
+        const now = new Date();
+        const resolvedNow = resolveEffectiveTheme(normalized, now, nextSchedule);
+        applyThemeToDocument(resolvedNow.theme, resolvedNow.decorationLevel);
+        saveThemeCache(resolvedNow.theme, normalized);
         setSettings(normalized);
         setPreviewDraft(null);
         if (Array.isArray(res.schedule) && res.schedule.length > 0) {
           setSchedule(res.schedule);
         }
-        setTickDate(new Date());
+        setTickDate(now);
       }
       return res;
     },
-    []
+    [schedule]
   );
 
   const value = useMemo<ThemeContextValue>(

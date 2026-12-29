@@ -17953,7 +17953,7 @@ async function startServer() {
       details: `Memperbarui konfigurasi situs (${nextConfig.officialChannels.length} kanal resmi, ${nextConfig.emergencyPhones.length} kontak darurat).`,
     });
     saveDatabase();
-    broadcastAll({ type: 'site_config:updated', payload: { updatedAt: nextConfig.updatedAt } });
+    broadcastAll({ type: 'site_config:updated', payload: { updatedAt: nextConfig.updatedAt, siteConfig: nextConfig } });
     res.json({ siteConfig: nextConfig });
   });
 

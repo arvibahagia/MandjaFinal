@@ -172,8 +172,10 @@ export function SiteConfigManagerPanel({
       });
       if (res?.siteConfig) {
         setConfig(res.siteConfig);
+        notifySiteConfigUpdated(res.siteConfig);
+      } else {
+        notifySiteConfigUpdated();
       }
-      notifySiteConfigUpdated();
       showNotice('ok', 'Pengaturan situs berhasil disimpan dan langsung aktif di website.');
     } catch (err) {
       showNotice(
