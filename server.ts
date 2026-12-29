@@ -11710,7 +11710,7 @@ async function startServer() {
   });
 
   // [15] Device ID Lock Management (1 Akun = 1 HP) — Super Admin & CS only, scoped to Anggota accounts
-  const requireDeviceLockManager = (actor: User): boolean =>
+  const requireDeviceLockManager = (actor: StoredUser): boolean =>
     actor.role === 'super_admin' || actor.role === 'cs';
 
   app.get('/api/admin/users/:id/devices', requireAuth, (req: AuthedRequest, res) => {
@@ -11724,12 +11724,25 @@ async function startServer() {
       res.status(404).json({ error: 'Akun tidak ditemukan.' });
       return;
     }
+    if (actor.role !== 'super_admin' && target.role !== 'anggota') {
+      res.status(403).json({ error: 'CS hanya dapat melihat Lock ID Perangkat untuk akun Anggota.' });
+      return;
+    }
     const tAny = target as any;
+    const stripDeviceHash = (item: any) => {
+      if (!item || typeof item !== 'object') return item;
+      const { deviceIdHash: _omit, ...rest } = item;
+      return rest;
+    };
     res.json({
       deviceLockEnabled: Boolean(tAny.deviceLockEnabled),
       allowDeviceChange: Boolean(tAny.allowDeviceChange),
-      registeredDevices: Array.isArray(tAny.registeredDevices) ? tAny.registeredDevices : [],
-      pendingDeviceAttempts: Array.isArray(tAny.pendingDeviceAttempts) ? tAny.pendingDeviceAttempts : [],
+      registeredDevices: Array.isArray(tAny.registeredDevices)
+        ? tAny.registeredDevices.map(stripDeviceHash)
+        : [],
+      pendingDeviceAttempts: Array.isArray(tAny.pendingDeviceAttempts)
+        ? tAny.pendingDeviceAttempts.map(stripDeviceHash)
+        : [],
     });
   });
 

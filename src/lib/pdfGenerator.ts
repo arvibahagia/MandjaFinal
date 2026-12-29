@@ -1653,7 +1653,7 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
   ctx.font = '800 16px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.fillText('KETERANGAN & ATURAN JAM PIKET', padX, fy + 16);
 
-  const legendItems: Array<{ code: ShiftCode | 'PPPK'; text: string; bg: string; fg: string }> = [
+  const legendItems: Array<{ code: ShiftCode | 'PPPK' | 'SHF/N'; text: string; bg: string; fg: string }> = [
     {
       code: 'P',
       text: `${resolvedLegend.P.label.toUpperCase()} (P)`,
