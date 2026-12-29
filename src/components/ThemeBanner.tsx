@@ -175,44 +175,36 @@ export function ThemeBanner() {
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
           />
 
-          <div className="container-shell relative z-10 flex min-h-10.5 items-center justify-between gap-2 py-1.5">
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-3">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/12 shadow-[0_0_16px_-4px_rgba(255,255,255,0.55)] ring-1 ring-white/15">
+          <div className="container-shell relative z-10 flex min-h-11 items-center justify-between gap-2 py-1.5">
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5 sm:gap-3">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10">
                 <ThemeOrnamentSvg theme={activeResolved.theme} />
               </span>
               <span
-                className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase shadow-xs sm:inline-flex"
+                className="hidden shrink-0 items-center rounded-lg border border-white/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide sm:inline-flex"
                 style={{
                   backgroundColor: 'var(--theme-banner-badge-bg)',
                   color: 'var(--theme-banner-badge-text)',
                 }}
               >
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden="true" />
                 {meta.shortName}
               </span>
-              <p className="truncate text-center text-[11px] font-bold tracking-[0.02em] drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)] sm:text-xs">
+              <p className="truncate text-center text-xs font-semibold tracking-[0.01em] sm:text-[13px]">
                 {activeResolved.greeting}
                 <span
-                  className="ml-2 hidden font-medium opacity-90 md:inline"
+                  className="ml-2 hidden font-normal opacity-90 md:inline"
                   style={{ color: 'var(--theme-banner-subtext)' }}
                 >
                   · Satgas Linmas Kecamatan Mandalajati
                 </span>
               </p>
-              <span className="hidden h-1 w-1 rounded-full bg-white/45 lg:inline-block" aria-hidden="true" />
-              <span
-                className="hidden text-[11px] font-semibold opacity-85 lg:inline"
-                style={{ color: 'var(--theme-banner-subtext)' }}
-              >
-                Siaga 24/7
-              </span>
             </div>
             <button
               type="button"
               onClick={handleDismiss}
               aria-label="Tutup banner ucapan"
               title="Tutup sementara"
-              className="relative inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/8 opacity-85 transition duration-200 before:absolute before:-inset-2.5 sm:before:hidden hover:scale-105 hover:bg-white/20 hover:opacity-100"
+              className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/10 opacity-90 transition-colors hover:bg-white/20 hover:opacity-100 sm:h-7 sm:w-7"
             >
               <X className="h-3.5 w-3.5" />
             </button>

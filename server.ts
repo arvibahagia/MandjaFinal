@@ -17027,6 +17027,17 @@ async function startServer() {
     }
 
     const current = normalizeThemeSettings(db.themeSettings ?? DEFAULT_THEME_SETTINGS);
+    const rawLevel = body.theme_decoration_level;
+    const validLevel =
+      rawLevel === 'full' || rawLevel === 'minimal' || rawLevel === 'colors'
+        ? rawLevel
+        : undefined;
+    if (rawLevel !== undefined && !validLevel) {
+      res.status(400).json({
+        error: 'Tingkat dekorasi tema tidak valid. Pilih "full", "minimal", atau "colors".',
+      });
+      return;
+    }
     const nextSettings: ThemeSettings = {
       theme_mode: isValidThemeMode(body.theme_mode) ? body.theme_mode : current.theme_mode,
       active_manual_theme: isValidThemeId(body.active_manual_theme)
@@ -17036,6 +17047,7 @@ async function startServer() {
         typeof body.show_theme_banner === 'boolean'
           ? body.show_theme_banner
           : current.show_theme_banner,
+      theme_decoration_level: validLevel ?? current.theme_decoration_level ?? 'full',
       updated_by: req.currentUser!.namaLengkap || req.currentUser!.username,
       updated_at: new Date().toISOString(),
     };
@@ -17046,7 +17058,7 @@ async function startServer() {
       action: 'Perbarui Tema Website',
       category: 'sistem',
       targetLabel: 'Pengaturan Tema Global',
-      details: `Mode: ${nextSettings.theme_mode}, Tema Manual: ${nextSettings.active_manual_theme}, Tema Aktif: ${resolved.theme}, Banner: ${nextSettings.show_theme_banner ? 'Aktif' : 'Nonaktif'}.`,
+      details: `Mode: ${nextSettings.theme_mode}, Tema Manual: ${nextSettings.active_manual_theme}, Tema Aktif: ${resolved.theme}, Dekorasi: ${nextSettings.theme_decoration_level}, Banner: ${nextSettings.show_theme_banner ? 'Aktif' : 'Nonaktif'}.`,
     });
     saveDatabase();
     broadcastAll({

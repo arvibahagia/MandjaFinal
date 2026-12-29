@@ -133,16 +133,14 @@ export function ThemeHeaderDecorations() {
   const { activeResolved } = useTheme();
   const theme = activeResolved.theme;
 
-  if (theme === 'default') return null;
+  if (theme === 'default' || activeResolved.decorationLevel !== 'full') return null;
 
   return (
     <div
       aria-hidden="true"
-      className="no-print theme-ambient-layer pointer-events-none absolute inset-x-0 top-full z-30 overflow-visible"
+      className="no-print theme-ambient-layer theme-ambient-particles pointer-events-none absolute inset-x-0 top-full z-30 overflow-visible"
     >
-      <HeaderFairyStrand theme={theme} />
-
-      <div className="hidden xl:block">
+      <div className="hidden lg:block">
         {theme === 'ramadhan' && (
           <>
             <div className="ambient-pendant ambient-pendant--left left-4">
@@ -908,6 +906,10 @@ export function ThemeAmbientEffects() {
   const { activeResolved } = useTheme();
   const AmbientComponent = AMBIENT_MAP[activeResolved.theme];
 
-  if (!AmbientComponent) return null;
-  return <AmbientComponent />;
+  if (!AmbientComponent || activeResolved.decorationLevel !== 'full') return null;
+  return (
+    <div className="theme-ambient-particles">
+      <AmbientComponent />
+    </div>
+  );
 }

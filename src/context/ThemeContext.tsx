@@ -62,10 +62,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return serverResolved;
   }, [previewDraft, tickDate, schedule, serverResolved]);
 
-  // Apply data-theme attribute to <html> whenever active theme changes
+  // Apply data-theme and data-theme-decor attributes to <html> whenever active theme changes
   useEffect(() => {
-    applyThemeToDocument(activeResolved.theme);
-  }, [activeResolved.theme]);
+    applyThemeToDocument(activeResolved.theme, activeResolved.decorationLevel);
+  }, [activeResolved.theme, activeResolved.decorationLevel]);
 
   // Keep localStorage FOUC cache synced only to persisted server settings (never preview!)
   useEffect(() => {
