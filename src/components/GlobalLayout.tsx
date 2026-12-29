@@ -481,9 +481,9 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       {/* Main sticky navigation */}
       {!isDedicatedMaintenanceScreen && (
         <header
-          className={`no-print theme-site-header sticky top-0 z-40 border-b transition-all duration-500 ${
+          className={`no-print theme-site-header sticky top-0 z-40 border-b ${
             isScrolled
-              ? 'is-scrolled shadow-[0_24px_60px_-30px_rgba(4,11,9,0.9)] backdrop-blur-2xl'
+              ? 'is-scrolled backdrop-blur-2xl'
               : 'backdrop-blur-xl'
           }`}
         >

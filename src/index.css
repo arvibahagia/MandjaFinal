@@ -1658,67 +1658,37 @@ html[data-theme="linmas-mendagri"] {
   border-bottom-color: var(--theme-header-border, rgba(255, 255, 255, 0.12));
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
-    0 6px 14px -4px var(--theme-header-shadow, rgba(2, 14, 10, 0.55));
-  transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+  box-shadow: 0 1px 3px var(--theme-header-shadow, rgba(2, 14, 10, 0.35));
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-/* Subtle curved 3D shadow arch spanning flush under the navbar so content feels tucked beneath */
-.theme-site-header::before {
-  content: '';
-  position: absolute;
-  left: -2%;
-  right: -2%;
-  top: 100%;
-  height: 16px;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: 0 0 50% 50% / 0 0 100% 100%;
-  background: radial-gradient(
-    ellipse at 50% 0%,
-    var(--theme-header-shadow, rgba(2, 14, 10, 0.58)) 0%,
-    rgba(0, 0, 0, 0.22) 48%,
-    rgba(0, 0, 0, 0) 82%
-  );
-  filter: blur(4px);
-  transition: height 0.35s ease, opacity 0.35s ease;
-}
-
-/* Soft recessed falloff directly beneath navbar edge */
+/* Flush full-width contact shadow anchored directly at the bottom seam of navbar */
 .theme-site-header::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   top: 100%;
-  height: 22px;
+  height: 16px;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    var(--theme-header-shadow, rgba(2, 14, 10, 0.32)) 0%,
-    rgba(0, 0, 0, 0.08) 46%,
+    var(--theme-header-shadow, rgba(2, 14, 10, 0.34)) 0%,
+    rgba(0, 0, 0, 0.08) 45%,
     rgba(0, 0, 0, 0) 100%
   );
-  transition: height 0.35s ease, opacity 0.35s ease;
+  opacity: 0.78;
+  transition: opacity 0.25s ease;
 }
 
 .theme-site-header.is-scrolled {
-  background: var(--theme-header-scrolled-bg, rgba(4, 11, 9, 0.95));
+  background: var(--theme-header-scrolled-bg, rgba(4, 11, 9, 0.96));
   border-bottom-color: var(--theme-header-border-scrolled, rgba(255, 255, 255, 0.18));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 8px 18px -4px var(--theme-header-shadow, rgba(2, 14, 10, 0.68));
-}
-
-.theme-site-header.is-scrolled::before {
-  height: 20px;
+  box-shadow: 0 2px 6px var(--theme-header-shadow, rgba(2, 14, 10, 0.45));
 }
 
 .theme-site-header.is-scrolled::after {
-  height: 28px;
+  opacity: 1;
 }
 
 /* Decoration level controls (Superadmin: full | minimal | colors) */
