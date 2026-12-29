@@ -295,23 +295,14 @@ export function HomePage() {
                   </div>
                 )}
 
-                <h1 className="font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-[-0.04em] text-balance sm:text-5xl lg:text-[3.55rem]">
-                  Kejadian di sekitar Anda{' '}
-                  <span className="relative inline-block">
-                    <span className="text-gradient-mint">layak ditindaklanjuti.</span>
-                    <motion.span
-                      aria-hidden="true"
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{ duration: 1, delay: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute -bottom-1 left-0 h-[3px] w-full origin-left rounded-full bg-gradient-to-r from-mint-400 via-mint-300 to-transparent"
-                    />
-                  </span>
+                <h1 className="font-display text-[2.15rem] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance text-white sm:text-5xl lg:text-[3.35rem]">
+                  Laporkan kejadian di{' '}
+                  <span className="text-mint-300">Mandalajati.</span>
                 </h1>
 
-                <p className="max-w-xl text-[15px] leading-relaxed text-slate-300 sm:text-base">
-                  Kanal resmi pengaduan gangguan ketenteraman umum, deteksi dini kebencanaan,
-                  keamanan lingkungan, dan bantuan sosial untuk warga Jatihandap, Pasir Impun,
+                <p className="max-w-lg text-[15px] leading-relaxed text-slate-300 sm:text-base">
+                  Sampaikan laporan trantibum, kebencanaan, keamanan lingkungan, atau bantuan
+                  sosial langsung ke Satgas Linmas. Melayani warga Jatihandap, Pasir Impun,
                   Sindangjaya, dan Karangpamulang.
                 </p>
 
