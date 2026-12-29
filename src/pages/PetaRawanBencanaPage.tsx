@@ -730,7 +730,7 @@ export function PetaRawanBencanaPage() {
   return (
     <div className="theme-page-bg min-h-screen w-full max-w-full pb-16">
       {/* Hero header */}
-      <section className="relative isolate overflow-hidden border-b border-emerald-900/20 bg-ink-950 text-white">
+      <section className="theme-hero-surface relative isolate overflow-hidden border-b border-emerald-800/30 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="theme-motif-overlay absolute inset-0" />
         </div>

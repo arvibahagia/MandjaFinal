@@ -261,9 +261,9 @@ export function HomePage() {
   return (
     <div className="theme-page-bg">
       {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-ink-950 text-white">
+      <section className="theme-hero-surface relative isolate overflow-hidden border-b border-emerald-800/30 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="theme-glow-primary absolute -top-40 left-[-10%] h-[520px] w-[520px] rounded-full opacity-75 blur-[130px]" />
+          <div className="theme-glow-primary absolute -top-40 left-[-10%] h-[520px] w-[520px] rounded-full opacity-45 blur-[130px]" />
           <div className="theme-motif-overlay mask-fade-b absolute inset-0" />
         </div>
 

@@ -916,12 +916,12 @@
    ========================================================================= */
 :root,
 html[data-theme="default"] {
-  --theme-strip-bg: #040b09;
-  --theme-strip-dark-bg: linear-gradient(90deg, #04100d 0%, #071f18 50%, #04100d 100%);
-  --theme-header-bg: linear-gradient(135deg, #040b09 0%, #071813 60%, #040b09 100%);
-  --theme-header-scrolled-bg: rgba(4, 11, 9, 0.96);
-  --theme-header-border: rgba(255, 255, 255, 0.08);
-  --theme-header-border-scrolled: rgba(94, 234, 180, 0.22);
+  --theme-strip-bg: #0b3528;
+  --theme-strip-dark-bg: #092c21;
+  --theme-header-bg: #0f4635;
+  --theme-header-scrolled-bg: rgba(15, 70, 53, 0.96);
+  --theme-header-border: rgba(255, 255, 255, 0.12);
+  --theme-header-border-scrolled: rgba(94, 234, 180, 0.28);
   --theme-accent: #0f9d6b;
   --theme-accent-glow-1: rgba(16, 185, 129, 0.18);
   --theme-accent-glow-2: rgba(94, 234, 180, 0.13);
@@ -946,9 +946,9 @@ html[data-theme="default"] {
   --theme-chat-dots-bg: #f4f7f5;
   --theme-chat-dots-color: rgba(15, 23, 42, 0.07);
   --theme-shadow-card-hover: 0 32px 68px -36px rgba(4, 35, 27, 0.42);
-  --theme-hero-panel-bg: linear-gradient(135deg, #040b09 0%, #072018 54%, #0b3326 100%);
-  --theme-hero-panel-border: rgba(94, 234, 180, 0.2);
-  --theme-hero-panel-shadow: 0 32px 84px -42px rgba(4, 11, 9, 0.85);
+  --theme-hero-panel-bg: linear-gradient(135deg, #0d3d2f 0%, #11523f 55%, #0e4636 100%);
+  --theme-hero-panel-border: rgba(94, 234, 180, 0.24);
+  --theme-hero-panel-shadow: 0 32px 84px -42px rgba(9, 44, 33, 0.55);
   --theme-btn-primary-bg: linear-gradient(110deg, #040b09 0%, #082b20 55%, #0c3d2d 100%);
   --theme-btn-primary-shadow: 0 18px 40px -16px rgba(4, 11, 9, 0.78);
   --theme-bubble-sent-bg: linear-gradient(135deg, #082e24 0%, #0a4a37 60%, #0f684e 100%);
@@ -1668,6 +1668,11 @@ html:not([data-theme="default"]) .theme-ribbon-line::after {
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.theme-hero-surface {
+  background: var(--theme-hero-panel-bg, linear-gradient(135deg, #0d3d2f 0%, #11523f 55%, #0e4636 100%));
+  transition: background 0.4s ease;
 }
 
 .theme-hero-fade {
