@@ -62,7 +62,7 @@ export function LocationPickerMap({
       pinIconRef.current ||
       L.divIcon({
         className: '',
-        html: `<div style="width:26px;height:26px;border-radius:9999px;background:#047857;border:3px solid #ffffff;box-shadow:0 6px 18px rgba(4,11,9,0.45);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:9999px;background:#d3f56b;"></div></div>`,
+        html: `<div style="width:26px;height:26px;border-radius:9999px;background:var(--color-emerald-700,#047857);border:3px solid #ffffff;box-shadow:0 6px 18px rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:9999px;background:var(--color-lime-glow,#d3f56b);"></div></div>`,
         iconSize: [26, 26],
         iconAnchor: [13, 13],
       });

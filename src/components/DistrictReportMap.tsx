@@ -327,7 +327,7 @@ export function DistrictReportMap({
               const mako = projectCoord(-6.8965, 107.6746);
               return (
                 <g transform={`translate(${mako.x}, ${mako.y})`}>
-                  <rect x="-11" y="-11" width="22" height="22" rx="5" fill="#064e3b" stroke="#fff" strokeWidth="2" />
+                  <rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--color-emerald-900, #064e3b)" stroke="#fff" strokeWidth="2" />
                   <text x="0" y="4" textAnchor="middle" className="fill-amber-300 text-[11px] font-bold">
                     M
                   </text>

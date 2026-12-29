@@ -836,8 +836,11 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           {/* Scroll progress */}
           <motion.div
             aria-hidden="true"
-            style={{ scaleX: progressX }}
-            className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-emerald-500 via-mint-400 to-lime-glow"
+            style={{
+              scaleX: progressX,
+              background: 'var(--theme-ribbon, linear-gradient(90deg, #0f4635 0%, #2ed99a 50%, #d3f56b 100%))',
+            }}
+            className="absolute inset-x-4 bottom-0 h-[2px] origin-left rounded-full"
           />
 
           {/* Mobile drawer */}
@@ -1954,11 +1957,11 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             exit={{ opacity: 0, scale: 0.8, y: 10 }}
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             aria-label="Kembali ke atas"
-            className={`no-print fixed right-4 sm:right-5 z-40 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-ink-950 text-white shadow-[0_16px_40px_-16px_rgba(4,11,9,0.9)] ring-1 ring-white/10 transition-colors hover:bg-ink-800 ${
+            className={`no-print fixed right-4 sm:right-6 z-40 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-ink-950 text-white shadow-xl ring-1 ring-white/10 transition-colors hover:bg-ink-800 ${
               !isStaffUser &&
               location.pathname !== '/layanan-pengaduan-langsung' &&
               location.pathname !== '/live-agent'
-                ? 'bottom-18 sm:bottom-20'
+                ? 'bottom-24 sm:bottom-28'
                 : 'bottom-4 sm:bottom-5'
             }`}
           >
