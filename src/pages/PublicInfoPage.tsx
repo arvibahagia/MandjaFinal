@@ -630,10 +630,6 @@ export function PublicInfoPage() {
         >
           {/* Top dark-ink command bar */}
           <div className="relative overflow-hidden bg-ink-950 px-5 py-4 text-white sm:px-6 sm:py-5">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-20 -right-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-[70px]"
-            />
 
             <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-3.5 sm:items-center">

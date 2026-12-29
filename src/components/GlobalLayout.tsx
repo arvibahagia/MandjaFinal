@@ -1493,14 +1493,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         location.pathname !== '/layanan-pengaduan-langsung' &&
         location.pathname !== '/live-agent' && (
         <footer className="no-print relative mt-20 overflow-hidden bg-ink-950 text-slate-400">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-emerald-500/15 blur-[120px]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-0 bottom-0 h-[300px] w-[300px] rounded-full bg-lime-glow/10 blur-[100px]"
-          />
 
           {/* Footer CTA */}
           <div className="relative border-b border-white/[0.07]">

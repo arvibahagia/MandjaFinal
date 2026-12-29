@@ -483,7 +483,10 @@ export function SiteConfigManagerPanel({
               Ubah WhatsApp, kanal resmi, sosmed, nomor darurat, jam operasional, halaman publik, dan API key server dari satu panel.
             </p>
           </div>
-          {(subTab === 'kontak' || subTab === 'darurat' || subTab === 'kategori') && (
+          {(subTab === 'kontak' ||
+            subTab === 'darurat' ||
+            subTab === 'kategori' ||
+            subTab === 'tema') && (
             <button
               type="button"
               onClick={handleSaveSiteConfig}
@@ -536,7 +539,61 @@ export function SiteConfigManagerPanel({
       </div>
 
       {/* Tab tema website (khusus superadmin) */}
-      {subTab === 'tema' && <ThemeSettingsPanel />}
+      {subTab === 'tema' && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Tampilan Hero Beranda
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Tampilkan atau sembunyikan badge identitas Satgas Linmas di atas judul utama
+                  halaman beranda. Klik <strong>Simpan Pengaturan</strong> di atas untuk menerapkan
+                  perubahan.
+                </p>
+                {config.showHeroLiveBadge !== false && (
+                  <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-700/60 bg-ink-950 px-3 py-1.5">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-mint-400" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold tracking-wide text-slate-200">
+                      Satgas Linmas Kecamatan Mandalajati
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-xs font-semibold text-slate-700">
+                  {config.showHeroLiveBadge !== false ? 'Ditampilkan' : 'Disembunyikan'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Tampilkan badge status di atas judul beranda"
+                  aria-checked={config.showHeroLiveBadge !== false}
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      showHeroLiveBadge: prev.showHeroLiveBadge === false,
+                    }))
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors before:absolute before:-inset-y-2.5 before:inset-x-0 sm:before:hidden ${
+                    config.showHeroLiveBadge !== false ? 'bg-emerald-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      config.showHeroLiveBadge !== false ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <ThemeSettingsPanel />
+        </div>
+      )}
 
       {/* Tab 1: WhatsApp, kanal resmi, dan media sosial */}
       {subTab === 'kontak' && (

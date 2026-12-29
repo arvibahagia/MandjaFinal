@@ -25,7 +25,7 @@ const THEME_OPTIONS: Array<{
   { value: 'emerald', label: 'Hijau Resmi', swatch: 'bg-emerald-700' },
   { value: 'amber', label: 'Kuning Info', swatch: 'bg-amber-500' },
   { value: 'rose', label: 'Merah Penting', swatch: 'bg-red-700' },
-  { value: 'slate', label: 'Gelap Modern', swatch: 'bg-ink-950' },
+  { value: 'slate', label: 'Gelap', swatch: 'bg-ink-950' },
 ];
 
 const FREQUENCY_OPTIONS: Array<{ value: HomePopupFrequency; label: string; desc: string }> = [

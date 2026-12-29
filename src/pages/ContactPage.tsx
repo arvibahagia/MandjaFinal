@@ -194,7 +194,7 @@ export function ContactPage() {
                 </span>
                 <div>
                   <p className="font-mono text-[10px] font-bold tracking-wider text-red-700 uppercase">
-                    Kontak Darurat Terpadu · Klik Langsung Telepon / WhatsApp
+                    Nomor Darurat · Pilih Telepon atau WhatsApp
                   </p>
                   <h2 className="font-display text-lg font-extrabold text-ink-950 sm:text-xl">
                     Nomor Layanan Darurat Kota Bandung &amp; Nasional

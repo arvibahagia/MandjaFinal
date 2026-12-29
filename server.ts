@@ -15434,6 +15434,7 @@ async function startServer() {
       },
     ],
     shiftHours: DEFAULT_SHIFT_HOURS,
+    showHeroLiveBadge: true,
   };
 
   const API_KEY_PRESETS: Array<{ name: string; label: string; description: string }> = [
@@ -16740,6 +16741,7 @@ async function startServer() {
       ...DEFAULT_SHIFT_HOURS,
       ...(db.siteConfig?.shiftHours || {}),
     },
+    showHeroLiveBadge: db.siteConfig?.showHeroLiveBadge !== false,
     jenisKegiatanList: getEffectiveJenisKegiatanList(),
     jenisLaporanList: getEffectiveJenisLaporanList(),
   });
@@ -16952,6 +16954,11 @@ async function startServer() {
         )
       : getEffectiveJenisLaporanList();
 
+    const showHeroLiveBadge =
+      typeof body.showHeroLiveBadge === 'boolean'
+        ? body.showHeroLiveBadge
+        : current.showHeroLiveBadge !== false;
+
     const nextConfig: SiteConfig = {
       whatsappNumber: waDigits || current.whatsappNumber,
       whatsappDisplay: waDisplay || current.whatsappDisplay,
@@ -16963,6 +16970,7 @@ async function startServer() {
       emergencyPhones,
       operationalHours,
       shiftHours,
+      showHeroLiveBadge,
       jenisKegiatanList,
       jenisLaporanList,
       updatedAt: new Date().toISOString(),

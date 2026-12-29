@@ -522,15 +522,6 @@ export function TrackStatusPage() {
           >
             {/* Dark Gradient Summary Header */}
             <div className="theme-hero-panel relative overflow-hidden border-b px-6 pt-6 pb-5 text-white sm:px-8">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-24 -right-8 h-64 w-64 rounded-full bg-emerald-500/25 blur-[85px]"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]"
-              />
-
               <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">

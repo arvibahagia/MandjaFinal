@@ -343,8 +343,6 @@ export function RegisterPage() {
   return (
     <div className="page-canvas">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-10 left-[-6%] h-72 w-72 rounded-full bg-emerald-300/25 blur-[100px]" />
-        <div className="absolute right-[-4%] bottom-0 h-72 w-72 rounded-full bg-lime-glow/20 blur-[100px]" />
       </div>
 
       <div className="relative container-shell py-4 sm:py-6 lg:py-7">
@@ -352,8 +350,6 @@ export function RegisterPage() {
           {/* Brand panel (desktop) */}
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink-950 p-6 text-white lg:flex xl:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="absolute -top-24 -left-16 h-64 w-64 rounded-full bg-emerald-500/25 blur-[90px]" />
-              <div className="absolute right-[-20%] bottom-[-10%] h-72 w-72 rounded-full bg-mint-400/15 blur-[100px]" />
             </div>
 
             <div className="relative">

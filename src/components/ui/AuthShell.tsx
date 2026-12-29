@@ -25,8 +25,6 @@ export function AuthShell({
   return (
     <div className="page-canvas">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="theme-glow-primary absolute top-10 left-[-6%] h-72 w-72 rounded-full blur-[100px]" />
-        <div className="theme-glow-secondary absolute right-[-4%] bottom-0 h-72 w-72 rounded-full blur-[100px]" />
       </div>
 
       <div className="relative container-shell py-8 sm:py-12 lg:py-14">
@@ -34,8 +32,6 @@ export function AuthShell({
           {/* Brand panel */}
           <aside className="theme-hero-panel relative hidden min-w-0 flex-col justify-between overflow-hidden p-7 text-white lg:flex">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="theme-glow-primary absolute -top-24 -left-16 h-72 w-72 rounded-full blur-[90px]" />
-              <div className="theme-glow-secondary absolute right-[-20%] bottom-[-10%] h-80 w-80 rounded-full blur-[100px]" />
               <div className="theme-motif-overlay absolute inset-0" />
             </div>
 

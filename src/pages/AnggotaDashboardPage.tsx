@@ -1039,7 +1039,7 @@ export function AnggotaDashboardPage() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-12">
-        <div className="h-72 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] animate-pulse" />
+        <div className="h-72 bg-white border border-slate-200/80 rounded-3xl animate-pulse" />
       </div>
     );
   }
@@ -2279,7 +2279,7 @@ export function AnggotaDashboardPage() {
       )}
 
       {activeMode === 'info_khusus' ? (
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] space-y-5">
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-800 text-mint-300">
@@ -2426,8 +2426,8 @@ export function AnggotaDashboardPage() {
           <section
             className={`relative space-y-4 overflow-hidden rounded-3xl border p-8 text-center sm:p-10 ${
               dutyStatus.dutyType === 'Izin'
-                ? 'border-violet-200/80 bg-gradient-to-br from-violet-50 via-white to-white shadow-[0_30px_80px_-55px_rgba(109,40,217,0.35)]'
-                : 'border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white shadow-[0_30px_80px_-55px_rgba(120,53,15,0.4)]'
+                ? 'border-violet-200/80 bg-gradient-to-br from-violet-50 via-white to-white'
+                : 'border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white'
             }`}
           >
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -2506,7 +2506,7 @@ export function AnggotaDashboardPage() {
             </div>
           </section>
         ) : (activeMode === 'pengaduan' ? activeReports.length === 0 : archivedReports.length === 0) ? (
-          <section className="relative space-y-3 overflow-hidden rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-white p-8 text-center shadow-[0_30px_80px_-55px_rgba(4,120,87,0.4)] sm:p-10">
+          <section className="relative space-y-3 overflow-hidden rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-white p-8 text-center sm:p-10">
             <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-lg shadow-emerald-700/20">
               {activeMode === 'arsip' ? (
                 <Archive className="h-7 w-7" />
@@ -2550,7 +2550,7 @@ export function AnggotaDashboardPage() {
         ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left List of Reports */}
-          <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] lg:col-span-5">
+          <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-sm font-bold tracking-wider text-ink-950 uppercase">
                 {activeMode === 'arsip'
@@ -2624,10 +2624,10 @@ export function AnggotaDashboardPage() {
                     className={`relative w-full cursor-pointer space-y-1 overflow-hidden rounded-2xl border p-4 text-left transition-all ${
                       active
                         ? isDaruratActive
-                          ? 'border-red-500 bg-red-50/90 shadow-[0_18px_40px_-32px_rgba(220,38,38,0.65)]'
+                          ? 'border-red-500 bg-red-50/90'
                           : isTinggiActive
-                            ? 'border-amber-500 bg-amber-50/85 shadow-[0_18px_40px_-32px_rgba(217,119,6,0.55)]'
-                            : 'border-emerald-500/40 bg-emerald-50/70 shadow-[0_18px_40px_-32px_rgba(4,120,87,0.6)]'
+                            ? 'border-amber-500 bg-amber-50/85'
+                            : 'border-emerald-500/40 bg-emerald-50/70'
                         : isDaruratActive
                           ? 'border-red-300 bg-red-50/60 hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-50'
                           : isTinggiActive
@@ -2731,7 +2731,7 @@ export function AnggotaDashboardPage() {
           </div>
 
           {/* Right Update Progress Form */}
-          <div className="min-w-0 space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] lg:col-span-7">
+          <div className="min-w-0 space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 lg:col-span-7">
             {!selectedReport ? (
               <p className="py-9 text-center text-sm text-slate-500">
                 Pilih laporan di sebelah kiri untuk memperbarui progres penanganan lapangan.
@@ -3191,7 +3191,7 @@ width={640} height={400} />
       ) : activeMode === 'kegiatan' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Form: Laporan Kegiatan Satgas Linmas & Satlinmas */}
-          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Tambah Laporan Kegiatan
@@ -3461,7 +3461,7 @@ width={640} height={400} />
           </section>
 
           {/* Right Log: Daftar Laporan Kegiatan Terkirim */}
-          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
@@ -3616,7 +3616,7 @@ width={640} height={400} />
       {activeMode === 'patroli' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Form: Lapor Temuan Masalah Saat Patroli Rutin */}
-          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
@@ -3828,7 +3828,7 @@ width={640} height={400} />
           </section>
 
           {/* Right Log: Daftar Temuan Patroli Rutin */}
-          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Riwayat Temuan Patroli Saya ({patrolFindings.length})
@@ -3938,7 +3938,7 @@ width={640} height={400} />
       {activeMode === 'izin' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Form: Pengajuan Izin Anggota Satgas Linmas & Satlinmas Kelurahan */}
-          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Ajukan Izin Anggota
@@ -4105,7 +4105,7 @@ width={640} height={400} />
           </section>
 
           {/* Right Log: Riwayat Pengajuan Izin */}
-          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+          <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">

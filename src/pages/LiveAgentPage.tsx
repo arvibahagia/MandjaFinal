@@ -485,17 +485,11 @@ export function LiveAgentPage() {
     return (
       <div className="page-canvas relative">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute top-10 left-[-6%] h-72 w-72 rounded-full bg-emerald-300/25 blur-[100px]" />
-          <div className="absolute right-[-4%] bottom-0 h-72 w-72 rounded-full bg-lime-glow/20 blur-[100px]" />
         </div>
 
         <div className="relative container-shell max-w-lg py-10 sm:py-14">
           <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.45)]">
             <div className="relative overflow-hidden bg-ink-950 px-6 py-6 text-white">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-20 right-0 h-48 w-48 rounded-full bg-emerald-500/30 blur-[70px]"
-              />
               <div className="relative flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-mint-400/15 text-mint-300 ring-1 ring-mint-400/25">
                   <ShieldCheck className="h-5 w-5" />
@@ -658,14 +652,6 @@ export function LiveAgentPage() {
         >
           {/* Ultra-Modern Ambient Header */}
           <div className="theme-hero-panel relative overflow-hidden px-5 py-4 text-white sm:px-6">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -left-10 h-56 w-56 rounded-full bg-mint-400/20 blur-[80px]"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-24 right-0 h-56 w-56 rounded-full bg-emerald-400/25 blur-[80px]"
-            />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/25 to-mint-300/15 text-mint-200 ring-1 ring-mint-300/35 shadow-inner">

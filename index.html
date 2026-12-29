@@ -104,6 +104,22 @@
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'default');
         }
+        try {
+          var a11yRaw = window.localStorage.getItem('simandja_a11y_v1');
+          if (a11yRaw) {
+            var a11y = JSON.parse(a11yRaw);
+            if (a11y && typeof a11y === 'object') {
+              document.documentElement.setAttribute('data-color-mode', a11y.colorMode === 'dark' ? 'dark' : 'light');
+              if (a11y.cvdMode && a11y.cvdMode !== 'none') document.documentElement.setAttribute('data-cvd', a11y.cvdMode);
+              if (a11y.fontScale && a11y.fontScale !== 'normal') document.documentElement.setAttribute('data-a11y-text', a11y.fontScale);
+              if (a11y.highContrast) document.documentElement.setAttribute('data-a11y-contrast', 'high');
+              if (a11y.readableSpacing) document.documentElement.setAttribute('data-a11y-spacing', 'wide');
+              if (a11y.underlineLinks) document.documentElement.setAttribute('data-a11y-links', 'underline');
+              if (a11y.reduceMotion) document.documentElement.setAttribute('data-a11y-motion', 'reduce');
+              if (a11y.focusHighlight) document.documentElement.setAttribute('data-a11y-focus', 'strong');
+            }
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

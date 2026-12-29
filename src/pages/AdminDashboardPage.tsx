@@ -2098,7 +2098,7 @@ export function AdminDashboardPage() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-10">
-        <div className="h-[520px] bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] animate-pulse" />
+        <div className="h-[520px] bg-white border border-slate-200/80 rounded-3xl animate-pulse" />
       </div>
     );
   }
@@ -4335,7 +4335,7 @@ export function AdminDashboardPage() {
           {(activeTab === 'laporan' || activeTab === 'arsip') && (
             <div id="admin-reports-workspace" className="scroll-mt-24 space-y-4">
               {/* Filter & Search Console */}
-              <div className="space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-[0_24px_60px_-52px_rgba(4,35,27,0.35)]">
+              <div className="space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-4">
                 <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -4605,7 +4605,7 @@ export function AdminDashboardPage() {
 
               {activeTab === 'laporan' ? (
                 /* Active Status Separation Bar */
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_18px_45px_-40px_rgba(4,35,27,0.3)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5">
                   <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pemisahan Status Pengaduan Aktif">
                     <button
                       type="button"
@@ -4776,7 +4776,7 @@ export function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
                 {/* Left Report Queue */}
-                <div className="max-h-[760px] space-y-4 overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-3.5 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] xl:col-span-5">
+                <div className="max-h-[760px] space-y-4 overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-3.5 xl:col-span-5">
                   {(() => {
                     const renderReportQueueCard = (rep: Report) => {
                       const active = selectedReport?.id === rep.id;
@@ -4798,10 +4798,10 @@ export function AdminDashboardPage() {
                           className={`relative w-full cursor-pointer space-y-1 overflow-hidden rounded-2xl border p-4 text-left transition-all ${
                             active
                               ? isDaruratActive
-                                ? 'border-red-500 bg-red-50/90 shadow-[0_18px_40px_-32px_rgba(220,38,38,0.65)]'
+                                ? 'border-red-500 bg-red-50/90'
                                 : isTinggiActive
-                                  ? 'border-amber-500 bg-amber-50/85 shadow-[0_18px_40px_-32px_rgba(217,119,6,0.55)]'
-                                  : 'border-emerald-500/40 bg-emerald-50/70 shadow-[0_18px_40px_-32px_rgba(4,120,87,0.6)]'
+                                  ? 'border-amber-500 bg-amber-50/85'
+                                  : 'border-emerald-500/40 bg-emerald-50/70'
                               : isDaruratActive
                                 ? 'border-red-300 bg-red-50/60 hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-50'
                                 : isTinggiActive
@@ -5081,7 +5081,7 @@ export function AdminDashboardPage() {
                 </div>
 
                 {/* Right Dispatch Detail Console */}
-                <div className="min-w-0 space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-60px_rgba(4,35,27,0.35)] xl:col-span-7">
+                <div className="min-w-0 space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 xl:col-span-7">
                   {!selectedReport ? (
                     <div className="py-20 text-center text-sm text-slate-500">
                       Pilih salah satu pengaduan di daftar antrean untuk meninjau detail, memperbarui
@@ -6003,7 +6003,7 @@ width={640} height={400} />
                 </button>
               </div>
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col md:flex-row md:items-center gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 flex flex-col md:flex-row md:items-center gap-3">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -6111,7 +6111,7 @@ width={640} height={400} />
               })()}
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-                <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-3.5 space-y-2.5 max-h-[720px] overflow-y-auto">
+                <div className="xl:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-3.5 space-y-2.5 max-h-[720px] overflow-y-auto">
                   {filteredActivities.length === 0 ? (
                     <div className="py-9 text-center text-xs text-slate-500">
                       Belum ada laporan kegiatan anggota yang sesuai filter.
@@ -6186,7 +6186,7 @@ width={640} height={400} />
                   )}
                 </div>
 
-                <div className="xl:col-span-7 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-5">
+                <div className="xl:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 space-y-5">
                   {!selectedActivity ? (
                     <div className="py-20 text-center text-sm text-slate-500">
                       Pilih salah satu laporan kegiatan di sebelah kiri untuk memantau detail foto, lokasi, dan catatan anggota Linmas.
@@ -6391,7 +6391,7 @@ width={640} height={400} />
           {/* Tab monitoring absensi anggota */}
           {activeTab === 'absensi' && (
             <div className="space-y-4">
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-900">
                     Pantauan Absensi, Biometrik Wajah &amp; WFH P3K
@@ -6500,7 +6500,7 @@ width={640} height={400} />
                 onUpdated={(next) => setFaceSettings(next)}
               />
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 flex flex-col gap-3">
                 <div className="flex flex-col md:flex-row md:items-center gap-3">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -6571,7 +6571,7 @@ width={640} height={400} />
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+              <div className="bg-white border border-slate-200/80 rounded-3xl overflow-hidden">
                 {filteredAttendance.length === 0 ? (
                   <div className="py-9 text-center text-xs text-slate-500">
                     Tidak ada catatan absensi anggota yang sesuai filter.
@@ -6818,7 +6818,7 @@ width={640} height={400} />
           {/* TAB: MENU IZIN ANGGOTA (Sakit / Cuti / Lainnya) */}
           {activeTab === 'izin' && (
             <div className="space-y-4">
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-900">
                     Pantauan &amp; Persetujuan Izin Anggota
@@ -6846,7 +6846,7 @@ width={640} height={400} />
                 </div>
               )}
 
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 flex flex-col md:flex-row md:items-center gap-3">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 flex flex-col md:flex-row md:items-center gap-3">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -6901,7 +6901,7 @@ width={640} height={400} />
 
               <div className="space-y-3">
                 {filteredLeaves.length === 0 ? (
-                  <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] py-9 text-center text-xs text-slate-500">
+                  <div className="bg-white border border-slate-200/80 rounded-3xl py-9 text-center text-xs text-slate-500">
                     Tidak ada pengajuan izin anggota yang sesuai filter.
                   </div>
                 ) : (
@@ -6919,7 +6919,7 @@ width={640} height={400} />
                     return (
                       <div
                         key={lv.id}
-                        className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 space-y-3"
+                        className="bg-white border border-slate-200/80 rounded-3xl p-5 space-y-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                           <div className="space-y-1">
@@ -7141,7 +7141,7 @@ width={640} height={400} />
                 className={`flex w-full min-w-0 overflow-hidden bg-white transition-colors ${
                   liveChatFullscreen
                     ? 'min-h-0 flex-1 rounded-none border-0 shadow-none'
-                    : `h-[calc(100dvh-8.25rem)] min-h-[420px] rounded-2xl border shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] sm:h-[calc(100dvh-8.75rem)] sm:rounded-3xl lg:h-[calc(100dvh-7.5rem)] lg:min-h-[540px] ${
+                    : `h-[calc(100dvh-8.25rem)] min-h-[420px] rounded-2xl border sm:h-[calc(100dvh-8.75rem)] sm:rounded-3xl lg:h-[calc(100dvh-7.5rem)] lg:min-h-[540px] ${
                         liveChatScrollMode === 'web'
                           ? 'border-emerald-400/70 ring-2 ring-emerald-500/15'
                           : 'border-slate-200/80'
@@ -7667,7 +7667,7 @@ width={44} height={44} />
           {activeTab === 'akun' && canManageUsers && (
             <div className="space-y-5">
               {isSuperAdmin && dbStatus && (
-                <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
                       <Database className="w-5 h-5" />
@@ -7726,7 +7726,7 @@ width={44} height={44} />
               )}
 
               {/* Log Audit Aktivitas Admin */}
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 sm:p-5 space-y-3.5">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5 space-y-3.5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 flex items-center justify-center shrink-0">
@@ -7866,7 +7866,7 @@ width={44} height={44} />
               </div>
 
               {isSuperAdmin && (
-                <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
                     <h3 className="font-display font-bold text-sm text-slate-900">
                       Ekspor Data Akun (Anggota, Warga &amp; Admin Kelurahan)
@@ -7914,7 +7914,7 @@ width={44} height={44} />
               )}
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-              <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+              <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display font-bold text-sm text-slate-900">
@@ -8565,7 +8565,7 @@ width={48} height={48} />
           {/* TAB: MANAJEMEN KTA ANGGOTA (KHUSUS SUPER ADMIN) */}
           {activeTab === 'kta' && isSuperAdmin && (
             <div className="space-y-5">
-              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display font-bold text-base text-slate-900">
                     Kartu Tanda Anggota (KTA) Satgas Linmas &amp; Satlinmas Kelurahan
@@ -8609,7 +8609,7 @@ width={48} height={48} />
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
                 {/* Left Directory of KTA */}
-                <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] overflow-hidden">
+                <div className="xl:col-span-12 bg-white border border-slate-200/80 rounded-3xl overflow-hidden">
                   <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row gap-2.5">
                     <div className="relative flex-1">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -10062,7 +10062,7 @@ width={640} height={400} />
                   e.preventDefault();
                   handleSaveMaintenance(maintenance.enabled);
                 }}
-                className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-6 space-y-4"
+                className="bg-white border border-slate-200/80 rounded-3xl p-6 space-y-4"
               >
                 <div>
                   <h3 className="font-display font-bold text-sm text-slate-900">

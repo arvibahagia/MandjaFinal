@@ -515,7 +515,7 @@ width={44} height={44} />
 
             {/* Kartu statistik ringkasan */}
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 hover:border-slate-300 sm:p-5">
+              <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 sm:p-5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] font-semibold tracking-wide text-slate-500">
                     Total Laporan
@@ -580,7 +580,7 @@ width={44} height={44} />
                 </p>
               </button>
 
-              <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 sm:p-5">
+              <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 transition-all hover:-translate-y-0.5 sm:p-5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] font-semibold tracking-wide text-slate-500">
                     Tingkat Tuntas
@@ -671,7 +671,7 @@ width={44} height={44} />
             )}
 
             {/* Daftar riwayat laporan */}
-            <section className="relative space-y-5 overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-4 shadow-[0_30px_80px_-55px_rgba(4,35,27,0.35)] sm:p-6 lg:p-7">
+            <section className="relative space-y-5 overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-4 sm:p-6 lg:p-7">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div className="space-y-1">
                   <p className="eyebrow text-emerald-700">
@@ -849,8 +849,8 @@ width={44} height={44} />
                         id={`report-card-${rep.id}`}
                         className={`group/card relative space-y-4 overflow-hidden rounded-[24px] border p-4 transition-all duration-200 sm:p-6 ${
                           isHighlighted
-                            ? 'border-emerald-500/50 bg-gradient-to-br from-emerald-50/60 via-white to-mint-50/30 shadow-[0_24px_60px_-38px_rgba(4,120,87,0.5)]'
-                            : 'border-slate-200/85 bg-gradient-to-br from-white via-white to-slate-50/60 shadow-[0_14px_38px_-32px_rgba(4,35,27,0.3)] hover:border-emerald-300/80 hover:shadow-[0_22px_50px_-34px_rgba(4,120,87,0.28)]'
+                            ? 'border-emerald-500/50 bg-gradient-to-br from-emerald-50/60 via-white to-mint-50/30'
+                            : 'border-slate-200/85 bg-gradient-to-br from-white via-white to-slate-50/60 hover:border-emerald-300/80 hover:'
                         }`}
                       >
                         {/* Garis Aksen Kiri Berwarna Sesuai Urgensi / Highlight */}

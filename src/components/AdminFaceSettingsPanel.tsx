@@ -510,7 +510,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
           {isSuperAdmin && (
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 sm:flex-row sm:items-center">
               <p className="text-[11px] font-medium text-slate-600">
-                Perubahan langsung diterapkan secara real-time ke seluruh halaman absensi Anggota (datang &amp; pulang).
+                Perubahan langsung berlaku di halaman absensi datang dan pulang Anggota.
               </p>
               <button
                 type="button"

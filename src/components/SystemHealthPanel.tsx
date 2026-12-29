@@ -328,7 +328,7 @@ export function SystemHealthPanel() {
           wrap: 'theme-hero-panel border text-white',
           pill: 'bg-emerald-500/20 text-mint-300 border-emerald-400/40',
           label: 'SISTEM SEHAT',
-          desc: 'Seluruh layanan utama dan resource server berjalan optimal.',
+          desc: 'Seluruh layanan utama dan server berjalan normal.',
           Icon: CheckCircle2,
         }
       : data.overall_status === 'warning'
@@ -386,7 +386,7 @@ export function SystemHealthPanel() {
     },
     {
       key: 'websocket',
-      name: 'WebSocket Real-Time',
+      name: 'Koneksi Langsung (WebSocket)',
       subtitle: 'Live Chat & Notifikasi Lonceng',
       status: data.services.websocket.status,
       latency: 'Aktif',

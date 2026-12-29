@@ -732,8 +732,6 @@ export function PetaRawanBencanaPage() {
       {/* Hero header */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="theme-glow-primary absolute -top-32 left-[-8%] h-[420px] w-[420px] rounded-full blur-[110px]" />
-          <div className="theme-glow-secondary absolute top-0 right-[-6%] h-[380px] w-[380px] rounded-full blur-[110px]" />
           <div className="theme-motif-overlay absolute inset-0" />
           <div className="theme-hero-fade absolute inset-x-0 bottom-0 h-20 sm:h-24" />
         </div>

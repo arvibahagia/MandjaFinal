@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { GlobalLayout } from './components/GlobalLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { AccessibilityProvider } from './context/AccessibilityContext';
+import { AccessibilityWidget } from './components/AccessibilityWidget';
 import { ConfirmProvider } from './components/ConfirmProvider';
 import { HomePage } from './pages/HomePage';
 
@@ -296,11 +298,14 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <ThemeProvider>
-            <ConfirmProvider>
-              <GlobalLayout>
-                <AppRoutes />
-              </GlobalLayout>
-            </ConfirmProvider>
+            <AccessibilityProvider>
+              <ConfirmProvider>
+                <GlobalLayout>
+                  <AppRoutes />
+                </GlobalLayout>
+                <AccessibilityWidget />
+              </ConfirmProvider>
+            </AccessibilityProvider>
           </ThemeProvider>
         </AuthProvider>
       </BrowserRouter>

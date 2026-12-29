@@ -240,7 +240,7 @@ export function LoginPage() {
       kicker="Masuk Akun Warga"
       title={
         <>
-          Selamat datang kembali di{' '}
+          Masuk ke{' '}
           <span className="text-gradient-ink">LAPOR SiMandja.</span>
         </>
       }

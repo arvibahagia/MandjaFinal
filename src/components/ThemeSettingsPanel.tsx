@@ -289,7 +289,7 @@ export function ThemeSettingsPanel() {
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
               <Palette className="h-3.5 w-3.5" />
-              Eksklusif Superadmin
+              Khusus Superadmin
             </div>
             <h3 className="mt-2 font-display text-base font-extrabold text-slate-900 sm:text-lg">
               Pengaturan Tema Website (Global)

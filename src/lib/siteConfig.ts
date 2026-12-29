@@ -143,6 +143,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     },
   ],
   shiftHours: DEFAULT_SHIFT_HOURS,
+  showHeroLiveBadge: true,
 };
 
 export const SITE_CONFIG_UPDATED_EVENT = 'simandja:site-config-updated';

@@ -281,7 +281,7 @@ export function TteSettingsPanel({ user }: TteSettingsPanelProps) {
       showAuthToast({
         type: 'success',
         title: `Data Kasi Pemerintahan Kel. ${kel} Tersimpan`,
-        message: `TTE elektronik jadwal piket & KTA Kelurahan ${kel} telah diperbarui secara otomatis.`,
+        message: `TTE elektronik jadwal piket & KTA Kelurahan ${kel} sudah diperbarui.`,
       });
     } catch (err) {
       showAuthToast({

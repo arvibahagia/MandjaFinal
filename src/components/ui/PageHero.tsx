@@ -22,7 +22,6 @@ export function PageHero({
   return (
     <section className="relative isolate overflow-hidden bg-ink-950 text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="theme-glow-primary absolute -top-36 left-[-8%] h-[420px] w-[420px] rounded-full opacity-70 blur-[110px]" />
         <div className="theme-motif-overlay absolute inset-0" />
         <div className="theme-hero-fade absolute inset-x-0 bottom-0 h-24" />
       </div>

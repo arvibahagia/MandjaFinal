@@ -25,6 +25,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { getPublicCategoryMeta } from '../lib/publicInfoCategories';
+import { usePublicSiteConfig } from '../lib/siteConfig';
 import { PublicPost, ReportStats, TahapLaporan } from '../types';
 import { CountUp, Reveal, SectionHeading, SpotlightCard } from '../components/ui/motion';
 import { HomePopupModal } from '../components/HomePopupModal';
@@ -134,6 +135,7 @@ const KPI_STYLES = {
 
 export function HomePage() {
   const { user, presence, subscribeWsEvent } = useAuth();
+  const { siteConfig } = usePublicSiteConfig();
   const [stats, setStats] = useState<ReportStats | null>(null);
   const [allPosts, setAllPosts] = useState<PublicPost[]>([]);
   const [activeKelurahan, setActiveKelurahan] = useState<string | null>(null);
@@ -270,11 +272,8 @@ export function HomePage() {
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-ink-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="theme-glow-primary absolute -top-40 left-[-10%] h-[560px] w-[560px] rounded-full blur-[130px]" />
-          <div className="absolute top-[10%] right-[-8%] h-[520px] w-[520px] rounded-full bg-mint-400/20 blur-[140px]" />
-          <div className="absolute bottom-[-30%] left-[35%] h-[460px] w-[460px] rounded-full bg-lime-glow/12 blur-[130px]" />
+          <div className="theme-glow-primary absolute -top-40 left-[-10%] h-[520px] w-[520px] rounded-full opacity-75 blur-[130px]" />
           <div className="theme-motif-overlay mask-fade-b absolute inset-0" />
-          <div className="absolute top-1/4 right-0 h-[420px] w-px bg-gradient-to-b from-transparent via-mint-400/30 to-transparent" />
         </div>
 
         <div className="relative container-shell pt-12 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
@@ -287,17 +286,14 @@ export function HomePage() {
                 transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-7"
               >
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pr-4 pl-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-400/15 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-mint-300 uppercase">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
+                {siteConfig.showHeroLiveBadge !== false && (
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-mint-400" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold tracking-wide text-slate-200">
+                      Satgas Linmas Kecamatan Mandalajati
                     </span>
-                    Live
-                  </span>
-                  <span className="text-[11px] font-semibold tracking-[0.12em] text-slate-300 uppercase">
-                    Satgas Linmas Kecamatan Mandalajati
-                  </span>
-                </div>
+                  </div>
+                )}
 
                 <h1 className="font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-[-0.04em] text-balance sm:text-5xl lg:text-[3.55rem]">
                   Kejadian di sekitar Anda{' '}
@@ -374,7 +370,7 @@ export function HomePage() {
                   aria-hidden="true"
                   className="absolute -inset-3 rounded-[34px] bg-gradient-to-br from-mint-400/25 via-transparent to-lime-glow/15 blur-2xl"
                 />
-                <SpotlightCard className="glass-dark relative overflow-hidden rounded-[26px] p-5 shadow-[0_40px_90px_-40px_rgba(0,0,0,0.9)]">
+                <SpotlightCard className="glass-dark relative overflow-hidden rounded-[26px] p-5">
                   <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-mint-300/70 to-transparent" />
 
                   <div className="relative flex items-center justify-between gap-3">
@@ -786,7 +782,7 @@ export function HomePage() {
 
             {/* Donut card */}
             <Reveal delay={0.2} className="lg:col-span-5">
-              <div className="relative h-full overflow-hidden rounded-3xl bg-ink-950 p-6 text-white shadow-[0_40px_90px_-50px_rgba(4,11,9,0.9)]">
+              <div className="relative h-full overflow-hidden rounded-3xl bg-ink-950 p-6 text-white">
 
                 <div className="relative flex items-start justify-between gap-3">
                   <div>
@@ -984,7 +980,7 @@ export function HomePage() {
                     onClick={() => setActiveStepIdx(idx)}
                     className={`group relative flex cursor-pointer flex-col justify-between gap-5 rounded-2xl border p-4 text-left transition-all duration-300 sm:p-5 ${
                       isActive
-                        ? 'border-ink-950 bg-ink-950 text-white shadow-[0_24px_50px_-26px_rgba(4,11,9,0.8)] lg:-translate-y-1'
+                        ? 'border-ink-950 bg-ink-950 text-white lg:-translate-y-1'
                         : 'border-slate-200 bg-white/95 text-ink-950 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5'
                     }`}
                   >
@@ -1171,7 +1167,7 @@ export function HomePage() {
                       onClick={() => setActivePostTag(tag)}
                       className={`group inline-flex min-h-[44px] sm:min-h-[42px] shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all ${
                         isActive
-                          ? 'bg-ink-950 text-white shadow-[0_12px_24px_-14px_rgba(4,11,9,0.85)]'
+                          ? 'bg-ink-950 text-white'
                           : 'bg-white/80 text-slate-600 ring-1 ring-slate-200/80 hover:bg-white hover:text-ink-950 hover:ring-emerald-300'
                       }`}
                     >

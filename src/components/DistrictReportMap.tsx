@@ -148,7 +148,7 @@ export function DistrictReportMap({
       <div className="px-4 sm:px-5 py-3.5 bg-slate-950 text-white flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-400">
-            Peta Kejadian Real-Time Se-Kecamatan Mandalajati
+            Peta Kejadian Kecamatan Mandalajati
           </p>
           <h3 className="font-display font-bold text-sm sm:text-base flex items-center gap-2">
             <MapPin className="w-4 h-4 text-emerald-400" />

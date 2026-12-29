@@ -802,6 +802,7 @@ export interface SiteConfig {
   emergencyPhones: EmergencyPhoneItem[];
   operationalHours: OperationalHourItem[];
   shiftHours?: ShiftHoursConfig;
+  showHeroLiveBadge?: boolean;
   jenisKegiatanList?: string[];
   jenisLaporanList?: string[];
   updatedAt?: string;

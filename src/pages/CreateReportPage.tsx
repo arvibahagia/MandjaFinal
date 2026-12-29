@@ -612,8 +612,6 @@ export function CreateReportPage() {
           <aside className="order-2 lg:order-1 lg:col-span-4">
             <div className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-6 text-white lg:sticky lg:top-24">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-                <div className="absolute -top-20 -right-16 h-56 w-56 rounded-full bg-emerald-500/25 blur-[80px]" />
-                <div className="absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-mint-400/15 blur-[80px]" />
               </div>
 
               <div className="relative">

@@ -22,8 +22,6 @@ export function MaintenancePage() {
     <div className="relative flex min-h-[calc(100vh-2.5rem)] items-center justify-center overflow-hidden bg-ink-950 px-4 py-12 text-slate-100">
       {/* Ambient aurora + grid */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-24 left-[-6%] h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-[120px]" />
-        <div className="absolute right-[-8%] bottom-[-10%] h-[380px] w-[380px] rounded-full bg-amber-400/12 blur-[120px]" />
       </div>
 
       <motion.div
@@ -74,7 +72,7 @@ export function MaintenancePage() {
               </h1>
               <p className="text-sm leading-relaxed whitespace-pre-line text-slate-300 sm:text-[15px]">
                 {serverDown
-                  ? 'Koneksi ke server LAPOR SiMandja terputus sementara. Halaman ini akan mencoba menghubungkan ulang secara otomatis setiap 15 detik.'
+                  ? 'Koneksi ke server LAPOR SiMandja terputus sementara. Halaman ini akan mencoba terhubung kembali setiap 15 detik.'
                   : maintenance.message}
               </p>
             </div>

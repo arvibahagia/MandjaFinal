@@ -578,7 +578,7 @@ export function FloatingLiveChat() {
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-200">
                   <Zap className="h-2.5 w-2.5 text-mint-400" />
-                  Real-time
+                  Aktif
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-200">
                   <ShieldCheck className="h-2.5 w-2.5 text-mint-400" />

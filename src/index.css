@@ -2356,3 +2356,210 @@ body.chat-fullpage-mode footer {
     padding: 2.5px 4px !important;
   }
 }
+
+/* =========================================================================
+   Accessibility & Light/Dark Mode (data-color-mode, data-cvd, data-a11y-*)
+   ========================================================================= */
+
+html[data-a11y-text='large'] {
+  font-size: 112.5%;
+}
+
+html[data-a11y-text='xlarge'] {
+  font-size: 125%;
+}
+
+html[data-cvd='protanopia'] {
+  filter: url('#cvd-protanopia');
+}
+
+html[data-cvd='deuteranopia'] {
+  filter: url('#cvd-deuteranopia');
+}
+
+html[data-cvd='tritanopia'] {
+  filter: url('#cvd-tritanopia');
+}
+
+html[data-cvd='achromatopsia'] {
+  filter: grayscale(100%) contrast(1.08);
+}
+
+html[data-a11y-spacing='wide'] body,
+html[data-a11y-spacing='wide'] p,
+html[data-a11y-spacing='wide'] li,
+html[data-a11y-spacing='wide'] label,
+html[data-a11y-spacing='wide'] button,
+html[data-a11y-spacing='wide'] a {
+  letter-spacing: 0.04em !important;
+  word-spacing: 0.12em !important;
+  line-height: 1.7 !important;
+}
+
+html[data-a11y-links='underline'] a {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+html[data-a11y-motion='reduce'] *,
+html[data-a11y-motion='reduce'] *::before,
+html[data-a11y-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-a11y-focus='strong'] :focus-visible {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 2px !important;
+}
+
+@media screen {
+  html[data-color-mode='dark'] {
+    color-scheme: dark;
+  }
+
+  html[data-color-mode='dark'] body,
+  html[data-color-mode='dark'] .theme-page-bg {
+    background-color: #07110e !important;
+    background-image: none !important;
+    color: #e2e8f0;
+  }
+
+  html[data-color-mode='dark'] .bg-white,
+  html[data-color-mode='dark'] .bg-white\/95,
+  html[data-color-mode='dark'] .bg-white\/90,
+  html[data-color-mode='dark'] .bg-white\/85,
+  html[data-color-mode='dark'] .bg-white\/80 {
+    background-color: #0d1d18 !important;
+  }
+
+  html[data-color-mode='dark'] .bg-slate-50,
+  html[data-color-mode='dark'] .bg-slate-50\/90,
+  html[data-color-mode='dark'] .bg-slate-50\/80,
+  html[data-color-mode='dark'] .bg-slate-50\/70,
+  html[data-color-mode='dark'] .bg-slate-50\/60,
+  html[data-color-mode='dark'] .bg-\[\#f3f6f3\],
+  html[data-color-mode='dark'] .bg-\[\#eef3ee\] {
+    background-color: #0a1713 !important;
+  }
+
+  html[data-color-mode='dark'] .bg-slate-100,
+  html[data-color-mode='dark'] .bg-slate-100\/80 {
+    background-color: #132822 !important;
+  }
+
+  html[data-color-mode='dark'] .bg-slate-200,
+  html[data-color-mode='dark'] .bg-slate-200\/80 {
+    background-color: #1a352d !important;
+  }
+
+  html[data-color-mode='dark'] .bg-emerald-50,
+  html[data-color-mode='dark'] .bg-emerald-50\/70,
+  html[data-color-mode='dark'] .bg-emerald-50\/50,
+  html[data-color-mode='dark'] .bg-emerald-100 {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+  }
+
+  html[data-color-mode='dark'] .bg-amber-50,
+  html[data-color-mode='dark'] .bg-amber-50\/70 {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+  }
+
+  html[data-color-mode='dark'] .bg-rose-50,
+  html[data-color-mode='dark'] .bg-rose-50\/90,
+  html[data-color-mode='dark'] .bg-red-50,
+  html[data-color-mode='dark'] .bg-red-50\/60 {
+    background-color: rgba(244, 63, 94, 0.14) !important;
+  }
+
+  html[data-color-mode='dark'] .border-slate-100,
+  html[data-color-mode='dark'] .border-slate-200,
+  html[data-color-mode='dark'] .border-slate-200\/90,
+  html[data-color-mode='dark'] .border-slate-200\/85,
+  html[data-color-mode='dark'] .border-slate-200\/80,
+  html[data-color-mode='dark'] .border-slate-200\/75,
+  html[data-color-mode='dark'] .border-slate-200\/70,
+  html[data-color-mode='dark'] .border-slate-300 {
+    border-color: rgba(148, 163, 184, 0.2) !important;
+  }
+
+  html[data-color-mode='dark'] .divide-slate-100 > :not(:first-child),
+  html[data-color-mode='dark'] .divide-slate-200 > :not(:first-child) {
+    border-color: rgba(148, 163, 184, 0.18) !important;
+  }
+
+  html[data-color-mode='dark'] .text-ink-950,
+  html[data-color-mode='dark'] .text-slate-950,
+  html[data-color-mode='dark'] .text-slate-900,
+  html[data-color-mode='dark'] .text-slate-800 {
+    color: #f1f5f9 !important;
+  }
+
+  html[data-color-mode='dark'] .text-slate-700,
+  html[data-color-mode='dark'] .text-slate-600 {
+    color: #cbd5e1 !important;
+  }
+
+  html[data-color-mode='dark'] .text-slate-500 {
+    color: #94a3b8 !important;
+  }
+
+  html[data-color-mode='dark'] .text-emerald-950,
+  html[data-color-mode='dark'] .text-emerald-900,
+  html[data-color-mode='dark'] .text-emerald-800,
+  html[data-color-mode='dark'] .text-emerald-700 {
+    color: #6ee7b7 !important;
+  }
+
+  html[data-color-mode='dark'] .text-rose-950,
+  html[data-color-mode='dark'] .text-rose-900,
+  html[data-color-mode='dark'] .text-rose-800 {
+    color: #fda4af !important;
+  }
+
+  html[data-color-mode='dark'] .text-gradient-ink {
+    background-image: linear-gradient(110deg, #f8fafc 0%, #9df3cd 55%, #5eeab4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  html[data-color-mode='dark'] .field,
+  html[data-color-mode='dark'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  html[data-color-mode='dark'] select,
+  html[data-color-mode='dark'] textarea {
+    background-color: #0a1713 !important;
+    border-color: rgba(148, 163, 184, 0.28) !important;
+    color: #f1f5f9 !important;
+  }
+
+  html[data-color-mode='dark'] .field::placeholder,
+  html[data-color-mode='dark'] input::placeholder,
+  html[data-color-mode='dark'] textarea::placeholder {
+    color: #94a3b8 !important;
+  }
+
+  html[data-color-mode='dark'] .field-label {
+    color: #cbd5e1 !important;
+  }
+
+  html[data-color-mode='dark'] table tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+  }
+
+  /* High Contrast Mode */
+  html[data-a11y-contrast='high'] body {
+    filter: contrast(1.18);
+  }
+
+  html[data-a11y-contrast='high'] a,
+  html[data-a11y-contrast='high'] button,
+  html[data-a11y-contrast='high'] input,
+  html[data-a11y-contrast='high'] select,
+  html[data-a11y-contrast='high'] textarea {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+  }
+}
