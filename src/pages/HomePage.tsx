@@ -321,21 +321,6 @@ export function HomePage() {
                     Lacak Laporan
                   </Link>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 text-[11px] font-medium text-slate-400">
-                  <span className="flex items-center gap-2">
-                    <ShieldCheck className="h-3.5 w-3.5 text-mint-400" />
-                    Identitas pelapor dilindungi
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Zap className="h-3.5 w-3.5 text-mint-400" />
-                    Resi & QR otomatis
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Clock className="h-3.5 w-3.5 text-mint-400" />
-                    Piket siaga 24 jam
-                  </span>
-                </div>
               </motion.div>
             </div>
 
