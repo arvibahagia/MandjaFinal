@@ -342,6 +342,7 @@ export interface PublicUser {
   activeSessionCount?: number;
   faceRegistered?: boolean;
   deviceLockEnabled?: boolean;
+  allowDeviceChange?: boolean;
   registeredDeviceCount?: number;
   faceSampleCount?: number;
   faceSampleUrl?: string;

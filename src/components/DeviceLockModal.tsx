@@ -43,6 +43,7 @@ export function DeviceLockModal({ user, onClose, onUpdated }: Props) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [allowChange, setAllowChange] = useState(false);
   const [devices, setDevices] = useState<UserDeviceRecord[]>([]);
   const [attempts, setAttempts] = useState<UserDeviceAttempt[]>([]);
   const [manualId, setManualId] = useState('');
@@ -56,10 +57,12 @@ export function DeviceLockModal({ user, onClose, onUpdated }: Props) {
     try {
       const res = await apiFetch<{
         deviceLockEnabled: boolean;
+        allowDeviceChange?: boolean;
         registeredDevices: UserDeviceRecord[];
         pendingDeviceAttempts: UserDeviceAttempt[];
       }>(`/api/admin/users/${encodeURIComponent(userId)}/devices`, { cache: 'no-store' });
       setEnabled(Boolean(res.deviceLockEnabled));
+      setAllowChange(Boolean(res.allowDeviceChange));
       setDevices(Array.isArray(res.registeredDevices) ? res.registeredDevices : []);
       setAttempts(Array.isArray(res.pendingDeviceAttempts) ? res.pendingDeviceAttempts : []);
     } catch (e) {
@@ -100,6 +103,34 @@ export function DeviceLockModal({ user, onClose, onUpdated }: Props) {
       onUpdated?.();
     } catch (e) {
       setErr((e as Error).message || 'Gagal mengubah status kunci perangkat.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleAllowChange = async () => {
+    setBusy(true);
+    setErr('');
+    setMsg('');
+    try {
+      const next = !allowChange;
+      const res = await apiFetch<{ message?: string }>(
+        `/api/admin/users/${encodeURIComponent(user.id)}/device-allow-change`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ allow: next }),
+        }
+      );
+      setAllowChange(next);
+      setMsg(
+        res.message ||
+          (next
+            ? 'Anggota sekarang diizinkan mengubah & mengunci ulang ID perangkat dari dashboard.'
+            : 'Izin ubah ID perangkat telah dicabut.')
+      );
+      onUpdated?.();
+    } catch (e) {
+      setErr((e as Error).message || 'Gagal mengubah izin ubah ID perangkat.');
     } finally {
       setBusy(false);
     }
@@ -269,6 +300,19 @@ export function DeviceLockModal({ user, onClose, onUpdated }: Props) {
                   }`}
                 >
                   {enabled ? 'Nonaktifkan Lock' : 'Aktifkan Lock ID'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || loading}
+                  onClick={handleToggleAllowChange}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
+                    allowChange
+                      ? 'border-sky-400 bg-sky-100 text-sky-900 hover:bg-sky-200'
+                      : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                  }`}
+                >
+                  <KeyRound className="h-3 w-3" />
+                  {allowChange ? 'Cabut Izin Ubah ID' : 'Izinkan Ubah ID'}
                 </button>
                 <button
                   type="button"

@@ -3013,6 +3013,7 @@ function sanitizeUser(u: StoredUser, opts?: { includeFaceSample?: boolean }) {
     faceRegisteredAt: u.faceRegisteredAt,
     allowFaceReenroll: Boolean(u.allowFaceReenroll),
     deviceLockEnabled: Boolean((u as any).deviceLockEnabled),
+    allowDeviceChange: Boolean((u as any).allowDeviceChange),
     registeredDeviceCount: Array.isArray((u as any).registeredDevices)
       ? (u as any).registeredDevices.filter((d: any) => d && d.isActive !== false).length
       : 0,
@@ -11251,8 +11252,130 @@ async function startServer() {
     const tAny = target as any;
     res.json({
       deviceLockEnabled: Boolean(tAny.deviceLockEnabled),
+      allowDeviceChange: Boolean(tAny.allowDeviceChange),
       registeredDevices: Array.isArray(tAny.registeredDevices) ? tAny.registeredDevices : [],
       pendingDeviceAttempts: Array.isArray(tAny.pendingDeviceAttempts) ? tAny.pendingDeviceAttempts : [],
+    });
+  });
+
+  app.post('/api/admin/users/:id/device-allow-change', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Super Admin yang dapat mengizinkan perubahan ID perangkat anggota.',
+      });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Fitur ini hanya berlaku untuk akun Anggota Satgas & Satlinmas.' });
+      return;
+    }
+    const allow = Boolean(req.body?.allow);
+    (target as any).allowDeviceChange = allow;
+    saveDatabase();
+    res.json({
+      ok: true,
+      allowDeviceChange: allow,
+      message: allow
+        ? `Izin ubah ID perangkat diaktifkan untuk ${target.namaLengkap}.`
+        : `Izin ubah ID perangkat dicabut untuk ${target.namaLengkap}.`,
+      user: sanitizeUser(target),
+    });
+  });
+
+  app.get('/api/anggota/device-lock', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Endpoint ini khusus untuk akun Anggota.' });
+      return;
+    }
+    const uAny = user as any;
+    const registered = Array.isArray(uAny.registeredDevices)
+      ? uAny.registeredDevices
+          .filter((d: any) => d && d.isActive !== false)
+          .map((d: any) => ({
+            id: d.id,
+            deviceIdShort: d.deviceIdShort,
+            deviceLabel: d.deviceLabel,
+            isActive: true,
+            lastLoginAt: d.lastLoginAt,
+            createdAt: d.createdAt,
+          }))
+      : [];
+    res.json({
+      deviceLockEnabled: Boolean(uAny.deviceLockEnabled),
+      allowDeviceChange: Boolean(uAny.allowDeviceChange),
+      registeredDevices: registered,
+    });
+  });
+
+  app.post('/api/anggota/device-lock/bind', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'anggota') {
+      res.status(403).json({ error: 'Endpoint ini khusus untuk akun Anggota.' });
+      return;
+    }
+    const uAny = user as any;
+    if (!Array.isArray(uAny.registeredDevices)) uAny.registeredDevices = [];
+    const activeDevices = uAny.registeredDevices.filter((d: any) => d && d.isActive !== false);
+    const alreadyLocked = Boolean(uAny.deviceLockEnabled) && activeDevices.length > 0;
+    if (alreadyLocked && !Boolean(uAny.allowDeviceChange)) {
+      res.status(403).json({
+        error: 'ID perangkat sudah dikunci. Hubungi Super Admin untuk mengizinkan perubahan ID perangkat.',
+      });
+      return;
+    }
+
+    const rawId = String(req.body?.deviceId || '').trim();
+    const deviceLabel = String(req.body?.deviceLabel || req.headers['user-agent'] || 'Perangkat HP')
+      .trim()
+      .slice(0, 120);
+    if (rawId.length < 8) {
+      res.status(400).json({ error: 'ID perangkat tidak valid. Silakan klik Deteksi ID Perangkat.' });
+      return;
+    }
+
+    const deviceIdHash = crypto.createHash('sha256').update(`simandja-dev:${rawId}`).digest('hex');
+    const deviceIdShort = deviceIdHash.slice(0, 10).toUpperCase();
+    const nowIso = new Date().toISOString();
+
+    const record = {
+      id: `dev-${crypto.randomUUID().slice(0, 8)}`,
+      deviceIdHash,
+      deviceIdShort,
+      deviceLabel: deviceLabel || 'HP Anggota',
+      isActive: true,
+      lastLoginAt: nowIso,
+      createdAt: nowIso,
+    };
+
+    uAny.registeredDevices = [record];
+    uAny.deviceLockEnabled = true;
+    uAny.allowDeviceChange = false;
+    uAny.pendingDeviceAttempts = [];
+    saveDatabase();
+
+    res.json({
+      ok: true,
+      message: `ID perangkat ${record.deviceLabel} (${deviceIdShort}) berhasil dikunci.`,
+      deviceLockEnabled: true,
+      allowDeviceChange: false,
+      registeredDevices: [
+        {
+          id: record.id,
+          deviceIdShort: record.deviceIdShort,
+          deviceLabel: record.deviceLabel,
+          isActive: true,
+          lastLoginAt: record.lastLoginAt,
+          createdAt: record.createdAt,
+        },
+      ],
+      user: sanitizeUser(user),
     });
   });
 

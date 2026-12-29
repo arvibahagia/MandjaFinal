@@ -46,6 +46,7 @@ import {
   type DashboardMenuGroup,
 } from '../components/DashboardMenuDropdown';
 import { markSessionGeoGranted } from '../components/DevicePermissionsCard';
+import { AnggotaDeviceLockCard } from '../components/AnggotaDeviceLockCard';
 import {
   DutyStatusBadge,
   resolveDutyBadgeFromStatus,
@@ -2135,6 +2136,7 @@ export function AnggotaDashboardPage() {
         </aside>
 
         <div className="min-w-0 flex-1 space-y-5">
+          {activeMode !== 'chat_pimpinan' && <AnggotaDeviceLockCard />}
 
       {/* Instruksi Darurat Massal dari Super Admin */}
       {emergencyAlerts.length > 0 && (
