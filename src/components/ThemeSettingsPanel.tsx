@@ -8,7 +8,6 @@ import {
   Palette,
   RotateCcw,
   Save,
-  Sparkles,
   AlertCircle,
   Check,
 } from 'lucide-react';
@@ -412,7 +411,7 @@ export function ThemeSettingsPanel() {
             }`}
           >
             <div className="flex items-center gap-2">
-              <Sparkles
+              <Palette
                 className={`h-4 w-4 ${
                   draftMode === 'auto' ? 'text-emerald-700' : 'text-slate-500'
                 }`}
@@ -605,7 +604,7 @@ export function ThemeSettingsPanel() {
               Jadwal Tema Otomatis (WIB / Asia/Jakarta)
             </h4>
             <p className="mt-0.5 text-xs text-slate-500">
-              Sumber: <code>src/data/themeSchedule.json</code> — Jika dua rentang bertumpuk, nilai <strong>priority</strong> lebih tinggi akan diprioritaskan.
+              Sumber: <code>src/data/themeSchedule.json</code>. Jika dua rentang bertumpuk, nilai <strong>priority</strong> lebih tinggi akan diprioritaskan.
             </p>
           </div>
         </div>

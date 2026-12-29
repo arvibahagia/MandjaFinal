@@ -10,7 +10,6 @@ import {
   MapPin,
   RefreshCw,
   ScanFace,
-  Sparkles,
   SwitchCamera,
   Upload,
   X,
@@ -661,7 +660,7 @@ export function AnggotaEventDutyCard({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     {activeEvent.eventType === 'Acara Besar' ? (
-                      <Sparkles className="h-4 w-4 text-rose-600 shrink-0" />
+                      <CalendarDays className="h-4 w-4 text-rose-600 shrink-0" />
                     ) : (
                       <Flag className="h-4 w-4 text-sky-600 shrink-0" />
                     )}

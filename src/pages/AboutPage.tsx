@@ -4,11 +4,11 @@ import {
   ArrowUpRight,
   BellRing,
   Clock,
+  Info,
   LockKeyhole,
   MapPin,
   QrCode,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { JENIS_LAPORAN_LIST, KELURAHAN_LIST } from '../types';
 import { PageHero } from '../components/ui/PageHero';
@@ -57,7 +57,7 @@ export function AboutPage() {
           <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100">
-                <Sparkles className="h-5 w-5" />
+                <Info className="h-5 w-5" />
               </span>
               <div>
                 <p className="eyebrow text-emerald-700">Gambaran Umum</p>

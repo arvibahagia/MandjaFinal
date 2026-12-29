@@ -18,7 +18,6 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   Zap,
 } from 'lucide-react';
@@ -289,10 +288,9 @@ export function HomePage() {
                 transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-7"
               >
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pr-4 pl-1.5 backdrop-blur-md">
+                <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pr-4 pl-1.5">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-400/15 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-mint-300 uppercase">
                     <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
                       <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
                     </span>
                     Live
@@ -342,7 +340,7 @@ export function HomePage() {
                   )}
                   <Link
                     to="/cek-status"
-                    className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3.5 text-sm font-semibold whitespace-nowrap text-slate-100 backdrop-blur-md transition-all hover:border-mint-400/40 hover:bg-white/[0.08]"
+                    className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3.5 text-sm font-semibold whitespace-nowrap text-slate-100 transition-all hover:border-mint-400/40 hover:bg-white/[0.08]"
                   >
                     <Search className="h-4 w-4 text-mint-400 transition-transform group-hover:scale-110" />
                     Lacak Laporan
@@ -403,7 +401,6 @@ export function HomePage() {
                     >
                       <span className="relative flex h-1.5 w-1.5">
                         {presence.adminOnline && (
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-80" />
                         )}
                         <span
                           className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
@@ -591,7 +588,7 @@ export function HomePage() {
                     className="flex shrink-0 items-center gap-8 text-[11px] font-semibold tracking-[0.16em] whitespace-nowrap uppercase"
                   >
                     {item}
-                    <Sparkles className="h-3 w-3 text-mint-400/75" />
+                    <ShieldCheck className="h-3 w-3 text-mint-400/75" />
                   </span>
                 ))}
               </div>
@@ -1001,7 +998,7 @@ export function HomePage() {
                     className={`group relative flex cursor-pointer flex-col justify-between gap-5 rounded-2xl border p-4 text-left transition-all duration-300 sm:p-5 ${
                       isActive
                         ? 'border-ink-950 bg-ink-950 text-white shadow-[0_24px_50px_-26px_rgba(4,11,9,0.8)] lg:-translate-y-1'
-                        : 'border-slate-200 bg-white/80 text-ink-950 backdrop-blur-sm hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5'
+                        : 'border-slate-200 bg-white/95 text-ink-950 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -1251,6 +1248,8 @@ export function HomePage() {
                       <img
                         src={visiblePosts[0].gambarUrl}
                         alt={visiblePosts[0].judul}
+                        width={800}
+                        height={500}
                         loading="lazy"
                         decoding="async"
                         className="absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-700 ease-out group-hover:scale-[1.04]"
@@ -1310,6 +1309,8 @@ export function HomePage() {
                               <img
                                 src={post.gambarUrl}
                                 alt={post.judul}
+                                width={320}
+                                height={240}
                                 loading="lazy"
                                 decoding="async"
                                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"

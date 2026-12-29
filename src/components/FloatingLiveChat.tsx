@@ -722,6 +722,8 @@ export function FloatingLiveChat() {
                                 <img
                                   src={msg.imageUrl}
                                   alt="Lampiran foto pengaduan"
+                                  width={320}
+                                  height={200}
                                   className="max-h-40 w-full object-cover"
                                 />
                               </button>
@@ -791,6 +793,8 @@ export function FloatingLiveChat() {
                         <img
                           src={pendingImageUrl}
                           alt="Pratinjau foto"
+                          width={40}
+                          height={40}
                           className="h-10 w-10 rounded-lg object-cover border border-emerald-300 shrink-0"
                         />
                         <span className="truncate text-[10.5px] font-semibold text-emerald-900">
@@ -898,7 +902,6 @@ export function FloatingLiveChat() {
             <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
               {presence.adminOnline ? (
                 <>
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime-glow opacity-75" />
                   <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-ink-950 bg-lime-glow" />
                 </>
               ) : (

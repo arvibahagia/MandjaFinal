@@ -405,6 +405,8 @@ export function CsAccountManagerPanel({
                       <img
                         src={u.avatarUrl}
                         alt={u.namaLengkap}
+                        width={40}
+                        height={40}
                         className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
                       />
                     ) : (

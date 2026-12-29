@@ -126,7 +126,7 @@ export function SmtpSettingsCard() {
           </span>
           <div>
             <h3 className="text-sm font-extrabold text-ink-900">
-              Pengaturan Email SMTP (Gmail) — Reset Password OTP
+              Pengaturan Email SMTP (Gmail): Reset Password OTP
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
               Gunakan <strong>Sandi Aplikasi Google (App Password 16 karakter)</strong>, bukan sandi login Gmail biasa. Disimpan terenkripsi AES-256-GCM di server.
@@ -237,7 +237,7 @@ export function SmtpSettingsCard() {
           </div>
 
           <label className="block text-xs font-semibold text-ink-700 space-y-1">
-            <span>Nama Pengirim (From — opsional)</span>
+            <span>Nama Pengirim (From, opsional)</span>
             <input
               type="text"
               value={from}

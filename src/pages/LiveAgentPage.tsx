@@ -9,7 +9,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -527,7 +526,7 @@ export function LiveAgentPage() {
             <form onSubmit={handleEnterChat} className="space-y-5 p-6 sm:p-7">
               <div>
                 <p className="eyebrow text-emerald-700">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <MessageSquare className="h-3.5 w-3.5" />
                   Verifikasi Identitas
                 </p>
                 <h2 className="font-display mt-2 text-base font-bold text-ink-950">

@@ -6,7 +6,6 @@ import {
   FileText,
   Printer,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { formatDateIndo } from '../lib/api';
@@ -772,7 +771,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
           <div className="flex items-center justify-between gap-2.5 min-w-0">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-mint-400/15 border border-mint-400/30 text-mint-300">
-                <Sparkles className="h-4 w-4" />
+                <FileText className="h-4 w-4" />
               </span>
               <div className="min-w-0">
                 <h3 className="font-display text-[13px] sm:text-base font-bold text-white truncate">
@@ -824,7 +823,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Tutup modal resi"
-              className="hidden sm:inline-flex items-center justify-center w-9 h-9 text-slate-300 hover:text-white rounded-full bg-white/10 hover:bg-white/15 cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center w-11 h-11 md:w-9 md:h-9 text-slate-300 hover:text-white rounded-full bg-white/10 hover:bg-white/15 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

@@ -575,7 +575,6 @@ export function TrackStatusPage() {
                   </p>
                   <p className="font-display mt-0.5 flex items-center gap-2 text-sm font-extrabold text-mint-300 sm:justify-end">
                     <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
                     </span>
                     {report.tahap}

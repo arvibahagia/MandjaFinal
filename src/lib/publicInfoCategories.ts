@@ -8,7 +8,6 @@ import {
   Radio,
   Shield,
   ShieldCheck,
-  Sparkles,
   Tag,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -113,7 +112,7 @@ export function getPublicCategoryMeta(tag: string): PublicCategoryMeta {
   }
   if (normalized.includes('layanan') || normalized.includes('inovasi')) {
     return {
-      icon: Sparkles,
+      icon: Megaphone,
       subtitle: 'Pembaruan layanan masyarakat',
       accentText: 'text-emerald-700',
       accentBg: 'bg-emerald-500/12',

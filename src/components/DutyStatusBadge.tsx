@@ -7,7 +7,6 @@ import {
   MinusCircle,
   MoonStar,
   ShieldCheck,
-  Sparkles,
   Sun,
   Sunrise,
 } from 'lucide-react';
@@ -174,7 +173,7 @@ const VARIANT_CONFIG: Record<DutyBadgeVariant, VariantVisualConfig> = {
     },
   },
   acara_besar: {
-    icon: Sparkles,
+    icon: CalendarCheck2,
     defaultCode: 'ACARA BESAR',
     defaultSublabel: 'Penugasan Acara Besar',
     isLive: true,
@@ -520,7 +519,6 @@ export function DutyStatusBadge({
                 <span className="relative flex h-2 w-2 shrink-0">
                   {cfg.isLive && (
                     <span
-                      className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${palette.ping}`}
                     />
                   )}
                   <span className={`relative inline-flex h-2 w-2 rounded-full ${palette.dot}`} />
@@ -553,7 +551,6 @@ export function DutyStatusBadge({
         <span className="relative flex h-1.5 w-1.5 shrink-0">
           {cfg.isLive && (
             <span
-              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${palette.ping}`}
             />
           )}
           <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${palette.dot}`} />

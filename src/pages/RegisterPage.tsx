@@ -9,7 +9,6 @@ import {
   Radio,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   UserPlus,
   XCircle,
 } from 'lucide-react';
@@ -369,7 +368,7 @@ export function RegisterPage() {
 
               <div className="mt-5 space-y-2.5 xl:mt-6">
                 <p className="eyebrow text-[10px] text-mint-300">
-                  <Sparkles className="h-3 w-3" />
+                  <UserPlus className="h-3 w-3" />
                   Akses Resmi Terproteksi
                 </p>
                 <h2 className="font-display text-xl leading-[1.2] font-extrabold tracking-tight text-balance xl:text-[1.35rem]">
@@ -397,7 +396,6 @@ export function RegisterPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2 text-[11px] font-semibold text-white">
                     <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
                     </span>
                     Piket Siaga Mako

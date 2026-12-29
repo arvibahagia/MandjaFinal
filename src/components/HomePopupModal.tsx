@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ExternalLink,
   Megaphone,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -252,6 +251,8 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                     <img
                       src={active.imageUrl}
                       alt={active.title}
+                      width={640}
+                      height={360}
                       className="h-full w-full object-cover"
                     />
                   </div>
@@ -260,7 +261,7 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                   <span
                     className={`absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase backdrop-blur-md ${theme.badgeBg} ${theme.badgeText}`}
                   >
-                    <Sparkles className="h-3 w-3" />
+                    <Megaphone className="h-3 w-3" />
                     {active.badge || 'Pengumuman'}
                   </span>
 

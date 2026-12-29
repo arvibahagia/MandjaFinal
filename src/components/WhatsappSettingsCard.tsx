@@ -333,7 +333,7 @@ export function WhatsappSettingsCard() {
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-600 leading-relaxed">
         <strong>Opsi API Resmi &amp; Gratis (Legal):</strong> Gunakan paket gratis/trial resmi dari{' '}
-        <strong>Meta WhatsApp Cloud API</strong> (developers.facebook.com — kuota uji &amp; free tier bulanan),{' '}
+        <strong>Meta WhatsApp Cloud API</strong> (developers.facebook.com: kuota uji &amp; free tier bulanan),{' '}
         <strong>Fonnte</strong> (fonnte.com), atau <strong>Wablas</strong> (wablas.com). Sistem hanya menerima API Key yang sah dan menolak URL internal/privat.
       </div>
 

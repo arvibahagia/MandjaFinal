@@ -614,7 +614,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const target = resolveNotificationTarget(latest, currUser.role);
             showDeviceNotification({
               title: getNotificationBadgeHeading(latest),
-              body: `${latest.judul} — ${latest.message}`,
+              body: `${latest.judul}: ${latest.message}`,
               url: target.url,
               tag: `notif-${latest.id}`,
             });
@@ -1061,7 +1061,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               const target = resolveNotificationTarget(notif, curr.role);
               showDeviceNotification({
                 title: getNotificationBadgeHeading(notif),
-                body: `${notif.judul} — ${notif.message}`,
+                body: `${notif.judul}: ${notif.message}`,
                 url: target.url,
                 tag: `notif-${notif.id}`,
                 urgent: notif.type === 'emergency',

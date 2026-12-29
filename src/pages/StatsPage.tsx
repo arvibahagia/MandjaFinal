@@ -546,7 +546,7 @@ export function StatsPage() {
       </div>
 
       <div className="container-shell space-y-5 py-8 sm:py-10">
-        {/* RINGKASAN KINERJA Card (Sesuai Gambar Referensi) */}
+        {/* Ringkasan kinerja */}
         <Reveal>
           <section className="relative overflow-hidden rounded-[28px] border border-emerald-200/75 bg-gradient-to-br from-white via-[#f7fbf8] to-emerald-50/75 p-5 shadow-[0_24px_60px_-42px_rgba(4,35,27,0.35)] sm:p-7">
             <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">

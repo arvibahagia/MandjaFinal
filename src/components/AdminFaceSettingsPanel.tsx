@@ -357,7 +357,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                     <p className="text-[11px] text-slate-500">
                       {manualEnabled
                         ? 'Aktif (kamera langsung tanpa galeri)'
-                        : 'Dinonaktifkan — wajib pakai wajah'}
+                        : 'Dinonaktifkan: wajib pakai wajah'}
                     </p>
                   </div>
                 </div>
@@ -396,7 +396,7 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
             </div>
 
             <div className="grid gap-3 md:grid-cols-3">
-              {/* MIN_SIMILARITY */}
+              {/* Minimum similarity */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <label

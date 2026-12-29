@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive,
+  BarChart3,
   ArrowRightLeft,
   CheckCircle2,
   Download,
@@ -19,7 +20,6 @@ import {
   Send,
   Settings,
   ShieldAlert,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -1042,7 +1042,7 @@ export function CsDashboardPage() {
               { id: 'chat' as const, label: 'Live Chat Masuk', icon: MessageSquare, badge: kpi.unreadChats || kpi.waitingChats },
               { id: 'laporan' as const, label: 'Semua Pengaduan Masyarakat', icon: Inbox, badge: kpi.activeReportsCount },
               { id: 'akun' as const, label: 'Kelola Akun Pengguna', icon: Users, badge: 0 },
-              { id: 'rekap' as const, label: 'Rekap & Performa CS', icon: Sparkles, badge: kpi.pendingRejects },
+              { id: 'rekap' as const, label: 'Rekap & Performa CS', icon: BarChart3, badge: kpi.pendingRejects },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = view === tab.id;
@@ -1539,7 +1539,7 @@ export function CsDashboardPage() {
                           onClick={() => setShowQuickReplies((v) => !v)}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/70 transition-colors hover:bg-emerald-100"
                         >
-                          <Sparkles className="h-3 w-3" />
+                          <MessageSquare className="h-3 w-3" />
                           {showQuickReplies ? 'Sembunyikan Template' : 'Template Jawaban Cepat'}
                         </button>
                         {chatImage && (

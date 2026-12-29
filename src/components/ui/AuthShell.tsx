@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Radio, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Radio, ShieldCheck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { HorizontalLogo } from '../LinmasLogo';
 import { EASE_OUT } from './motion';
@@ -51,7 +51,7 @@ export function AuthShell({
 
               <div className="mt-10 space-y-4">
                 <p className="eyebrow text-mint-300">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <ShieldCheck className="h-3.5 w-3.5" />
                   Akses Resmi Terproteksi
                 </p>
                 <h2 className="font-display text-2xl leading-[1.18] font-extrabold tracking-tight text-balance xl:text-[1.75rem]">
@@ -75,7 +75,6 @@ export function AuthShell({
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-xs font-semibold text-white">
                     <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
                     </span>
                     Piket Siaga Mako

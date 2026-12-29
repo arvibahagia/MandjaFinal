@@ -535,10 +535,10 @@ export function SiteConfigManagerPanel({
         )}
       </div>
 
-      {/* TAB: TEMA WEBSITE (EKSKLUSIF SUPERADMIN) */}
+      {/* Tab tema website (khusus superadmin) */}
       {subTab === 'tema' && <ThemeSettingsPanel />}
 
-      {/* TAB 1: WHATSAPP, KANAL RESMI & SOSMED */}
+      {/* Tab 1: WhatsApp, kanal resmi, dan media sosial */}
       {subTab === 'kontak' && (
         <div className="space-y-5">
           {/* WhatsApp, Email, Alamat */}
@@ -754,7 +754,7 @@ export function SiteConfigManagerPanel({
         </div>
       )}
 
-      {/* TAB 2: NOMOR TELEPON DARURAT & JAM OPERASIONAL */}
+      {/* Tab 2: Nomor darurat dan jam operasional */}
       {subTab === 'darurat' && (
         <div className="space-y-5">
           {/* Aturan Jam Piket Sistem (Absensi & Pengingat Otomatis) */}
@@ -1070,7 +1070,7 @@ export function SiteConfigManagerPanel({
         </div>
       )}
 
-      {/* TAB 3: MEMBUAT & MENGELOLA HALAMAN */}
+      {/* Tab 3: Kelola halaman */}
       {subTab === 'halaman' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <form

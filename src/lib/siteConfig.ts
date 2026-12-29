@@ -88,7 +88,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     {
       id: 'damkar',
       name: 'Pemadam Kebakaran & Penyelamatan',
-      subtitle: 'Diskar PB Kota Bandung — Kebakaran, Evakuasi & Penyelamatan',
+      subtitle: 'Diskar PB Kota Bandung: Kebakaran, Evakuasi & Penyelamatan',
       logoUrl: '/assets/emergency/damkar-113.png',
       primaryNumber: '113',
       secondaryNumber: '(022) 113',
@@ -126,7 +126,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     {
       id: 'tagana',
       name: 'Tagana Dinas Sosial',
-      subtitle: 'Taruna Siaga Bencana — Bantuan Sosial & Pengungsian',
+      subtitle: 'Taruna Siaga Bencana: Bantuan Sosial & Pengungsian',
       logoUrl: '/assets/emergency/tagana-dinsos.png',
       primaryNumber: '0822-9835-5523',
       whatsappNumber: '0822-9835-5523',

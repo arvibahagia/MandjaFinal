@@ -8,7 +8,6 @@ import {
   Link2,
   Megaphone,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -367,7 +366,7 @@ export function HomePopupManagerPanel({ onCountChange }: HomePopupManagerPanelPr
                 <div className="flex shrink-0 items-center justify-between gap-2 bg-ink-950 px-4 py-3 text-white sm:px-5">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-mint-300">
-                      <Sparkles className="h-4 w-4" />
+                      <Megaphone className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
                       <h2 className="font-display truncate text-xs font-extrabold sm:text-sm">

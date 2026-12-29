@@ -102,7 +102,6 @@ export function ContactPage() {
               className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-900/35 ring-1 ring-rose-300/40 transition-all hover:-translate-y-0.5 hover:bg-rose-700"
             >
               <span className="relative flex h-2.5 w-2.5 shrink-0">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/80 opacity-75" />
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
               </span>
               <PhoneCall className="h-4 w-4 shrink-0" />
@@ -229,6 +228,8 @@ export function ContactPage() {
                         <img
                           src={c.logoUrl}
                           alt={`Logo ${c.name}`}
+                          width={48}
+                          height={48}
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"

@@ -142,7 +142,7 @@ export function ThemeBanner() {
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-400/60 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 px-3 py-1.5 text-center text-[11px] font-bold text-slate-950 shadow-xs">
           <span className="inline-flex items-center gap-1.5">
             <Eye className="h-3.5 w-3.5" />
-            Mode Pratinjau Lokal — Tema: {meta.shortName} (tidak terlihat oleh pengunjung lain)
+            Mode Pratinjau Lokal: {meta.shortName} (tidak terlihat oleh pengunjung lain)
           </span>
           <button
             type="button"

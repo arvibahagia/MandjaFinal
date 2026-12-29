@@ -364,7 +364,7 @@ export function TteSettingsPanel({ user }: TteSettingsPanelProps) {
     <div className="min-w-0 space-y-5">
       <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
         <h2 className="font-display break-words text-base sm:text-lg font-extrabold text-slate-900">
-          Data Kasi Pemerintahan &amp; TTE Elektronik — Kel. {ownKelurahan}
+          Data Kasi Pemerintahan &amp; TTE Elektronik: Kel. {ownKelurahan}
         </h2>
         <p className="break-words text-xs leading-relaxed text-slate-600">
           Perbarui nama, jabatan, dan NIP Kasi Pemerintahan Kelurahan {ownKelurahan}. Data ini

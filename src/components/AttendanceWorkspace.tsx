@@ -236,7 +236,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
   const [manualFallbackExpanded, setManualFallbackExpanded] = useState(false);
   const [previewSelfieUrl, setPreviewSelfieUrl] = useState<string | null>(null);
 
-  // Camera state (cadangan absensi manual — mendukung kamera depan & belakang)
+  // Camera state (cadangan absensi manual, mendukung kamera depan dan belakang)
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
   const [cameraSwitching, setCameraSwitching] = useState(false);
@@ -1640,7 +1640,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
 
   return (
     <div className="space-y-6">
-      {/* BANNER SESI PIKET AKTIF — MEMUDAHKAN ABSEN PULANG / AKHIRI PIKET TERMASUK LEPAS PIKET MALAM KEDUA DI JAM 07:00 WIB */}
+      {/* Banner sesi piket aktif */}
       {myActiveAttendance && myActiveClockOutLock && (
         <section className="relative overflow-hidden rounded-2xl border border-amber-300/90 bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-950 p-5 text-white shadow-lg">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -2351,7 +2351,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                 </span>
               </div>
 
-              {/* METODE WAJAH: Verifikasi Wajah Langsung (Face Verification + Passive Anti-Spoofing) */}
+              {/* Metode verifikasi wajah */}
               {faceEnabled ? (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2522,7 +2522,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                   </div>
                 )}
 
-              {/* METODE MANUAL: Otomatis terbuka & menjadi utama jika Wajah nonaktif, atau cadangan jika Keduanya aktif */}
+              {/* Metode absensi manual */}
               {manualEnabled ? (
                 <div
                   className={`rounded-2xl border overflow-hidden ${
@@ -3025,7 +3025,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         </section>
       </div>
 
-      {/* JADWAL PIKET RESMI KECAMATAN & KELURAHAN */}
+      {/* Jadwal piket resmi */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
@@ -3373,6 +3373,8 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                                 <img
                                   src={tteQrDataUrl}
                                   alt={`QR TTE Elektronik ${activeSchedule.tte.signatureCode}`}
+                                  width={56}
+                                  height={56}
                                   className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
                                 />
                               )}

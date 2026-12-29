@@ -1636,7 +1636,7 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
     noteLine.forEach((ln, idx) => ctx.fillText(ln, padX, fy + 142 + idx * 18));
   }
 
-  // Right TTE Elektronik Card — sleek & proportional (Point #1)
+  // Right TTE Elektronik card
   const cardW = 500;
   const cardH = 144;
   const cardX = W - padX - cardW;
@@ -1868,7 +1868,7 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
     doc.text(schedule.note, marginX, afterLegendY + 9.5, { maxWidth: 180 });
   }
 
-  // Right TTE Elektronik Signatory Card — sleek & proportional (Point #1)
+  // Right TTE Elektronik signatory card
   const tteBoxW = 84;
   const tteBoxH = 22.5;
   const tteBoxX = pageW - marginX - tteBoxW;
@@ -2028,7 +2028,7 @@ export async function downloadUserGuidePdf(): Promise<string> {
   doc.text(introText, margin + 4, y + 10.5);
   y += 23;
 
-  // BAB 1: ALUR PELAPORAN WARGA
+  // Bab 1: Alur pelaporan warga
   drawSectionHeader(
     '1',
     'ALUR PELAPORAN WARGA (MASYARAKAT)',
@@ -2036,28 +2036,28 @@ export async function downloadUserGuidePdf(): Promise<string> {
   );
   drawSteps([
     {
-      heading: 'Langkah 1 — Daftar Akun atau Masuk (Login)',
+      heading: 'Langkah 1: Daftar Akun atau Masuk (Login)',
       body: 'Klik tombol "Masuk / Daftar" pada bilah navigasi. Buat akun warga menggunakan nama lengkap, username, email aktif, dan kata sandi, lalu masuk ke portal.',
     },
     {
-      heading: 'Langkah 2 — Buka Menu "Buat Laporan"',
+      heading: 'Langkah 2: Buka Menu "Buat Laporan"',
       body: 'Pilih kategori kejadian (Banjir, Longsor, Keributan, Pohon Tumbang, Kebakaran, Gangguan Trantibum, dll.), tentukan tingkat urgensi (Darurat, Tinggi, Sedang, Rendah), dan pilih kelurahan kejadian.',
     },
     {
-      heading: 'Langkah 3 — Tentukan Lokasi & Lampirkan Bukti Foto',
+      heading: 'Langkah 3: Tentukan Lokasi & Lampirkan Bukti Foto',
       body: 'Gunakan tombol GPS otomatis atau isi alamat lengkap lokasi kejadian. Lampirkan foto dari galeri atau gunakan Kamera Langsung (izin kamera hanya diminta saat tombol kamera langsung ditekan). Aktifkan opsi "Anonim" bila ingin merahasiakan identitas di halaman publik.',
     },
     {
-      heading: 'Langkah 4 — Simpan Nomor Tiket & Lacak Progres',
+      heading: 'Langkah 4: Simpan Nomor Tiket & Lacak Progres',
       body: 'Setelah terkirim, sistem menerbitkan Nomor Tiket (contoh: SMJ-2026-001) dan Bukti PDF/QR Code. Gunakan halaman "Cek Status" atau Dashboard Pelapor untuk memantau 5 tahap: Tulis Laporan -> Proses Verifikasi -> Tindak Lanjut -> Beri Tanggapan -> Selesai.',
     },
     {
-      heading: 'Langkah 5 — Live Chat & Ulasan Penanganan',
+      heading: 'Langkah 5: Live Chat & Ulasan Penanganan',
       body: 'Gunakan tombol "Live Chat" untuk komunikasi cepat dengan piket Mako. Setelah laporan selesai ditangani, berikan rating & ulasan untuk evaluasi pelayanan.',
     },
   ]);
 
-  // BAB 2: PANDUAN ANGGOTA (SATGAS, SATLINMAS & LINMAS RW)
+  // Bab 2: Panduan anggota
   drawSectionHeader(
     '2',
     'PANDUAN ANGGOTA (SATGAS LINMAS, SATLINMAS KELURAHAN & LINMAS RW)',
@@ -2082,7 +2082,7 @@ export async function downloadUserGuidePdf(): Promise<string> {
     },
   ]);
 
-  // BAB 3: PANDUAN ADMIN KELURAHAN
+  // Bab 3: Panduan admin kelurahan
   drawSectionHeader(
     '3',
     'PANDUAN ADMIN KELURAHAN',
@@ -2107,7 +2107,7 @@ export async function downloadUserGuidePdf(): Promise<string> {
     },
   ]);
 
-  // BAB 4: PANDUAN SUPER ADMIN KECAMATAN
+  // Bab 4: Panduan super admin kecamatan
   drawSectionHeader(
     '4',
     'PANDUAN SUPER ADMIN KECAMATAN',
@@ -2235,7 +2235,7 @@ export async function downloadExecutiveMonthlyPdf(
   doc.text('PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI', textX, y + 6.5);
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(11.5);
-  doc.text('LAPORAN BULANAN PIMPINAN — LAPOR SiMandja', textX, y + 12);
+  doc.text('LAPORAN BULANAN PIMPINAN - LAPOR SiMandja', textX, y + 12);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.4);
   doc.setTextColor(203, 213, 225);

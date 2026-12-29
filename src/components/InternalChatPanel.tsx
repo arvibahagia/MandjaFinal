@@ -762,7 +762,7 @@ export function InternalChatPanel({
               }`
         }`}
       >
-        {/* LEFT PANE: GROUP + DIRECT LIST */}
+        {/* Left pane: conversation list */}
         <aside
           className={`flex w-full shrink-0 flex-col border-r border-slate-200/80 bg-slate-50/70 lg:w-[320px] xl:w-[340px] ${
             selected ? 'hidden lg:flex' : 'flex'
@@ -971,6 +971,8 @@ export function InternalChatPanel({
                             <img
                               src={person.avatarUrl}
                               alt={person.namaLengkap}
+                              width={40}
+                              height={40}
                               className="h-10 w-10 rounded-xl object-cover border border-black/10"
                             />
                           ) : (
@@ -1047,7 +1049,7 @@ export function InternalChatPanel({
           </div>
         </aside>
 
-        {/* RIGHT PANE: ACTIVE CONVERSATION */}
+        {/* Right pane: active conversation */}
         <section
           className={`flex min-w-0 flex-1 flex-col bg-[#f4f7f5] ${
             selected ? 'flex' : 'hidden lg:flex'
@@ -1102,6 +1104,8 @@ export function InternalChatPanel({
                           <img
                             src={activePeer.avatarUrl}
                             alt={activePeer.namaLengkap}
+                            width={40}
+                            height={40}
                             className="h-10 w-10 rounded-xl object-cover border border-slate-200"
                           />
                         ) : (
@@ -1354,6 +1358,8 @@ export function InternalChatPanel({
                                     <img
                                       src={msg.imageUrl}
                                       alt="Lampiran chat"
+                                      width={480}
+                                      height={320}
                                       className="max-h-60 w-full object-cover"
                                     />
                                   </button>
@@ -1470,7 +1476,6 @@ export function InternalChatPanel({
                     {pendingNewCount > 0 ? (
                       <>
                         <span className="relative flex h-2 w-2 shrink-0">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
                           <span className="relative inline-flex h-2 w-2 rounded-full bg-mint-400" />
                         </span>
                         <span className="font-mono text-[11px] font-extrabold tabular-nums text-mint-300">

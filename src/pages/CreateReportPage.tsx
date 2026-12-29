@@ -15,7 +15,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -609,7 +608,7 @@ export function CreateReportPage() {
     <div className="page-canvas">
       <div className="relative container-shell py-4 sm:py-6 lg:py-7">
         <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-12">
-          {/* ASIDE PANDUAN EKSKLUSIF */}
+          {/* Panduan pelaporan */}
           <aside className="order-2 lg:order-1 lg:col-span-4">
             <div className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-6 text-white lg:sticky lg:top-24">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -620,7 +619,7 @@ export function CreateReportPage() {
 
               <div className="relative">
                 <p className="eyebrow text-mint-300">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <FileText className="h-3.5 w-3.5" />
                   Formulir Pengaduan Resmi
                 </p>
                 <h2 className="font-display mt-3 text-2xl leading-tight font-extrabold tracking-tight">
@@ -685,7 +684,7 @@ export function CreateReportPage() {
             </div>
           </aside>
 
-          {/* FORM UTAMA MEWAH */}
+          {/* Form utama */}
           <div className="order-1 lg:order-2 lg:col-span-8">
             <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_36px_90px_-52px_rgba(4,35,27,0.4)]">
               {/* Hero header form */}
@@ -1050,7 +1049,7 @@ export function CreateReportPage() {
                       </div>
                     )}
 
-                    {/* VISUAL URGENCY SELECTOR CARDS */}
+                    {/* Pilihan tingkat urgensi */}
                     <div className="space-y-2">
                       <span className="field-label mb-0">Tingkat Urgensi</span>
                       <div

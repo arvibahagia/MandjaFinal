@@ -401,7 +401,7 @@ export function DistrictReportMap({
                   className="cursor-pointer"
                   onClick={() => setSelectedPinId(p.report.id)}
                 >
-                  <title>{`${p.report.ticketNumber} — ${p.report.judul} (${p.report.tahap})`}</title>
+                  <title>{`${p.report.ticketNumber}: ${p.report.judul} (${p.report.tahap})`}</title>
                   {p.category === 'baru' && (
                     <circle r="15" fill={fillColor} opacity="0.24" />
                   )}

@@ -23,7 +23,6 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Twitter,
   User as UserIcon,
   UserPlus,
@@ -134,7 +133,6 @@ const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
           </span>
           <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-mint-500/25 bg-mint-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-mint-300">
             <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
             </span>
             Siaga 24/7
@@ -920,7 +918,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-mint-300 transition-colors hover:bg-mint-400/25 sm:px-2.5"
             >
               <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
               </span>
               <Megaphone className="h-3 w-3 shrink-0" />
@@ -961,7 +958,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                       {item.content.length > 75 ? '…' : ''}
                     </span>
                     <span aria-hidden="true" className="ml-2 text-mint-500/40">
-                      ✦
+                      ·
                     </span>
                   </button>
                 ))}
@@ -1515,7 +1512,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             <div className="container-shell flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="eyebrow text-mint-300">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <ShieldCheck className="h-3.5 w-3.5" />
                   Kanal pengaduan resmi
                 </p>
                 <h2 className="font-display text-2xl leading-tight font-extrabold text-white text-balance sm:text-3xl">
@@ -1776,7 +1773,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
                       <span className="relative flex h-1.5 w-1.5">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
                         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
                       </span>
                       {siteConfig.operationalHours?.[0]?.label || 'Siaga Piket 24 Jam'}

@@ -386,7 +386,7 @@ export function analyzeFrameLighting(video: HTMLVideoElement): LightingAnalysis 
         highlightRatio,
         condition: 'very_dark',
         label: 'Sangat Gelap',
-        hint: 'Auto-Cahaya aktif — nyalakan Lampu Layar di kanan atas agar lebih jelas.',
+        hint: 'Auto-Cahaya aktif: nyalakan Lampu Layar di kanan atas agar lebih jelas.',
         needsEnhance: true,
       };
     }
@@ -398,7 +398,7 @@ export function analyzeFrameLighting(video: HTMLVideoElement): LightingAnalysis 
         highlightRatio,
         condition: 'backlit',
         label: 'Backlight',
-        hint: 'Latar lebih terang dari wajah — Auto-Cahaya menyeimbangkan bayangan wajah.',
+        hint: 'Latar lebih terang dari wajah. Auto-Cahaya menyeimbangkan bayangan wajah.',
         needsEnhance: true,
       };
     }
@@ -410,7 +410,7 @@ export function analyzeFrameLighting(video: HTMLVideoElement): LightingAnalysis 
         highlightRatio,
         condition: 'dim',
         label: 'Redup',
-        hint: 'Cahaya redup — Auto-Cahaya membantu mencerahkan detail wajah.',
+        hint: 'Cahaya redup. Auto-Cahaya membantu mencerahkan detail wajah.',
         needsEnhance: true,
       };
     }
@@ -422,7 +422,7 @@ export function analyzeFrameLighting(video: HTMLVideoElement): LightingAnalysis 
         highlightRatio,
         condition: 'overexposed',
         label: 'Terlalu Terang',
-        hint: 'Cahaya berlebih/silau — Auto-Cahaya meredam pantulan. Hindari sorot langsung.',
+        hint: 'Cahaya berlebih/silau. Auto-Cahaya meredam pantulan; hindari sorot langsung.',
         needsEnhance: true,
       };
     }
@@ -434,7 +434,7 @@ export function analyzeFrameLighting(video: HTMLVideoElement): LightingAnalysis 
         highlightRatio,
         condition: 'bright',
         label: 'Terang',
-        hint: 'Cahaya kuat — Auto-Cahaya menjaga kontras wajah.',
+        hint: 'Cahaya kuat. Auto-Cahaya menjaga kontras wajah.',
         needsEnhance: true,
       };
     }
@@ -582,7 +582,7 @@ export function buildEnhancedFrameCanvas(
 /**
  * Runs @vladmandic/human face detection with 3-tier adaptive lighting preprocessing
  * (adaptive LUT -> alternate exposure/raw -> p2..p98 auto-levels stretch) so faces
- * stay readable across dark, dim, backlit, bright, and overexposed conditions —
+ * stay readable across dark, dim, backlit, bright, and overexposed conditions:
  * 100% free & client-side with zero paid APIs.
  */
 export async function detectFaceAdaptive(

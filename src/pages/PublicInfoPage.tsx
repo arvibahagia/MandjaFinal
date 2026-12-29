@@ -275,6 +275,8 @@ export function PublicInfoPage() {
                     <img
                       src={activePost.gambarUrl}
                       alt={activePost.judul}
+                      width={960}
+                      height={540}
                       decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
@@ -817,6 +819,8 @@ export function PublicInfoPage() {
                         <img
                           src={post.gambarUrl}
                           alt={post.judul}
+                          width={640}
+                          height={400}
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"

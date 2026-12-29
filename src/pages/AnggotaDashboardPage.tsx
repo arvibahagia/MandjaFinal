@@ -723,7 +723,7 @@ export function AnggotaDashboardPage() {
         todayWibStr <= l.tanggalSelesai
     );
 
-    // 1. Prioritas utama: Izin resmi yang SUDAH DISETUJUI Admin untuk tanggal hari ini -> status terbaca IZIN
+    // 1. Prioritas utama: izin resmi yang disetujui untuk hari ini
     if (approvedLeaveToday || dutyStatus?.dutyType === 'Izin') {
       const leaveKind = approvedLeaveToday
         ? approvedLeaveToday.jenisIzin === 'Izin Lainnya' && approvedLeaveToday.jenisLainnya
@@ -1879,7 +1879,7 @@ export function AnggotaDashboardPage() {
             : 'space-y-5 px-4 py-5 sm:px-6 lg:px-5 lg:py-6'
         }`}
       >
-      {/* TOP BAR PETUGAS LAPANGAN — Khusus Mobile/Tablet (Desktop Menyatu di Panel Kiri Full) */}
+      {/* Top bar petugas lapangan (mobile/tablet) */}
       <header className="theme-hero-panel relative z-30 rounded-2xl border p-3 text-white sm:p-3.5 lg:hidden">
         <div className="flex flex-col gap-2.5">
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5">
@@ -1997,7 +1997,7 @@ export function AnggotaDashboardPage() {
         </div>
       </header>
 
-      {/* DESKTOP 2-KOLOM FULL KIRI: IDENTITAS + KONTROL + MENU DI KIRI, TAMPILAN TERPILIH DI KANAN */}
+      {/* Desktop 2-column layout */}
       <div className="lg:flex lg:items-start lg:gap-4">
         <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
           <DashboardSidebarMenu
@@ -2243,7 +2243,7 @@ export function AnggotaDashboardPage() {
         </section>
       )}
 
-      {/* Notifikasi HP & Browser Banner — hanya di tab Pengaduan */}
+      {/* Banner notifikasi HP dan browser (tab pengaduan) */}
       {activeMode === 'pengaduan' && notifPermission !== 'granted' && !inAppNotifActive && (
         <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
@@ -2593,7 +2593,7 @@ export function AnggotaDashboardPage() {
                 }`}
               >
                 {onlyPendingConfirm
-                  ? `Menampilkan Menunggu Konfirmasi Saya (${pendingConfirmCount}) — Klik untuk Semua`
+                  ? `Menampilkan Menunggu Konfirmasi Saya (${pendingConfirmCount}): Klik untuk Semua`
                   : `Menunggu Konfirmasi Saya (${pendingConfirmCount})`}
               </button>
             )}
@@ -4161,7 +4161,7 @@ export function AnggotaDashboardPage() {
                           <h3 className="font-display text-base font-bold text-slate-900">
                             {lv.jenisIzin}
                             {lv.jenisIzin === 'Izin Lainnya' && lv.jenisLainnya
-                              ? ` — ${lv.jenisLainnya}`
+                              ? `: ${lv.jenisLainnya}`
                               : ''}
                           </h3>
                         </div>

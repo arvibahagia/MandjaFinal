@@ -14,7 +14,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -443,7 +442,7 @@ export function AdminEventDutyPanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
-                <Sparkles className="h-3.5 w-3.5" />
+                <CalendarDays className="h-3.5 w-3.5" />
                 Status Acara Besar &amp; Acara Tertentu
               </span>
               <span className="font-mono text-[11px] text-slate-500">
@@ -811,7 +810,7 @@ export function AdminEventDutyPanel({
                         }`}
                       >
                         {t === 'Acara Besar' ? (
-                          <Sparkles className="h-4 w-4 text-rose-600" />
+                          <Flag className="h-4 w-4 text-rose-600" />
                         ) : (
                           <Flag className="h-4 w-4 text-sky-600" />
                         )}

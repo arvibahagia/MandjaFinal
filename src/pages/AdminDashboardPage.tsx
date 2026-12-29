@@ -55,7 +55,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Siren,
-  Sparkles,
   Star,
   Timer,
   Trash2,
@@ -3887,7 +3886,7 @@ export function AdminDashboardPage() {
               {
                 id: 'popup_home',
                 label: 'Pop-up Beranda',
-                icon: Sparkles,
+                icon: CalendarClock,
                 badge: homePopupCount,
                 onClick: () => selectTab('popup_home'),
               },
@@ -4030,7 +4029,7 @@ export function AdminDashboardPage() {
           printReport || printRecapType ? 'no-print' : ''
         }`}
       >
-        {/* TOP COMMAND BAR (Khusus Mobile/Tablet — Desktop Menyatu di Panel Kiri Full) */}
+        {/* Top command bar (mobile/tablet) */}
         <header className="theme-hero-panel relative z-30 rounded-2xl border p-3 text-white sm:p-3.5 lg:hidden">
           <div className="flex flex-col gap-2.5">
             {/* Identity + Mobile Compact Circular Menu Dropdown */}
@@ -4135,7 +4134,7 @@ export function AdminDashboardPage() {
           </div>
         </header>
 
-        {/* DESKTOP 2-KOLOM FULL KIRI: IDENTITAS + KONTROL + MENU DI KIRI, TAMPILAN TERPILIH DI KANAN */}
+        {/* Desktop 2-column layout */}
         <div className="lg:flex lg:items-start lg:gap-4">
           <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
             <DashboardSidebarMenu
@@ -4230,14 +4229,14 @@ export function AdminDashboardPage() {
             />
           </aside>
 
-          {/* MAIN FOCUSED WORKSPACE */}
+          {/* Main workspace */}
           <div className="min-w-0 flex-1 space-y-5">
           {!isSuperAdmin && !user.kelurahan && (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-950 shadow-sm">
               Wilayah kelurahan untuk akun Admin Kelurahan ini belum ditetapkan. Seluruh data wilayah dikunci demi keamanan. Hubungi Super Admin Kecamatan untuk melengkapi wilayah tugas Anda.
             </div>
           )}
-          {/* Operational KPI Strip — hanya saat membuka Pusat Pengaduan / Arsip Pengaduan */}
+          {/* Operational KPI strip (pusat & arsip pengaduan) */}
           {(activeTab === 'laporan' || activeTab === 'arsip') && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
               <button
@@ -4332,7 +4331,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB 1 & 2: PUSAT PENGADUAN AKTIF & ARSIP LAPORAN PENGADUAN */}
+          {/* Tab 1 & 2: Pusat dan arsip pengaduan */}
           {(activeTab === 'laporan' || activeTab === 'arsip') && (
             <div id="admin-reports-workspace" className="scroll-mt-24 space-y-4">
               {/* Filter & Search Console */}
@@ -5983,7 +5982,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: PANTAU, EDIT & HAPUS LAPORAN KEGIATAN ANGGOTA (TANPA MEMBUAT KEGIATAN BARU) */}
+          {/* Tab laporan kegiatan anggota */}
           {activeTab === 'kegiatan' && (
             <div className="space-y-4">
               <div className="bg-slate-900 text-slate-200 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -6378,7 +6377,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: PENUGASAN ACARA BESAR / ACARA TERTENTU & ABSENSI ACARA */}
+          {/* Tab penugasan dan absensi acara */}
           {activeTab === 'acara' && (
             <Suspense fallback={<LazyPanelFallback label="Memuat panel penugasan acara..." />}>
               <AdminEventDutyPanel
@@ -6389,7 +6388,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: PANTAU ABSENSI ANGGOTA KECAMATAN & KELURAHAN (MONITORING & KONTROL BIOMETRIK) */}
+          {/* Tab monitoring absensi anggota */}
           {activeTab === 'absensi' && (
             <div className="space-y-4">
               <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_-45px_rgba(4,35,27,0.35)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -6809,7 +6808,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: KELOLA JADWAL PIKET (FOTO KE JADWAL AI & AUTO GENERATE BULAN BERIKUTNYA) */}
+          {/* Tab kelola jadwal piket */}
           {activeTab === 'jadwal' && (
             <Suspense fallback={<LazyPanelFallback label="Memuat jadwal piket..." />}>
               <ScheduleManagerPanel user={user} />
@@ -7018,7 +7017,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB 2: LIVE AGENT ADMIN CHAT (KHUSUS SUPER ADMIN KECAMATAN) */}
+          {/* Tab live agent admin chat */}
           {activeTab === 'chat' && isSuperAdmin && (
             <div
               className={
@@ -7664,7 +7663,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB 3: MANAJEMEN AKUN & DATABASE (SUPER ADMIN & SCOPED ADMIN KELURAHAN) */}
+          {/* Tab manajemen akun dan database */}
           {activeTab === 'akun' && canManageUsers && (
             <div className="space-y-5">
               {isSuperAdmin && dbStatus && (
@@ -9116,7 +9115,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: PETA KEJADIAN REAL-TIME & HEATMAP (SUPER ADMIN ONLY) */}
+          {/* Tab peta kejadian dan heatmap */}
           {activeTab === 'peta' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memuat peta wilayah..." />}>
               <DistrictReportMap
@@ -9130,7 +9129,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: RIWAYAT KINERJA INDIVIDU & TEMUAN PATROLI */}
+          {/* Tab riwayat kinerja dan temuan patroli */}
           {activeTab === 'kinerja' && (
             <div className="space-y-5">
               <Suspense fallback={<LazyPanelFallback label="Memuat laporan bulanan pimpinan..." />}>
@@ -9458,7 +9457,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: NOTIFIKASI DARURAT MASSAL (SUPER ADMIN ONLY) */}
+          {/* Tab notifikasi darurat massal */}
           {activeTab === 'darurat' && isSuperAdmin && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
               <form
@@ -9606,7 +9605,7 @@ export function AdminDashboardPage() {
             </div>
           )}
 
-          {/* TAB: INFO KHUSUS ANGGOTA (SUPER ADMIN & ADMIN KELURAHAN UNTUK KELURAHANNYA SENDIRI) */}
+          {/* Tab info khusus anggota */}
           {activeTab === 'info_khusus' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
               {(isSuperAdmin || (user.role === 'admin_kelurahan' && Boolean(user.kelurahan))) && (
@@ -9942,7 +9941,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: CHAT KOORDINASI (GRUP 4 KELURAHAN + CHAT PRIBADI ANGGOTA) */}
+          {/* Tab chat koordinasi */}
           {activeTab === 'koordinasi' && (
             <Suspense fallback={<LazyPanelFallback label="Memuat chat koordinasi..." />}>
               <InternalChatPanel
@@ -9954,7 +9953,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: POP-UP BERANDA (KHUSUS SUPER ADMIN) */}
+          {/* Tab pop-up beranda */}
           {activeTab === 'popup_home' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memuat pengelola pop-up..." />}>
               <HomePopupManagerPanel onCountChange={setHomePopupCount} />
@@ -9968,7 +9967,7 @@ export function AdminDashboardPage() {
             </Suspense>
           )}
 
-          {/* TAB: CEK KESEHATAN WEBSITE & SERVER (KHUSUS SUPER ADMIN) */}
+          {/* Tab kesehatan website dan server */}
           {activeTab === 'system_health' && isSuperAdmin && (
             <Suspense fallback={<LazyPanelFallback label="Memeriksa kesehatan server..." />}>
               <SystemHealthPanel />

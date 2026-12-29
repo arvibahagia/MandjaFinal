@@ -22,7 +22,6 @@ import {
   Send,
   Settings,
   ShieldCheck,
-  Sparkles,
   Star,
   Trash2,
   User as UserIcon,
@@ -393,7 +392,7 @@ export function UserDashboardPage() {
   return (
     <div className="page-canvas">
       <div className="relative mx-auto w-full max-w-[96rem] space-y-4 px-3.5 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-4">
-        {/* DESKTOP 2-KOLOM: SIDEBAR EKSKLUSIF DI KIRI, RUANG LAYANAN WARGA DI KANAN */}
+        {/* Desktop 2-column layout */}
         <div className="lg:flex lg:items-start lg:gap-4">
           <aside className="hidden shrink-0 self-start lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100dvh-5.25rem)] lg:w-[248px] lg:overflow-y-auto lg:pr-0.5 sidebar-scroll xl:w-[260px]">
             <DashboardSidebarMenu
@@ -452,7 +451,7 @@ export function UserDashboardPage() {
           </aside>
 
           <div className="min-w-0 flex-1 space-y-5">
-            {/* HERO SAMBUTAN EKSKLUSIF WARGA (Obsidian Emerald Ambient Glass) */}
+            {/* Hero sambutan warga */}
             <section className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-5 text-white sm:p-7">
               <div
                 aria-hidden="true"
@@ -471,7 +470,7 @@ export function UserDashboardPage() {
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 font-mono text-[10px] font-bold tracking-widest text-mint-300 uppercase backdrop-blur-xs">
-                      <Sparkles className="h-3 w-3" />
+                      <ShieldCheck className="h-3 w-3" />
                       Portal Resmi Warga Mandalajati
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-emerald-100">
@@ -514,7 +513,7 @@ export function UserDashboardPage() {
               </div>
             </section>
 
-            {/* 4 KARTU STATISTIK BENTO INTERAKTIF */}
+            {/* Kartu statistik ringkasan */}
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_18px_45px_-34px_rgba(4,35,27,0.3)] transition-all hover:-translate-y-0.5 hover:border-slate-300 sm:p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -602,7 +601,7 @@ export function UserDashboardPage() {
               </div>
             </div>
 
-            {/* STRIP AKSES CEPAT LAYANAN WARGA */}
+            {/* Akses cepat layanan */}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {quickServices.map((svc) => {
                 const Icon = svc.icon;
@@ -671,7 +670,7 @@ export function UserDashboardPage() {
               </div>
             )}
 
-            {/* DAFTAR RIWAYAT LAPORAN + VISUAL 5-STEP TIMELINE + RESI + ULASAN */}
+            {/* Daftar riwayat laporan */}
             <section className="relative space-y-5 overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-4 shadow-[0_30px_80px_-55px_rgba(4,35,27,0.35)] sm:p-6 lg:p-7">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div className="space-y-1">
@@ -1004,7 +1003,7 @@ export function UserDashboardPage() {
                           </div>
                         </div>
 
-                        {/* VISUAL 5-TAHAP STEPPER TIMELINE */}
+                        {/* Stepper 5 tahap laporan */}
                         <div className="space-y-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5 pl-4 sm:p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span className="font-bold text-emerald-950">
@@ -1065,7 +1064,7 @@ export function UserDashboardPage() {
                           </div>
                         </div>
 
-                        {/* PANEL ULASAN PELAPOR & BALASAN SUPER ADMIN */}
+                        {/* Panel ulasan pelapor */}
                         {openReviewId === rep.id && (
                           <div className="ml-1.5 space-y-4 rounded-2xl border border-emerald-200/60 bg-white p-4 shadow-inner sm:p-5">
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
