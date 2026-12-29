@@ -17436,6 +17436,14 @@ async function startServer() {
     };
     saveDatabase();
     const cfg = getGoogleOAuthConfig(req);
+    broadcastAll({
+      type: 'google_oauth:updated',
+      payload: {
+        enabled: cfg.activeForPublic,
+        configured: cfg.configured,
+        explicitlyDisabled: !cfg.enabled,
+      },
+    });
     res.json({
       ok: true,
       enabled: cfg.enabled,

@@ -142,26 +142,33 @@ export function HomePage() {
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [activePostTag, setActivePostTag] = useState<string>('Semua');
 
-  const fetchPublicStats = useCallback(() => {
-    apiFetch<ReportStats>('/api/reports/public-stats')
+  const fetchPublicStats = useCallback((bypassCache = false) => {
+    apiFetch<ReportStats>('/api/reports/public-stats', bypassCache ? { cache: 'no-store' } : undefined)
       .then(setStats)
       .catch(() => null);
   }, []);
 
-  useEffect(() => {
-    fetchPublicStats();
-    apiFetch<{ posts?: PublicPost[] }>('/api/posts')
+  const fetchPublicPosts = useCallback((bypassCache = false) => {
+    apiFetch<{ posts?: PublicPost[] }>('/api/posts', bypassCache ? { cache: 'no-store' } : undefined)
       .then((res) => setAllPosts(Array.isArray(res?.posts) ? res.posts : []))
       .catch(() => null);
-  }, [fetchPublicStats]);
+  }, []);
+
+  useEffect(() => {
+    fetchPublicStats(false);
+    fetchPublicPosts(false);
+  }, [fetchPublicStats, fetchPublicPosts]);
 
   useEffect(() => {
     return subscribeWsEvent((evt) => {
       if (evt.type === 'report:created' || evt.type === 'report:updated' || evt.type === 'stats:changed') {
-        fetchPublicStats();
+        fetchPublicStats(true);
+      }
+      if (evt.type === 'posts:updated') {
+        fetchPublicPosts(true);
       }
     });
-  }, [subscribeWsEvent, fetchPublicStats]);
+  }, [subscribeWsEvent, fetchPublicStats, fetchPublicPosts]);
 
   const totalReports = stats?.total || 0;
   const resolutionRate =

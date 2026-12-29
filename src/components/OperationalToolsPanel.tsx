@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import QrScannerModal from './QrScannerModal';
 import { useConfirm } from './ConfirmProvider';
+import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 import {
   KELURAHAN_LIST,
@@ -72,6 +73,7 @@ export default function OperationalToolsPanel({
   initialTab = 'koreksi',
 }: Props) {
   const confirm = useConfirm();
+  const { subscribeWsEvent } = useAuth();
   const isAdmin = role === 'super_admin' || role === 'admin_kelurahan';
   const isSuperAdmin = role === 'super_admin';
   const isAnggota = role === 'anggota';
@@ -216,6 +218,19 @@ export default function OperationalToolsPanel({
   useEffect(() => {
     void loadActiveTab(tab);
   }, [tab, loadActiveTab]);
+
+  useEffect(() => {
+    return subscribeWsEvent((evt) => {
+      if (evt.type === 'patrol:checked_in') {
+        const incoming = evt.payload as PatrolLog | undefined;
+        if (incoming?.id) {
+          setPatrolLogs((prev) => (prev.some((l) => l.id === incoming.id) ? prev : [incoming, ...prev]));
+        } else if (tab === 'patroli') {
+          void loadActiveTab('patroli');
+        }
+      }
+    });
+  }, [subscribeWsEvent, tab, loadActiveTab]);
 
   // Handlers
   const submitCorrection = async (e: React.FormEvent) => {

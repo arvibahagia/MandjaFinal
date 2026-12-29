@@ -148,6 +148,17 @@ export function PublicInfoPage() {
     });
   }, [activePost, subscribeWsEvent]);
 
+  useEffect(() => {
+    return subscribeWsEvent((evt) => {
+      if (evt.type !== 'posts:updated') return;
+      apiFetch<{ posts: PublicPost[] }>('/api/posts', { cache: 'no-store' })
+        .then((res) => {
+          if (Array.isArray(res?.posts)) setPosts(res.posts);
+        })
+        .catch(() => null);
+    });
+  }, [subscribeWsEvent]);
+
   const handleSelectTag = (tag: string) => {
     if (tag === 'Semua') {
       const next = new URLSearchParams(searchParams);
