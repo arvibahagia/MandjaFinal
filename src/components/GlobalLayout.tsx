@@ -840,7 +840,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               scaleX: progressX,
               background: 'var(--theme-ribbon, linear-gradient(90deg, #0f4635 0%, #2ed99a 50%, #d3f56b 100%))',
             }}
-            className="absolute inset-x-4 bottom-0 h-[2px] origin-left rounded-full"
+            className="absolute inset-x-0 bottom-0 h-[2px] origin-left"
           />
 
           {/* Mobile drawer */}
