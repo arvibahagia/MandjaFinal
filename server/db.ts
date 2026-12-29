@@ -252,6 +252,10 @@ export interface FaceVerificationSettings {
   minAntispoof: number;
   allowFaceAttendance: boolean;
   allowManualFallback: boolean;
+  requireActiveLiveness?: boolean;
+  challengeCount?: 1 | 2;
+  strictAntiSpoof?: boolean;
+  preferredEngine?: 'auto' | 'human' | 'onnx';
   updatedAt?: string;
   updatedBy?: string;
 }
@@ -262,6 +266,10 @@ export const DEFAULT_FACE_VERIFICATION_SETTINGS: FaceVerificationSettings = {
   minAntispoof: 0.6,
   allowFaceAttendance: true,
   allowManualFallback: true,
+  requireActiveLiveness: true,
+  challengeCount: 1,
+  strictAntiSpoof: false,
+  preferredEngine: 'auto',
 };
 
 export function normalizeFaceVerificationSettings(
@@ -286,6 +294,20 @@ export function normalizeFaceVerificationSettings(
     allowFaceAttendance = true;
   }
 
+  const requireActiveLiveness =
+    typeof input?.requireActiveLiveness === 'boolean'
+      ? input.requireActiveLiveness
+      : Boolean(DEFAULT_FACE_VERIFICATION_SETTINGS.requireActiveLiveness);
+  const challengeCount: 1 | 2 = input?.challengeCount === 2 ? 2 : 1;
+  const strictAntiSpoof =
+    typeof input?.strictAntiSpoof === 'boolean'
+      ? input.strictAntiSpoof
+      : Boolean(DEFAULT_FACE_VERIFICATION_SETTINGS.strictAntiSpoof);
+  const preferredEngine: 'auto' | 'human' | 'onnx' =
+    input?.preferredEngine === 'human' || input?.preferredEngine === 'onnx'
+      ? input.preferredEngine
+      : 'auto';
+
   return {
     minSimilarity: clamp(
       input?.minSimilarity,
@@ -307,6 +329,10 @@ export function normalizeFaceVerificationSettings(
     ),
     allowFaceAttendance,
     allowManualFallback,
+    requireActiveLiveness,
+    challengeCount,
+    strictAntiSpoof,
+    preferredEngine,
     updatedAt: input?.updatedAt ? String(input.updatedAt) : undefined,
     updatedBy: input?.updatedBy ? String(input.updatedBy) : undefined,
   };

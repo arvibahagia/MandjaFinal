@@ -28,6 +28,21 @@ import {
   stopMediaStream,
   type LightingAnalysis,
 } from '../lib/faceVerification';
+import {
+  FACE_LIVENESS_CHALLENGES,
+  type FaceEngineId,
+  type FaceLivenessChallengeId,
+} from '../lib/faceEngine/types';
+import {
+  checkActiveLivenessChallenge,
+  createChallengeTracker,
+} from '../lib/faceEngine/livenessChallenges';
+import {
+  computeInterFrameConsistency,
+  cropFaceToCanvas,
+  initOnnxFaceEngine,
+  runMiniFASNetAntiSpoof,
+} from '../lib/faceEngine/onnxEngine';
 
 export interface FaceVerificationResultPayload {
   foto_bukti: string;
@@ -36,6 +51,9 @@ export interface FaceVerificationResultPayload {
   skor_antispoof: number;
   liveEmbedding: number[];
   faceChallengeToken: string;
+  faceEngine?: FaceEngineId;
+  faceChallengesPassed?: FaceLivenessChallengeId[];
+  faceFrameCount?: number;
 }
 
 interface FaceAttendanceModalProps {
@@ -96,6 +114,14 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
   const screenFlashManualOffRef = useRef(false);
   const veryDarkStreakRef = useRef(0);
   const [challengeSecondsLeft, setChallengeSecondsLeft] = useState<number | null>(null);
+  const [requiredChallenges, setRequiredChallenges] = useState<FaceLivenessChallengeId[]>([]);
+  const [passedChallenges, setPassedChallenges] = useState<FaceLivenessChallengeId[]>([]);
+  const [activeEngineId, setActiveEngineId] = useState<FaceEngineId>('human-v1');
+  const requiredChallengesRef = useRef<FaceLivenessChallengeId[]>([]);
+  const passedChallengesRef = useRef<FaceLivenessChallengeId[]>([]);
+  const challengeTrackerRef = useRef(createChallengeTracker());
+  const activeEngineRef = useRef<FaceEngineId>('human-v1');
+  const onnxAntispoofReadyRef = useRef(false);
   const [liveScores, setLiveScores] = useState<{
     similarity: number;
     liveness: number;
@@ -151,15 +177,21 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
     setLowLightDetected(false);
     setScreenFlashOn(false);
     setChallengeSecondsLeft(null);
+    setRequiredChallenges([]);
+    setPassedChallenges([]);
+    requiredChallengesRef.current = [];
+    passedChallengesRef.current = [];
+    challengeTrackerRef.current = createChallengeTracker();
     setLiveScores(null);
     setAutoCaptured(false);
     setOvalState('red');
     setStatusText('Menyiapkan Kamera & AI...');
 
-    const requestFreshChallenge = async (): Promise<string> => {
+    const requestFreshChallenge = async (preserveProgress = false): Promise<string> => {
       const challengeRes = await apiFetch<{
         challengeToken: string;
         expiresAt: number;
+        challenges?: FaceLivenessChallengeId[];
       }>('/api/attendance/face-challenge', {
         method: 'POST',
         body: JSON.stringify({ purpose: mode }),
@@ -167,6 +199,16 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
       if (!cancelled) {
         challengeTokenRef.current = challengeRes.challengeToken;
         challengeExpiresAtRef.current = challengeRes.expiresAt;
+        if (!preserveProgress && Array.isArray(challengeRes.challenges)) {
+          const valid = challengeRes.challenges.filter(
+            (id): id is FaceLivenessChallengeId => id in FACE_LIVENESS_CHALLENGES
+          );
+          requiredChallengesRef.current = valid;
+          passedChallengesRef.current = [];
+          challengeTrackerRef.current = createChallengeTracker();
+          setRequiredChallenges(valid);
+          setPassedChallenges([]);
+        }
         setChallengeSecondsLeft(
           Math.max(1, Math.ceil((challengeRes.expiresAt - Date.now()) / 1000))
         );
@@ -181,7 +223,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
         setChallengeSecondsLeft(left);
         if (left <= 8 && !refreshingChallengeRef.current) {
           refreshingChallengeRef.current = true;
-          requestFreshChallenge()
+          requestFreshChallenge(true)
             .catch(() => null)
             .finally(() => {
               refreshingChallengeRef.current = false;
@@ -212,7 +254,8 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
           throw new Error('Data wajah belum terdaftar. Silakan lakukan Daftar Wajah terlebih dahulu.');
         }
 
-        const [human, stream] = await Promise.all([
+        const wantOnnx = (settingsRef.current?.preferredEngine || 'auto') !== 'human';
+        const [human, stream, , onnxStatus] = await Promise.all([
           getHumanInstance((msg) => {
             if (!cancelled) setStatusText(msg);
           }),
@@ -224,8 +267,20 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
             },
             audio: false,
           }),
-          requestFreshChallenge(),
+          requestFreshChallenge(false),
+          wantOnnx ? initOnnxFaceEngine() : Promise.resolve(null),
         ]);
+
+        if (onnxStatus?.available && !cancelled) {
+          onnxAntispoofReadyRef.current = onnxStatus.antispoofReady;
+          const eng: FaceEngineId = onnxStatus.arcfaceReady ? 'onnx-arcface' : 'human-v1';
+          activeEngineRef.current = eng;
+          setActiveEngineId(eng);
+        } else if (!cancelled) {
+          onnxAntispoofReadyRef.current = false;
+          activeEngineRef.current = 'human-v1';
+          setActiveEngineId('human-v1');
+        }
 
         if (cancelled || !activeRef.current) {
           stopMediaStream(stream);
@@ -358,14 +413,57 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                   const useFused = simFused >= simRaw && embeddingBufferRef.current.length > 0;
                   const sim = useFused ? simFused : simRaw;
                   const bestFrameEmbedding = useFused ? fusedCandidate : liveArr;
-                  const { liveness, antispoof } = extractAntiSpoofScores(face);
+                  const { liveness, antispoof: humanAntispoof } = extractAntiSpoofScores(face);
+                  let antispoof = humanAntispoof;
+                  if (onnxAntispoofReadyRef.current && Array.isArray(face.box)) {
+                    try {
+                      const crop = cropFaceToCanvas(v, face.box as [number, number, number, number], 80, 1.35);
+                      const miniScore = await runMiniFASNetAntiSpoof(crop);
+                      if (miniScore !== null) {
+                        antispoof = effectiveSettings.strictAntiSpoof
+                          ? Math.min(humanAntispoof, miniScore)
+                          : humanAntispoof * 0.45 + miniScore * 0.55;
+                      }
+                    } catch {
+                      // fallback silently to Human anti-spoof
+                    }
+                  }
+
+                  // Track Active Liveness Challenges issued by server
+                  const activeChallenges = requiredChallengesRef.current;
+                  let allChallengesDone = activeChallenges.length === 0;
+                  let nextPendingChallenge: FaceLivenessChallengeId | null = null;
+                  if (activeChallenges.length > 0) {
+                    const currentIdx = passedChallengesRef.current.length;
+                    if (currentIdx < activeChallenges.length) {
+                      const targetId = activeChallenges[currentIdx];
+                      const ok = checkActiveLivenessChallenge(
+                        targetId,
+                        face,
+                        challengeTrackerRef.current
+                      );
+                      if (ok) {
+                        const updated = [...passedChallengesRef.current, targetId];
+                        passedChallengesRef.current = updated;
+                        setPassedChallenges(updated);
+                        challengeTrackerRef.current = createChallengeTracker();
+                      }
+                    }
+                    const remainingIdx = passedChallengesRef.current.length;
+                    allChallengesDone = remainingIdx >= activeChallenges.length;
+                    nextPendingChallenge = allChallengesDone ? null : activeChallenges[remainingIdx];
+                  }
+
                   const simPct = Math.round(sim * 1000) / 10;
                   const livePct = Math.round(liveness * 1000) / 10;
                   const antiPct = Math.round(antispoof * 1000) / 10;
 
+                  const effectiveMinAnti = effectiveSettings.strictAntiSpoof
+                    ? Math.min(0.92, effectiveSettings.minAntispoof + 0.08)
+                    : effectiveSettings.minAntispoof;
                   const passAntiSpoof =
                     liveness >= effectiveSettings.minLiveness &&
-                    antispoof >= effectiveSettings.minAntispoof &&
+                    antispoof >= effectiveMinAnti &&
                     !texture.likelyFlatOrBlurred;
                   const passSimilarity = sim >= effectiveSettings.minSimilarity;
 
@@ -387,6 +485,17 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                         : 'Wajah tidak terdeteksi asli, pastikan pencahayaan cukup dan tidak menggunakan foto'
                     );
                     setStatusText('Verifikasi keaslian wajah gagal');
+                  } else if (!allChallengesDone && nextPendingChallenge) {
+                    stableGreenCountRef.current = 0;
+                    setLiveScores({
+                      similarity: simPct,
+                      liveness: livePct,
+                      antispoof: antiPct,
+                      frames: 0,
+                    });
+                    setSpoofWarning('');
+                    setOvalState('yellow');
+                    setStatusText(FACE_LIVENESS_CHALLENGES[nextPendingChallenge].instruction);
                   } else if (!passSimilarity) {
                     stableGreenCountRef.current = 0;
                     embeddingBufferRef.current = [];
@@ -404,13 +513,21 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       )}%)...`
                     );
                   } else {
-                    // Verified real + matching! Collect 3 consecutive frames & use best-scoring mean/frame
-                    stableGreenCountRef.current += 1;
-                    if (liveArr.length >= 64) {
-                      embeddingBufferRef.current = [
-                        ...embeddingBufferRef.current.slice(-2),
-                        liveArr,
-                      ];
+                    // Verified real + active liveness + matching! Collect 3 consecutive consistent frames
+                    const nextBuf =
+                      liveArr.length >= 64
+                        ? [...embeddingBufferRef.current.slice(-2), liveArr]
+                        : embeddingBufferRef.current;
+                    const consistency = computeInterFrameConsistency(nextBuf);
+                    if (nextBuf.length >= 2 && consistency < 0.65) {
+                      // Face changed mid-scan — reset buffer to block mid-capture swap
+                      stableGreenCountRef.current = 0;
+                      embeddingBufferRef.current = liveArr.length >= 64 ? [liveArr] : [];
+                      setOvalState('yellow');
+                      setStatusText('Wajah berubah saat memindai. Tahan posisi wajah Anda.');
+                    } else {
+                      embeddingBufferRef.current = nextBuf;
+                      stableGreenCountRef.current += 1;
                     }
                     const frameCount = Math.min(3, stableGreenCountRef.current);
                     setLiveScores({
@@ -448,7 +565,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                       let activeChallenge = challengeTokenRef.current;
                       if (!activeChallenge || challengeExpiresAtRef.current < Date.now() + 2000) {
                         try {
-                          activeChallenge = await requestFreshChallenge();
+                          activeChallenge = await requestFreshChallenge(true);
                         } catch {
                           // server will validate token cleanly
                         }
@@ -464,6 +581,9 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                           skor_antispoof: antiPct,
                           liveEmbedding: finalEmbedding,
                           faceChallengeToken: activeChallenge,
+                          faceEngine: activeEngineRef.current,
+                          faceChallengesPassed: passedChallengesRef.current,
+                          faceFrameCount: Math.max(1, embeddingBufferRef.current.length),
                         });
                       } catch (verifyErr) {
                         capturedOnceRef.current = false;
@@ -666,6 +786,32 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
               </p>
             </div>
 
+            {requiredChallenges.length > 0 && !loadingAi && !cameraError && !autoCaptured && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                {requiredChallenges.map((cid, idx) => {
+                  const done = passedChallenges.includes(cid);
+                  const isCurrent = !done && idx === passedChallenges.length;
+                  return (
+                    <span
+                      key={cid}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-bold transition-colors ${
+                        done
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : isCurrent
+                            ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
+                            : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {done && <CheckCircle2 className="h-3 w-3" />}
+                      <span>
+                        {idx + 1}. {FACE_LIVENESS_CHALLENGES[cid].label}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
             {lightingInfo && lightingInfo.hint && !(lowLightDetected && screenFlashOn) && !loadingAi && !cameraError && !autoCaptured && (
               <p className="flex items-center justify-center gap-1.5 px-2 pt-1 text-center text-[11px] font-medium text-amber-700">
                 <Sun className="h-3.5 w-3.5 shrink-0" />
@@ -677,6 +823,14 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
 
         {/* Minimalist Telemetry Strip at Very Bottom */}
         <div className="space-y-2 border-t border-slate-100 pt-3">
+          <div className="flex items-center justify-between text-[10px] text-slate-500">
+            <span className="font-mono font-semibold uppercase tracking-wide">
+              Engine: {activeEngineId === 'onnx-arcface' ? 'ArcFace ONNX' : 'Human AI + Liveness'}
+            </span>
+            {challengeSecondsLeft !== null && (
+              <span className="font-mono tabular-nums">Sesi {challengeSecondsLeft} dtk</span>
+            )}
+          </div>
           <div className="grid grid-cols-4 gap-1.5 text-center">
             <div className="rounded-xl bg-slate-50 px-1.5 py-1.5">
               <p className="text-[9.5px] font-medium text-slate-400">Kemiripan</p>

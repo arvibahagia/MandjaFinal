@@ -2917,10 +2917,29 @@ function pruneExpiredFaceChallenges(): void {
   }
 }
 
+const FACE_CHALLENGE_POOL = ['blink', 'turn_left', 'turn_right', 'smile'] as const;
+type FaceChallengeAction = (typeof FACE_CHALLENGE_POOL)[number];
+
+function pickRandomFaceChallenges(count: 1 | 2): FaceChallengeAction[] {
+  const pool: FaceChallengeAction[] = [...FACE_CHALLENGE_POOL];
+  const picked: FaceChallengeAction[] = [];
+  while (picked.length < count && pool.length > 0) {
+    const idx = crypto.randomInt(0, pool.length);
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  return picked;
+}
+
 function issueFaceScanChallenge(
   userId: string,
-  purpose: 'clock_in' | 'clock_out'
-): { challengeToken: string; expiresAt: number; ttlSeconds: number } {
+  purpose: 'clock_in' | 'clock_out',
+  challengeCount: 1 | 2 = 1
+): {
+  challengeToken: string;
+  expiresAt: number;
+  ttlSeconds: number;
+  challenges: FaceChallengeAction[];
+} {
   pruneExpiredFaceChallenges();
   // Limit active challenges per user to avoid memory bloat
   for (const [tok, entry] of faceScanChallenges.entries()) {
@@ -2930,6 +2949,7 @@ function issueFaceScanChallenge(
   }
   const challengeToken = crypto.randomBytes(24).toString('hex');
   const expiresAt = Date.now() + FACE_CHALLENGE_TTL_MS;
+  const challenges = pickRandomFaceChallenges(challengeCount);
   faceScanChallenges.set(challengeToken, {
     userId,
     purpose,
@@ -2940,6 +2960,7 @@ function issueFaceScanChallenge(
     challengeToken,
     expiresAt,
     ttlSeconds: Math.round(FACE_CHALLENGE_TTL_MS / 1000),
+    challenges,
   };
 }
 
@@ -13787,6 +13808,10 @@ async function startServer() {
       minAntispoof,
       allowFaceAttendance,
       allowManualFallback,
+      requireActiveLiveness,
+      challengeCount,
+      strictAntiSpoof,
+      preferredEngine,
     } = req.body ?? {};
 
     const nextAllowFace =
@@ -13812,6 +13837,22 @@ async function startServer() {
       minAntispoof: minAntispoof ?? currentSettings.minAntispoof,
       allowFaceAttendance: nextAllowFace,
       allowManualFallback: nextAllowManual,
+      requireActiveLiveness:
+        typeof requireActiveLiveness === 'boolean'
+          ? requireActiveLiveness
+          : currentSettings.requireActiveLiveness,
+      challengeCount:
+        challengeCount === 2 || challengeCount === 1
+          ? challengeCount
+          : currentSettings.challengeCount,
+      strictAntiSpoof:
+        typeof strictAntiSpoof === 'boolean'
+          ? strictAntiSpoof
+          : currentSettings.strictAntiSpoof,
+      preferredEngine:
+        preferredEngine === 'auto' || preferredEngine === 'human' || preferredEngine === 'onnx'
+          ? preferredEngine
+          : currentSettings.preferredEngine,
       updatedAt: new Date().toISOString(),
       updatedBy: actor.namaLengkap,
     });
@@ -13898,13 +13939,21 @@ async function startServer() {
     const rawPurpose = req.body?.purpose;
     const purpose: 'clock_in' | 'clock_out' =
       rawPurpose === 'clock_out' ? 'clock_out' : 'clock_in';
-    const issued = issueFaceScanChallenge(user.id, purpose);
+    const issued = issueFaceScanChallenge(
+      user.id,
+      purpose,
+      faceSettings.challengeCount === 2 ? 2 : 1
+    );
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       challengeToken: issued.challengeToken,
       purpose,
       expiresAt: issued.expiresAt,
       ttlSeconds: issued.ttlSeconds,
+      challenges: faceSettings.requireActiveLiveness ? issued.challenges : [],
+      requireActiveLiveness: Boolean(faceSettings.requireActiveLiveness),
+      strictAntiSpoof: Boolean(faceSettings.strictAntiSpoof),
+      preferredEngine: faceSettings.preferredEngine || 'auto',
     });
   });
 
