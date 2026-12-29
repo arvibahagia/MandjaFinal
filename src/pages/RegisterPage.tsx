@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,6 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { HorizontalLogo } from '../components/LinmasLogo';
 import { CloudflareTurnstileWidget } from '../components/CloudflareTurnstileWidget';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { EASE_OUT } from '../components/ui/motion';
 import { KELURAHAN_LIST, type Kelurahan } from '../types';
 
@@ -58,9 +59,15 @@ export function RegisterPage() {
 
   const [error, setError] = useState('');
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [googleDuplicateEmail, setGoogleDuplicateEmail] = useState('');
   const [usernameWarning, setUsernameWarning] = useState('');
   const [emailWarning, setEmailWarning] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const googleInFlightRef = useRef(false);
+  const verifyInFlightRef = useRef(false);
+  const resendInFlightRef = useRef(false);
 
   // Email OTP Verification Step (required for new pelapor accounts)
   const initialVerifyEmail = (() => {
@@ -77,6 +84,56 @@ export function RegisterPage() {
   const [verifyMsg, setVerifyMsg] = useState('');
   const [resendBusy, setResendBusy] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Handle Google OAuth callback results & clean query string
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const gErr = params.get('googleError');
+      if (!gErr) return;
+      const gEmail = params.get('googleEmail') || '';
+
+      if (gErr === 'already_registered') {
+        const msg = 'Kamu sudah punya akun, silakan login.';
+        setAlreadyRegistered(true);
+        setGoogleDuplicateEmail(gEmail);
+        setEmailWarning(msg);
+        if (gEmail && !email) {
+          setEmail(gEmail);
+        }
+        setError(msg);
+        showAuthToast({
+          type: 'error',
+          title: 'Akun Sudah Terdaftar',
+          message: msg,
+        });
+      } else if (gErr === 'not_configured') {
+        setError(
+          'Pendaftaran dengan Google belum dikonfigurasi di server. Silakan daftar menggunakan formulir di bawah.'
+        );
+      } else if (gErr === 'cancelled') {
+        setError('Proses pendaftaran dengan Google dibatalkan.');
+      } else if (gErr === 'duplicate_attempt') {
+        setError('Permintaan pendaftaran sebelumnya sudah diproses. Silakan coba lagi.');
+      } else if (gErr === 'email_unverified') {
+        setError('Email pada akun Google Anda belum terverifikasi.');
+      } else {
+        setError('Gagal mendaftar menggunakan akun Google. Silakan coba lagi.');
+      }
+
+      params.delete('googleError');
+      params.delete('googleEmail');
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+      );
+    } catch {
+      // ignore URL parsing error
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -162,7 +219,7 @@ export function RegisterPage() {
         if (!cancelled) {
           if (res.emailTaken) {
             setAlreadyRegistered(true);
-            setEmailWarning('Email sudah terdaftar. Akun sudah ada, silakan login.');
+            setEmailWarning('Kamu sudah punya akun, silakan login.');
           } else {
             setEmailWarning('');
           }
@@ -194,8 +251,25 @@ export function RegisterPage() {
   const passwordsMatch = password.length > 0 && password === confirmPassword;
   const strengthScore = Object.values(passChecks).filter(Boolean).length;
 
+  const handleGoogleRegister = () => {
+    if (submitInFlightRef.current || googleInFlightRef.current || submitting || googleBusy) {
+      return;
+    }
+    googleInFlightRef.current = true;
+    setGoogleBusy(true);
+    setError('');
+    const params = new URLSearchParams({ mode: 'register', remember: '1' });
+    if (kelurahan && KELURAHAN_LIST.includes(kelurahan)) {
+      params.set('kelurahan', kelurahan);
+    }
+    window.location.assign(`/api/auth/google/start?${params.toString()}`);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitInFlightRef.current || googleInFlightRef.current || submitting || googleBusy) {
+      return;
+    }
     setError('');
     setTurnstileError('');
     setAlreadyRegistered(false);
@@ -239,6 +313,7 @@ export function RegisterPage() {
       return;
     }
 
+    submitInFlightRef.current = true;
     setSubmitting(true);
     try {
       const cleanUsername = username.trim().toLowerCase();
@@ -310,14 +385,13 @@ export function RegisterPage() {
           setUsernameWarning('Username sudah terdaftar. Gunakan username lain atau silakan login.');
         }
         if (eTaken) {
-          setEmailWarning('Email sudah terdaftar. Akun sudah ada, silakan login.');
+          setEmailWarning('Kamu sudah punya akun, silakan login.');
         }
-        const dupMsg =
-          errObj.message || 'Username / email sudah terdaftar, silakan masuk ke akun Anda.';
+        const dupMsg = errObj.message || 'Kamu sudah punya akun, silakan login.';
         setError(dupMsg);
         showAuthToast({
           type: 'error',
-          title: 'Username / Email Sudah Terdaftar',
+          title: 'Akun Sudah Terdaftar',
           message: dupMsg,
         });
       } else if (errObj.data?.turnstileError) {
@@ -337,6 +411,7 @@ export function RegisterPage() {
         });
       }
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -474,6 +549,7 @@ export function RegisterPage() {
                   {hasDuplicateWarning && (
                     <Link
                       to="/masuk"
+                      state={{ prefillIdentifier: googleDuplicateEmail || email.trim() || username.trim() }}
                       className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ink-950 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-ink-800"
                     >
                       Masuk Sekarang
@@ -504,6 +580,8 @@ export function RegisterPage() {
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
+                      if (verifyInFlightRef.current || verifyBusy) return;
+                      verifyInFlightRef.current = true;
                       setError('');
                       setVerifyBusy(true);
                       try {
@@ -533,6 +611,7 @@ export function RegisterPage() {
                       } catch (err) {
                         setError((err as Error).message || 'Kode verifikasi tidak valid.');
                       } finally {
+                        verifyInFlightRef.current = false;
                         setVerifyBusy(false);
                       }
                     }}
@@ -567,6 +646,8 @@ export function RegisterPage() {
                       type="button"
                       disabled={resendBusy || resendCooldown > 0}
                       onClick={async () => {
+                        if (resendInFlightRef.current || resendBusy || resendCooldown > 0) return;
+                        resendInFlightRef.current = true;
                         setError('');
                         setResendBusy(true);
                         try {
@@ -582,6 +663,7 @@ export function RegisterPage() {
                         } catch (err) {
                           setError((err as Error).message || 'Gagal mengirim ulang kode OTP.');
                         } finally {
+                          resendInFlightRef.current = false;
                           setResendBusy(false);
                         }
                       }}
@@ -912,12 +994,25 @@ export function RegisterPage() {
 
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || googleBusy}
                   className="btn-shine group flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink-950 px-4 py-2.5 text-[13px] font-bold text-white shadow-[0_18px_40px_-18px_rgba(4,11,9,0.85)] transition-all hover:-translate-y-0.5 hover:bg-ink-800 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none sm:text-sm"
                 >
                   <UserPlus className="h-4 w-4 shrink-0 text-mint-300" />
                   {submitting ? 'Memproses Pendaftaran...' : 'Daftar Akun Baru'}
                 </button>
+
+                <div className="flex items-center gap-3 py-0.5" aria-hidden="true">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="text-xs font-medium text-slate-400">atau</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+
+                <GoogleSignInButton
+                  onClick={handleGoogleRegister}
+                  disabled={submitting}
+                  loading={googleBusy}
+                  label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+                />
               </form>
               )}
 

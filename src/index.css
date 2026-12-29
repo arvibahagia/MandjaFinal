@@ -2133,18 +2133,18 @@ body.chat-fullpage-mode footer {
   background-color: #ffffff;
   background-image: none;
   border: 1px solid #747775;
-  border-radius: 8px;
+  border-radius: 9999px;
   box-sizing: border-box;
   color: #1f1f1f;
   cursor: pointer;
-  font-family: 'Roboto', var(--font-sans);
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
-  height: 42px;
-  letter-spacing: 0.25px;
+  height: 44px;
+  letter-spacing: 0.1px;
   outline: none;
   overflow: hidden;
-  padding: 0 14px;
+  padding: 0 20px;
   position: relative;
   text-align: center;
   transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
@@ -2155,11 +2155,15 @@ body.chat-fullpage-mode footer {
   justify-content: center;
 }
 
+.gsi-material-button--full {
+  width: 100%;
+}
+
 .gsi-material-button:disabled {
-  cursor: default;
-  background-color: #ffffff61;
-  border-color: #1f1f1f1f;
-  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: #ffffff99;
+  border-color: #1f1f1f26;
+  opacity: 0.65;
 }
 
 .gsi-material-button .gsi-material-button-content-wrapper {
