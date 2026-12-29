@@ -64,7 +64,7 @@ export function LoginPage() {
   const [registerNotice] = useState(() => locState?.registerSuccess || '');
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(true);
   const [forgotOpen, setForgotOpen] = useState(false);
   const submitInFlightRef = useRef(false);
   const googleInFlightRef = useRef(false);
@@ -73,12 +73,14 @@ export function LoginPage() {
     let active = true;
     (async () => {
       try {
-        const res = await apiFetch<{ enabled?: boolean }>('/api/auth/google/config', {
-          cache: 'no-store',
-        });
-        if (active) setGoogleOAuthEnabled(Boolean(res?.enabled));
+        const res = await apiFetch<{ enabled?: boolean; explicitlyDisabled?: boolean }>(
+          '/api/auth/google/config',
+          { cache: 'no-store' }
+        );
+        if (active) setGoogleOAuthEnabled(!res?.explicitlyDisabled);
       } catch {
-        if (active) setGoogleOAuthEnabled(false);
+        // Keep button visible on transient error; /start handles not_configured cleanly
+        if (active) setGoogleOAuthEnabled(true);
       }
     })();
     return () => {
