@@ -145,6 +145,10 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
           minAntispoof: settings.minAntispoof,
           allowFaceAttendance: faceEnabled,
           allowManualFallback: manualEnabled,
+          requireActiveLiveness: settings.requireActiveLiveness !== false,
+          challengeCount: settings.challengeCount === 2 ? 2 : 1,
+          strictAntiSpoof: Boolean(settings.strictAntiSpoof),
+          preferredEngine: settings.preferredEngine || 'auto',
         }),
       });
       if (data.settings) {

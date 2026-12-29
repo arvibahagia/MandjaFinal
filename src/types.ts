@@ -358,6 +358,10 @@ export interface FaceVerificationSettings {
   minAntispoof: number;
   allowFaceAttendance: boolean;
   allowManualFallback: boolean;
+  requireActiveLiveness?: boolean;
+  challengeCount?: 1 | 2;
+  strictAntiSpoof?: boolean;
+  preferredEngine?: 'auto' | 'human' | 'onnx';
   updatedAt?: string;
   updatedBy?: string;
 }
