@@ -16,6 +16,7 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  Printer,
   RefreshCw,
   ScanFace,
   ShieldAlert,
@@ -55,7 +56,7 @@ import {
   resolveShiftLegend,
   SHIFT_CODE_META,
 } from '../lib/kecamatanSchedule';
-import { downloadScheduleImage, downloadSchedulePdf } from '../lib/pdfGenerator';
+import { downloadScheduleImage, downloadSchedulePdf, printScheduleA4 } from '../lib/pdfGenerator';
 import { apiFetch, formatDateIndo } from '../lib/api';
 import { usePublicSiteConfig } from '../lib/siteConfig';
 import { ManualClockOutCameraModal } from './ManualClockOutCameraModal';
@@ -151,7 +152,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     () => (user?.role === 'super_admin' ? 'Satgas Linmas Kecamatan' : lockedUnitTugas)
   );
   const [selectedScheduleId, setSelectedScheduleId] = useState<string>('');
-  const [downloadingScheduleFmt, setDownloadingScheduleFmt] = useState<'png' | 'pdf' | null>(null);
+  const [downloadingScheduleFmt, setDownloadingScheduleFmt] = useState<'png' | 'pdf' | 'print' | null>(null);
   const [filterUnit, setFilterUnit] = useState<string>('Semua');
   const [catatan, setCatatan] = useState('');
   const [fotoUrl, setFotoUrl] = useState('');
@@ -3151,6 +3152,26 @@ width={48} height={48} />
                   >
                     <ImageIcon className="w-3.5 h-3.5 text-emerald-700" />
                     {downloadingScheduleFmt === 'png' ? 'Mengunduh...' : 'Unduh Gambar'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={downloadingScheduleFmt !== null}
+                    onClick={async () => {
+                      setError('');
+                      setDownloadingScheduleFmt('print');
+                      try {
+                        await printScheduleA4(activeSchedule);
+                        setMessage('Jendela cetak A4 Landscape siap dicetak (1 halaman penuh).');
+                      } catch (err) {
+                        setError((err as Error).message || 'Gagal membuka cetak jadwal piket.');
+                      } finally {
+                        setDownloadingScheduleFmt(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-900 cursor-pointer disabled:opacity-50"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-sky-700" />
+                    {downloadingScheduleFmt === 'print' ? 'Menyiapkan...' : 'Cetak A4'}
                   </button>
                   <button
                     type="button"

@@ -1401,23 +1401,32 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
   const [logoImg, tteQrDataUrl] = await Promise.all([
     loadImageElement(OFFICIAL_LOGO_CREST, 2500),
     QRCode.toDataURL(tteInfo.payload, {
-      width: 180,
+      width: 240,
       margin: 1,
       color: { dark: '#064e3b', light: '#FFFFFF' },
     }).catch(() => ''),
   ]);
   const qrImg = await loadImageElement(tteQrDataUrl, 2000);
 
-  // Crisp compact width (1650px -> readable on mobile & desktop, compact file size)
-  const W = 1650;
-  const padX = 36;
-  const headerH = 120;
-  const tableHeaderH = 58;
-  const rowH = 34;
+  // Exact A4 Landscape aspect ratio (297 x 210 mm -> 1980 x 1400 px, 1.4143:1)
+  const W = 1980;
+  const H = 1400;
+  const padX = 44;
+  const headerH = 140;
+  const accentBarH = 7;
+  const tableTopGap = 20;
+  const footerAreaH = 206; // divider + legend/note + TTE card + slim footer strip
+  const ty = headerH + tableTopGap;
+  const availableTableH = H - ty - footerAreaH - 16;
+
   const membersCount = Math.max(1, schedule.members.length);
+  const tableHeaderTopH = 30;
+  const tableHeaderDayH = 34;
+  const tableHeaderH = tableHeaderTopH + tableHeaderDayH;
+  const maxBodyH = availableTableH - tableHeaderH;
+  // Fill A4 landscape vertically cleanly while keeping sane upper/lower bounds
+  const rowH = Math.max(18, Math.min(62, maxBodyH / membersCount));
   const tableH = tableHeaderH + membersCount * rowH;
-  const footerH = 186;
-  const H = headerH + 24 + tableH + 22 + footerH + 24;
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -1430,19 +1439,22 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
   // Header Banner
   const hdrGrad = ctx.createLinearGradient(0, 0, W, headerH);
   hdrGrad.addColorStop(0, '#040b09');
-  hdrGrad.addColorStop(0.6, '#07291f');
-  hdrGrad.addColorStop(1, '#0b3e2e');
+  hdrGrad.addColorStop(0.55, '#072c21');
+  hdrGrad.addColorStop(1, '#0b4433');
   ctx.fillStyle = hdrGrad;
-  ctx.fillRect(0, 0, W, headerH - 6);
+  ctx.fillRect(0, 0, W, headerH - accentBarH);
   ctx.fillStyle = '#2ed99a';
-  ctx.fillRect(0, headerH - 6, W, 6);
+  ctx.fillRect(0, headerH - accentBarH, W, accentBarH);
 
   if (logoImg) {
     ctx.save();
-    fillRoundRect(ctx, padX, 18, 76, 76, 14);
-    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    fillRoundRect(ctx, padX, 22, 88, 88, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fill();
-    ctx.drawImage(logoImg, padX + 8, 26, 60, 60);
+    ctx.strokeStyle = 'rgba(157,243,205,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.drawImage(logoImg, padX + 9, 31, 70, 70);
     ctx.restore();
   }
 
@@ -1451,124 +1463,170 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
       ? 'SATGAS LINMAS KECAMATAN MANDALAJATI'
       : `SATLINMAS KELURAHAN ${schedule.unitTugas.toUpperCase()}`;
 
+  const textLeftX = padX + 108;
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#9df3cd';
-  ctx.font = 'bold 15px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(`PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI · ${unitBadgeText}`, 130, 42);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 24px "Plus Jakarta Sans", Arial, sans-serif';
-  const titleLine = wrapCanvasLines(ctx, schedule.title || `JADWAL PIKET ${unitBadgeText}`, W - 360, 1)[0];
-  ctx.fillText(titleLine || schedule.title, 130, 74);
-
-  ctx.fillStyle = '#d3f56b';
-  ctx.font = 'bold 15px "JetBrains Mono", monospace';
+  ctx.font = '700 16px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.fillText(
-    `PERIODE: ${formatMonthYearIndo(schedule.year, schedule.month)} · PERSONEL: ${schedule.members.length} ANGGOTA`,
-    130,
-    100
+    `PEMERINTAH KOTA BANDUNG  ·  KECAMATAN MANDALAJATI  ·  ${unitBadgeText}`,
+    textLeftX,
+    46
   );
 
-  // Table Geometry
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 30px "Plus Jakarta Sans", Arial, sans-serif';
+  const titleLine =
+    wrapCanvasLines(ctx, schedule.title || `JADWAL PIKET ${unitBadgeText}`, W - textLeftX - 310, 1)[0] ||
+    schedule.title;
+  ctx.fillText(titleLine, textLeftX, 83);
+
+  ctx.fillStyle = '#d3f56b';
+  ctx.font = '700 16px "JetBrains Mono", monospace';
+  ctx.fillText(
+    `PERIODE: ${formatMonthYearIndo(schedule.year, schedule.month)}  ·  PERSONEL: ${schedule.members.length} ANGGOTA`,
+    textLeftX,
+    112
+  );
+
+  // Right header period pill
+  const pillW = 248;
+  const pillH = 74;
+  const pillX = W - padX - pillW;
+  const pillY = 30;
+  ctx.save();
+  fillRoundRect(ctx, pillX, pillY, pillW, pillH, 12);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(157,243,205,0.38)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#9df3cd';
+  ctx.font = '700 12px "JetBrains Mono", monospace';
+  ctx.fillText('DOKUMEN RESMI', pillX + pillW / 2, pillY + 23);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 20px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(formatMonthYearIndo(schedule.year, schedule.month), pillX + pillW / 2, pillY + 48);
+  ctx.fillStyle = '#d3f56b';
+  ctx.font = '700 11.5px "JetBrains Mono", monospace';
+  ctx.fillText('FORMAT A4 LANDSCAPE', pillX + pillW / 2, pillY + 65);
+  ctx.restore();
+
+  // Table Geometry (full usable width)
   const tx = padX;
-  const ty = headerH + 24;
-  const noW = 48;
-  const nameW = 264;
-  const typeW = 96;
-  const daysAreaW = W - padX * 2 - noW - nameW - typeW;
+  const tableW = W - padX * 2;
+  const noW = 54;
+  const nameW = 310;
+  const typeW = 108;
+  const daysAreaW = tableW - noW - nameW - typeW;
   const dayColW = daysAreaW / totalDays;
 
+  // Header background
   ctx.fillStyle = '#e2e8f0';
-  ctx.fillRect(tx, ty, W - padX * 2, tableHeaderH);
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(tx, ty, W - padX * 2, tableH);
+  ctx.fillRect(tx, ty, tableW, tableHeaderH);
 
+  // Left fixed header labels
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 15px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('NO', tx + noW / 2, ty + tableHeaderH / 2 + 5);
+  ctx.textAlign = 'left';
+  ctx.fillText('NAMA ANGGOTA', tx + noW + 12, ty + tableHeaderH / 2 + 5);
+  ctx.textAlign = 'center';
+  ctx.fillText('TIPE', tx + noW + nameW + typeW / 2, ty + tableHeaderH / 2 + 5);
+
+  // Day group header
   ctx.fillStyle = '#0f172a';
   ctx.font = '800 14px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('NO', tx + noW / 2, ty + 35);
-  ctx.textAlign = 'left';
-  ctx.fillText('NAMA ANGGOTA', tx + noW + 10, ty + 35);
-  ctx.textAlign = 'center';
-  ctx.fillText('TIPE', tx + noW + nameW + typeW / 2, ty + 35);
-
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '800 13px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.fillText(
     `TANGGAL (${formatMonthYearIndo(schedule.year, schedule.month)})`,
     tx + noW + nameW + typeW + daysAreaW / 2,
-    ty + 19
+    ty + 20
   );
 
-  ctx.beginPath();
-  ctx.moveTo(tx + noW + nameW + typeW, ty + 28);
-  ctx.lineTo(W - padX, ty + 28);
-  ctx.stroke();
-
+  // Day sub-header cells
   for (let d = 1; d <= totalDays; d++) {
     const cx = tx + noW + nameW + typeW + (d - 1) * dayColW;
     const tglMerah =
       schedule.year === 2026 && schedule.month === 12 ? getTanggalMerahDesember2026(d) : null;
     const wknd = isWeekendDay(schedule.year, schedule.month, d);
     ctx.fillStyle = tglMerah ? '#fee2e2' : wknd ? '#fef3c7' : '#f8fafc';
-    ctx.fillRect(cx, ty + 28, dayColW, 30);
+    ctx.fillRect(cx, ty + tableHeaderTopH, dayColW, tableHeaderDayH);
 
     ctx.fillStyle = tglMerah ? '#991b1b' : wknd ? '#92400e' : '#0f172a';
-    ctx.font = '800 13px "JetBrains Mono", monospace';
+    ctx.font = '800 14px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(String(d), cx + dayColW / 2, ty + 48);
-
-    ctx.beginPath();
-    ctx.moveTo(cx, ty + 28);
-    ctx.lineTo(cx, ty + tableH);
-    ctx.stroke();
+    ctx.fillText(String(d), cx + dayColW / 2, ty + tableHeaderTopH + tableHeaderDayH / 2 + 5);
   }
+
+  // Body rows with dynamic typography scaled to rowH
+  const bodyFontSize = Math.max(10, Math.min(16, rowH * 0.44));
+  const codeFontSize = Math.max(10, Math.min(16, rowH * 0.46));
+  const typeFontSize = Math.max(9, Math.min(12.5, rowH * 0.34));
 
   schedule.members.forEach((member, idx) => {
     const ry = ty + tableHeaderH + idx * rowH;
+    const textY = ry + rowH / 2 + bodyFontSize * 0.35;
     const isGrayRow = Boolean(member.pppkPw);
     const typeLabel = inferRowAssignmentType(member);
 
-    ctx.fillStyle = isGrayRow ? '#cbd5e1' : '#ffffff';
+    ctx.fillStyle = isGrayRow ? '#cbd5e1' : idx % 2 === 1 ? '#f8fafc' : '#ffffff';
     ctx.fillRect(tx, ry, noW + nameW, rowH);
-    ctx.fillStyle = typeLabel === 'NON SHIFT' ? '#e0f2fe' : '#f8fafc';
+    ctx.fillStyle = typeLabel === 'NON SHIFT' ? '#e0f2fe' : '#ecfdf5';
     ctx.fillRect(tx + noW + nameW, ry, typeW, rowH);
 
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 13px "JetBrains Mono", monospace';
+    ctx.font = `700 ${bodyFontSize.toFixed(1)}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
-    ctx.fillText(String(idx + 1), tx + noW / 2, ry + 22);
+    ctx.fillText(String(idx + 1), tx + noW / 2, textY);
 
     ctx.textAlign = 'left';
-    ctx.font = '800 13.5px "Plus Jakarta Sans", Arial, sans-serif';
-    const clippedName = wrapCanvasLines(ctx, member.nama, nameW - 18, 1)[0] || member.nama;
-    ctx.fillText(clippedName, tx + noW + 10, ry + 22);
+    ctx.font = `800 ${bodyFontSize.toFixed(1)}px "Plus Jakarta Sans", Arial, sans-serif`;
+    const clippedName = wrapCanvasLines(ctx, member.nama, nameW - 22, 1)[0] || member.nama;
+    ctx.fillText(clippedName, tx + noW + 12, textY);
 
     ctx.textAlign = 'center';
-    ctx.font = 'bold 11px "JetBrains Mono", monospace';
+    ctx.font = `800 ${typeFontSize.toFixed(1)}px "JetBrains Mono", monospace`;
     ctx.fillStyle = typeLabel === 'NON SHIFT' ? '#0369a1' : '#047857';
-    ctx.fillText(typeLabel, tx + noW + nameW + typeW / 2, ry + 22);
+    ctx.fillText(typeLabel, tx + noW + nameW + typeW / 2, ry + rowH / 2 + typeFontSize * 0.35);
 
     for (let dIdx = 0; dIdx < totalDays; dIdx++) {
       const code = (member.days[dIdx] || 'L') as ShiftCode;
       const palette = resolvedLegend[code] || resolvedLegend.L;
       const cx = tx + noW + nameW + typeW + dIdx * dayColW;
       ctx.fillStyle = palette.color;
-      ctx.fillRect(cx + 0.6, ry + 0.6, dayColW - 1.2, rowH - 1.2);
+      ctx.fillRect(cx + 0.5, ry + 0.5, dayColW - 1, rowH - 1);
 
       ctx.fillStyle = palette.textColor;
-      ctx.font = '800 13px "JetBrains Mono", monospace';
-      ctx.fillText(code, cx + dayColW / 2, ry + 22);
+      ctx.font = `800 ${codeFontSize.toFixed(1)}px "JetBrains Mono", monospace`;
+      ctx.fillText(code, cx + dayColW / 2, ry + rowH / 2 + codeFontSize * 0.35);
     }
 
+    // Horizontal row border
     ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(tx, ry);
-    ctx.lineTo(W - padX, ry);
+    ctx.lineTo(tx + tableW, ry);
     ctx.stroke();
   });
 
+  // Table inner grid & crisp outer frame
   ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(tx + noW + nameW + typeW, ty + tableHeaderTopH);
+  ctx.lineTo(tx + tableW, ty + tableHeaderTopH);
+  ctx.stroke();
+
+  for (let d = 1; d <= totalDays; d++) {
+    const cx = tx + noW + nameW + typeW + (d - 1) * dayColW;
+    ctx.beginPath();
+    ctx.moveTo(cx, ty + tableHeaderTopH);
+    ctx.lineTo(cx, ty + tableH);
+    ctx.stroke();
+  }
+
   [tx + noW, tx + noW + nameW, tx + noW + nameW + typeW].forEach((vx) => {
     ctx.beginPath();
     ctx.moveTo(vx, ty);
@@ -1576,12 +1634,24 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
     ctx.stroke();
   });
 
-  // Footer: Legend + Note (Left) & Compact Proportional TTE Signatory (Right)
-  const fy = ty + tableH + 22;
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(tx, ty, tableW, tableH);
+
+  // Footer section anchored strictly at the bottom of the A4 page
+  const dividerY = H - footerAreaH + 2;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(padX, dividerY);
+  ctx.lineTo(W - padX, dividerY);
+  ctx.stroke();
+
+  const fy = dividerY + 14;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#0f172a';
-  ctx.font = '800 15px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText('KETERANGAN & ATURAN JAM PIKET', padX, fy + 18);
+  ctx.font = '800 16px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('KETERANGAN & ATURAN JAM PIKET', padX, fy + 16);
 
   const legendItems: Array<{ code: ShiftCode | 'PPPK'; text: string; bg: string; fg: string }> = [
     {
@@ -1609,78 +1679,97 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
       fg: resolvedLegend.N.textColor,
     },
     { code: 'PPPK', text: 'BARIS DIARSIR ABU = PPPK PW', bg: '#cbd5e1', fg: '#0f172a' },
+    { code: 'SHF/N', text: 'SHIFT = REGU BERGANTIAN · NON SHIFT = REGULER', bg: '#e0f2fe', fg: '#0369a1' },
   ];
 
+  const legendColW = 610;
   legendItems.forEach((item, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const lx = padX + col * 470;
-    const ly = fy + 34 + row * 31;
+    const lx = padX + col * legendColW;
+    const ly = fy + 28 + row * 31;
     ctx.fillStyle = item.bg;
-    fillRoundRect(ctx, lx, ly, 44, 22, 5);
+    fillRoundRect(ctx, lx, ly, 56, 22, 5);
     ctx.fill();
     ctx.fillStyle = item.fg;
     ctx.font = '800 11px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(item.code, lx + 22, ly + 15);
+    ctx.fillText(item.code, lx + 28, ly + 15);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#1e293b';
     ctx.font = '700 13px "Plus Jakarta Sans", Arial, sans-serif';
-    ctx.fillText(item.text, lx + 54, ly + 15.5, 400);
+    ctx.fillText(item.text, lx + 66, ly + 15.5, legendColW - 82);
   });
 
   if (schedule.note) {
     ctx.fillStyle = '#475569';
     ctx.font = 'italic 13px "Plus Jakarta Sans", Arial, sans-serif';
-    const noteLine = wrapCanvasLines(ctx, schedule.note, 960, 2);
-    noteLine.forEach((ln, idx) => ctx.fillText(ln, padX, fy + 142 + idx * 18));
+    const noteLines = wrapCanvasLines(ctx, `Catatan: ${schedule.note}`, 1200, 2);
+    noteLines.forEach((ln, idx) => ctx.fillText(ln, padX, fy + 132 + idx * 17));
   }
 
   // Right TTE Elektronik card
-  const cardW = 500;
-  const cardH = 144;
+  const cardW = 590;
+  const cardH = 140;
   const cardX = W - padX - cardW;
-  const cardY = fy + 8;
+  const cardY = fy + 2;
   ctx.save();
-  fillRoundRect(ctx, cardX, cardY, cardW, cardH, 14);
+  fillRoundRect(ctx, cardX, cardY, cardW, cardH, 12);
   ctx.fillStyle = '#f0fdf4';
   ctx.fill();
   ctx.strokeStyle = '#86efac';
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
 
   if (qrImg) {
-    ctx.drawImage(qrImg, cardX + 18, cardY + 25, 94, 94);
+    ctx.drawImage(qrImg, cardX + 18, cardY + 20, 100, 100);
   }
 
   ctx.textAlign = 'right';
-  const cardRightX = W - padX - 20;
+  const cardRightX = W - padX - 22;
   ctx.fillStyle = '#065f46';
-  ctx.font = '800 11.5px "JetBrains Mono", monospace';
-  ctx.fillText('DITANDATANGANI SECARA ELEKTRONIK (TTE)', cardRightX, cardY + 28);
+  ctx.font = '800 12px "JetBrains Mono", monospace';
+  ctx.fillText('DITANDATANGANI SECARA ELEKTRONIK (TTE)', cardRightX, cardY + 27);
 
   ctx.fillStyle = '#334155';
-  ctx.font = '700 13.5px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(tteInfo.signerTitle, cardRightX, cardY + 50);
+  ctx.font = '700 14px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(tteInfo.signerTitle, cardRightX, cardY + 50, cardW - 148);
 
   ctx.fillStyle = '#040b09';
-  ctx.font = '800 19px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(tteInfo.signerName, cardRightX, cardY + 86);
+  ctx.font = '800 21px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(tteInfo.signerName, cardRightX, cardY + 86, cardW - 148);
 
   if (tteInfo.signerNip) {
     ctx.fillStyle = '#475569';
-    ctx.font = '600 12.5px "JetBrains Mono", monospace';
-    ctx.fillText(tteInfo.signerNip, cardRightX, cardY + 108);
+    ctx.font = '600 13px "JetBrains Mono", monospace';
+    ctx.fillText(tteInfo.signerNip, cardRightX, cardY + 108, cardW - 148);
   }
 
   ctx.fillStyle = '#047857';
-  ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+  ctx.font = '700 12px "JetBrains Mono", monospace';
   ctx.fillText(
     `KODE: ${tteInfo.signatureCode} · ${formatDateIndo(tteInfo.signedAt)}`,
     cardRightX,
-    cardY + 130
+    cardY + 128,
+    cardW - 148
   );
+
+  // Slim official bottom bar
+  const barY = H - 30;
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padX, barY - 8);
+  ctx.lineTo(W - padX, barY - 8);
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 12px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText(`LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`, padX, barY + 8);
+  ctx.textAlign = 'right';
+  ctx.fillText('A4 Landscape · Halaman 1 / 1', W - padX, barY + 8);
 
   return canvas.toDataURL('image/png');
 }
@@ -1692,37 +1781,93 @@ export async function downloadScheduleImage(schedule: UnitShiftSchedule): Promis
   const filename = `Jadwal-Piket-${safeUnit}-${schedule.year}-${String(schedule.month).padStart(
     2,
     '0'
-  )}.png`;
+  )}-A4-Landscape.png`;
   triggerBlobDownload(blob, filename);
   return filename;
+}
+
+export async function printScheduleA4(schedule: UnitShiftSchedule): Promise<void> {
+  const dataUrl = await renderScheduleImageDataUrl(schedule);
+  const printWin = window.open('', '_blank', 'width=1200,height=850');
+  if (!printWin) {
+    throw new Error('Popup cetak diblokir browser. Izinkan popup atau gunakan Unduh PDF.');
+  }
+  const safeTitle = `Jadwal Piket ${schedule.unitTugas} - ${formatMonthYearIndo(
+    schedule.year,
+    schedule.month
+  )}`;
+  printWin.document.open();
+  printWin.document.write(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${safeTitle}</title>
+  <style>
+    @page { size: A4 landscape; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 297mm;
+      height: 210mm;
+      background: #ffffff;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    img {
+      width: 297mm;
+      height: 210mm;
+      object-fit: contain;
+      display: block;
+    }
+    @media print {
+      html, body { width: 297mm; height: 210mm; }
+      img { width: 297mm; height: 210mm; }
+    }
+  </style>
+</head>
+<body>
+  <img id="sheet" src="${dataUrl}" alt="${safeTitle}" />
+  <script>
+    const img = document.getElementById('sheet');
+    const go = () => setTimeout(() => { window.focus(); window.print(); }, 180);
+    if (img.complete) go(); else img.addEventListener('load', go);
+  </script>
+</body>
+</html>`);
+  printWin.document.close();
 }
 
 export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<string> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
   const pageW = doc.internal.pageSize.getWidth(); // 297mm
+  const pageH = doc.internal.pageSize.getHeight(); // 210mm
+  const marginX = 7;
+  const usableW = pageW - marginX * 2; // 283mm
   const totalDays = daysInMonth(schedule.year, schedule.month);
   const resolvedLegend = resolveShiftLegend(schedule.shiftLegend);
   const tteInfo = buildScheduleTteInfo(schedule);
 
   const [logo, qrDataUrl] = await Promise.all([
-    toRasterDataUrl(OFFICIAL_LOGO_CREST, 180, 2500),
+    toRasterDataUrl(OFFICIAL_LOGO_CREST, 200, 2500),
     QRCode.toDataURL(tteInfo.payload, {
-      width: 180,
+      width: 220,
       margin: 1,
       color: { dark: '#064e3b', light: '#FFFFFF' },
     }).catch(() => ''),
   ]);
 
-  // Top Header Banner
+  // Top Header Banner (0 .. 22mm + 1.2mm emerald accent strip)
+  const bannerH = 21.5;
   doc.setFillColor(4, 11, 9);
-  doc.rect(0, 0, pageW, 24, 'F');
+  doc.rect(0, 0, pageW, bannerH, 'F');
   doc.setFillColor(46, 217, 154);
-  doc.rect(0, 24, pageW, 1.4, 'F');
+  doc.rect(0, bannerH, pageW, 1.2, 'F');
 
   if (logo) {
-    doc.addImage(logo.dataUrl, 'PNG', 10, 4, 15, 15, undefined, 'FAST');
+    doc.addImage(logo.dataUrl, 'PNG', marginX + 1.5, 3.2, 15, 15, undefined, 'FAST');
   } else {
-    drawVectorShield(doc, 10, 4, 15);
+    drawVectorShield(doc, marginX + 1.5, 3.2, 15);
   }
 
   const unitBadgeText =
@@ -1732,41 +1877,95 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
 
   doc.setTextColor(157, 243, 205);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.text(`PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI · ${unitBadgeText}`, 29, 9);
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(11);
-  doc.text(schedule.title || `JADWAL PIKET ${unitBadgeText}`, 29, 15.5, { maxWidth: 258 });
-
-  doc.setTextColor(211, 245, 107);
-  doc.setFontSize(8);
+  doc.setFontSize(7.4);
   doc.text(
-    `PERIODE: ${formatMonthYearIndo(schedule.year, schedule.month)} · PERSONEL: ${schedule.members.length} ANGGOTA`,
-    29,
-    21
+    `PEMERINTAH KOTA BANDUNG  ·  KECAMATAN MANDALAJATI  ·  ${unitBadgeText}`,
+    marginX + 20,
+    7.8
   );
 
-  // Build AutoTable Head & Body
-  const headRow = [
-    'NO',
-    'NAMA ANGGOTA',
-    'TIPE',
-    ...Array.from({ length: totalDays }, (_, i) => String(i + 1)),
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(12);
+  doc.text(schedule.title || `JADWAL PIKET ${unitBadgeText}`, marginX + 20, 14, {
+    maxWidth: 215,
+  });
+
+  doc.setTextColor(211, 245, 107);
+  doc.setFontSize(7.4);
+  doc.text(
+    `PERIODE: ${formatMonthYearIndo(schedule.year, schedule.month)}  ·  PERSONEL: ${schedule.members.length} ANGGOTA`,
+    marginX + 20,
+    18.8
+  );
+
+  // Right header badge
+  const badgeW = 41;
+  const badgeX = pageW - marginX - badgeW;
+  doc.setFillColor(12, 48, 36);
+  doc.setDrawColor(157, 243, 205);
+  doc.setLineWidth(0.25);
+  doc.roundedRect(badgeX, 4, badgeW, 13.5, 1.8, 1.8, 'FD');
+  doc.setTextColor(157, 243, 205);
+  doc.setFontSize(5.4);
+  doc.text('DOKUMEN RESMI', badgeX + badgeW / 2, 7.6, { align: 'center' });
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(8.2);
+  doc.text(formatMonthYearIndo(schedule.year, schedule.month), badgeX + badgeW / 2, 12.1, {
+    align: 'center',
+  });
+  doc.setTextColor(211, 245, 107);
+  doc.setFontSize(5.2);
+  doc.text('A4 LANDSCAPE', badgeX + badgeW / 2, 15.6, { align: 'center' });
+
+  // Strict single-page vertical budget
+  const tableStartY = 25.5;
+  const footerDividerY = 171;
+  const tableMaxBottomY = footerDividerY - 2.5; // 168.5mm -> 143mm total for table
+  const availableTableMm = tableMaxBottomY - tableStartY;
+
+  const memberCount = Math.max(1, schedule.members.length);
+  const headRowTopH = 5.2;
+  const headRowDayH = 5.8;
+  const totalHeadMm = headRowTopH + headRowDayH;
+  const availableBodyMm = Math.max(20, availableTableMm - totalHeadMm);
+
+  // Dynamic row height fills the full A4 landscape page without overflowing page 1
+  const rawRowMm = availableBodyMm / memberCount;
+  const rowH = Math.max(2.7, Math.min(9.5, rawRowMm));
+  const dynamicFontSize = Math.max(4.4, Math.min(7.8, rowH * 1.15));
+  const dynamicNameFontSize = Math.max(4.3, Math.min(7.2, rowH * 1.05));
+  const dynamicPadY = Math.max(0.15, Math.min(0.85, (rowH - dynamicFontSize * 0.3528) / 2.6));
+
+  // Build 2-row AutoTable Head (merged NO / NAMA ANGGOTA / TIPE + TANGGAL group) & Body
+  const headRow1 = [
+    { content: 'NO', rowSpan: 2, styles: { valign: 'middle' as const, halign: 'center' as const } },
+    {
+      content: 'NAMA ANGGOTA',
+      rowSpan: 2,
+      styles: { valign: 'middle' as const, halign: 'left' as const },
+    },
+    { content: 'TIPE', rowSpan: 2, styles: { valign: 'middle' as const, halign: 'center' as const } },
+    {
+      content: `TANGGAL (${formatMonthYearIndo(schedule.year, schedule.month)})`,
+      colSpan: totalDays,
+      styles: { halign: 'center' as const, valign: 'middle' as const, minCellHeight: headRowTopH },
+    },
   ];
+  const headRow2 = Array.from({ length: totalDays }, (_, i) => ({
+    content: String(i + 1),
+    styles: { halign: 'center' as const, valign: 'middle' as const, minCellHeight: headRowDayH },
+  }));
 
   const bodyRows = schedule.members.map((m, idx) => [
     String(idx + 1),
     m.nama,
-    inferRowAssignmentType(m) === 'NON SHIFT' ? 'NON' : 'SHF',
+    inferRowAssignmentType(m) === 'NON SHIFT' ? 'NON' : 'SHIFT',
     ...Array.from({ length: totalDays }, (_, dIdx) => m.days[dIdx] || 'L'),
   ]);
 
-  const marginX = 8;
-  const usableW = pageW - marginX * 2; // 281mm
-  const noW = 7;
-  const nameW = 42;
-  const typeW = 10;
+  const noW = 8;
+  const nameW = 47;
+  const typeW = 13;
   const dayW = (usableW - noW - nameW - typeW) / totalDays;
 
   const colStyles: Record<number, { cellWidth: number; halign?: 'center' | 'left' }> = {
@@ -1778,43 +1977,36 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
     colStyles[3 + i] = { cellWidth: dayW, halign: 'center' };
   }
 
-  const pageH = doc.internal.pageSize.getHeight(); // 210mm
-  const memberCount = Math.max(1, schedule.members.length);
-  const startY = 25.5;
-  const reserveFooterMm = 31; // legend + TTE signature block
-  const availableTableMm = pageH - startY - reserveFooterMm - 4;
-  const targetRowMm = availableTableMm / (memberCount + 1); // +1 for head row
-  const dynamicFontSize = Math.max(4.6, Math.min(6.4, targetRowMm * 1.15));
-  const dynamicCellPad = Math.max(0.35, Math.min(1.0, targetRowMm * 0.14));
-  const dynamicMinRowH = Math.max(3.6, Math.min(6.8, targetRowMm));
-
   autoTable(doc, {
-    startY,
-    margin: { left: marginX, right: marginX, bottom: 4 },
-    head: [headRow],
+    startY: tableStartY,
+    margin: { left: marginX, right: marginX, bottom: pageH - tableMaxBottomY },
+    head: [headRow1, headRow2],
     body: bodyRows,
     theme: 'grid',
+    rowPageBreak: 'avoid',
     styles: {
       fontSize: dynamicFontSize,
-      cellPadding: dynamicCellPad,
-      minCellHeight: dynamicMinRowH,
-      lineColor: [148, 163, 184],
-      lineWidth: 0.15,
+      cellPadding: { top: dynamicPadY, bottom: dynamicPadY, left: 0.6, right: 0.6 },
+      minCellHeight: rowH,
+      lineColor: [100, 116, 139],
+      lineWidth: 0.16,
       valign: 'middle',
       textColor: [15, 23, 42],
       overflow: 'ellipsize',
     },
     headStyles: {
-      fillColor: [241, 245, 249],
+      fillColor: [226, 232, 240],
       textColor: [15, 23, 42],
       fontStyle: 'bold',
+      fontSize: Math.max(5.6, Math.min(7.2, dynamicFontSize)),
       halign: 'center',
-      minCellHeight: Math.max(5.2, Math.min(7.2, dynamicMinRowH)),
+      lineColor: [71, 85, 105],
+      lineWidth: 0.2,
     },
     columnStyles: colStyles,
     didParseCell: (data) => {
-      if (data.section === 'head' && data.column.index >= 3) {
-        const dayNum = data.column.index - 2;
+      if (data.section === 'head' && data.row.index === 1) {
+        const dayNum = data.column.index + 1;
         const tglMerah =
           schedule.year === 2026 && schedule.month === 12
             ? getTanggalMerahDesember2026(dayNum)
@@ -1825,20 +2017,40 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
         } else if (isWeekendDay(schedule.year, schedule.month, dayNum)) {
           data.cell.styles.fillColor = [254, 243, 199];
           data.cell.styles.textColor = [146, 64, 14];
+        } else {
+          data.cell.styles.fillColor = [248, 250, 252];
         }
       }
       if (data.section === 'body') {
         const member = schedule.members[data.row.index];
-        if (data.column.index <= 1 && member?.pppkPw) {
-          data.cell.styles.fillColor = [203, 213, 225];
+        const isAlt = data.row.index % 2 === 1;
+        if (data.column.index === 0) {
+          data.cell.styles.fillColor = member?.pppkPw
+            ? [203, 213, 225]
+            : isAlt
+              ? [248, 250, 252]
+              : [255, 255, 255];
           data.cell.styles.fontStyle = 'bold';
         } else if (data.column.index === 1) {
+          data.cell.styles.fillColor = member?.pppkPw
+            ? [203, 213, 225]
+            : isAlt
+              ? [248, 250, 252]
+              : [255, 255, 255];
           data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = dynamicNameFontSize;
+          data.cell.styles.cellPadding = {
+            top: dynamicPadY,
+            bottom: dynamicPadY,
+            left: 1.4,
+            right: 0.8,
+          };
         } else if (data.column.index === 2) {
           const isNon = inferRowAssignmentType(member) === 'NON SHIFT';
           data.cell.styles.fillColor = isNon ? [224, 242, 254] : [236, 253, 245];
           data.cell.styles.textColor = isNon ? [3, 105, 161] : [4, 120, 87];
           data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = Math.max(4.0, Math.min(6.0, dynamicFontSize * 0.82));
         } else if (data.column.index >= 3) {
           const code = (String(data.cell.raw || 'L') as ShiftCode) || 'L';
           const palette = resolvedLegend[code] || resolvedLegend.L;
@@ -1850,75 +2062,117 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
     },
   });
 
-  const finalY =
-    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 150;
-  // Keep legend + TTE strictly anchored on the single A4 landscape page
-  const footerY = Math.min(finalY + 3, pageH - reserveFooterMm);
+  // Always enforce single page footer section strictly below table (no overlap!)
+  doc.setPage(1);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.line(marginX, footerDividerY, pageW - marginX, footerDividerY);
+
+  const footerContentY = footerDividerY + 4;
 
   // Left Legend & Note
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.8);
+  doc.setFontSize(7.6);
   doc.setTextColor(15, 23, 42);
-  doc.text('KETERANGAN KODE SHIFT & CATATAN:', marginX, footerY + 3);
+  doc.text('KETERANGAN KODE SHIFT & CATATAN', marginX, footerContentY);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.2);
-  doc.setTextColor(51, 65, 85);
-  const legendLine = `P = ${resolvedLegend.P.label}   |   M = ${resolvedLegend.M.label}   |   L = ${resolvedLegend.L.label}   |   N = ${resolvedLegend.N.label}`;
-  const wrappedLegendLines = doc.splitTextToSize(legendLine, 185) as string[];
-  doc.text(wrappedLegendLines, marginX, footerY + 8);
-  const afterLegendY = footerY + 8 + (wrappedLegendLines.length - 1) * 3.2;
-  doc.text(
-    'Abu-abu = PPPK PW   |   SHF = Anggota Shift   |   NON = Anggota Non Shift',
-    marginX,
-    afterLegendY + 4.5
-  );
+  const pdfLegendItems: Array<{ code: string; text: string; bg: [number, number, number]; fg: [number, number, number] }> = [
+    { code: 'P', text: resolvedLegend.P.label, bg: resolvedLegend.P.rgb, fg: resolvedLegend.P.textRgb },
+    { code: 'M', text: resolvedLegend.M.label, bg: resolvedLegend.M.rgb, fg: resolvedLegend.M.textRgb },
+    { code: 'L', text: resolvedLegend.L.label, bg: resolvedLegend.L.rgb, fg: resolvedLegend.L.textRgb },
+    { code: 'N', text: resolvedLegend.N.label, bg: resolvedLegend.N.rgb, fg: resolvedLegend.N.textRgb },
+    { code: 'PPPK', text: 'Baris abu-abu = PPPK PW', bg: [203, 213, 225], fg: [15, 23, 42] },
+    { code: 'SHF/N', text: 'SHIFT = Regu  ·  NON = Non Shift', bg: [224, 242, 254], fg: [3, 105, 161] },
+  ];
+
+  pdfLegendItems.forEach((item, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const lx = marginX + col * 92;
+    const ly = footerContentY + 2.6 + row * 5.6;
+    doc.setFillColor(...item.bg);
+    doc.roundedRect(lx, ly, 10.5, 4.1, 0.8, 0.8, 'F');
+    doc.setTextColor(...item.fg);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.2);
+    doc.text(item.code, lx + 5.25, ly + 2.9, { align: 'center' });
+    doc.setTextColor(30, 41, 59);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.2);
+    doc.text(item.text, lx + 12.2, ly + 2.9, { maxWidth: 77 });
+  });
+
   if (schedule.note) {
     doc.setFont('helvetica', 'italic');
-    doc.text(schedule.note, marginX, afterLegendY + 9.5, { maxWidth: 180 });
+    doc.setFontSize(6.0);
+    doc.setTextColor(71, 85, 105);
+    const noteLines = doc.splitTextToSize(`Catatan: ${schedule.note}`, 182) as string[];
+    doc.text(noteLines.slice(0, 2), marginX, footerContentY + 21.5);
   }
 
   // Right TTE Elektronik signatory card
-  const tteBoxW = 84;
-  const tteBoxH = 22.5;
+  const tteBoxW = 90;
+  const tteBoxH = 24.5;
   const tteBoxX = pageW - marginX - tteBoxW;
-  const tteBoxY = footerY;
+  const tteBoxY = footerDividerY + 2.2;
   doc.setFillColor(240, 253, 244);
   doc.setDrawColor(134, 239, 172);
+  doc.setLineWidth(0.35);
   doc.roundedRect(tteBoxX, tteBoxY, tteBoxW, tteBoxH, 2, 2, 'FD');
 
   if (qrDataUrl) {
-    doc.addImage(qrDataUrl, 'PNG', tteBoxX + 2.5, tteBoxY + 3, 16.5, 16.5, undefined, 'FAST');
+    doc.addImage(qrDataUrl, 'PNG', tteBoxX + 2.8, tteBoxY + 3.2, 18, 18, undefined, 'FAST');
   }
+  const tteRightX = pageW - marginX - 3;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(5.8);
   doc.setTextColor(6, 95, 70);
-  doc.text('DITANDATANGANI SECARA ELEKTRONIK', pageW - marginX - 2.5, tteBoxY + 4.8, {
-    align: 'right',
-  });
+  doc.text('DITANDATANGANI SECARA ELEKTRONIK (TTE)', tteRightX, tteBoxY + 5.2, { align: 'right' });
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.2);
+  doc.setFontSize(6.4);
   doc.setTextColor(51, 65, 85);
-  doc.text(tteInfo.signerTitle, pageW - marginX - 2.5, tteBoxY + 8.6, { align: 'right' });
+  doc.text(tteInfo.signerTitle, tteRightX, tteBoxY + 9.4, { align: 'right', maxWidth: 64 });
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.6);
+  doc.setFontSize(8.2);
   doc.setTextColor(4, 11, 9);
-  doc.text(tteInfo.signerName, pageW - marginX - 2.5, tteBoxY + 13.8, { align: 'right' });
+  doc.text(tteInfo.signerName, tteRightX, tteBoxY + 14.8, { align: 'right', maxWidth: 64 });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(5.8);
   doc.setTextColor(71, 85, 105);
   if (tteInfo.signerNip) {
-    doc.text(tteInfo.signerNip, pageW - marginX - 2.5, tteBoxY + 17.2, { align: 'right' });
+    doc.text(tteInfo.signerNip, tteRightX, tteBoxY + 18.4, { align: 'right', maxWidth: 64 });
   }
   doc.setTextColor(4, 120, 87);
-  doc.text(tteInfo.signatureCode, pageW - marginX - 2.5, tteBoxY + 20.4, { align: 'right' });
+  doc.setFont('helvetica', 'bold');
+  doc.text(
+    `${tteInfo.signatureCode} · ${formatDateIndo(tteInfo.signedAt)}`,
+    tteRightX,
+    tteBoxY + 21.8,
+    { align: 'right', maxWidth: 64 }
+  );
 
-  addPageFooters(doc, `LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`);
+  // Slim official bottom bar (strictly below TTE card -> ZERO overlap)
+  const totalPages = doc.getNumberOfPages();
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.2);
+  doc.line(marginX, pageH - 8.2, pageW - marginX, pageH - 8.2);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.4);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    `LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`,
+    marginX,
+    pageH - 4.8
+  );
+  doc.text(`A4 Landscape · Halaman 1 / ${totalPages}`, pageW - marginX, pageH - 4.8, {
+    align: 'right',
+  });
+
   const safeUnit = schedule.unitTugas.replace(/[^a-zA-Z0-9]+/g, '-');
   const filename = `Jadwal-Piket-${safeUnit}-${schedule.year}-${String(schedule.month).padStart(
     2,
     '0'
-  )}.pdf`;
+  )}-A4-Landscape.pdf`;
   triggerBlobDownload(doc.output('blob'), filename);
   return filename;
 }

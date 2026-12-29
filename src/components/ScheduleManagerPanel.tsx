@@ -13,6 +13,7 @@ import {
   Lock,
   Palette,
   Plus,
+  Printer,
   Repeat,
   RotateCcw,
   Save,
@@ -36,7 +37,7 @@ import {
   SHIFT_CODE_META,
   SHIFT_COLOR_PRESETS,
 } from '../lib/kecamatanSchedule';
-import { downloadScheduleImage, downloadSchedulePdf } from '../lib/pdfGenerator';
+import { downloadScheduleImage, downloadSchedulePdf, printScheduleA4 } from '../lib/pdfGenerator';
 import {
   downloadScheduleExcelTemplate,
   parseScheduleSpreadsheet,
@@ -284,7 +285,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
   const [nonShiftStartDay, setNonShiftStartDay] = useState<number>(1);
 
   // Download & TTE Elektronik QR Preview
-  const [downloadingFormat, setDownloadingFormat] = useState<'png' | 'pdf' | null>(null);
+  const [downloadingFormat, setDownloadingFormat] = useState<'png' | 'pdf' | 'print' | null>(null);
   const [tteQrPreviewUrl, setTteQrPreviewUrl] = useState<string>('');
 
   const loadSchedules = async () => {
@@ -840,18 +841,23 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
     );
   };
 
-  const handleDownloadSchedule = async (format: 'png' | 'pdf') => {
+  const handleDownloadSchedule = async (format: 'png' | 'pdf' | 'print') => {
     setErrorMsg('');
     setDownloadingFormat(format);
     try {
       const normalized = normalizeScheduleDraft(draft, tteSettings);
+      if (format === 'print') {
+        await printScheduleA4(normalized);
+        setStatusMsg('Jendela cetak A4 Landscape siap dicetak (1 halaman penuh).');
+        return;
+      }
       const filename =
         format === 'png'
           ? await downloadScheduleImage(normalized)
           : await downloadSchedulePdf(normalized);
       setStatusMsg(`Jadwal piket berhasil diunduh sebagai ${filename}.`);
     } catch (err) {
-      setErrorMsg((err as Error).message || 'Gagal mengunduh jadwal piket.');
+      setErrorMsg((err as Error).message || 'Gagal memproses jadwal piket.');
     } finally {
       setDownloadingFormat(null);
     }
@@ -1261,6 +1267,15 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
             >
               <ImageIcon className="w-3.5 h-3.5" />
               {downloadingFormat === 'png' ? 'Membuat Gambar...' : 'Unduh Gambar'}
+            </button>
+            <button
+              type="button"
+              disabled={downloadingFormat !== null}
+              onClick={() => handleDownloadSchedule('print')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-xs font-bold text-sky-900 cursor-pointer disabled:opacity-50"
+            >
+              <Printer className="w-3.5 h-3.5 text-sky-700" />
+              {downloadingFormat === 'print' ? 'Menyiapkan...' : 'Cetak A4'}
             </button>
             <button
               type="button"
