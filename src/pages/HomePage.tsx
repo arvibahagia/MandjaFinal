@@ -331,7 +331,7 @@ export function HomePage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6, duration: 0.8 }}
-            className="relative mt-14 grid grid-cols-2 gap-y-6 border-t border-white/10 pt-7 md:grid-cols-4"
+            className="relative mt-14 grid grid-cols-2 gap-y-6 border-t border-white/30 pt-7 md:grid-cols-4"
           >
             {[
               { icon: Clock, title: 'Piket Siaga', value: '24 Jam' },
@@ -342,14 +342,16 @@ export function HomePage() {
               <div
                 key={title}
                 className={`flex items-center gap-3 px-1 ${
-                  index !== 0 ? 'md:border-l md:border-white/10 md:pl-6' : ''
+                  index !== 0 ? 'md:border-l md:border-white/25 md:pl-6' : ''
                 }`}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-mint-400">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/[0.06] text-mint-300">
                   <Icon className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-[10px] tracking-wide text-slate-400 uppercase">{title}</p>
+                  <p className="text-[10px] font-medium tracking-wide text-emerald-100/80 uppercase">
+                    {title}
+                  </p>
                   <p className="text-sm font-bold text-white">{value}</p>
                 </div>
               </div>
