@@ -536,7 +536,7 @@ export function LoginPage() {
               onClick={handleGoogleSignIn}
               disabled={submitting}
               loading={googleBusy}
-              label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+              label={googleBusy ? 'Mengalihkan ke Google...' : 'Masuk dengan Akun Google'}
             />
           </>
         )}

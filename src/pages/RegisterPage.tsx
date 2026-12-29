@@ -1100,7 +1100,7 @@ export function RegisterPage() {
                       onClick={handleGoogleRegister}
                       disabled={submitting}
                       loading={googleBusy}
-                      label={googleBusy ? 'Mengalihkan ke Google...' : 'Sign in with Google'}
+                      label={googleBusy ? 'Mengalihkan ke Google...' : 'Daftar dengan Akun Google'}
                     />
                   </>
                 )}
