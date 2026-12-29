@@ -189,7 +189,7 @@ export function PublicInfoPage() {
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-      setCommentError('Masukkan alamat email yang valid untuk mengirim komentar.');
+      setCommentError('Pastikan email yang Anda masukkan benar');
       return;
     }
     if (cleanText.length < 3) {

@@ -216,7 +216,7 @@ export function SettingsPage() {
     setEmailMsg('');
     const cleanEmail = newEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-      setEmailErr('Masukkan format alamat email baru yang valid.');
+      setEmailErr('Pastikan email yang Anda masukkan benar');
       return;
     }
     if (!isEmailChangeExempt) {
@@ -444,6 +444,14 @@ export function SettingsPage() {
   };
 
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/');
   };

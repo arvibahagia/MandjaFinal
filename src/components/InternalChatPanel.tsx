@@ -1093,7 +1093,21 @@ export function InternalChatPanel({
                           {group.name}
                         </h3>
                         <p className="truncate text-[11px] text-emerald-700 font-semibold">
-                          {group.memberCount} anggota · {group.onlineCount} online
+                          {(() => {
+                            const membersList = Array.isArray(group.members) ? group.members : [];
+                            const anggotaCount = membersList.filter((m) => m.role === 'anggota').length;
+                            const adminCount = membersList.filter((m) => m.role !== 'anggota').length;
+                            const summary =
+                              membersList.length > 0
+                                ? [
+                                    anggotaCount > 0 ? `${anggotaCount} Anggota` : '',
+                                    adminCount > 0 ? `${adminCount} Admin` : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(', ')
+                                : `${group.memberCount} Anggota`;
+                            return `${summary} · ${group.onlineCount} online`;
+                          })()}
                         </p>
                       </div>
                     </>

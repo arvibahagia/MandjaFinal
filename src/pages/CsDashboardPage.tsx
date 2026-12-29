@@ -1005,6 +1005,14 @@ export function CsDashboardPage() {
               <button
                 type="button"
                 onClick={async () => {
+                  const ok = await confirm({
+                    title: 'Konfirmasi Keluar',
+                    message: 'Apakah kamu yakin ingin keluar?',
+                    confirmLabel: 'Ya, Keluar',
+                    cancelLabel: 'Batal',
+                    variant: 'danger',
+                  });
+                  if (!ok) return;
                   await logout();
                   navigate('/');
                 }}
@@ -1830,19 +1838,19 @@ width={640} height={400} />
                   </div>
 
                   {/* Disposisi & Persetujuan Tolak */}
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-extrabold text-emerald-950">
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 sm:p-4 space-y-3 overflow-hidden">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="text-xs font-extrabold text-emerald-950 break-words">
                           Disposisi Petugas Lapangan
                         </p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-[11px] leading-snug text-slate-600 break-words">
                           {selectedReport.assignedNames?.length
                             ? `Ditugaskan ke: ${selectedReport.assignedNames.join(', ')}`
                             : 'Belum ada petugas yang ditugaskan.'}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex w-full min-w-0 flex-wrap gap-1.5 sm:w-auto sm:justify-end">
                         {Boolean(selectedReport.assignedUserIds?.length) && !selectedReport.kasusDitutup && (
                           <button
                             type="button"
@@ -1850,7 +1858,7 @@ width={640} height={400} />
                               setShowCancelDisp((v) => !v);
                               setShowDisposisiPicker(false);
                             }}
-                            className="cursor-pointer rounded-xl border border-rose-300 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
+                            className="min-w-0 max-w-full cursor-pointer rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-bold leading-tight text-rose-800 hover:bg-rose-100"
                           >
                             {showCancelDisp ? 'Batal' : 'Batalkan Disposisi'}
                           </button>
@@ -1861,7 +1869,7 @@ width={640} height={400} />
                             setShowDisposisiPicker((v) => !v);
                             setShowCancelDisp(false);
                           }}
-                          className="cursor-pointer rounded-xl border border-emerald-300 bg-white px-3 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
+                          className="min-w-0 max-w-full cursor-pointer rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-bold leading-tight text-emerald-900 hover:bg-emerald-100"
                         >
                           {showDisposisiPicker ? 'Tutup Pilihan' : 'Pilih Disposisi'}
                         </button>
@@ -1870,7 +1878,7 @@ width={640} height={400} />
                             type="button"
                             disabled={assignBusy}
                             onClick={() => void handleSaveAssign()}
-                            className="cursor-pointer rounded-xl bg-emerald-800 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-900"
+                            className="min-w-0 max-w-full cursor-pointer rounded-xl bg-emerald-800 px-3 py-1.5 text-[11px] font-bold leading-tight text-white hover:bg-emerald-900"
                           >
                             Simpan Disposisi
                           </button>

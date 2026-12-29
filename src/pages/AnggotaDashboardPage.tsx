@@ -170,6 +170,14 @@ export function AnggotaDashboardPage() {
       ? siteConfig.jenisKegiatanList
       : JENIS_KEGIATAN_LIST;
   const handleLogoutAnggota = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/masuk');
   };
@@ -1371,6 +1379,22 @@ export function AnggotaDashboardPage() {
 
   const handleOfficerStageStep = async (stage: OfficerStage) => {
     if (!selectedReport) return;
+    const stageOrder: OfficerStage[] = ['Menuju Lokasi', 'Sedang Ditangani', 'Selesai'];
+    const currentIdx = selectedReport.officerStage
+      ? stageOrder.indexOf(selectedReport.officerStage)
+      : -1;
+    const targetIdx = stageOrder.indexOf(stage);
+    if (targetIdx <= currentIdx) return;
+
+    const ok = await confirmAction({
+      title: 'Konfirmasi Status Lapangan',
+      message: `Apakah Anda yakin ingin mengubah status menjadi ${stage}?`,
+      confirmLabel: 'Ya, Lanjutkan',
+      cancelLabel: 'Batal',
+      variant: stage === 'Selesai' ? 'primary' : 'warning',
+    });
+    if (!ok) return;
+
     setStageUpdating(stage);
     setMessage('');
     setError('');
@@ -3024,14 +3048,18 @@ width={640} height={400} />
                       );
                       const isDoneOrActive = currentIdx >= idx;
                       const isCurrent = selectedReport.officerStage === item.stage;
+                      const isLocked = currentIdx >= idx || selectedReport.tahap === 'Selesai';
                       const isLoading = stageUpdating === item.stage;
                       return (
                         <button
                           key={item.stage}
                           type="button"
-                          disabled={stageUpdating !== null}
+                          disabled={stageUpdating !== null || isLocked}
                           onClick={() => handleOfficerStageStep(item.stage)}
-                          className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-all cursor-pointer disabled:opacity-60 ${
+                          title={isLocked ? `Tahap ${item.stage} sudah terkunci` : `Ubah status ke ${item.stage}`}
+                          className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-all ${
+                            isLocked ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                          } disabled:opacity-65 ${
                             isCurrent
                               ? 'border-emerald-700 bg-emerald-800 text-white shadow-sm'
                               : isDoneOrActive
@@ -3040,8 +3068,8 @@ width={640} height={400} />
                           }`}
                         >
                           <span className="text-xs font-extrabold flex items-center gap-1.5">
-                            {isCurrent ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-mint-300 shrink-0" />
+                            {isCurrent || isDoneOrActive ? (
+                              <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? 'text-mint-300' : 'text-emerald-700'}`} />
                             ) : null}
                             {isLoading ? 'Memproses...' : item.title}
                           </span>
@@ -3722,7 +3750,7 @@ width={640} height={400} />
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs font-semibold text-slate-700">
                     Lokasi / Titik Koordinat *
                   </label>
@@ -3730,10 +3758,10 @@ width={640} height={400} />
                     type="button"
                     onClick={handleDetectPatrolGps}
                     disabled={patrolGpsLoading}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
                   >
-                    <Navigation className="h-3 w-3" />
-                    {patrolGpsLoading ? 'Mengambil GPS...' : 'Ambil Koordinat GPS'}
+                    <Navigation className="h-3 w-3 shrink-0" />
+                    <span>{patrolGpsLoading ? 'Mengambil...' : 'Ambil GPS'}</span>
                   </button>
                 </div>
                 <input

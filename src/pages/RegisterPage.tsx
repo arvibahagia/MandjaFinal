@@ -220,7 +220,7 @@ export function RegisterPage() {
       return;
     }
     if (!emailValid || email.trim().length > 254) {
-      setError('Format email aktif tidak valid. Contoh: nama@email.com');
+      setError('Pastikan email yang Anda masukkan benar');
       return;
     }
     if (!kelurahan || !KELURAHAN_LIST.includes(kelurahan)) {

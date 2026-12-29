@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
+import { getClientDeviceLabel, getOrCreateClientDeviceId } from '../lib/deviceId';
 import { PublicUser } from '../types';
 import { AuthShell } from '../components/ui/AuthShell';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
@@ -147,6 +148,8 @@ export function LoginPage() {
           identifier: cleanIdentifier,
           password,
           rememberMe,
+          deviceId: getOrCreateClientDeviceId(),
+          deviceLabel: getClientDeviceLabel(),
           ...(turnstileCfg.enabled ? { turnstileToken } : {}),
         }),
       });

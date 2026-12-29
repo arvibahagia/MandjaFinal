@@ -1122,18 +1122,18 @@ export function CreateReportPage() {
                       </div>
 
                       {locationMode === 'gps' && (
-                        <div className="space-y-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5">
+                        <div className="flex flex-col gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2.5 sm:flex-row sm:items-center sm:justify-between">
                           <button
                             type="button"
                             onClick={handleDetectGps}
                             disabled={gpsLoading}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-50 disabled:opacity-60"
+                            className="inline-flex h-9 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-[11px] font-bold text-emerald-900 shadow-xs transition-colors hover:bg-emerald-50 disabled:opacity-60 sm:w-auto"
                           >
-                            <Navigation className="h-3.5 w-3.5 text-emerald-700" />
-                            {gpsLoading ? 'Mengambil Koordinat GPS...' : 'Ambil Koordinat GPS Sekarang'}
+                            <Navigation className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                            <span>{gpsLoading ? 'Mengambil GPS...' : 'Ambil Koordinat GPS'}</span>
                           </button>
-                          <p className="text-[11px] text-slate-600">
-                            Pastikan izin lokasi aktif di browser agar titik koordinat akurat terpasang.
+                          <p className="text-[10.5px] leading-snug text-slate-600">
+                            Aktifkan izin lokasi browser agar titik akurat terpasang.
                           </p>
                         </div>
                       )}

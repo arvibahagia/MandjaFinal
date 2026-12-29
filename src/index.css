@@ -2379,6 +2379,33 @@ body.chat-fullpage-mode footer {
     size: A4;
     margin: 6mm;
   }
+  @page schedule-a4 {
+    size: A4 landscape;
+    margin: 5mm;
+  }
+  body.printing-schedule {
+    page: schedule-a4;
+  }
+  body.printing-schedule .schedule-print-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  body.printing-schedule .schedule-print-sheet table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 6.5pt !important;
+  }
+  body.printing-schedule .schedule-print-sheet th,
+  body.printing-schedule .schedule-print-sheet td {
+    padding: 1.5px 2px !important;
+    line-height: 1.15 !important;
+  }
   html,
   body {
     background: #ffffff !important;

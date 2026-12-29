@@ -1778,25 +1778,38 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
     colStyles[3 + i] = { cellWidth: dayW, halign: 'center' };
   }
 
+  const pageH = doc.internal.pageSize.getHeight(); // 210mm
+  const memberCount = Math.max(1, schedule.members.length);
+  const startY = 25.5;
+  const reserveFooterMm = 31; // legend + TTE signature block
+  const availableTableMm = pageH - startY - reserveFooterMm - 4;
+  const targetRowMm = availableTableMm / (memberCount + 1); // +1 for head row
+  const dynamicFontSize = Math.max(4.6, Math.min(6.4, targetRowMm * 1.15));
+  const dynamicCellPad = Math.max(0.35, Math.min(1.0, targetRowMm * 0.14));
+  const dynamicMinRowH = Math.max(3.6, Math.min(6.8, targetRowMm));
+
   autoTable(doc, {
-    startY: 25,
-    margin: { left: marginX, right: marginX, bottom: 10 },
+    startY,
+    margin: { left: marginX, right: marginX, bottom: 4 },
     head: [headRow],
     body: bodyRows,
     theme: 'grid',
     styles: {
-      fontSize: 5.8,
-      cellPadding: 0.7,
+      fontSize: dynamicFontSize,
+      cellPadding: dynamicCellPad,
+      minCellHeight: dynamicMinRowH,
       lineColor: [148, 163, 184],
       lineWidth: 0.15,
       valign: 'middle',
       textColor: [15, 23, 42],
+      overflow: 'ellipsize',
     },
     headStyles: {
       fillColor: [241, 245, 249],
       textColor: [15, 23, 42],
       fontStyle: 'bold',
       halign: 'center',
+      minCellHeight: Math.max(5.2, Math.min(7.2, dynamicMinRowH)),
     },
     columnStyles: colStyles,
     didParseCell: (data) => {
@@ -1839,11 +1852,8 @@ export async function downloadSchedulePdf(schedule: UnitShiftSchedule): Promise<
 
   const finalY =
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 150;
-  let footerY = finalY + 3.5;
-  if (footerY > 180) {
-    doc.addPage();
-    footerY = 12;
-  }
+  // Keep legend + TTE strictly anchored on the single A4 landscape page
+  const footerY = Math.min(finalY + 3, pageH - reserveFooterMm);
 
   // Left Legend & Note
   doc.setFont('helvetica', 'bold');

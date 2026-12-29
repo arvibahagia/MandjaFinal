@@ -308,8 +308,8 @@ export function LiveAgentPage() {
       setGateError('Harap masukkan nama lengkap Anda (minimal 2 karakter).');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setGateError('Harap masukkan alamat email yang valid terlebih dahulu.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setGateError('Pastikan email yang Anda masukkan benar');
       return;
     }
     setSenderName(cleanName);
@@ -967,6 +967,28 @@ width={48} height={48} />
                     <option value="Karangpamulang">Karangpamulang</option>
                   </select>
                 )}
+              </div>
+              <div className="chat-scroll mb-2 flex items-center gap-1.5 overflow-x-auto pb-1">
+                {[
+                  { label: 'Cek Status', text: 'Saya ingin menanyakan status / progres laporan saya.' },
+                  { label: 'Ketertiban Umum', text: 'Saya ingin melaporkan gangguan ketertiban umum di lingkungan kami.' },
+                  { label: 'Keamanan', text: 'Saya ingin melaporkan kejadian keamanan / aktivitas mencurigakan.' },
+                  { label: 'Sampah / Kebersihan', text: 'Saya ingin melaporkan masalah sampah / kebersihan lingkungan.' },
+                  { label: 'Bencana / Banjir', text: 'Saya ingin melaporkan bencana / pohon tumbang / genangan banjir.' },
+                  { label: 'Kendala Bansos', text: 'Saya ingin menanyakan kendala bantuan sosial (bansos).' },
+                  { label: 'Koreksi Lokasi', text: 'Saya ingin menambahkan atau mengoreksi detail lokasi/patokan laporan.' },
+                  { label: 'Sudah Selesai', text: 'Terima kasih, permasalahan di lokasi saya sudah selesai ditangani.' },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => setInputText(tpl.text)}
+                    title={tpl.text}
+                    className="shrink-0 cursor-pointer rounded-full border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 transition-colors hover:border-emerald-400 hover:bg-emerald-100"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
               </div>
               <form onSubmit={handleSend} className="flex items-center gap-2 sm:gap-2.5">
                 <input

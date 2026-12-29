@@ -57,6 +57,7 @@ import { HorizontalLogo, LinmasEmblem } from './LinmasLogo';
 import { EASE_OUT } from './ui/motion';
 import { FloatingLiveChat } from './FloatingLiveChat';
 import { ModalPortal } from './ModalPortal';
+import { useConfirm } from './ConfirmProvider';
 import { DevicePermissionsCard } from './DevicePermissionsCard';
 import { ThemeBanner } from './ThemeBanner';
 import { ThemeAmbientEffects, ThemeHeaderDecorations } from './ThemeAmbientEffects';
@@ -337,7 +338,16 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
     };
   }, [notifOpen]);
 
+  const confirmAction = useConfirm();
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     closeAllHeaderOverlays();
     navigate('/');
@@ -1531,7 +1541,16 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         !location.pathname.startsWith('/anggota') &&
         location.pathname !== '/layanan-pengaduan-langsung' &&
         location.pathname !== '/live-agent' && (
-        <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden border-t border-emerald-800/30 text-emerald-100/80">
+        <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden text-emerald-100/80">
+          {/* Gold trim accent line along top edge of footer */}
+          <div
+            aria-hidden="true"
+            className="h-[3px] w-full"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(180,130,28,0.35) 0%, #c9972c 18%, #f5d77a 42%, #fff1b8 50%, #f5d77a 58%, #c9972c 82%, rgba(180,130,28,0.35) 100%)',
+            }}
+          />
 
           {/* Footer CTA */}
           {isSectionVisible(siteConfig, 'footer.cta') && (

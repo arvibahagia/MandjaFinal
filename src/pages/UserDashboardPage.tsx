@@ -92,6 +92,7 @@ function getWibGreeting(): string {
 export function UserDashboardPage() {
   const { user, loading, logout, subscribeWsEvent, notifications, markNotificationsReadBy } =
     useAuth();
+  const confirmAction = useConfirm();
   const location = useLocation();
   const navigate = useNavigate();
   const navState = location.state as {
@@ -266,6 +267,14 @@ export function UserDashboardPage() {
   }
 
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/');
   };

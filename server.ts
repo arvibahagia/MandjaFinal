@@ -3012,6 +3012,10 @@ function sanitizeUser(u: StoredUser, opts?: { includeFaceSample?: boolean }) {
     ...(opts?.includeFaceSample ? { faceSampleUrl: u.faceSampleUrl } : {}),
     faceRegisteredAt: u.faceRegisteredAt,
     allowFaceReenroll: Boolean(u.allowFaceReenroll),
+    deviceLockEnabled: Boolean((u as any).deviceLockEnabled),
+    registeredDeviceCount: Array.isArray((u as any).registeredDevices)
+      ? (u as any).registeredDevices.filter((d: any) => d && d.isActive !== false).length
+      : 0,
     isP3k: isUserP3kEligible(u),
     dutyStatus: u.role === 'anggota' ? getAnggotaDutyStatus(u.id) : undefined,
     activeSessionCount: db.sessions.filter(
@@ -7101,7 +7105,7 @@ async function startServer() {
         cleanEmail.length > 254 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)
       ) {
-        res.status(400).json({ error: 'Format email aktif tidak valid.' });
+        res.status(400).json({ error: 'Pastikan email yang Anda masukkan benar' });
         return;
       }
       if (Buffer.byteLength(rawPassword, 'utf8') > 72) {
@@ -7735,6 +7739,62 @@ async function startServer() {
         }
         user.emailVerified = true;
         user.verificationToken = undefined;
+      }
+
+      // [15] Device ID Lock (1 Akun = 1 HP): strictly scoped to role === 'anggota' ONLY
+      const uAny = user as any;
+      if (user.role === 'anggota' && Boolean(uAny.deviceLockEnabled)) {
+        const rawDeviceId = String(req.body?.deviceId || req.headers['x-device-id'] || '').trim();
+        const rawDeviceLabel = String(req.body?.deviceLabel || req.headers['user-agent'] || 'Perangkat HP')
+          .trim()
+          .slice(0, 120);
+        const fallbackSeed = `${String(req.headers['user-agent'] || 'unknown')}|${String(req.headers['accept-language'] || '')}`;
+        const deviceSeed = rawDeviceId.length >= 8 ? rawDeviceId : fallbackSeed;
+        const deviceIdHash = crypto.createHash('sha256').update(`simandja-dev:${deviceSeed}`).digest('hex');
+        const deviceIdShort = deviceIdHash.slice(0, 10).toUpperCase();
+        const nowIso = new Date().toISOString();
+
+        if (!Array.isArray(uAny.registeredDevices)) uAny.registeredDevices = [];
+        const activeDevices = uAny.registeredDevices.filter((d: any) => d && d.isActive !== false);
+
+        if (activeDevices.length === 0) {
+          // Auto-register & lock the first device on successful login
+          uAny.registeredDevices.push({
+            id: `dev-${crypto.randomUUID().slice(0, 8)}`,
+            deviceIdHash,
+            deviceIdShort,
+            deviceLabel: rawDeviceLabel || 'HP Utama',
+            isActive: true,
+            lastLoginAt: nowIso,
+            createdAt: nowIso,
+          });
+        } else {
+          const matched = activeDevices.find((d: any) => d.deviceIdHash === deviceIdHash);
+          if (matched) {
+            matched.lastLoginAt = nowIso;
+            if (rawDeviceLabel) matched.deviceLabel = rawDeviceLabel;
+          } else {
+            if (!Array.isArray(uAny.pendingDeviceAttempts)) uAny.pendingDeviceAttempts = [];
+            uAny.pendingDeviceAttempts = [
+              {
+                deviceIdHash,
+                deviceIdShort,
+                deviceLabel: rawDeviceLabel || 'Perangkat Tidak Dikenal',
+                attemptedAt: nowIso,
+                ip,
+              },
+              ...uAny.pendingDeviceAttempts.filter((a: any) => a?.deviceIdHash !== deviceIdHash),
+            ].slice(0, 5);
+            saveDatabase();
+            res.status(403).json({
+              error:
+                'Akun ini terkunci pada perangkat lain. Silakan hubungi Admin untuk mengizinkan atau mereset perangkat.',
+              deviceLocked: true,
+              deviceIdShort,
+            });
+            return;
+          }
+        }
       }
 
       loginAttemptStore.delete(accountAttemptKey);
@@ -9027,6 +9087,19 @@ async function startServer() {
       return;
     }
 
+    // [16] Hierarchical disposition authority: Admin Kelurahan cannot modify disposition created by higher authority (CS/Superadmin/Admin Kecamatan)
+    const hasExistingDisposition = Array.isArray(report.assignedUserIds) && report.assignedUserIds.length > 0;
+    const isHigherDisposed =
+      hasExistingDisposition &&
+      Boolean(report.disposedByRole) &&
+      report.disposedByRole !== 'admin_kelurahan';
+    if (user.role === 'admin_kelurahan' && isHigherDisposed) {
+      res.status(403).json({
+        error: 'Disposisi ini ditetapkan oleh pihak Kecamatan/CS/Superadmin sehingga tidak dapat diubah oleh Admin Kelurahan.',
+      });
+      return;
+    }
+
     const { assignedUserIds } = req.body ?? {};
     const idList = Array.isArray(assignedUserIds)
       ? Array.from(new Set(assignedUserIds.map((v) => String(v))))
@@ -9043,11 +9116,16 @@ async function startServer() {
       return true;
     });
 
+    const nowIso = new Date().toISOString();
     report.assignedUserIds = validAnggota.map((u) => u.id);
     report.assignedNames = validAnggota.map((u) => u.namaLengkap);
     report.assignedBy = validAnggota.length > 0 ? `${user.namaLengkap} (${formatActorRoleLabel(user.role)})` : undefined;
-    report.assignedAt = validAnggota.length > 0 ? new Date().toISOString() : undefined;
-    report.updatedAt = new Date().toISOString();
+    report.assignedAt = validAnggota.length > 0 ? nowIso : undefined;
+    report.disposedByUserId = validAnggota.length > 0 ? user.id : undefined;
+    report.disposedByRole = validAnggota.length > 0 ? user.role : undefined;
+    report.disposedByName = validAnggota.length > 0 ? user.namaLengkap : undefined;
+    report.disposedAt = validAnggota.length > 0 ? nowIso : undefined;
+    report.updatedAt = nowIso;
 
     if (!db.reportDispositionResponses) db.reportDispositionResponses = {};
     if (validAnggota.length === 0) {
@@ -9217,6 +9295,18 @@ async function startServer() {
       return;
     }
 
+    // [16] Hierarchical disposition authority: Admin Kelurahan cannot cancel disposition created by CS/Superadmin/Admin Kecamatan
+    if (
+      user.role === 'admin_kelurahan' &&
+      Boolean(report.disposedByRole) &&
+      report.disposedByRole !== 'admin_kelurahan'
+    ) {
+      res.status(403).json({
+        error: 'Disposisi ini ditetapkan oleh pihak Kecamatan/CS/Superadmin sehingga tidak dapat dibatalkan oleh Admin Kelurahan.',
+      });
+      return;
+    }
+
     const prevIds = Array.isArray(report.assignedUserIds) ? report.assignedUserIds.slice() : [];
     const prevNames = Array.isArray(report.assignedNames) ? report.assignedNames.slice() : [];
     if (prevIds.length === 0) {
@@ -9230,6 +9320,10 @@ async function startServer() {
     report.assignedNames = [];
     report.assignedBy = undefined;
     report.assignedAt = undefined;
+    report.disposedByUserId = undefined;
+    report.disposedByRole = undefined;
+    report.disposedByName = undefined;
+    report.disposedAt = undefined;
     report.updatedAt = new Date().toISOString();
 
     if (db.reportDispositionResponses && db.reportDispositionResponses[report.id]) {
@@ -9745,13 +9839,23 @@ async function startServer() {
       return;
     }
 
-    if (user.role === 'admin_kelurahan' && (!user.kelurahan || report.kelurahan !== user.kelurahan)) {
-      res.status(403).json({
-        error: user.kelurahan
-          ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses laporan di wilayah ${user.kelurahan}.`
-          : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
-      });
-      return;
+    if (user.role === 'admin_kelurahan') {
+      if (!user.kelurahan || report.kelurahan !== user.kelurahan) {
+        res.status(403).json({
+          error: user.kelurahan
+            ? `Admin Kelurahan ${user.kelurahan} hanya dapat memproses laporan di wilayah ${user.kelurahan}.`
+            : 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+        });
+        return;
+      }
+      // [16] Admin Kelurahan may only update stage if Admin Kelurahan created the disposition on this ticket
+      const hasDisposer = Boolean(report.disposedByRole);
+      if (hasDisposer && report.disposedByRole !== 'admin_kelurahan') {
+        res.status(403).json({
+          error: 'Tahapan laporan ini hanya dapat diubah oleh petugas penerima disposisi atau pihak Kecamatan/CS/Superadmin.',
+        });
+        return;
+      }
     }
 
     if (user.role === 'anggota') {
@@ -10493,6 +10597,15 @@ async function startServer() {
       res.status(400).json({ error: 'Tahap petugas harus Menuju Lokasi, Sedang Ditangani, atau Selesai.' });
       return;
     }
+    // [9] Strict forward-only state machine: Menuju Lokasi -> Sedang Ditangani -> Selesai
+    const currentStageIdx = report.officerStage ? validStages.indexOf(report.officerStage) : -1;
+    const targetStageIdx = validStages.indexOf(stage);
+    if (targetStageIdx <= currentStageIdx) {
+      res.status(400).json({
+        error: `Status lapangan bersifat satu arah (tidak dapat mundur dari "${report.officerStage}"). Silakan lanjutkan ke tahap berikutnya.`,
+      });
+      return;
+    }
 
     const rawNote = String(catatan ?? '').trim();
     if (rawNote.length > 1500) {
@@ -11118,6 +11231,147 @@ async function startServer() {
       message: `Data wajah ${target.namaLengkap} berhasil direset. Pegawai dapat mendaftar wajah ulang.`,
       user: sanitizeUser(target),
     });
+  });
+
+  // [15] Device ID Lock Management (1 Akun = 1 HP) — Super Admin & CS only, scoped to Anggota accounts
+  const requireDeviceLockManager = (actor: User): boolean =>
+    actor.role === 'super_admin' || actor.role === 'cs';
+
+  app.get('/api/admin/users/:id/devices', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mengelola Lock ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    const tAny = target as any;
+    res.json({
+      deviceLockEnabled: Boolean(tAny.deviceLockEnabled),
+      registeredDevices: Array.isArray(tAny.registeredDevices) ? tAny.registeredDevices : [],
+      pendingDeviceAttempts: Array.isArray(tAny.pendingDeviceAttempts) ? tAny.pendingDeviceAttempts : [],
+    });
+  });
+
+  app.patch('/api/admin/users/:id/device-lock', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mengubah status Lock ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Lock ID Perangkat hanya berlaku untuk akun Anggota Satgas & Satlinmas.' });
+      return;
+    }
+    const enabled = Boolean(req.body?.enabled);
+    (target as any).deviceLockEnabled = enabled;
+    saveDatabase();
+    res.json({ ok: true, deviceLockEnabled: enabled, user: sanitizeUser(target) });
+  });
+
+  app.post('/api/admin/users/:id/devices/reset', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat mereset ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    const tAny = target as any;
+    tAny.registeredDevices = [];
+    tAny.pendingDeviceAttempts = [];
+    // Revoke existing sessions so new device binds cleanly
+    db.sessions = db.sessions.filter((s) => s.userId !== target.id);
+    saveDatabase();
+    res.json({ ok: true, message: 'ID perangkat berhasil direset.', user: sanitizeUser(target) });
+  });
+
+  app.post('/api/admin/users/:id/devices', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat menambahkan ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    if (target.role !== 'anggota') {
+      res.status(400).json({ error: 'Whitelist perangkat hanya berlaku untuk akun Anggota Satgas & Satlinmas.' });
+      return;
+    }
+    const rawId = String(req.body?.deviceId || '').trim();
+    const rawHash = String(req.body?.deviceIdHash || '').trim();
+    const deviceLabel = String(req.body?.deviceLabel || 'HP Terdaftar').trim().slice(0, 120);
+    if (!rawId && !rawHash) {
+      res.status(400).json({ error: 'Token / ID Perangkat wajib diisi.' });
+      return;
+    }
+    const deviceIdHash =
+      rawHash && /^[a-f0-9]{32,128}$/i.test(rawHash)
+        ? rawHash.toLowerCase()
+        : crypto.createHash('sha256').update(`simandja-dev:${rawId}`).digest('hex');
+    const deviceIdShort = String(req.body?.deviceIdShort || deviceIdHash.slice(0, 10)).toUpperCase();
+    const nowIso = new Date().toISOString();
+    const tAny = target as any;
+    if (!Array.isArray(tAny.registeredDevices)) tAny.registeredDevices = [];
+    const existing = tAny.registeredDevices.find((d: any) => d?.deviceIdHash === deviceIdHash);
+    if (existing) {
+      existing.isActive = true;
+      existing.deviceLabel = deviceLabel;
+      existing.lastLoginAt = nowIso;
+    } else {
+      tAny.registeredDevices.push({
+        id: `dev-${crypto.randomUUID().slice(0, 8)}`,
+        deviceIdHash,
+        deviceIdShort,
+        deviceLabel,
+        isActive: true,
+        lastLoginAt: nowIso,
+        createdAt: nowIso,
+      });
+    }
+    if (Array.isArray(tAny.pendingDeviceAttempts)) {
+      tAny.pendingDeviceAttempts = tAny.pendingDeviceAttempts.filter((a: any) => a?.deviceIdHash !== deviceIdHash);
+    }
+    saveDatabase();
+    res.status(201).json({ ok: true, registeredDevices: tAny.registeredDevices, user: sanitizeUser(target) });
+  });
+
+  app.delete('/api/admin/users/:id/devices/:deviceId', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (!requireDeviceLockManager(actor)) {
+      res.status(403).json({ error: 'Hanya Super Admin atau CS yang dapat menghapus ID Perangkat.' });
+      return;
+    }
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Akun tidak ditemukan.' });
+      return;
+    }
+    const tAny = target as any;
+    const before = Array.isArray(tAny.registeredDevices) ? tAny.registeredDevices.length : 0;
+    if (Array.isArray(tAny.registeredDevices)) {
+      tAny.registeredDevices = tAny.registeredDevices.filter((d: any) => d?.id !== req.params.deviceId);
+    }
+    if ((tAny.registeredDevices?.length || 0) === before) {
+      res.status(404).json({ error: 'Perangkat tidak ditemukan pada akun ini.' });
+      return;
+    }
+    saveDatabase();
+    res.json({ ok: true, registeredDevices: tAny.registeredDevices, user: sanitizeUser(target) });
   });
 
   app.delete('/api/admin/users/:id', requireAuth, (req: AuthedRequest, res) => {
@@ -12899,9 +13153,13 @@ async function startServer() {
       type: 'face_settings:updated',
       payload: nextSettings,
     });
+    const enrolledUserCount = db.users.filter(
+      (u) => u.role === 'anggota' && (Boolean(u.faceRegistered) || (Array.isArray(u.faceEmbeddings) && u.faceEmbeddings.length > 0))
+    ).length;
     res.json({
-      message: `Pengaturan absensi (${modeLabel}) berhasil disimpan dan langsung berlaku untuk seluruh anggota.`,
+      message: `Pengaturan absensi (${modeLabel}) berhasil disimpan. Seluruh data daftar wajah (${enrolledUserCount} anggota) tetap aman tersimpan.`,
       settings: nextSettings,
+      enrolledUserCount,
     });
   });
 

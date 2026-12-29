@@ -33,9 +33,14 @@ const LEGACY_SESSION_SECRET_KEY = 'simandja_live_chat_key';
 const IDENTITY_KEY = 'simandja_live_chat_identity';
 
 const QUICK_PROMPTS = [
-  'Saya ingin melaporkan gangguan keamanan lingkungan.',
-  'Bagaimana prosedur membuat laporan resmi?',
-  'Saya ingin menanyakan status laporan saya.',
+  'Saya ingin menanyakan status / progres laporan saya.',
+  'Saya ingin melaporkan gangguan ketertiban umum di lingkungan kami.',
+  'Saya ingin melaporkan kejadian keamanan / aktivitas mencurigakan.',
+  'Saya ingin melaporkan masalah sampah / kebersihan lingkungan.',
+  'Saya ingin melaporkan bencana / pohon tumbang / genangan banjir.',
+  'Saya ingin menanyakan kendala bantuan sosial (bansos).',
+  'Saya ingin menambahkan atau mengoreksi detail lokasi/patokan laporan.',
+  'Terima kasih, permasalahan di lokasi saya sudah selesai ditangani.',
 ];
 
 interface StoredIdentity {
@@ -284,8 +289,8 @@ export function FloatingLiveChat() {
       setGateError('Masukkan nama lengkap Anda (min. 2 karakter).');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setGateError('Masukkan alamat email aktif yang valid.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setGateError('Pastikan email yang Anda masukkan benar');
       return;
     }
     setSenderName(cleanName);
@@ -837,7 +842,21 @@ export function FloatingLiveChat() {
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleSend} className="flex items-center gap-1.5">
+                    <>
+                      <div className="chat-scroll mb-1.5 flex items-center gap-1.5 overflow-x-auto pb-1">
+                        {QUICK_PROMPTS.map((tpl) => (
+                          <button
+                            key={tpl}
+                            type="button"
+                            onClick={() => setInputText(tpl)}
+                            title={tpl}
+                            className="shrink-0 cursor-pointer rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-900 transition-colors hover:border-emerald-400 hover:bg-emerald-100"
+                          >
+                            {tpl.length > 28 ? `${tpl.slice(0, 26)}…` : tpl}
+                          </button>
+                        ))}
+                      </div>
+                      <form onSubmit={handleSend} className="flex items-center gap-1.5">
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -879,6 +898,7 @@ export function FloatingLiveChat() {
                         <Send className="h-3.5 w-3.5" />
                       </button>
                     </form>
+                    </>
                   )}
                   <p className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-slate-400">
                     <ShieldCheck className="h-2.5 w-2.5 shrink-0 text-slate-400" />

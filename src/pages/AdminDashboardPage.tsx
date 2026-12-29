@@ -82,6 +82,7 @@ import {
 } from '../components/DashboardMenuDropdown';
 import { DutyStatusBadge, resolveDutyBadgeFromStatus } from '../components/DutyStatusBadge';
 import { ModalPortal } from '../components/ModalPortal';
+import { DeviceLockModal } from '../components/DeviceLockModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -617,6 +618,7 @@ export function AdminDashboardPage() {
   >('Semua');
   const [faceSettings, setFaceSettings] = useState<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
   const [previewAttendance, setPreviewAttendance] = useState<AttendanceRecord | null>(null);
+  const [deviceLockUser, setDeviceLockUser] = useState<PublicUser | null>(null);
 
   // Leave Requests State (Izin Anggota Satgas Linmas & Satlinmas Kelurahan)
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
@@ -2118,6 +2120,14 @@ export function AdminDashboardPage() {
   }
 
   const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: 'Konfirmasi Keluar',
+      message: 'Apakah kamu yakin ingin keluar?',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await logout();
     navigate('/');
   };
@@ -5434,17 +5444,27 @@ width={640} height={400} />
                       </div>
 
                       {/* Penunjukan Anggota Penanganan (Super Admin & Admin Kelurahan Scoped) */}
-                      <div className="space-y-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-xs font-bold tracking-wider text-emerald-950 uppercase">
+                      {(() => {
+                        const hasAssigned =
+                          Array.isArray(selectedReport.assignedUserIds) &&
+                          selectedReport.assignedUserIds.length > 0;
+                        const isLockedByHigherAuthority =
+                          user.role === 'admin_kelurahan' &&
+                          hasAssigned &&
+                          Boolean(selectedReport.disposedByRole) &&
+                          selectedReport.disposedByRole !== 'admin_kelurahan';
+                        return (
+                      <div className="space-y-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3 sm:p-4 overflow-hidden">
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="text-xs font-bold tracking-wider text-emerald-950 uppercase break-words">
                                 {isSuperAdmin
                                   ? 'Disposisi Anggota'
                                   : `Disposisi Kel. ${user.kelurahan || '-'}`}
                               </h3>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${
                                   assignedIds.length > 0
                                     ? 'bg-emerald-700 text-white'
                                     : 'bg-white text-slate-600 border border-slate-200'
@@ -5455,13 +5475,21 @@ width={640} height={400} />
                                   : 'Belum didisposisikan'}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-slate-600">
-                              Klik tombol di samping untuk memilih siapa yang akan ditugaskan.
+                            {hasAssigned && (
+                              <p className="text-[11px] font-medium text-emerald-900 break-words">
+                                Petugas: {(selectedReport.assignedNames || []).join(', ')}
+                                {selectedReport.assignedBy ? ` · Oleh ${selectedReport.assignedBy}` : ''}
+                              </p>
+                            )}
+                            <p className="text-[11px] leading-snug text-slate-600 break-words">
+                              {isLockedByHigherAuthority
+                                ? 'Mode baca saja: disposisi ini ditetapkan oleh pihak Kecamatan/CS/Superadmin.'
+                                : 'Pilih anggota yang akan ditugaskan menangani laporan ini.'}
                             </p>
                           </div>
-                          <div className="flex shrink-0 flex-wrap items-center gap-2">
-                            {Array.isArray(selectedReport.assignedUserIds) &&
-                              selectedReport.assignedUserIds.length > 0 &&
+                          {!isLockedByHigherAuthority && (
+                          <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end">
+                            {hasAssigned &&
                               !selectedReport.kasusDitutup && (
                                 <button
                                   type="button"
@@ -5470,7 +5498,7 @@ width={640} height={400} />
                                     setShowDisposisiPicker(false);
                                   }}
                                   disabled={cancelDisposisiSaving || (!isFullReportAdmin && !user.kelurahan)}
-                                  className="cursor-pointer rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-60"
+                                  className="min-w-0 max-w-full cursor-pointer rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold leading-tight text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-60"
                                 >
                                   {showCancelDisposisi ? 'Batal' : 'Batalkan Disposisi'}
                                 </button>
@@ -5481,7 +5509,7 @@ width={640} height={400} />
                                 setShowDisposisiPicker((v) => !v);
                                 setShowCancelDisposisi(false);
                               }}
-                              className="cursor-pointer rounded-xl border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                              className="min-w-0 max-w-full cursor-pointer rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-semibold leading-tight text-emerald-900 transition-colors hover:bg-emerald-100"
                             >
                               {showDisposisiPicker ? 'Tutup Pilihan' : 'Pilih Disposisi'}
                             </button>
@@ -5490,13 +5518,15 @@ width={640} height={400} />
                                 type="button"
                                 onClick={handleSaveAssignment}
                                 disabled={assignSaving || (!isFullReportAdmin && !user.kelurahan)}
-                                className="cursor-pointer rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                                className="min-w-0 max-w-full cursor-pointer rounded-xl bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold leading-tight text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                               >
                                 {assignSaving ? 'Menyimpan...' : 'Simpan Disposisi'}
                               </button>
                             )}
                           </div>
+                          )}
                         </div>
+                        {(() => null)()}
 
                         {showCancelDisposisi && (
                           <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50/90 p-3 space-y-2">
@@ -5745,8 +5775,20 @@ width={640} height={400} />
                           </div>
                         )}
                       </div>
+                        );
+                      })()}
 
                       {/* Dispatch Action Form */}
+                      {user.role === 'admin_kelurahan' &&
+                      Boolean(selectedReport.disposedByRole) &&
+                      selectedReport.disposedByRole !== 'admin_kelurahan' ? (
+                        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-950">
+                          <p className="font-bold">Tahapan Laporan Terkunci (Mode Baca)</p>
+                          <p className="mt-1 text-[11px] leading-relaxed text-amber-900/90">
+                            Laporan ini didisposisikan oleh pihak Kecamatan/CS/Superadmin sehingga pembaruan tahapan hanya dapat dilakukan oleh petugas penerima disposisi atau pihak Kecamatan/CS/Superadmin.
+                          </p>
+                        </div>
+                      ) : (
                       <form
                         onSubmit={handleReportUpdate}
                         className="space-y-3.5 rounded-2xl border border-slate-200 bg-slate-50 p-4"
@@ -5801,6 +5843,7 @@ width={640} height={400} />
                           </button>
                         </div>
                       </form>
+                      )}
 
                       {/* Timeline History */}
                       <div className="space-y-2">
@@ -8072,6 +8115,21 @@ width={40} height={40} />
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {(isSuperAdmin || user.role === 'cs') && u.role === 'anggota' && (
+                            <button
+                              type="button"
+                              onClick={() => setDeviceLockUser(u)}
+                              title="Kelola kunci ID perangkat (1 akun = 1 HP) untuk anggota ini"
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border cursor-pointer ${
+                                u.deviceLockEnabled
+                                  ? 'text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border-emerald-300'
+                                  : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border-slate-300'
+                              }`}
+                            >
+                              <Lock className="w-3.5 h-3.5" />
+                              {u.deviceLockEnabled ? `Lock HP (${u.registeredDeviceCount ?? 0})` : 'Lock ID HP'}
+                            </button>
+                          )}
                           {isSuperAdmin &&
                             u.role === 'anggota' &&
                             ((u.faceSampleCount ?? 0) > 0 || u.faceRegistered) && (
@@ -11229,6 +11287,13 @@ width={640} height={400} />
         busy={transferringChat}
         onClose={() => setShowTransferChatModal(false)}
         onSubmit={handleTransferChat}
+      />
+      <DeviceLockModal
+        user={deviceLockUser}
+        onClose={() => setDeviceLockUser(null)}
+        onUpdated={() => {
+          void fetchUsers();
+        }}
       />
       </div>
     </div>
