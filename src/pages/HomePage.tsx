@@ -281,19 +281,6 @@ export function HomePage() {
                 transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-6 lg:space-y-8"
               >
-                {siteConfig.showHeroLiveBadge !== false && (
-                  <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 lg:px-3.5 lg:py-2">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-mint-400" aria-hidden="true" />
-                    <span className="text-[11px] font-semibold tracking-wide text-slate-200 lg:text-xs">
-                      {getPageText(
-                        siteConfig,
-                        'home.badge',
-                        'Satgas Linmas Kecamatan Mandalajati'
-                      )}
-                    </span>
-                  </div>
-                )}
-
                 <h1 className="font-display text-[2.15rem] leading-[1.08] font-extrabold tracking-[-0.035em] text-balance text-white sm:text-5xl lg:text-[3.75rem] lg:leading-[1.03] xl:text-[4.25rem]">
                   {getPageText(siteConfig, 'home.heroTitle', 'Laporkan kejadian di')}{' '}
                   <span className="text-mint-300">
