@@ -400,8 +400,6 @@ export function HomePage() {
                       }`}
                     >
                       <span className="relative flex h-1.5 w-1.5">
-                        {presence.adminOnline && (
-                        )}
                         <span
                           className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
                             presence.adminOnline ? 'bg-mint-400' : 'bg-amber-400'

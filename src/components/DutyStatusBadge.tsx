@@ -517,10 +517,6 @@ export function DutyStatusBadge({
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="relative flex h-2 w-2 shrink-0">
-                  {cfg.isLive && (
-                    <span
-                    />
-                  )}
                   <span className={`relative inline-flex h-2 w-2 rounded-full ${palette.dot}`} />
                 </span>
                 <span className={`truncate text-xs font-extrabold tracking-tight ${palette.label}`}>
@@ -549,10 +545,6 @@ export function DutyStatusBadge({
         className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold leading-tight backdrop-blur-sm ${palette.container} ${className}`}
       >
         <span className="relative flex h-1.5 w-1.5 shrink-0">
-          {cfg.isLive && (
-            <span
-            />
-          )}
           <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${palette.dot}`} />
         </span>
         <Icon className={`h-2.5 w-2.5 shrink-0 ${surface === 'dark' ? palette.label : palette.sublabel}`} />
