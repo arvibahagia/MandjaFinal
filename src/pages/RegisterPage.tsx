@@ -16,7 +16,7 @@ import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, getDashboardRouteForRole } from '../lib/api';
 import { HorizontalLogo } from '../components/LinmasLogo';
-import { CloudflareTurnstileWidget } from '../components/CloudflareTurnstileWidget';
+import { CloudflareTurnstileWidget, preloadTurnstileScript } from '../components/CloudflareTurnstileWidget';
 import { EASE_OUT } from '../components/ui/motion';
 import { KELURAHAN_LIST, type Kelurahan } from '../types';
 
@@ -87,6 +87,7 @@ export function RegisterPage() {
     let active = true;
     (async () => {
       try {
+        preloadTurnstileScript();
         const res = await apiFetch<TurnstileConfig>('/api/auth/turnstile-config', {
           cache: 'no-store',
         });

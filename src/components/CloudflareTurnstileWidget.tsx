@@ -42,7 +42,15 @@ function waitForTurnstileReady(timeoutMs = 5000): Promise<void> {
         window.clearInterval(timer);
         reject(new Error('Layanan verifikasi keamanan belum merespons. Silakan muat ulang.'));
       }
-    }, 50);
+    }, 15);
+  });
+}
+
+/** Start fetching the Cloudflare Turnstile script early to overlap with config API calls. */
+export function preloadTurnstileScript(): void {
+  if (typeof window === 'undefined') return;
+  void loadTurnstileScript().catch(() => {
+    // Error is handled when the widget actually mounts.
   });
 }
 
@@ -57,6 +65,12 @@ function loadTurnstileScript(): Promise<void> {
     let settled = false;
     const finishOk = () => {
       if (settled) return;
+      if (window.turnstile && typeof window.turnstile.render === 'function') {
+        settled = true;
+        window.clearTimeout(hardTimeout);
+        resolve();
+        return;
+      }
       waitForTurnstileReady(5000)
         .then(() => {
           if (settled) return;

@@ -94,7 +94,6 @@ const TRANSPARENCY_STEPS: TransparencyStep[] = [
   },
 ];
 
-const KELURAHAN_COLORS = ['#5eeab4', '#60a5fa', '#fbbf24', '#c4b5fd'];
 const TAHAP_COLORS = ['#94a3b8', '#60a5fa', '#fbbf24', '#c4b5fd', '#10b981'];
 
 const SERVICE_TICKER = [
@@ -223,9 +222,6 @@ export function HomePage() {
   };
 
   // Donut geometry
-  const donutRadius = 56;
-  const donutCircumference = 2 * Math.PI * donutRadius;
-  let donutOffsetAccum = 0;
 
   const ringRadius = 42;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -357,58 +353,36 @@ export function HomePage() {
                 style={{ perspective: 1200 }}
                 className="relative mx-auto w-full max-w-md lg:max-w-none"
               >
-                <div
-                  aria-hidden="true"
-                  className="absolute -inset-3 rounded-[34px] bg-gradient-to-br from-mint-400/25 via-transparent to-lime-glow/15 blur-2xl"
-                />
-                <SpotlightCard className="glass-dark relative overflow-hidden rounded-[26px] p-5">
-                  <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-mint-300/70 to-transparent" />
-
-                  <div className="relative flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint-400/15 text-mint-300">
-                        <Radio className="h-3.5 w-3.5" />
-                      </span>
-                      <div>
-                        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-mint-300 uppercase">
-                          Command Center
-                        </p>
-                        <p className="text-[10px] text-slate-400">Status operasional piket</p>
-                      </div>
+                <div className="rounded-2xl border border-white/10 bg-ink-900 p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-sm font-bold text-white">
+                        Status Piket &amp; Laporan
+                      </h2>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        Ringkasan aduan masuk Kecamatan Mandalajati
+                      </p>
                     </div>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider ${
-                        presence.adminOnline
-                          ? 'border-mint-400/25 bg-mint-400/10 text-mint-300'
-                          : 'border-amber-400/25 bg-amber-400/10 text-amber-300'
-                      }`}
-                    >
-                      <span className="relative flex h-1.5 w-1.5">
-                        <span
-                          className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
-                            presence.adminOnline ? 'bg-mint-400' : 'bg-amber-400'
-                          }`}
-                        />
-                      </span>
-                      {presence.adminOnline ? 'ONLINE' : 'SIAP SIAGA'}
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          presence.adminOnline ? 'bg-mint-400' : 'bg-amber-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {presence.adminOnline ? 'Admin aktif' : 'Piket siaga'}
                     </span>
                   </div>
 
-                  <div className="relative mt-5 flex items-center gap-5">
-                    <div className="relative h-24 w-24 shrink-0">
-                      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-                        <defs>
-                          <linearGradient id="heroRing" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stopColor="#5eeab4" />
-                            <stop offset="100%" stopColor="#d3f56b" />
-                          </linearGradient>
-                        </defs>
+                  <div className="mt-5 flex items-center gap-5 border-t border-white/10 pt-5">
+                    <div className="relative h-20 w-20 shrink-0">
+                      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
                         <circle
                           cx="50"
                           cy="50"
                           r={ringRadius}
                           fill="none"
-                          stroke="rgba(255,255,255,0.08)"
+                          stroke="rgba(255,255,255,0.1)"
                           strokeWidth="7"
                         />
                         <motion.circle
@@ -416,22 +390,20 @@ export function HomePage() {
                           cy="50"
                           r={ringRadius}
                           fill="none"
-                          stroke="url(#heroRing)"
+                          stroke="#5eeab4"
                           strokeWidth="7"
                           strokeLinecap="round"
                           strokeDasharray={ringCircumference}
                           initial={{ strokeDashoffset: ringCircumference }}
                           animate={{ strokeDashoffset: ringProgress }}
-                          transition={{ duration: 1.6, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                          transition={{ duration: 1.1, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
                         />
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="font-display text-xl font-extrabold text-white tabular-nums">
+                        <span className="font-display text-lg font-extrabold text-white tabular-nums">
                           {stats ? `${resolutionRate}%` : '—'}
                         </span>
-                        <span className="text-[10px] font-medium tracking-wide text-slate-400">
-                          TUNTAS
-                        </span>
+                        <span className="text-[10px] font-medium text-slate-400">tuntas</span>
                       </div>
                     </div>
 
@@ -440,53 +412,47 @@ export function HomePage() {
                       <p className="font-display mt-0.5 text-3xl leading-none font-extrabold tracking-tight text-white tabular-nums">
                         {stats ? <CountUp value={stats.total} /> : '—'}
                       </p>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        <span className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-medium text-slate-300">
-                          {stats?.diproses ?? 0} diproses
-                        </span>
-                        <span className="rounded-md border border-mint-400/20 bg-mint-400/10 px-2 py-1 text-[10px] font-medium text-mint-300">
-                          {stats?.selesai ?? 0} selesai
-                        </span>
-                      </div>
+                      <p className="mt-2 text-xs text-slate-300 tabular-nums">
+                        <span>{stats?.diproses ?? 0} diproses</span>
+                        <span className="mx-1.5 text-slate-500" aria-hidden="true">·</span>
+                        <span className="font-semibold text-mint-300">{stats?.selesai ?? 0} selesai</span>
+                      </p>
                     </div>
                   </div>
 
-                  <div className="relative mt-5 space-y-2.5 border-t border-white/[0.08] pt-4">
-                    <div className="flex items-center justify-between">
-                      <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                        Distribusi tahapan
-                      </p>
+                  <div className="mt-5 space-y-3 border-t border-white/10 pt-4">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-semibold text-slate-200">Distribusi tahapan</p>
                       {topCategory && (
-                        <span className="max-w-[45%] truncate text-[10px] text-slate-400">
-                          Dominan · <span className="text-mint-300">{topCategory.jenis}</span>
-                        </span>
+                        <p className="text-[11px] text-slate-400">
+                          Kategori terbanyak: <span className="text-mint-300">{topCategory.jenis}</span>
+                        </p>
                       )}
                     </div>
                     {stats ? (
-                      stats.byTahap.map((item, idx) => {
-                        const pct = totalReports > 0 ? (item.count / totalReports) * 100 : 0;
-                        return (
-                          <div key={item.tahap} className="flex items-center gap-2.5">
-                            <span className="w-16 shrink-0 truncate text-[10px] text-slate-400 sm:w-20">
-                              {item.tahap}
-                            </span>
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${Math.max(pct, 2)}%` }}
-                                transition={{ duration: 1, delay: 0.7 + idx * 0.08 }}
-                                className="h-full rounded-full"
-                                style={{
-                                  backgroundColor: TAHAP_COLORS[idx % TAHAP_COLORS.length],
-                                }}
-                              />
+                      <div className="space-y-2.5">
+                        {stats.byTahap.map((item, idx) => {
+                          const pct = totalReports > 0 ? (item.count / totalReports) * 100 : 0;
+                          return (
+                            <div key={item.tahap} className="space-y-1">
+                              <div className="flex items-baseline justify-between gap-2 text-xs">
+                                <span className="text-slate-300">{item.tahap}</span>
+                                <span className="shrink-0 font-mono text-[11px] font-semibold text-white tabular-nums">
+                                  {item.count}
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                                <motion.div
+                                  initial={{ width: 0 }}
+                                  animate={{ width: `${pct > 0 ? Math.max(pct, 3) : 0}%` }}
+                                  transition={{ duration: 0.7, delay: 0.25 + idx * 0.05 }}
+                                  className="h-full rounded-full bg-mint-400"
+                                />
+                              </div>
                             </div>
-                            <span className="w-5 shrink-0 text-right font-mono text-[10px] text-slate-300 tabular-nums">
-                              {item.count}
-                            </span>
-                          </div>
-                        );
-                      })
+                          );
+                        })}
+                      </div>
                     ) : (
                       <div className="space-y-2">
                         {[0, 1, 2].map((i) => (
@@ -496,32 +462,10 @@ export function HomePage() {
                     )}
                   </div>
 
-                  <div className="relative mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
-                    <span className="flex items-center gap-2 text-[10px] font-medium text-slate-300">
-                      <Activity className="h-3.5 w-3.5 text-mint-400" />
-                      Respon piket Mako
-                    </span>
-                    <span className="font-mono text-[10px] font-bold tracking-wider text-mint-300">
-                      24 / 7
-                    </span>
-                  </div>
-
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-24 animate-scan bg-gradient-to-b from-transparent via-mint-300/5 to-transparent" />
-                </SpotlightCard>
-
-                <motion.div
-                  animate={{ y: [0, -10, 0] }}
-                  transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute -top-5 -right-3 hidden items-center gap-2 rounded-2xl border border-white/15 bg-ink-900/90 px-3 py-2 shadow-xl sm:flex"
-                >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint-400/15 text-mint-300">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  </span>
-                  <div>
-                    <p className="text-[10px] font-bold text-white">Terverifikasi</p>
-                    <p className="text-[10px] text-slate-400">oleh petugas piket</p>
-                  </div>
-                </motion.div>
+                  <p className="mt-5 border-t border-white/10 pt-3.5 text-[11px] text-slate-400">
+                    Piket Mako aktif setiap hari (07:00–19:00 &amp; 19:00–07:00 WIB)
+                  </p>
+                </div>
               </motion.div>
             </div>
           </div>
@@ -771,77 +715,22 @@ export function HomePage() {
               </Reveal>
             </div>
 
-            {/* Donut card */}
+            {/* Sebaran 4 Kelurahan */}
             <Reveal delay={0.2} className="lg:col-span-5">
-              <div className="relative h-full overflow-hidden rounded-3xl bg-ink-950 p-6 text-white">
+              <div className="flex h-full flex-col justify-between rounded-2xl border border-white/10 bg-ink-950 p-5 text-white sm:p-6">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-white">
+                    Sebaran 4 Kelurahan
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {selectedKelData
+                      ? `Kel. ${selectedKelData.kelurahan}: ${selectedKelData.count} dari ${totalReports} laporan`
+                      : `${totalReports} laporan tercatat di Kecamatan Mandalajati`}
+                  </p>
 
-                <div className="relative flex items-start justify-between gap-3">
-                  <div>
-                    <p className="eyebrow text-mint-300">Distribusi Wilayah</p>
-                    <h3 className="font-display mt-1.5 text-lg font-bold">Sebaran 4 Kelurahan</h3>
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      Arahkan kursor atau ketuk untuk detail tiap kelurahan
-                    </p>
-                  </div>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-mint-300">
-                    <MapPin className="h-4 w-4" />
-                  </span>
-                </div>
-
-                {stats ? (
-                  <div className="relative mt-6 flex flex-col items-center gap-6 sm:flex-row lg:flex-col xl:flex-row">
-                    <div className="relative h-40 w-40 shrink-0">
-                      <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-                        <circle
-                          cx="70"
-                          cy="70"
-                          r={donutRadius}
-                          fill="none"
-                          stroke="rgba(255,255,255,0.07)"
-                          strokeWidth="14"
-                        />
-                        {stats.byKelurahan.map((k, idx) => {
-                          const segLen =
-                            totalReports > 0 ? (k.count / totalReports) * donutCircumference : 0;
-                          const currentOffset = donutOffsetAccum;
-                          donutOffsetAccum += segLen;
-                          const isHovered = activeKelurahan === k.kelurahan;
-                          return (
-                            <circle
-                              key={k.kelurahan}
-                              cx="70"
-                              cy="70"
-                              r={donutRadius}
-                              fill="none"
-                              stroke={KELURAHAN_COLORS[idx % KELURAHAN_COLORS.length]}
-                              strokeWidth={isHovered ? '18' : '14'}
-                              strokeDasharray={`${segLen} ${donutCircumference - segLen}`}
-                              strokeDashoffset={-currentOffset}
-                              onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
-                              onMouseLeave={() => setActiveKelurahan(null)}
-                              onClick={() =>
-                                setActiveKelurahan((prev) =>
-                                  prev === k.kelurahan ? null : k.kelurahan
-                                )
-                              }
-                              className="cursor-pointer transition-all duration-200"
-                              strokeLinecap="butt"
-                            />
-                          );
-                        })}
-                      </svg>
-                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-2 text-center">
-                        <span className="font-display text-2xl font-extrabold text-white tabular-nums">
-                          {selectedKelData ? `${selectedKelData.percentage}%` : totalReports}
-                        </span>
-                        <span className="max-w-[92px] truncate text-[10px] text-slate-400">
-                          {selectedKelData ? selectedKelData.kelurahan : 'Total Aduan'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="w-full flex-1 space-y-2">
-                      {stats.byKelurahan.map((k, idx) => {
+                  {stats ? (
+                    <div className="mt-5 divide-y divide-white/10 border-t border-white/10">
+                      {stats.byKelurahan.map((k) => {
                         const isSelected = activeKelurahan === k.kelurahan;
                         return (
                           <button
@@ -854,44 +743,47 @@ export function HomePage() {
                                 prev === k.kelurahan ? null : k.kelurahan
                               )
                             }
-                            className={`w-full cursor-pointer rounded-xl border p-2.5 text-left transition-all ${
-                              isSelected
-                                ? 'border-mint-400/50 bg-white/[0.08]'
-                                : 'border-white/[0.07] bg-white/[0.03] hover:border-white/15'
+                            className={`w-full cursor-pointer px-2 py-3.5 text-left transition-colors ${
+                              isSelected ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'
                             }`}
                           >
-                            <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
-                              <span className="flex min-w-0 items-center gap-2 font-semibold text-slate-200">
-                                <span
-                                  className="h-2 w-2 shrink-0 rounded-[3px]"
-                                  style={{
-                                    backgroundColor:
-                                      KELURAHAN_COLORS[idx % KELURAHAN_COLORS.length],
-                                  }}
-                                />
-                                <span className="truncate">Kel. {k.kelurahan}</span>
+                            <div className="flex items-baseline justify-between gap-3 text-xs">
+                              <span
+                                className={`font-semibold ${
+                                  isSelected ? 'text-mint-300' : 'text-slate-200'
+                                }`}
+                              >
+                                Kel. {k.kelurahan}
                               </span>
-                              <span className="shrink-0 font-mono text-[10px] text-slate-400 tabular-nums">
+                              <span className="shrink-0 font-mono text-[11px] text-slate-300 tabular-nums">
                                 {k.count} · {k.percentage}%
                               </span>
                             </div>
-                            <div className="h-1 overflow-hidden rounded-full bg-white/10">
+                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                               <div
-                                className="h-full rounded-full transition-all duration-500"
-                                style={{
-                                  width: `${k.percentage}%`,
-                                  backgroundColor:
-                                    KELURAHAN_COLORS[idx % KELURAHAN_COLORS.length],
-                                }}
+                                className={`h-full rounded-full transition-all duration-300 ${
+                                  isSelected ? 'bg-mint-300' : 'bg-mint-400/75'
+                                }`}
+                                style={{ width: `${k.percentage}%` }}
                               />
                             </div>
                           </button>
                         );
                       })}
                     </div>
-                  </div>
-                ) : (
-                  <div className="mt-6 h-48 animate-pulse rounded-2xl bg-white/[0.04]" />
+                  ) : (
+                    <div className="mt-6 h-48 animate-pulse rounded-xl bg-white/[0.04]" />
+                  )}
+                </div>
+
+                {selectedKelData && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveKelurahan(null)}
+                    className="mt-4 cursor-pointer self-start text-[11px] font-semibold text-mint-300 underline underline-offset-4 hover:text-white"
+                  >
+                    Tampilkan semua kelurahan
+                  </button>
                 )}
               </div>
             </Reveal>

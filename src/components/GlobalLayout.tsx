@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Accessibility,
   AlertTriangle,
   ArrowUp,
   Bell,
@@ -18,11 +19,13 @@ import {
   MapPin,
   Megaphone,
   Menu,
+  Moon,
   Phone,
   Radio,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sun,
   Twitter,
   User as UserIcon,
   UserPlus,
@@ -33,6 +36,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useAccessibility } from '../context/AccessibilityContext';
 import { PwaInstallBanner } from './PwaInstallBanner';
 import { formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import {
@@ -100,6 +104,7 @@ function getWibClockSnapshot(now: Date) {
 
 const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
   const [snap, setSnap] = useState(() => getWibClockSnapshot(new Date()));
+  const { settings, toggleColorMode, togglePanel, activeA11yCount } = useAccessibility();
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -162,6 +167,36 @@ const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
             <span className="ml-1 text-[10px] font-bold tracking-wider text-mint-400 sm:text-[10px]">
               WIB
             </span>
+          </div>
+          <span aria-hidden="true" className="hidden h-3 w-px bg-white/15 sm:block" />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={toggleColorMode}
+              aria-label={settings.colorMode === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              title={settings.colorMode === 'dark' ? 'Mode terang' : 'Mode gelap'}
+              className="relative inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-slate-200 transition-colors hover:border-mint-400/40 hover:text-mint-300 before:absolute before:-inset-2 sm:before:hidden"
+            >
+              {settings.colorMode === 'dark' ? (
+                <Sun className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-mint-300" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={togglePanel}
+              aria-label="Pengaturan aksesibilitas"
+              title="Aksesibilitas & tampilan"
+              className="relative inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.06] px-1.5 text-[10px] font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:text-mint-300 before:absolute before:-inset-2 sm:before:hidden"
+            >
+              <Accessibility className="h-3.5 w-3.5 text-mint-300" aria-hidden="true" />
+              {activeA11yCount > 0 && (
+                <span className="font-mono text-[9px] font-bold text-mint-300 tabular-nums">
+                  {activeA11yCount}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </div>

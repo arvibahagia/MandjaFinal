@@ -44,7 +44,6 @@ export function AccessibilityWidget() {
     activeA11yCount,
   } = useAccessibility();
 
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -53,7 +52,6 @@ export function AccessibilityWidget() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setPanelOpen(false);
-        triggerRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -62,7 +60,6 @@ export function AccessibilityWidget() {
 
   const closePanel = () => {
     setPanelOpen(false);
-    triggerRef.current?.focus();
   };
 
   return (
@@ -106,25 +103,6 @@ export function AccessibilityWidget() {
           </filter>
         </defs>
       </svg>
-
-      {/* Floating Accessibility Trigger (bottom-left to avoid overlapping live chat) */}
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setPanelOpen(!isPanelOpen)}
-        aria-label="Buka pengaturan aksesibilitas dan mode tampilan"
-        aria-expanded={isPanelOpen}
-        aria-controls="a11y-panel-dialog"
-        className="no-print fixed bottom-4 left-4 z-[90] inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-ink-950 px-3 py-2 text-xs font-bold text-white shadow-md transition-colors hover:bg-ink-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint-400"
-      >
-        <Accessibility className="h-4 w-4 shrink-0 text-mint-300" aria-hidden="true" />
-        <span className="hidden sm:inline">Aksesibilitas</span>
-        {activeA11yCount > 0 && (
-          <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-mint-400 px-1 font-mono text-[10px] font-extrabold text-ink-950 tabular-nums">
-            {activeA11yCount}
-          </span>
-        )}
-      </button>
 
       {isPanelOpen && (
         <div
