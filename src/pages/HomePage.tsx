@@ -1230,80 +1230,83 @@ export function HomePage() {
 
       {/* Quick access */}
       <section className="border-t border-slate-200/70 bg-[#eef3ee]">
-        <div className="container-shell py-14 lg:py-16">
-          <div className="grid gap-4 md:grid-cols-3 lg:gap-5">
+        <div className="container-shell py-8 md:py-14 lg:py-16">
+          <div className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
             <Reveal>
               <Link
                 to="/buat-laporan"
-                className="group flex h-full flex-col justify-between gap-6 rounded-3xl bg-ink-950 p-6 text-white transition-all hover:bg-ink-900 lg:p-7"
+                className="group flex h-full items-center gap-3.5 rounded-2xl bg-ink-950 p-4 text-white transition-all hover:bg-ink-900 md:flex-col md:items-stretch md:justify-between md:gap-6 md:rounded-3xl md:p-6 lg:p-7"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mint-400 text-ink-950">
-                    <FileEdit className="h-5 w-5" aria-hidden="true" />
+                <div className="flex shrink-0 items-center justify-between md:w-full md:items-start">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint-400 text-ink-950 md:h-12 md:w-12 md:rounded-2xl">
+                    <FileEdit className="h-4.5 w-4.5 md:h-5 md:w-5" aria-hidden="true" />
                   </span>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-mint-300 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                  <ArrowRight className="hidden h-5 w-5 shrink-0 text-mint-300 transition-transform group-hover:translate-x-1 md:block" aria-hidden="true" />
                 </div>
-                <div>
-                  <span className="block text-[11px] font-semibold tracking-wide text-mint-300 uppercase">
+                <div className="min-w-0 flex-1">
+                  <span className="hidden text-[11px] font-semibold tracking-wide text-mint-300 uppercase md:block">
                     Formulir warga
                   </span>
-                  <span className="font-display mt-1 block text-lg font-bold text-white lg:text-xl">
+                  <span className="font-display block text-sm font-bold text-white md:mt-1 md:text-lg lg:text-xl">
                     Buat laporan pengaduan
                   </span>
-                  <span className="mt-1.5 block text-xs leading-relaxed text-slate-300">
-                    Kirim aduan disertai foto dan titik lokasi untuk ditindaklanjuti Satgas Linmas.
+                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-300 md:mt-1.5 md:text-xs md:leading-relaxed">
+                    Kirim aduan disertai foto dan titik lokasi.
                   </span>
                 </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-mint-300 transition-transform group-hover:translate-x-1 md:hidden" aria-hidden="true" />
               </Link>
             </Reveal>
 
             <Reveal delay={0.07}>
               <Link
                 to="/cek-status"
-                className="group flex h-full flex-col justify-between gap-6 rounded-3xl border border-slate-200 bg-white p-6 transition-all hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5 lg:p-7"
+                className="group flex h-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-all hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5 md:flex-col md:items-stretch md:justify-between md:gap-6 md:rounded-3xl md:p-6 lg:p-7"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-100">
-                    <Search className="h-5 w-5" aria-hidden="true" />
+                <div className="flex shrink-0 items-center justify-between md:w-full md:items-start">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-100 md:h-12 md:w-12 md:rounded-2xl">
+                    <Search className="h-4.5 w-4.5 md:h-5 md:w-5" aria-hidden="true" />
                   </span>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-emerald-700" aria-hidden="true" />
+                  <ArrowRight className="hidden h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-emerald-700 md:block" aria-hidden="true" />
                 </div>
-                <div>
-                  <span className="block text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">
+                <div className="min-w-0 flex-1">
+                  <span className="hidden text-[11px] font-semibold tracking-wide text-emerald-700 uppercase md:block">
                     Pelacakan publik
                   </span>
-                  <span className="font-display mt-1 block text-lg font-bold text-ink-950 lg:text-xl">
+                  <span className="font-display block text-sm font-bold text-ink-950 md:mt-1 md:text-lg lg:text-xl">
                     Cek status laporan Anda
                   </span>
-                  <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
-                    Lacak progres menggunakan nomor tiket atau pindai kode QR pada resi laporan.
+                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-500 md:mt-1.5 md:text-xs md:leading-relaxed">
+                    Lacak nomor tiket atau pindai QR resi.
                   </span>
                 </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-emerald-700 md:hidden" aria-hidden="true" />
               </Link>
             </Reveal>
 
             <Reveal delay={0.14}>
               <Link
                 to="/layanan-pengaduan-langsung"
-                className="group flex h-full flex-col justify-between gap-6 rounded-3xl border border-slate-200 bg-white p-6 transition-all hover:border-amber-300 hover:shadow-lg hover:shadow-amber-950/5 lg:p-7"
+                className="group flex h-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-all hover:border-amber-300 hover:shadow-lg hover:shadow-amber-950/5 md:flex-col md:items-stretch md:justify-between md:gap-6 md:rounded-3xl md:p-6 lg:p-7"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 transition-colors group-hover:bg-amber-100">
-                    <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+                <div className="flex shrink-0 items-center justify-between md:w-full md:items-start">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition-colors group-hover:bg-amber-100 md:h-12 md:w-12 md:rounded-2xl">
+                    <MessageSquareText className="h-4.5 w-4.5 md:h-5 md:w-5" aria-hidden="true" />
                   </span>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-amber-600" aria-hidden="true" />
+                  <ArrowRight className="hidden h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-amber-600 md:block" aria-hidden="true" />
                 </div>
-                <div>
-                  <span className="block text-[11px] font-semibold tracking-wide text-amber-700 uppercase">
+                <div className="min-w-0 flex-1">
+                  <span className="hidden text-[11px] font-semibold tracking-wide text-amber-700 uppercase md:block">
                     Respon cepat
                   </span>
-                  <span className="font-display mt-1 block text-lg font-bold text-ink-950 lg:text-xl">
+                  <span className="font-display block text-sm font-bold text-ink-950 md:mt-1 md:text-lg lg:text-xl">
                     Pengaduan langsung
                   </span>
-                  <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
-                    Obrolan langsung dengan admin piket Mako Kecamatan Mandalajati.
+                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-500 md:mt-1.5 md:text-xs md:leading-relaxed">
+                    Obrolan langsung dengan admin piket Mako.
                   </span>
                 </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-amber-600 md:hidden" aria-hidden="true" />
               </Link>
             </Reveal>
           </div>
