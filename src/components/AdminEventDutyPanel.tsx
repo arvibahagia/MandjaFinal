@@ -705,19 +705,19 @@ export function AdminEventDutyPanel({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleChangeStatus(ev, 'Selesai')}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
                         >
                           <CheckCircle2 className="h-3 w-3" />
-                          Selesai
+                          Akhiri Acara
                         </button>
                       ) : (
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleChangeStatus(ev, 'Aktif')}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 hover:bg-sky-100"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
                         >
-                          Aktifkan
+                          Mulai Acara
                         </button>
                       )}
                       {confirmDeleteEventId === ev.id ? (

@@ -12788,6 +12788,89 @@ async function startServer() {
           note: `Waktu eksekusi diagnostik server ${totalCheckLatencyMs} ms.`,
         },
       },
+      diagnostics: (() => {
+        const activeSessions = Array.isArray(db.sessions)
+          ? db.sessions.filter((s) => !isSessionExpired(s.createdAt)).length
+          : 0;
+        const totalUsers = Array.isArray(db.users) ? db.users.length : 0;
+        const activeUsers = Array.isArray(db.users)
+          ? db.users.filter((u) => (u.status || 'Aktif') === 'Aktif').length
+          : 0;
+        const googleCfg = getGoogleOAuthConfig();
+        const turnstileCfg = getEffectiveTurnstileConfig();
+        const smtpCfg = getEffectiveSmtpConfig();
+        const tgCfg = getEffectiveTelegramConfig();
+        const waCfg = getEffectiveWhatsappConfig();
+        const serverTimeWib = new Intl.DateTimeFormat('id-ID', {
+          timeZone: 'Asia/Jakarta',
+          dateStyle: 'medium',
+          timeStyle: 'medium',
+        }).format(new Date());
+        let archiveCount = 0;
+        let latestBackupAt: string | null = null;
+        try {
+          const archiveDir = path.join(storageDir, 'archives');
+          if (fs.existsSync(archiveDir)) {
+            const files = fs
+              .readdirSync(archiveDir)
+              .filter((f) => f.endsWith('.json.gz'));
+            archiveCount = files.length;
+            let latestMs = 0;
+            for (const f of files) {
+              const st = fs.statSync(path.join(archiveDir, f));
+              if (st.mtimeMs > latestMs) {
+                latestMs = st.mtimeMs;
+                latestBackupAt = new Date(st.mtimeMs).toISOString();
+              }
+            }
+          }
+        } catch {
+          // ignore archive stat error
+        }
+        return {
+          arch: process.arch,
+          serverTimeWib,
+          activeSessions,
+          totalUsers,
+          activeUsers,
+          externalBytes: procMem.external,
+          arrayBuffersBytes: procMem.arrayBuffers,
+          archiveCount,
+          latestBackupAt,
+          integrations: [
+            {
+              key: 'google_oauth',
+              label: 'Google OAuth 2.0',
+              configured: googleCfg.configured,
+              active: googleCfg.activeForPublic,
+            },
+            {
+              key: 'turnstile',
+              label: 'Cloudflare Turnstile',
+              configured: Boolean(turnstileCfg.siteKey && turnstileCfg.secretKey),
+              active: turnstileCfg.activeForPublic,
+            },
+            {
+              key: 'smtp',
+              label: 'Email SMTP',
+              configured: smtpCfg.configured,
+              active: Boolean(smtpCfg.enabled && smtpCfg.configured),
+            },
+            {
+              key: 'telegram',
+              label: 'Bot Telegram',
+              configured: Boolean(tgCfg.token),
+              active: Boolean(tgCfg.enabled && tgCfg.token),
+            },
+            {
+              key: 'whatsapp',
+              label: 'WhatsApp API',
+              configured: Boolean(waCfg.apiKey),
+              active: waCfg.activeForPublic,
+            },
+          ],
+        };
+      })(),
     });
     } catch (err) {
       console.error('[SiMandja] System health check error:', err instanceof Error ? err.message : err);
@@ -15694,6 +15777,96 @@ async function startServer() {
       broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
     }
     res.status(201).json({ alert, recipientCount: anggotaUsers.length });
+  });
+
+  app.patch('/api/emergency-alerts/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Super Admin Kecamatan yang berwenang mengubah siaran darurat.',
+      });
+      return;
+    }
+    const target = (db.emergencyAlerts || []).find((a) => a.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Siaran darurat tidak ditemukan.' });
+      return;
+    }
+    const { title, message, severity } = req.body ?? {};
+    const cleanTitle = title !== undefined ? String(title).trim() : target.title;
+    const cleanMsg = message !== undefined ? String(message).trim() : target.message;
+    const validSev: EmergencyAlert['severity'][] = ['Siaga 1', 'Darurat', 'Peringatan'];
+    const resolvedSev: EmergencyAlert['severity'] =
+      severity !== undefined && validSev.includes(severity) ? severity : target.severity;
+
+    if (cleanTitle.length < 4 || cleanMsg.length < 8) {
+      res.status(400).json({
+        error: 'Judul darurat (min 4 karakter) dan pesan instruksi (min 8 karakter) wajib diisi.',
+      });
+      return;
+    }
+
+    target.title = cleanTitle;
+    target.message = cleanMsg;
+    target.severity = resolvedSev;
+
+    // Keep linked notifications synchronized
+    for (const nf of db.notifications) {
+      if (nf.type === 'emergency' && nf.reportId === target.id) {
+        nf.ticketNumber = target.severity.toUpperCase();
+        nf.judul = `[DARURAT] ${target.title}`;
+        nf.message = target.message;
+      }
+    }
+
+    recordAuditLog(user, {
+      action: `Ubah Siaran Darurat (${target.severity})`,
+      category: 'darurat',
+      targetId: target.id,
+      targetLabel: target.title,
+      details: `Memperbarui isi siaran darurat: ${target.message.slice(0, 200)}`,
+    });
+
+    saveDatabase();
+    broadcastToRoles(['anggota', 'admin_kelurahan', 'super_admin'], {
+      type: 'emergency:alert_updated',
+      payload: target,
+    });
+    res.json({ alert: target });
+  });
+
+  app.delete('/api/emergency-alerts/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Hanya Super Admin Kecamatan yang berwenang menghapus siaran darurat.',
+      });
+      return;
+    }
+    const idx = (db.emergencyAlerts || []).findIndex((a) => a.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Siaran darurat tidak ditemukan.' });
+      return;
+    }
+    const [removed] = db.emergencyAlerts.splice(idx, 1);
+    db.notifications = db.notifications.filter(
+      (nf) => !(nf.type === 'emergency' && nf.reportId === removed.id)
+    );
+
+    recordAuditLog(user, {
+      action: `Hapus Siaran Darurat (${removed.severity})`,
+      category: 'darurat',
+      targetId: removed.id,
+      targetLabel: removed.title,
+      details: `Menghapus siaran darurat beserta notifikasi terkait.`,
+    });
+
+    saveDatabase();
+    broadcastToRoles(['anggota', 'admin_kelurahan', 'super_admin'], {
+      type: 'emergency:alert_deleted',
+      payload: { id: removed.id },
+    });
+    res.json({ ok: true, id: removed.id });
   });
 
   // Info Khusus Anggota (Acara, Daftar Ulang/Lamaran Tahunan, Rapat, dll)
@@ -21845,6 +22018,12 @@ async function startServer() {
       'auditLogs',
       'specialEvents',
       'eventAttendances',
+      'patrolCheckpoints',
+      'attendanceCorrections',
+      'shiftSwapRequests',
+      'internalChatMessages',
+      'customPages',
+      'homePopups',
     ] as const;
 
     const validCollections = collectionKeys.filter((k) => Array.isArray(backupData[k]));
@@ -21885,6 +22064,12 @@ async function startServer() {
           auditLogs: db.auditLogs || [],
           specialEvents: db.specialEvents || [],
           eventAttendances: db.eventAttendances || [],
+          patrolCheckpoints: db.patrolCheckpoints || [],
+          attendanceCorrections: db.attendanceCorrections || [],
+          shiftSwapRequests: db.shiftSwapRequests || [],
+          internalChatMessages: db.internalChatMessages || [],
+          customPages: db.customPages || [],
+          homePopups: db.homePopups || [],
         },
       };
       const gzPre = zlib.gzipSync(Buffer.from(JSON.stringify(snapshot), 'utf8'), { level: 6 });
@@ -22499,6 +22684,7 @@ async function startServer() {
         ev.targetUserIds = undefined;
       }
     }
+    const prevStatus = ev.status;
     if (
       body.status === 'Aktif' ||
       body.status === 'Selesai' ||
@@ -22508,12 +22694,19 @@ async function startServer() {
     }
     ev.updatedAt = new Date().toISOString();
 
+    const statusAction =
+      prevStatus !== ev.status && ev.status === 'Aktif'
+        ? `Mulai Penugasan ${ev.eventType}`
+        : prevStatus !== ev.status && ev.status === 'Selesai'
+          ? `Akhiri Penugasan ${ev.eventType}`
+          : `Perbarui Penugasan ${ev.eventType}`;
+
     recordAuditLog(user, {
-      action: `Perbarui Penugasan ${ev.eventType}`,
+      action: statusAction,
       category: 'sistem',
       targetId: ev.id,
       targetLabel: ev.title,
-      details: `Status: ${ev.status} · ${ev.tanggal} ${ev.startTime}–${ev.endTime} WIB · Target: ${buildEventScopeLabel(ev)}.`,
+      details: `Status: ${prevStatus} → ${ev.status} · ${ev.tanggal} ${ev.startTime}–${ev.endTime} WIB · Target: ${buildEventScopeLabel(ev)}.`,
     });
 
     saveDatabase();
@@ -24325,9 +24518,25 @@ async function startServer() {
       res.status(403).json({ error: 'Check-in patroli khusus akun Anggota.' });
       return;
     }
-    const submitted = String(req.params.id || '').trim().toUpperCase();
+    const rawParam = String(req.params.id || '').trim();
+    let extractedCode = rawParam;
+    try {
+      const decoded = decodeURIComponent(rawParam);
+      extractedCode = decoded;
+      if (/^https?:\/\//i.test(decoded)) {
+        const parsedUrl = new URL(decoded);
+        extractedCode =
+          parsedUrl.searchParams.get('code') ||
+          parsedUrl.searchParams.get('cp') ||
+          parsedUrl.pathname.split('/').filter(Boolean).pop() ||
+          decoded;
+      }
+    } catch {
+      // keep rawParam
+    }
+    const submitted = extractedCode.trim().toUpperCase();
     const cp = (db.patrolCheckpoints || []).find(
-      (c) => c.id === req.params.id || c.code.toUpperCase() === submitted
+      (c) => c.id === rawParam || c.id === extractedCode || c.code.toUpperCase() === submitted
     );
     if (!cp || !cp.active) {
       res.status(404).json({ error: 'Titik patroli tidak ditemukan atau tidak aktif.' });
@@ -24372,6 +24581,10 @@ async function startServer() {
     if (!Array.isArray(db.patrolLogs)) db.patrolLogs = [];
     db.patrolLogs.unshift(log);
     saveDatabase();
+    broadcastToRoles(['super_admin', 'admin_kelurahan'], {
+      type: 'patrol:checked_in',
+      payload: log,
+    });
     res.status(201).json({ log, scanCode });
   });
 

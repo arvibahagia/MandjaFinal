@@ -554,6 +554,7 @@ export function AdminDashboardPage() {
   const [alertSending, setAlertSending] = useState(false);
   const [alertNotice, setAlertNotice] = useState('');
   const [alertError, setAlertError] = useState('');
+  const [editingAlertId, setEditingAlertId] = useState<string | null>(null);
 
   // Special Announcements State (Super Admin: Satgas/Satlinmas/Semua/Kelurahan; Admin Kel: Kel. Sendiri)
   const [specialAnnouncements, setSpecialAnnouncements] = useState<SpecialAnnouncement[]>([]);
@@ -3356,26 +3357,79 @@ export function AdminDashboardPage() {
     }
   };
 
+  const handleStartEditAlert = (al: (typeof emergencyAlerts)[number]) => {
+    setEditingAlertId(al.id);
+    setAlertTitle(al.title);
+    setAlertMessage(al.message);
+    setAlertSeverity(al.severity);
+    setAlertNotice('');
+    setAlertError('');
+  };
+
+  const handleCancelEditAlert = () => {
+    setEditingAlertId(null);
+    setAlertTitle('');
+    setAlertMessage('');
+    setAlertSeverity('Darurat');
+  };
+
+  const handleDeleteEmergencyAlert = async (al: (typeof emergencyAlerts)[number]) => {
+    const ok = await confirmAction({
+      title: 'Hapus Broadcast Darurat?',
+      message: `Siaran "${al.title}" beserta notifikasi terkait akan dihapus permanen untuk seluruh anggota.`,
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setAlertNotice('');
+    setAlertError('');
+    try {
+      await apiFetch(`/api/emergency-alerts/${encodeURIComponent(al.id)}`, {
+        method: 'DELETE',
+      });
+      if (editingAlertId === al.id) handleCancelEditAlert();
+      await refreshEmergencyAlerts();
+      setAlertNotice('Siaran darurat berhasil dihapus.');
+    } catch (err) {
+      setAlertError((err as Error).message);
+    }
+  };
+
   const handleSendEmergencyAlert = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlertSending(true);
     setAlertNotice('');
     setAlertError('');
     try {
-      await apiFetch('/api/emergency-alerts', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: alertTitle.trim(),
-          message: alertMessage.trim(),
-          severity: alertSeverity,
-        }),
-      });
-      await refreshEmergencyAlerts();
-      setAlertTitle('');
-      setAlertMessage('');
-      setAlertNotice(
-        'Notifikasi darurat massal sudah dikirim ke seluruh dashboard Anggota.'
-      );
+      if (editingAlertId) {
+        await apiFetch(`/api/emergency-alerts/${encodeURIComponent(editingAlertId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: alertTitle.trim(),
+            message: alertMessage.trim(),
+            severity: alertSeverity,
+          }),
+        });
+        await refreshEmergencyAlerts();
+        handleCancelEditAlert();
+        setAlertNotice('Siaran darurat berhasil diperbarui.');
+      } else {
+        await apiFetch('/api/emergency-alerts', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: alertTitle.trim(),
+            message: alertMessage.trim(),
+            severity: alertSeverity,
+          }),
+        });
+        await refreshEmergencyAlerts();
+        setAlertTitle('');
+        setAlertMessage('');
+        setAlertNotice(
+          'Notifikasi darurat massal sudah dikirim ke seluruh dashboard Anggota.'
+        );
+      }
     } catch (err) {
       setAlertError((err as Error).message);
     } finally {
@@ -9596,16 +9650,33 @@ width={640} height={400} />
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={alertSending}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-red-600/25 hover:bg-red-700 disabled:opacity-60"
-                >
-                  <Siren className="h-4 w-4" />
-                  {alertSending
-                    ? 'Mengirim Broadcast Darurat...'
-                    : 'Broadcast Notifikasi Darurat ke Semua Anggota'}
-                </button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="submit"
+                    disabled={alertSending}
+                    className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-center text-xs font-bold whitespace-nowrap text-white shadow-lg shadow-red-600/25 transition-colors hover:bg-red-700 disabled:opacity-60"
+                  >
+                    <Siren className="h-4 w-4 shrink-0" />
+                    <span>
+                      {alertSending
+                        ? editingAlertId
+                          ? 'Menyimpan Perubahan...'
+                          : 'Mengirim Broadcast...'
+                        : editingAlertId
+                          ? 'Simpan Perubahan Broadcast'
+                          : 'Kirim Broadcast Darurat'}
+                    </span>
+                  </button>
+                  {editingAlertId && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditAlert}
+                      className="cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      Batal
+                    </button>
+                  )}
+                </div>
               </form>
 
               <div className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-7">
@@ -9624,7 +9695,11 @@ width={640} height={400} />
                     {emergencyAlerts.map((al) => (
                       <div
                         key={al.id}
-                        className="rounded-2xl border border-red-200/80 bg-red-50/40 p-4 space-y-1.5"
+                        className={`rounded-2xl border p-4 space-y-1.5 transition-colors ${
+                          editingAlertId === al.id
+                            ? 'border-amber-400 bg-amber-50/50'
+                            : 'border-red-200/80 bg-red-50/40'
+                        }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
@@ -9643,7 +9718,29 @@ width={640} height={400} />
                           {al.title}
                         </h4>
                         <p className="text-xs leading-relaxed text-slate-700">{al.message}</p>
-                        <p className="text-[11px] text-slate-500">Pengirim: {al.createdBy}</p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
+                          <p className="text-[11px] text-slate-500">Pengirim: {al.createdBy}</p>
+                          {isSuperAdmin && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditAlert(al)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteEmergencyAlert(al)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 transition-colors hover:bg-red-600 hover:text-white"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                Hapus
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>

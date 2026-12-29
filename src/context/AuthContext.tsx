@@ -1094,6 +1094,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               });
             }
           }
+          if (parsed.type === 'emergency:alert_updated') {
+            const updated = parsed.payload as EmergencyAlert;
+            setEmergencyAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+            setActiveEmergencyBanner((curr) => (curr?.id === updated.id ? updated : curr));
+          }
+          if (parsed.type === 'emergency:alert_deleted') {
+            const payload = parsed.payload as { id?: string } | undefined;
+            if (payload?.id) {
+              setEmergencyAlerts((prev) => prev.filter((a) => a.id !== payload.id));
+              setActiveEmergencyBanner((curr) => (curr?.id === payload.id ? null : curr));
+              setNotifications((prev) =>
+                prev.filter((n) => !(n.type === 'emergency' && n.reportId === payload.id))
+              );
+            }
+          }
           if (parsed.type === 'report:created') {
             const report = parsed.payload as Report;
             const curr = userRef.current;

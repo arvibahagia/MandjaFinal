@@ -1384,33 +1384,33 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {activeEmergencyBanner && (
-        <div className="no-print border-b border-red-400/50 bg-gradient-to-r from-red-700 via-red-600 to-rose-700 px-3 py-2 text-white shadow-md sm:px-4 sm:py-3">
-          <div className="container-shell flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-            <div className="flex items-start gap-2 sm:items-center sm:gap-3">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/15 text-amber-200 ring-1 ring-white/25 sm:h-10 sm:w-10 sm:rounded-xl">
-                <ShieldAlert className="h-4 w-4 animate-pulse sm:h-5 sm:w-5" />
+        <div className="no-print relative z-20 border-b border-red-500/70 bg-red-700 px-3.5 py-3 text-white shadow-md sm:px-4 sm:py-3.5">
+          <div className="container-shell flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex items-start gap-2.5 sm:items-center sm:gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15 text-amber-200 ring-1 ring-white/30 sm:h-10 sm:w-10">
+                <ShieldAlert className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span className="rounded-full bg-amber-300 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-wider text-red-950 uppercase sm:px-2 sm:text-[10px]">
+                  <span className="rounded-full bg-amber-300 px-2 py-0.5 font-mono text-[10px] font-extrabold tracking-wider text-red-950 uppercase">
                     {activeEmergencyBanner.severity}
                   </span>
-                  <span className="text-[10px] font-semibold text-red-100 sm:text-[11px]">
+                  <span className="text-[11px] font-semibold text-white/95">
                     Seluruh Kec. Mandalajati
                   </span>
-                  <span className="hidden font-mono text-[10px] text-red-200 sm:inline">
+                  <span className="hidden font-mono text-[10px] text-white/80 sm:inline">
                     · {activeEmergencyBanner.createdBy}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs font-extrabold leading-snug sm:text-sm">
+                <p className="mt-1 text-sm font-extrabold leading-snug text-white">
                   {activeEmergencyBanner.title}
                 </p>
-                <p className="line-clamp-2 text-[11px] leading-snug text-red-50 sm:line-clamp-none sm:text-xs sm:leading-relaxed">
+                <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-white/90 sm:line-clamp-none sm:leading-relaxed">
                   {activeEmergencyBanner.message}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-2 pl-[42px] sm:pl-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1425,14 +1425,14 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     navigate(base, { state: { focusTab: 'laporan', navNonce } });
                   }
                 }}
-                className="cursor-pointer rounded-xl bg-white px-2.5 py-1 text-[11px] font-bold text-red-800 transition-colors hover:bg-red-50 sm:px-3.5 sm:py-1.5 sm:text-xs"
+                className="cursor-pointer whitespace-nowrap rounded-xl bg-white px-3.5 py-1.5 text-xs font-bold text-red-800 shadow-sm transition-colors hover:bg-red-50"
               >
                 Buka Dashboard
               </button>
               <button
                 type="button"
                 onClick={dismissEmergencyBanner}
-                className="cursor-pointer rounded-xl border border-white/30 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/10 sm:px-3 sm:py-1.5 sm:text-xs"
+                className="cursor-pointer whitespace-nowrap rounded-xl border border-white/40 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
               >
                 Tutup
               </button>

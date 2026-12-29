@@ -118,6 +118,23 @@ interface SystemHealthResponse {
       note: string;
     };
   };
+  diagnostics?: {
+    arch: string;
+    serverTimeWib: string;
+    activeSessions: number;
+    totalUsers: number;
+    activeUsers: number;
+    externalBytes: number;
+    arrayBuffersBytes: number;
+    archiveCount: number;
+    latestBackupAt: string | null;
+    integrations: Array<{
+      key: string;
+      label: string;
+      configured: boolean;
+      active: boolean;
+    }>;
+  };
 }
 
 function formatBytes(bytes: number | null | undefined): string {
@@ -730,6 +747,79 @@ export function SystemHealthPanel() {
           </table>
         </div>
       </div>
+
+      {/* Diagnostik Lanjutan & Status Integrasi */}
+      {data.diagnostics && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm lg:col-span-6">
+            <h3 className="font-display text-sm font-extrabold text-ink-950">
+              Diagnostik Runtime &amp; Sesi
+            </h3>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Detail operasional proses Node.js dan sesi aktif saat ini.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sesi Aktif</p>
+                <p className="mt-1 font-mono text-lg font-extrabold text-ink-950 tabular-nums">
+                  {data.diagnostics.activeSessions}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Akun Aktif / Total</p>
+                <p className="mt-1 font-mono text-lg font-extrabold text-ink-950 tabular-nums">
+                  {data.diagnostics.activeUsers} / {data.diagnostics.totalUsers}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">External / ArrayBuffers</p>
+                <p className="mt-1 font-mono text-xs font-bold text-ink-950 tabular-nums">
+                  {formatBytes(data.diagnostics.externalBytes)} / {formatBytes(data.diagnostics.arrayBuffersBytes)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Arsip Backup Server</p>
+                <p className="mt-1 font-mono text-xs font-bold text-ink-950 tabular-nums">
+                  {data.diagnostics.archiveCount} file
+                  {data.diagnostics.latestBackupAt
+                    ? ` · ${formatDateIndo(data.diagnostics.latestBackupAt, true)}`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 font-mono text-[10.5px] text-slate-500">
+              Arsitektur: {data.diagnostics.arch} · Waktu Server (WIB): {data.diagnostics.serverTimeWib}
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm lg:col-span-6">
+            <h3 className="font-display text-sm font-extrabold text-ink-950">
+              Status Integrasi Eksternal
+            </h3>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Kesiapan layanan pihak ketiga tanpa menampilkan kunci rahasia.
+            </p>
+            <div className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-100">
+              {data.diagnostics.integrations.map((item) => (
+                <div key={item.key} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                  <span className="font-semibold text-ink-950">{item.label}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                      item.active
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : item.configured
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {item.active ? 'Aktif' : item.configured ? 'Siap (Nonaktif)' : 'Belum Diatur'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Backup Terkompresi & Arsip Foto Lama (6–12 Bulan) */}
       <StorageArchiveCard />
