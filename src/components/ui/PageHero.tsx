@@ -22,9 +22,7 @@ export function PageHero({
   return (
     <section className="relative isolate overflow-hidden bg-ink-950 text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="theme-glow-primary absolute -top-32 left-[-8%] h-[420px] w-[420px] animate-aurora rounded-full blur-[110px]" />
-        <div className="theme-glow-secondary absolute top-0 right-[-6%] h-[380px] w-[380px] animate-aurora-slow rounded-full blur-[110px]" />
-        <div className="bg-grid-mint mask-fade-b absolute inset-0 opacity-40" />
+        <div className="theme-glow-primary absolute -top-36 left-[-8%] h-[420px] w-[420px] rounded-full opacity-70 blur-[110px]" />
         <div className="theme-motif-overlay absolute inset-0" />
         <div className="theme-hero-fade absolute inset-x-0 bottom-0 h-24" />
       </div>
@@ -42,8 +40,7 @@ export function PageHero({
         >
           <div className="max-w-3xl space-y-3.5">
             <p className="eyebrow text-mint-300">
-              {Icon && <Icon className="h-3.5 w-3.5" />}
-              <span aria-hidden="true" className="h-px w-6 bg-mint-400/60" />
+              {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
               {eyebrow}
             </p>
             <h1 className="font-display text-[1.85rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-4xl lg:text-[2.6rem]">

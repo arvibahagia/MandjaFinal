@@ -74,8 +74,9 @@ export function AboutPage() {
               <p>
                 Sistem ini dibangun untuk mempercepat respons penanganan gangguan ketenteraman dan
                 ketertiban umum (Trantibum), deteksi dini kebencanaan, keamanan lingkungan, serta
-                bantuan sosial kemasyarakatan secara transparan, akuntabel, dan aman selaras dengan
-                prinsip UU Pelindungan Data Pribadi.
+                bantuan sosial kemasyarakatan. Warga bisa memantau prosesnya sendiri dari awal
+                sampai selesai, sementara data pribadi tetap dilindungi sesuai UU Pelindungan Data
+                Pribadi.
               </p>
             </div>
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -120,16 +121,16 @@ export function AboutPage() {
               </span>
             </div>
 
-            <ol className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            <ol className="mt-6 grid grid-cols-1 gap-x-8 md:grid-cols-2">
               {JENIS_LAPORAN_LIST.map((kategori, idx) => (
                 <li
                   key={kategori}
-                  className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-white hover:shadow-md hover:shadow-emerald-950/5"
+                  className="flex items-start gap-3 border-b border-slate-100 py-3 transition-colors hover:text-ink-950"
                 >
-                  <span className="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 font-mono text-[10px] font-bold text-emerald-800 tabular-nums">
+                  <span className="w-7 shrink-0 font-mono text-[11px] font-bold text-emerald-700 tabular-nums">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
-                  <span className="text-sm leading-snug font-semibold text-slate-700 transition-colors group-hover:text-ink-950">
+                  <span className="text-sm leading-snug font-semibold text-slate-700">
                     {kategori}
                   </span>
                 </li>
@@ -151,40 +152,44 @@ export function AboutPage() {
               </p>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="mt-5 divide-y divide-slate-100">
               {[
                 {
                   icon: LockKeyhole,
                   title: 'Opsi Anonim & Verifikasi',
                   desc: 'Pelapor dapat menyembunyikan identitas pada halaman status publik dan resi. Pengiriman dilindungi verifikasi ringan WhatsApp serta batas maksimal 5 laporan per hari (WIB).',
-                  tone: 'bg-emerald-50 text-emerald-800 ring-emerald-100',
+                  tone: 'bg-emerald-50 text-emerald-800',
                 },
                 {
                   icon: BellRing,
-                  title: 'Notifikasi Real-Time ke Piket',
-                  desc: 'Begitu laporan dikirim, sistem mengirim notifikasi pesan dan sinyal suara secara real-time ke piket Mako serta Admin Kelurahan terkait.',
-                  tone: 'bg-amber-50 text-amber-700 ring-amber-100',
+                  title: 'Notifikasi ke Piket',
+                  desc: 'Begitu laporan dikirim, sistem mengirim notifikasi pesan dan bunyi peringatan ke piket Mako serta Admin Kelurahan terkait.',
+                  tone: 'bg-amber-50 text-amber-700',
                 },
                 {
                   icon: QrCode,
                   title: 'Resi QR & Pelacakan 5 Tahap',
-                  desc: 'Pelapor menerima nomor tiket resmi dan dapat mengunduh resi ber-QR Code untuk memantau lima tahap penanganan secara transparan.',
-                  tone: 'bg-slate-100 text-slate-700 ring-slate-200',
+                  desc: 'Pelapor menerima nomor tiket resmi dan dapat mengunduh resi ber-QR Code untuk memantau lima tahap penanganan secara terbuka.',
+                  tone: 'bg-slate-100 text-slate-700',
                 },
               ].map(({ icon: Icon, title, desc, tone }) => (
                 <div
                   key={title}
-                  className="card-lift rounded-2xl border border-slate-200 bg-slate-50/60 p-5"
+                  className="flex items-start gap-4 py-4 first:pt-1 last:pb-1"
                 >
                   <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${tone}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <h3 className="font-display mt-4 text-sm leading-snug font-bold text-ink-950">
-                    {title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{desc}</p>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-sm leading-snug font-bold text-ink-950">
+                      {title}
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-[13px]">
+                      {desc}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>

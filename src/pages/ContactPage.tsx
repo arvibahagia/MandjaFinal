@@ -154,34 +154,35 @@ export function ContactPage() {
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {channels.map(({ href, icon: Icon, label, value, action, tone, external }, index) => (
-            <Reveal key={`${label}-${href}-${index}`} delay={index * 0.07}>
+        <Reveal>
+          <div className="grid grid-cols-1 divide-y divide-slate-200 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm md:grid-cols-3 md:divide-x md:divide-y-0">
+            {channels.map(({ href, icon: Icon, label, value, action, tone, external }, index) => (
               <a
+                key={`${label}-${href}-${index}`}
                 href={href}
                 target={external ? '_blank' : undefined}
                 rel={external ? 'noopener noreferrer' : undefined}
-                className="card-lift group flex h-full flex-col justify-between gap-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm"
+                className="group flex flex-col justify-between gap-5 p-6 transition-colors hover:bg-slate-50/80"
               >
                 <div>
                   <span
-                    className={`flex h-11 w-11 items-center justify-center rounded-xl ring-1 ${tone}`}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <p className="mt-4 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                  <p className="mt-3.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                     {label}
                   </p>
                   <p className="mt-1 text-sm font-bold break-all text-ink-950">{value}</p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
                   {action}
-                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:rotate-45" />
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:rotate-45" aria-hidden="true" />
                 </span>
               </a>
-            </Reveal>
-          ))}
-        </div>
+            ))}
+          </div>
+        </Reveal>
 
         {/* Emergency Contacts Directory */}
         <Reveal delay={0.1}>
@@ -264,22 +265,22 @@ export function ContactPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     {c.primaryTelHref && (
                       <a
                         href={c.primaryTelHref}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-ink-950 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-ink-800"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-ink-950 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-ink-800 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
-                        <PhoneCall className="h-3 w-3 text-mint-300" />
-                        Telpon {c.primaryNumber}
+                        <PhoneCall className="h-3 w-3 text-mint-300" aria-hidden="true" />
+                        Telepon {c.primaryNumber}
                       </a>
                     )}
                     {c.secondaryTelHref && (
                       <a
                         href={c.secondaryTelHref}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-white px-3 py-1.5 text-[11px] font-bold text-ink-950 transition-colors hover:bg-slate-50"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-current/25 bg-white px-3.5 py-2 text-[11px] font-bold text-ink-950 transition-colors hover:bg-slate-50 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
-                        <Phone className="h-3 w-3" />
+                        <Phone className="h-3 w-3" aria-hidden="true" />
                         {c.secondaryNumber}
                       </a>
                     )}
@@ -288,9 +289,9 @@ export function ContactPage() {
                         href={c.whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-emerald-800"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-emerald-800 sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
-                        <MessageCircle className="h-3 w-3" />
+                        <MessageCircle className="h-3 w-3" aria-hidden="true" />
                         WhatsApp
                       </a>
                     )}
@@ -304,24 +305,17 @@ export function ContactPage() {
 
         <Reveal delay={0.15}>
           <div className="relative overflow-hidden rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-            >
-              <div className="absolute -top-24 right-[-10%] h-64 w-64 animate-aurora rounded-full bg-emerald-500/25 blur-[90px]" />
-              <div className="bg-grid-mint absolute inset-0 opacity-20" />
-            </div>
             <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-xl space-y-3">
                 <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold text-mint-300">
-                  <MessageCircle className="h-4 w-4" />
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   Layanan Pengaduan Langsung
                   <span className="rounded-full border border-mint-400/25 bg-mint-400/10 px-2 py-0.5 font-mono text-[10px] tracking-wide">
                     LIVE CHAT
                   </span>
                 </div>
                 <h2 className="font-display text-2xl leading-tight font-bold text-balance">
-                  Butuh konsultasi atau koordinasi cepat dengan admin?
+                  Perlu bicara langsung dengan admin piket?
                 </h2>
                 <p className="text-sm leading-relaxed text-slate-400">
                   Gunakan layanan pengaduan langsung untuk berkomunikasi secara real-time dengan
