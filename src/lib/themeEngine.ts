@@ -366,9 +366,11 @@ export function applyThemeToDocument(
   const safeLevel = isValidDecorationLevel(decorationLevel) ? decorationLevel : 'full';
   document.documentElement.setAttribute('data-theme', safeTheme);
   document.documentElement.setAttribute('data-theme-decor', safeLevel);
+  const themeColor = THEME_META[safeTheme].themeColor;
+  document.documentElement.style.backgroundColor = themeColor;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', THEME_META[safeTheme].themeColor);
+    metaTheme.setAttribute('content', themeColor);
   }
 }
 

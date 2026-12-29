@@ -93,7 +93,17 @@
     <script>
       (function () {
         try {
-          var allowed = ['default', 'ramadhan', 'idul-fitri', 'kemerdekaan', 'natal', 'tahun-baru', 'imlek'];
+          var allowed = ['default', 'ramadhan', 'idul-fitri', 'kemerdekaan', 'natal', 'tahun-baru', 'imlek', 'linmas-mendagri'];
+          var bgMap = {
+            'default': '#0f4635',
+            'ramadhan': '#0a382b',
+            'idul-fitri': '#0d4630',
+            'kemerdekaan': '#7a111d',
+            'natal': '#0f3b2a',
+            'tahun-baru': '#0c1e4a',
+            'imlek': '#7d1111',
+            'linmas-mendagri': '#1f242b'
+          };
           var raw = window.localStorage.getItem('simandja_theme_cache_v1');
           var theme = 'default';
           if (raw) {
@@ -103,6 +113,10 @@
             }
           }
           document.documentElement.setAttribute('data-theme', theme);
+          var themeBg = bgMap[theme] || bgMap['default'];
+          document.documentElement.style.backgroundColor = themeBg;
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', themeBg);
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'default');
         }

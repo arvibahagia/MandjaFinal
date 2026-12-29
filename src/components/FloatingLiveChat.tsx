@@ -917,35 +917,24 @@ export function FloatingLiveChat() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Buka Posko SiMandja Live Chat"
-          className="group relative inline-flex cursor-pointer items-end focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5c43d] focus-visible:ring-offset-2 rounded-[26px]"
+          className="group relative inline-flex cursor-pointer items-center justify-center rounded-[26px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5c43d] focus-visible:ring-offset-2"
         >
-          {/* Real speech-bubble body containing the Satlinmas officer seamlessly */}
-          <span className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-[22px] rounded-br-[6px] border-[3px] border-white bg-[#2e343c] shadow-[0_14px_28px_-6px_rgba(18,22,28,0.62),0_4px_10px_-2px_rgba(18,22,28,0.4),inset_0_2px_6px_rgba(255,255,255,0.22)] ring-1 ring-[#f5c43d]/70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.04] group-active:scale-95 sm:h-[70px] sm:w-[70px]">
+          {/* Real speech-bubble body containing the clean full-bleed Satlinmas officer */}
+          <span className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-[22px] rounded-br-[4px] border-[3px] border-white bg-[#2e343c] shadow-[0_12px_26px_-6px_rgba(18,22,28,0.65),0_3px_8px_-2px_rgba(18,22,28,0.42)] ring-1 ring-[#f5c43d]/75 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.04] group-active:scale-95 sm:h-[70px] sm:w-[70px]">
             <img
-              src="/assets/linmas-mendagri-avatar.jpg"
+              src="/assets/linmas-mendagri-avatar.jpg?v=2"
               alt="Petugas Linmas SiMandja"
-              className="h-full w-full scale-[1.08] object-cover object-top"
+              className="h-full w-full scale-[1.12] object-cover object-[50%_18%]"
             />
-            {/* Subtle top glass gloss so the portrait sits physically inside the bubble */}
+            {/* Subtle glass depth overlay */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-[19px] rounded-br-[4px] bg-gradient-to-b from-white/18 via-transparent to-black/22"
+              className="pointer-events-none absolute inset-0 rounded-[19px] rounded-br-[2px] bg-gradient-to-b from-white/14 via-transparent to-black/18"
             />
           </span>
 
-          {/* Integrated seamless speech-bubble tail */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 14 12"
-            className="pointer-events-none -ml-2 -mb-[1px] h-3 w-3.5 shrink-0 drop-shadow-[0_3px_3px_rgba(18,22,28,0.35)]"
-            fill="none"
-          >
-            <path d="M0 0 H10 L13 11 L0 8 Z" fill="#ffffff" />
-            <path d="M0 1 H8.5 L10.5 8.5 L0 6.5 Z" fill="#2e343c" />
-          </svg>
-
           {/* Online/offline status dot */}
-          <span className="absolute -top-0.5 right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-[#262b32] shadow-xs">
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-[#262b32] shadow-xs">
             <span
               className={`h-2.5 w-2.5 rounded-full ${
                 presence.adminOnline ? 'bg-emerald-400' : 'bg-amber-400'
