@@ -917,25 +917,43 @@ export function FloatingLiveChat() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Buka Posko SiMandja Live Chat"
-          className="group relative inline-flex h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full border-[3.5px] border-white bg-[#262b32] shadow-[0_14px_32px_-8px_rgba(20,24,30,0.68)] ring-2 ring-[#f5c43d]/65 transition-transform duration-200 hover:scale-105 active:scale-95 sm:h-[74px] sm:w-[74px]"
+          className="group relative inline-flex cursor-pointer items-end focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5c43d] focus-visible:ring-offset-2 rounded-[26px]"
         >
-          <img
-            src="/assets/linmas-mendagri-avatar.jpg"
-            alt="Petugas Linmas SiMandja"
-            className="h-full w-full rounded-full object-cover object-top"
-          />
-          {/* Crisp white speech-bubble tail */}
-          <span
+          {/* Real speech-bubble body containing the Satlinmas officer seamlessly */}
+          <span className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-[22px] rounded-br-[6px] border-[3px] border-white bg-[#2e343c] shadow-[0_14px_28px_-6px_rgba(18,22,28,0.62),0_4px_10px_-2px_rgba(18,22,28,0.4),inset_0_2px_6px_rgba(255,255,255,0.22)] ring-1 ring-[#f5c43d]/70 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.04] group-active:scale-95 sm:h-[70px] sm:w-[70px]">
+            <img
+              src="/assets/linmas-mendagri-avatar.jpg"
+              alt="Petugas Linmas SiMandja"
+              className="h-full w-full scale-[1.08] object-cover object-top"
+            />
+            {/* Subtle top glass gloss so the portrait sits physically inside the bubble */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[19px] rounded-br-[4px] bg-gradient-to-b from-white/18 via-transparent to-black/22"
+            />
+          </span>
+
+          {/* Integrated seamless speech-bubble tail */}
+          <svg
             aria-hidden="true"
-            className="pointer-events-none absolute -right-1 bottom-0.5 h-4 w-4 rotate-12 rounded-br-[4px] border-r-[3px] border-b-[3px] border-white bg-white shadow-xs"
-          />
-          <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-[#262b32]">
+            viewBox="0 0 14 12"
+            className="pointer-events-none -ml-2 -mb-[1px] h-3 w-3.5 shrink-0 drop-shadow-[0_3px_3px_rgba(18,22,28,0.35)]"
+            fill="none"
+          >
+            <path d="M0 0 H10 L13 11 L0 8 Z" fill="#ffffff" />
+            <path d="M0 1 H8.5 L10.5 8.5 L0 6.5 Z" fill="#2e343c" />
+          </svg>
+
+          {/* Online/offline status dot */}
+          <span className="absolute -top-0.5 right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-[#262b32] shadow-xs">
             <span
               className={`h-2.5 w-2.5 rounded-full ${
                 presence.adminOnline ? 'bg-emerald-400' : 'bg-amber-400'
               }`}
             />
           </span>
+
+          {/* Unread badge */}
           {unreadCount > 0 && (
             <span className="absolute -top-1.5 -left-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-white bg-[#b91c1c] px-1.5 font-mono text-[10px] font-extrabold text-white shadow-sm">
               {unreadCount}
