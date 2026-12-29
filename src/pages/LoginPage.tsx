@@ -28,7 +28,7 @@ const REMEMBER_ME_KEY = 'simandja_remember_me';
 const REMEMBERED_LOGIN_KEY = 'simandja_remembered_login';
 
 export function LoginPage() {
-  const { user, maintenance, setSession, showAuthToast } = useAuth();
+  const { user, maintenance, setSession, showAuthToast, subscribeWsEvent } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const locState =
@@ -83,10 +83,17 @@ export function LoginPage() {
         if (active) setGoogleOAuthEnabled(true);
       }
     })();
+    const unsub = subscribeWsEvent((evt) => {
+      if (evt.type === 'google_oauth:updated') {
+        const p = evt.payload as { explicitlyDisabled?: boolean } | undefined;
+        if (active) setGoogleOAuthEnabled(!p?.explicitlyDisabled);
+      }
+    });
     return () => {
       active = false;
+      unsub();
     };
-  }, []);
+  }, [subscribeWsEvent]);
 
   // Cloudflare Turnstile verification (login)
   const [turnstileCfg, setTurnstileCfg] = useState<TurnstileConfig>({

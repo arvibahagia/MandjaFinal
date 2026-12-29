@@ -6,6 +6,7 @@ import {
   getDashboardRouteForRole,
   setAuthToken,
 } from '../lib/api';
+import { notifySiteConfigUpdated } from '../lib/siteConfig';
 import {
   getInAppNotifPreference,
   getNotificationPermissionState,
@@ -1108,6 +1109,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 prev.filter((n) => !(n.type === 'emergency' && n.reportId === payload.id))
               );
             }
+          }
+          if (parsed.type === 'site_config:updated') {
+            const payload = parsed.payload as { siteConfig?: Parameters<typeof notifySiteConfigUpdated>[0] } | undefined;
+            notifySiteConfigUpdated(payload?.siteConfig);
           }
           if (parsed.type === 'report:created') {
             const report = parsed.payload as Report;

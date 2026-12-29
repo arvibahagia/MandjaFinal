@@ -37,7 +37,7 @@ const REGISTER_FEATURES = [
 ];
 
 export function RegisterPage() {
-  const { user, showAuthToast } = useAuth();
+  const { user, showAuthToast, subscribeWsEvent } = useAuth();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
@@ -89,10 +89,17 @@ export function RegisterPage() {
         if (active) setGoogleOAuthEnabled(true);
       }
     })();
+    const unsub = subscribeWsEvent((evt) => {
+      if (evt.type === 'google_oauth:updated') {
+        const p = evt.payload as { explicitlyDisabled?: boolean } | undefined;
+        if (active) setGoogleOAuthEnabled(!p?.explicitlyDisabled);
+      }
+    });
     return () => {
       active = false;
+      unsub();
     };
-  }, []);
+  }, [subscribeWsEvent]);
 
   // Email OTP Verification Step (required for new pelapor accounts)
   const initialVerifyEmail = (() => {
