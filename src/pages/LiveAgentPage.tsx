@@ -293,7 +293,7 @@ export function LiveAgentPage() {
   if (loading) {
     return (
       <div className="page-canvas">
-        <div className="container-shell max-w-4xl py-10">
+        <div className="container-shell py-10">
           <div className="h-[540px] animate-pulse rounded-3xl border border-slate-200 bg-white" />
         </div>
       </div>
@@ -490,7 +490,7 @@ export function LiveAgentPage() {
           <div className="absolute right-[-4%] bottom-0 h-72 w-72 animate-aurora-slow rounded-full bg-lime-glow/20 blur-[100px]" />
         </div>
 
-        <div className="relative container-shell max-w-lg py-10 sm:py-14">
+        <div className="relative container-shell max-w-2xl py-10 sm:py-14">
           <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_40px_100px_-50px_rgba(4,35,27,0.45)]">
             <div className="relative overflow-hidden bg-ink-950 px-6 py-6 text-white">
               <div
@@ -648,7 +648,7 @@ export function LiveAgentPage() {
         className={
           isFullSize
             ? 'h-[100dvh] w-full'
-            : 'relative container-shell max-w-5xl py-4 sm:py-7'
+            : 'relative container-shell py-4 sm:py-7'
         }
       >
         <div

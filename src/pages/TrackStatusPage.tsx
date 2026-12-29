@@ -305,11 +305,11 @@ export function TrackStatusPage() {
         size="compact"
       />
 
-      <div className="relative z-10 container-shell -mt-7 max-w-4xl space-y-6 pb-14">
+      <div className="relative z-10 container-shell -mt-7 space-y-6 pb-14">
         {/* Elevated Gradient Search Bar */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl border border-emerald-200/80 bg-white/95 p-4 shadow-[0_30px_70px_-40px_rgba(4,35,27,0.5)] backdrop-blur-xl sm:p-5"
+          className="rounded-3xl border border-emerald-200/80 bg-white p-4 shadow-[0_30px_70px_-40px_rgba(4,35,27,0.5)] sm:p-5 lg:p-6"
         >
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <div className="relative flex-1">

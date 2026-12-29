@@ -66,7 +66,7 @@ export function VerifyDocPage() {
         icon={ShieldCheck}
       />
 
-      <div className="mx-auto -mt-8 max-w-2xl px-4 sm:px-6 relative z-10 space-y-6">
+      <div className="container-shell -mt-8 relative z-10 space-y-6">
         <form
           onSubmit={handleSubmit}
           className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-4"

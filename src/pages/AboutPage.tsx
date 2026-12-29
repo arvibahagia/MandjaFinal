@@ -51,7 +51,7 @@ export function AboutPage() {
         }
       />
 
-      <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
+      <div className="container-shell space-y-6 py-10 sm:py-12">
         {/* Overview */}
         <Reveal>
           <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
@@ -78,7 +78,7 @@ export function AboutPage() {
                 prinsip UU Pelindungan Data Pribadi.
               </p>
             </div>
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                   <MapPin className="h-3 w-3 text-emerald-700" />
@@ -120,7 +120,7 @@ export function AboutPage() {
               </span>
             </div>
 
-            <ol className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            <ol className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
               {JENIS_LAPORAN_LIST.map((kategori, idx) => (
                 <li
                   key={kategori}

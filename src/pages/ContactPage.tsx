@@ -119,7 +119,7 @@ export function ContactPage() {
         }
       />
 
-      <div className="container-shell max-w-5xl space-y-6 py-10 sm:py-12">
+      <div className="container-shell space-y-6 py-10 sm:py-12">
         {/* Compact Panic Button Strip */}
         <Reveal>
           <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-5">

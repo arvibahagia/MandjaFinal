@@ -289,18 +289,10 @@ export function HomePage() {
                 transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-7"
               >
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pr-4 pl-1.5 backdrop-blur-md">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-400/15 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-mint-300 uppercase">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-75" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
-                    </span>
-                    Live
-                  </span>
-                  <span className="text-[11px] font-semibold tracking-[0.12em] text-slate-300 uppercase">
-                    Satgas Linmas Kecamatan Mandalajati
-                  </span>
-                </div>
+                <p className="eyebrow text-mint-300">
+                  <span aria-hidden="true" className="h-px w-6 bg-mint-400/60" />
+                  Satgas Linmas Kecamatan Mandalajati
+                </p>
 
                 <h1 className="font-display text-[2.15rem] leading-[1.05] font-extrabold tracking-[-0.04em] text-balance sm:text-5xl lg:text-[3.55rem]">
                   Kejadian di sekitar Anda{' '}

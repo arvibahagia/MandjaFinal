@@ -63,7 +63,7 @@ export function AdminPostsPage() {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-12">
+      <div className="container-shell py-12">
         <div className="h-72 bg-white border border-slate-200 rounded-2xl animate-pulse" />
       </div>
     );
@@ -116,7 +116,7 @@ export function AdminPostsPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 space-y-6">
+    <div className="container-shell py-8 lg:py-10 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/admin"

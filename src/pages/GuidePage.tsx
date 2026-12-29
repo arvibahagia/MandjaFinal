@@ -83,8 +83,8 @@ export function GuidePage() {
         }
       />
 
-      <div className="mx-auto -mt-8 max-w-5xl px-4 sm:px-6 lg:px-8 relative z-10 space-y-6">
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="container-shell -mt-8 relative z-10 space-y-6">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((st) => {
             const Icon = st.icon;
             return (

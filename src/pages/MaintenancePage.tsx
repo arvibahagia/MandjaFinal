@@ -31,7 +31,7 @@ export function MaintenancePage() {
         initial={{ opacity: 0, y: 20, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-2xl overflow-hidden rounded-3xl border border-white/10 bg-ink-900/80 shadow-[0_50px_120px_-50px_rgba(0,0,0,0.95)] backdrop-blur-xl"
+        className="relative z-10 w-full max-w-2xl overflow-hidden rounded-3xl border border-white/10 bg-ink-900/95 shadow-[0_50px_120px_-50px_rgba(0,0,0,0.95)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] px-6 py-5 sm:px-8">

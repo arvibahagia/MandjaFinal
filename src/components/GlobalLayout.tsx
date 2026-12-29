@@ -112,7 +112,7 @@ const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
 
   return (
     <div className="no-print theme-utility-strip relative z-50 overflow-hidden text-slate-300">
-      <div className="container-shell flex h-9 items-center justify-between gap-3">
+      <div className="container-shell flex h-9 items-center justify-between gap-3 lg:h-10">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5">
             <Calendar className="h-3 w-3 text-mint-400" />
@@ -120,48 +120,45 @@ const TopUtilityClockStrip = React.memo(function TopUtilityClockStrip() {
           <span className="truncate font-mono text-[11px] font-medium tracking-tight text-slate-200 tabular-nums sm:hidden">
             {snap.dateShort}
           </span>
-          <span className="hidden truncate font-mono text-[11px] font-medium tracking-tight text-slate-200 tabular-nums sm:inline">
+          <span className="hidden truncate font-mono text-[11px] font-medium tracking-tight text-slate-200 tabular-nums sm:inline lg:text-xs">
             {snap.datePart}
           </span>
         </div>
 
-        <div className="hidden items-center gap-2.5 text-[11px] text-slate-400 lg:flex">
+        <div className="hidden items-center gap-2.5 text-[11px] text-slate-300 md:flex lg:text-xs">
           <ShieldCheck className="h-3.5 w-3.5 text-mint-400" />
           <span className="tracking-wide">
             Pemerintah Kota Bandung
-            <span className="mx-2 text-slate-700">/</span>
+            <span className="mx-2 text-slate-600">/</span>
             Satgas Linmas Mandalajati
           </span>
-          <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-mint-500/25 bg-mint-500/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-mint-300">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
-            </span>
+          <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-mint-500/25 bg-mint-500/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-mint-300">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-mint-400" />
             Siaga 24/7
           </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <span className="hidden text-[11px] font-medium whitespace-nowrap text-slate-400 lg:inline">
+          <span className="hidden text-[11px] font-medium whitespace-nowrap text-slate-300 lg:inline lg:text-xs">
             {snap.shiftLabel}
           </span>
-          <span aria-hidden="true" className="hidden text-xs text-slate-700 lg:inline">
+          <span aria-hidden="true" className="hidden text-xs text-slate-600 lg:inline">
             ·
           </span>
           <div className="flex items-center gap-0.5 font-mono tabular-nums sm:gap-1">
             <Clock className="mr-0.5 hidden h-3.5 w-3.5 shrink-0 text-mint-400 sm:block" />
-            <span className="rounded-md border border-white/10 bg-white/[0.06] px-1 py-0.5 text-[10px] leading-none font-bold text-white sm:px-1.5 sm:text-[11px]">
+            <span className="rounded-md border border-white/10 bg-white/[0.06] px-1 py-0.5 text-[10px] leading-none font-bold text-white sm:px-1.5 sm:text-[11px] lg:text-xs">
               {snap.hours}
             </span>
             <span className="text-xs leading-none font-bold text-mint-400">:</span>
-            <span className="rounded-md border border-white/10 bg-white/[0.06] px-1 py-0.5 text-[10px] leading-none font-bold text-white sm:px-1.5 sm:text-[11px]">
+            <span className="rounded-md border border-white/10 bg-white/[0.06] px-1 py-0.5 text-[10px] leading-none font-bold text-white sm:px-1.5 sm:text-[11px] lg:text-xs">
               {snap.minutes}
             </span>
             <span className="text-xs leading-none font-bold text-mint-400">:</span>
-            <span className="rounded-md border border-mint-400/20 bg-mint-400/10 px-1 py-0.5 text-[10px] leading-none font-bold text-mint-300 sm:px-1.5 sm:text-[11px]">
+            <span className="rounded-md border border-mint-400/20 bg-mint-400/10 px-1 py-0.5 text-[10px] leading-none font-bold text-mint-300 sm:px-1.5 sm:text-[11px] lg:text-xs">
               {snap.seconds}
             </span>
-            <span className="ml-1 text-[10px] font-bold tracking-wider text-mint-400 sm:text-[10px]">
+            <span className="ml-1 text-[10px] font-bold tracking-wider text-mint-400 lg:text-[11px]">
               WIB
             </span>
           </div>
@@ -438,8 +435,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         <header
           className={`no-print theme-site-header sticky top-0 z-40 border-b transition-all duration-500 ${
             isScrolled
-              ? 'is-scrolled shadow-[0_1px_4px_rgba(4,11,9,0.08)] backdrop-blur-2xl'
-              : 'backdrop-blur-xl'
+              ? 'is-scrolled shadow-[0_1px_4px_rgba(4,11,9,0.08)]'
+              : 'backdrop-blur-md'
           }`}
         >
           <div aria-hidden="true" className="theme-ribbon-line w-full" />
@@ -452,7 +449,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             <div className="bg-grid-mint absolute inset-0 opacity-[0.14]" />
             <div className="theme-motif-overlay absolute inset-0" />
           </div>
-          <div className="container-shell relative flex h-[76px] items-center justify-between gap-2.5 2xl:gap-4">
+          <div className="container-shell relative flex h-[76px] items-center justify-between gap-2.5 lg:h-[80px] xl:gap-4">
             <Link
               to="/"
               onClick={closeAllHeaderOverlays}
@@ -464,7 +461,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
             {/* Desktop navigation */}
             <nav
-              className="hidden items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-1 shadow-inner xl:flex 2xl:gap-1 2xl:p-1.5"
+              className="hidden items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-1 shadow-inner lg:flex xl:gap-1 xl:p-1.5"
               aria-label="Navigasi Utama"
             >
               {navItems.map((item) => {
@@ -474,7 +471,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     key={item.to}
                     to={item.to}
                     onClick={closeAllHeaderOverlays}
-                    className={`relative shrink-0 rounded-full px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors 2xl:px-3.5 2xl:py-2 2xl:text-[13px] ${
+                    className={`relative shrink-0 rounded-full px-2 py-1.5 text-[11.5px] font-semibold whitespace-nowrap transition-colors xl:px-3 xl:py-2 xl:text-[13px] ${
                       active
                         ? 'text-ink-950'
                         : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
@@ -494,11 +491,11 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
               {!user && (
                 <>
-                  <span aria-hidden="true" className="mx-2 h-5 w-px bg-white/10" />
+                  <span aria-hidden="true" className="mx-1 h-5 w-px bg-white/10 xl:mx-2" />
                   <Link
                     to="/masuk"
                     onClick={closeAllHeaderOverlays}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white xl:px-3.5 xl:py-2 xl:text-[13px]"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     Masuk
@@ -506,7 +503,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <Link
                     to="/daftar"
                     onClick={closeAllHeaderOverlays}
-                    className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-4 py-2.5 text-[13px] font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
+                    className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-3 py-2 text-[12px] font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300 xl:px-4 xl:py-2.5 xl:text-[13px]"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     Daftar
@@ -557,7 +554,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -8, scale: 0.97 }}
                         transition={{ duration: 0.2, ease: EASE_OUT }}
-                        className="absolute top-full -right-12 z-[80] mt-2 flex max-h-[min(340px,calc(100dvh-132px))] w-[min(296px,calc(100vw-1.25rem))] origin-top-right flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_22px_50px_-20px_rgba(4,11,9,0.42)] sm:right-0 sm:max-h-[380px] sm:w-[316px] sm:rounded-2xl"
+                        className="absolute top-full -right-12 z-[80] mt-2 flex max-h-[min(340px,calc(100dvh-132px))] w-[min(296px,calc(100vw-1.25rem))] origin-top-right flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_22px_50px_-20px_rgba(4,11,9,0.42)] sm:right-0 sm:max-h-[420px] sm:w-[360px] sm:rounded-2xl lg:max-h-[480px] lg:w-[400px]"
                       >
                         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-ink-950 px-3 py-2 text-white">
                           <div className="flex min-w-0 items-center gap-1.5">
@@ -735,24 +732,24 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               )}
 
               {user && (
-                <div className="hidden shrink-0 items-center gap-1.5 xl:flex 2xl:gap-2">
+                <div className="hidden shrink-0 items-center gap-1.5 lg:flex xl:gap-2">
                   {user.role === 'pelapor' && (
                     <Link
                       to="/pengaturan"
                       onClick={closeAllHeaderOverlays}
                       title="Pengaturan Profil"
                       aria-label="Pengaturan Profil"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] p-2 text-xs font-semibold whitespace-nowrap text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white 2xl:px-3"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] p-2 text-xs font-semibold whitespace-nowrap text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white xl:px-3"
                     >
                       <Settings className="h-3.5 w-3.5" />
-                      <span className="hidden 2xl:inline">Pengaturan</span>
+                      <span className="hidden xl:inline">Pengaturan</span>
                     </Link>
                   )}
                   {workspaceLink && (
                     <Link
                       to={workspaceLink.to}
                       onClick={closeAllHeaderOverlays}
-                      className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-3.5 py-2 text-xs font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300"
+                      className="btn-shine inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint-400 px-3 py-2 text-[11.5px] font-bold whitespace-nowrap text-ink-950 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-all hover:-translate-y-0.5 hover:bg-mint-300 xl:px-3.5 xl:text-xs"
                     >
                       {user.role === 'pelapor' ? (
                         <UserIcon className="h-3.5 w-3.5" />
@@ -765,7 +762,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <button
                     onClick={handleLogout}
                     type="button"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-red-400/20 bg-red-500/10 px-3 py-2 text-xs font-semibold whitespace-nowrap text-red-200 transition-colors hover:border-red-400/30 hover:bg-red-500/20"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-red-400/20 bg-red-500/10 px-2.5 py-2 text-[11.5px] font-semibold whitespace-nowrap text-red-200 transition-colors hover:border-red-400/30 hover:bg-red-500/20 xl:px-3 xl:text-xs"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Keluar
@@ -780,7 +777,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   setNotifOpen(false);
                   setMobileOpen((prev) => !prev);
                 }}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 transition-colors hover:bg-white/[0.08] xl:hidden"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-200 transition-colors hover:bg-white/[0.08] lg:hidden"
                 aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
                 aria-expanded={mobileOpen}
               >
@@ -1775,10 +1772,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                      <span className="relative flex h-1.5 w-1.5">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint-400 opacity-70" />
-                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint-400" />
-                      </span>
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-mint-400" />
                       {siteConfig.operationalHours?.[0]?.label || 'Siaga Piket 24 Jam'}
                     </span>
                     <span className="font-mono text-[10px] text-mint-300">AKTIF</span>

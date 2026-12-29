@@ -46,7 +46,7 @@ export function LegalPage({ mode }: { mode: 'privasi' | 'syarat' }) {
         }
       />
 
-      <div className="mx-auto -mt-8 max-w-4xl px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="container-shell -mt-8 relative z-10">
         <div className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-10 shadow-sm space-y-8 text-slate-700 leading-relaxed">
           {isPrivasi ? (
             <>
