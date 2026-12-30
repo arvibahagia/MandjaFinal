@@ -1280,8 +1280,7 @@ export function CsDashboardPage() {
               }
             >
               {!selectedSession ? (
-                <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-slate-50/70 [background-size:18px_18px] p-10 text-center">
-                  <div className="pointer-events-none absolute h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
+                <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-slate-50 p-10 text-center">
                   <div className="relative flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white shadow-lg shadow-emerald-900/20">
                     <Headset className="h-8 w-8" />
                   </div>

@@ -134,7 +134,7 @@ function ThemeMiniPreview({ id }: { id: ThemeId }) {
         }}
       />
       {/* Mini header bar */}
-      <div className="relative flex items-center justify-between border-b border-white/10 bg-black/20 px-2.5 py-1.5 backdrop-blur-[1px]">
+      <div className="relative flex items-center justify-between border-b border-white/10 bg-black/25 px-2.5 py-1.5">
         <div className="flex items-center gap-1">
           <span
             className="h-2 w-2 rounded-full shadow-xs"
@@ -153,16 +153,6 @@ function ThemeMiniPreview({ id }: { id: ThemeId }) {
       </div>
       {/* Mini hero area */}
       <div className="relative px-2.5 pt-2 pb-2.5">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-4 -bottom-4 h-14 w-20 rounded-full opacity-50 blur-lg"
-          style={{ backgroundColor: brightAccent }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-2 left-3 h-10 w-14 rounded-full opacity-40 blur-lg"
-          style={{ backgroundColor: midAccent }}
-        />
         <div className="relative space-y-1.5">
           <div className="h-1.5 w-20 rounded-full bg-white/90" />
           <div
@@ -177,7 +167,7 @@ function ThemeMiniPreview({ id }: { id: ThemeId }) {
               />
               <span className="inline-block h-2.5 w-6 rounded-full border border-white/25 bg-white/10" />
             </div>
-            <span className="rounded-full border border-white/20 bg-black/30 px-1.5 py-0.5 text-[8px] font-bold tracking-wide text-white/90 backdrop-blur-[2px]">
+            <span className="rounded-full border border-white/20 bg-black/40 px-1.5 py-0.5 text-[8px] font-bold tracking-wide text-white/95">
               {THEME_AMBIENT_LABELS[id]}
             </span>
           </div>

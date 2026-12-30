@@ -495,8 +495,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden"
           >
-            <div className="theme-glow-primary absolute -top-20 left-[-6%] h-40 w-72 rounded-full blur-3xl" />
-            <div className="theme-glow-secondary absolute right-[-4%] -bottom-24 h-40 w-80 rounded-full blur-3xl" />
             <div className="theme-motif-overlay absolute inset-0" />
           </div>
           <div className="container-shell relative flex h-[76px] items-center justify-between gap-2.5 lg:h-[80px] xl:gap-4">
@@ -855,7 +853,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.34, ease: EASE_OUT }}
-                className="overflow-hidden border-t border-white/10 bg-ink-950/95 backdrop-blur-xl xl:hidden"
+                className="overflow-hidden border-t border-white/10 bg-ink-950 xl:hidden"
               >
                 <div className="container-shell space-y-4 py-5">
                   <nav aria-label="Navigasi Mobile" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">

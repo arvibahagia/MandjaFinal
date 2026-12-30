@@ -276,10 +276,6 @@ export function HomePopupModal({ previewPopups, onClosePreview }: HomePopupModal
                 </div>
               ) : (
                 <div className={`relative shrink-0 overflow-hidden px-4 py-3.5 sm:px-5 sm:py-4 ${theme.headerBg} text-white`}>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full bg-white/10 blur-2xl"
-                  />
                   <div className="relative flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span

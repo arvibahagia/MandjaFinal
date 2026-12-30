@@ -686,14 +686,6 @@ export function CreateReportPage() {
             <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_36px_90px_-52px_rgba(4,35,27,0.4)]">
               {/* Hero header form */}
               <div className="theme-hero-panel relative overflow-hidden px-5 py-6 text-white sm:px-8 sm:py-7">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-mint-400/15 blur-3xl"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent"
-                />
 
                 <div className="relative space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
