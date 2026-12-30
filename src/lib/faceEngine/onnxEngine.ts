@@ -123,7 +123,7 @@ export async function initOnnxFaceEngine(options?: {
         ortModulePromise = import('onnxruntime-web');
       }
       const ort = await ortModulePromise;
-      ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/';
+      ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
       const providers: Array<'webgpu' | 'wasm'> = hasGpuSupport() ? ['webgpu', 'wasm'] : ['wasm'];
       let activeProvider: 'webgpu' | 'wasm' | 'none' = 'none';
 
