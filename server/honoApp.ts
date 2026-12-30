@@ -66,7 +66,14 @@ function respondWithCachedPublicJson(c: Context, entry: CachedPublicJsonEntry) {
   headers.set('X-Router-Engine', 'hono');
 
   const ifNoneMatch = (c.req.header('if-none-match') || '').trim();
-  if (ifNoneMatch && ifNoneMatch === entry.etag) {
+  if (
+    ifNoneMatch &&
+    (ifNoneMatch === '*' ||
+      ifNoneMatch
+        .split(',')
+        .map((tag) => tag.trim())
+        .includes(entry.etag))
+  ) {
     return new Response(null, { status: 304, headers });
   }
 
@@ -183,17 +190,22 @@ export function createHonoExpressBridge(honoApp: Hono) {
       return;
     }
 
-    const host = req.get('host') || 'localhost:3000';
-    const proto = req.protocol || 'http';
-    const url = `${proto}://${host}${req.originalUrl || req.url}`;
-
-    const headers = new Headers();
-    for (const [k, v] of Object.entries(req.headers)) {
-      if (v === undefined) continue;
-      headers.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+    let webReq: Request;
+    try {
+      const targetPath = req.originalUrl || req.url || req.path;
+      const url = new URL(targetPath, 'http://hono.local');
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (v === undefined) continue;
+        const lower = k.toLowerCase();
+        if (lower === 'host') continue;
+        headers.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+      }
+      webReq = new Request(url.toString(), { method: 'GET', headers });
+    } catch {
+      next();
+      return;
     }
-
-    const webReq = new Request(url, { method: 'GET', headers });
     Promise.resolve(honoApp.fetch(webReq))
       .then(async (webRes) => {
         if (webRes.status === 404) {
