@@ -1,5 +1,23 @@
+import type { Context } from 'hono';
 import type { NextFunction, Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { Hono } from 'hono';
+
+export interface CachedPublicJsonEntry {
+  jsonBuf: Uint8Array;
+  brBuf: Uint8Array | null;
+  gzBuf: Uint8Array | null;
+  etag: string;
+  ttlSeconds: number;
+  swrSeconds: number;
+}
+
+export interface HonoPublicStatsQuery {
+  kelurahan?: string;
+  period?: string;
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
 
 export interface HonoPublicProviders {
   getMaintenance: () => unknown;
@@ -9,6 +27,10 @@ export interface HonoPublicProviders {
     explicitlyDisabled: boolean;
   };
   getSiteConfig: () => unknown;
+  getCachedPosts?: () => CachedPublicJsonEntry;
+  getCachedPublicStats?: (query: HonoPublicStatsQuery) => CachedPublicJsonEntry;
+  getCachedCustomPagesPublic?: () => CachedPublicJsonEntry;
+  getThemeSettings?: () => unknown;
 }
 
 export const HONO_MIGRATED_PUBLIC_PATHS = [
@@ -17,6 +39,10 @@ export const HONO_MIGRATED_PUBLIC_PATHS = [
   '/api/maintenance',
   '/api/auth/google/config',
   '/api/site-config',
+  '/api/posts',
+  '/api/reports/public-stats',
+  '/api/custom-pages/public',
+  '/api/settings/theme',
 ] as const;
 
 const HONO_PATH_SET = new Set<string>(HONO_MIGRATED_PUBLIC_PATHS);
@@ -27,6 +53,38 @@ function detectRuntimeLabel(): string {
     return `bun/${bunVer}`;
   }
   return typeof process !== 'undefined' ? `node/${process.version}` : 'edge';
+}
+
+function respondWithCachedPublicJson(c: Context, entry: CachedPublicJsonEntry) {
+  const headers = new Headers();
+  headers.set(
+    'Cache-Control',
+    `public, max-age=${entry.ttlSeconds}, stale-while-revalidate=${entry.swrSeconds}`
+  );
+  headers.set('ETag', entry.etag);
+  headers.set('Vary', 'Accept-Encoding');
+  headers.set('X-Router-Engine', 'hono');
+
+  const ifNoneMatch = (c.req.header('if-none-match') || '').trim();
+  if (ifNoneMatch && ifNoneMatch === entry.etag) {
+    return new Response(null, { status: 304, headers });
+  }
+
+  headers.set('Content-Type', 'application/json; charset=utf-8');
+  const acceptEncoding = c.req.header('accept-encoding') || '';
+  if (entry.brBuf && /\bbr\b/i.test(acceptEncoding)) {
+    headers.set('Content-Encoding', 'br');
+    headers.set('Content-Length', String(entry.brBuf.byteLength));
+    return new Response(Buffer.from(entry.brBuf), { status: 200, headers });
+  }
+  if (entry.gzBuf && /\bgzip\b/i.test(acceptEncoding)) {
+    headers.set('Content-Encoding', 'gzip');
+    headers.set('Content-Length', String(entry.gzBuf.byteLength));
+    return new Response(Buffer.from(entry.gzBuf), { status: 200, headers });
+  }
+
+  headers.set('Content-Length', String(entry.jsonBuf.byteLength));
+  return new Response(Buffer.from(entry.jsonBuf), { status: 200, headers });
 }
 
 /**
@@ -74,6 +132,41 @@ export function createHonoLightweightApp(providers?: HonoPublicProviders) {
         siteConfig: providers.getSiteConfig(),
       });
     });
+
+    if (providers.getCachedPosts) {
+      const getCachedPosts = providers.getCachedPosts;
+      app.get('/api/posts', (c) => respondWithCachedPublicJson(c, getCachedPosts()));
+    }
+
+    if (providers.getCachedPublicStats) {
+      const getCachedPublicStats = providers.getCachedPublicStats;
+      app.get('/api/reports/public-stats', (c) => {
+        const entry = getCachedPublicStats({
+          kelurahan: c.req.query('kelurahan'),
+          period: c.req.query('period'),
+          status: c.req.query('status'),
+          dateFrom: c.req.query('dateFrom'),
+          dateTo: c.req.query('dateTo'),
+        });
+        return respondWithCachedPublicJson(c, entry);
+      });
+    }
+
+    if (providers.getCachedCustomPagesPublic) {
+      const getCachedCustomPagesPublic = providers.getCachedCustomPagesPublic;
+      app.get('/api/custom-pages/public', (c) =>
+        respondWithCachedPublicJson(c, getCachedCustomPagesPublic())
+      );
+    }
+
+    if (providers.getThemeSettings) {
+      const getThemeSettings = providers.getThemeSettings;
+      app.get('/api/settings/theme', (c) => {
+        c.header('Cache-Control', 'no-store');
+        c.header('X-Router-Engine', 'hono');
+        return c.json(getThemeSettings());
+      });
+    }
   }
 
   return app;
@@ -108,11 +201,16 @@ export function createHonoExpressBridge(honoApp: Hono) {
           return;
         }
         res.status(webRes.status);
+        res.removeHeader('Pragma');
         webRes.headers.forEach((value, key) => {
           res.setHeader(key, value);
         });
+        if (webRes.status === 304) {
+          res.end();
+          return;
+        }
         const buf = Buffer.from(await webRes.arrayBuffer());
-        res.send(buf);
+        res.end(buf);
       })
       .catch(next);
   };
