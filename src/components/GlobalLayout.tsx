@@ -1545,7 +1545,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         !location.pathname.startsWith('/anggota') &&
         location.pathname !== '/layanan-pengaduan-langsung' &&
         location.pathname !== '/live-agent' && (
-        <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden text-emerald-100/80">
+        <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden text-slate-100">
           {/* Gold trim accent line along top edge of footer */}
           <div
             aria-hidden="true"
@@ -1558,7 +1558,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
           {/* Footer CTA */}
           {isSectionVisible(siteConfig, 'footer.cta') && (
-          <div className="relative border-b border-white/[0.1]">
+          <div className="relative border-b border-white/15">
             <div className="container-shell flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-3">
                 <p className="eyebrow text-mint-300">
@@ -1571,7 +1571,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     {getPageText(siteConfig, 'footer.accent', 'Jangan diamkan.')}
                   </span>
                 </h2>
-                <p className="max-w-xl text-sm leading-relaxed text-emerald-100/85">
+                <p className="max-w-xl text-sm leading-relaxed text-slate-100">
                   {getPageText(
                     siteConfig,
                     'footer.desc',
@@ -1601,9 +1601,9 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   href={buildWaUrl(siteConfig.whatsappNumber)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.08]"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-mint-300 hover:bg-white/15"
                 >
-                  <Phone className="h-4 w-4 text-mint-400" />
+                  <Phone className="h-4 w-4 text-mint-300" />
                   {siteConfig.whatsappLabel || 'WhatsApp Piket'}
                 </a>
               </div>
@@ -1630,19 +1630,19 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     </p>
                   </div>
                 </div>
-                <p className="max-w-sm text-sm leading-relaxed text-slate-400">
+                <p className="max-w-sm text-sm leading-relaxed text-slate-100">
                   Sistem Informasi Pengaduan Masyarakat untuk ketenteraman, ketertiban umum, deteksi
                   dini bencana, dan keamanan lingkungan.
                 </p>
-                <div className="flex items-start gap-2.5 text-sm text-slate-400">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-mint-400" />
+                <div className="flex items-start gap-2.5 text-sm text-slate-100">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-mint-300" />
                   <span>{siteConfig.officialAddress}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {['Jatihandap', 'Pasir Impun', 'Sindangjaya', 'Karangpamulang'].map((kel) => (
                     <span
                       key={kel}
-                      className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300"
+                      className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white"
                     >
                       {kel}
                     </span>
@@ -1651,7 +1651,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="sm:col-span-1 lg:col-span-4">
-                <h3 className="mb-4 font-mono text-[11px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
+                <h3 className="mb-4 text-xs font-bold tracking-wider text-white uppercase">
                   {isStaffUser ? 'Navigasi Petugas' : 'Layanan & Informasi'}
                 </h3>
                 <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
@@ -1821,20 +1821,20 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   ))}
                 </ul>
 
-                <div className="mt-7 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                <div className="mt-7 rounded-2xl border border-white/20 bg-white/[0.07] p-4">
                   <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                    <Radio className="h-3.5 w-3.5 text-mint-400" />
+                    <Radio className="h-3.5 w-3.5 text-mint-300" />
                     Status Operasional
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                    <span className="flex items-center gap-1.5 text-[11px] text-slate-100">
                       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-mint-400" />
                       {siteConfig.operationalHours?.[0]?.label || 'Siaga Piket 24 Jam'}
                     </span>
-                    <span className="font-mono text-[10px] text-mint-300">AKTIF</span>
+                    <span className="font-mono text-[10px] font-bold text-mint-300">AKTIF</span>
                   </div>
                   {siteConfig.operationalHours?.[0]?.hours && (
-                    <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
                       {siteConfig.operationalHours[0].hours}
                     </p>
                   )}
@@ -1842,20 +1842,20 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="space-y-4 sm:col-span-1 lg:col-span-3">
-                <h3 className="font-mono text-[11px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
+                <h3 className="text-xs font-bold tracking-wider text-white uppercase">
                   Kanal Resmi
                 </h3>
                 <a
                   href={buildWaUrl(siteConfig.whatsappNumber)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition-colors hover:border-mint-400/30 hover:bg-white/[0.06]"
+                  className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] px-3 py-2.5 transition-colors hover:border-mint-300 hover:bg-white/15"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-mint-300">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-mint-300">
                     <Phone className="h-4 w-4" />
                   </span>
                   <span>
-                    <span className="block text-[10px] text-slate-500">
+                    <span className="block text-[11px] text-slate-200">
                       {siteConfig.whatsappLabel || 'WhatsApp Piket'}
                     </span>
                     <span className="block font-mono text-xs font-semibold text-white">
@@ -1865,13 +1865,13 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 </a>
                 <a
                   href={`mailto:${siteConfig.officialEmail.replace(/^mailto:/i, '').trim()}`}
-                  className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition-colors hover:border-mint-400/30 hover:bg-white/[0.06]"
+                  className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] px-3 py-2.5 transition-colors hover:border-mint-300 hover:bg-white/15"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-mint-300">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-mint-300">
                     <Mail className="h-4 w-4" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[10px] text-slate-500">Email Resmi</span>
+                    <span className="block text-[11px] text-slate-200">Email Resmi</span>
                     <span className="block truncate text-xs font-semibold text-white">
                       {siteConfig.officialEmail}
                     </span>
@@ -1904,7 +1904,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                           rel="noopener noreferrer"
                           title={soc.label}
                           aria-label={`${soc.label} Satgas Linmas Kecamatan Mandalajati`}
-                          className={`inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-300 transition-all hover:border-mint-400/40 hover:bg-mint-400/10 hover:text-mint-300 ${
+                          className={`inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/10 text-white transition-all hover:border-mint-300 hover:bg-white/20 ${
                             isKnownIcon ? 'w-11 sm:w-9' : 'px-3 text-[11px] font-semibold'
                           }`}
                         >
@@ -1917,20 +1917,20 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/[0.07] pt-5 pb-0 text-center text-[11px] text-slate-500 sm:flex-row sm:pr-44 sm:text-left lg:pr-52">
+            <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/15 pt-5 pb-0 text-center text-[11px] text-slate-100 sm:flex-row sm:pr-44 sm:text-left lg:pr-52">
               <div className="space-y-1">
                 <p>
                   &copy; {new Date().getFullYear()} Satgas Linmas Kecamatan Mandalajati. Seluruh hak
                   dilindungi.
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-100">
                   Dikelola oleh{' '}
                   <span className="font-semibold text-mint-300">Bahagia Digital Group</span>
                 </p>
               </div>
               <div className="flex items-center gap-4">
                 <span>Kota Bandung · Jawa Barat</span>
-                <span className="hidden h-3 w-px bg-white/10 sm:block" />
+                <span className="hidden h-3 w-px bg-white/25 sm:block" />
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-mint-400" />
                   Sistem aktif

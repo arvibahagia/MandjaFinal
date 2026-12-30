@@ -2995,3 +2995,20 @@ html[data-color-mode='dark'] .rounded-2xl,
 html[data-color-mode='dark'] .rounded-\[28px\] {
   box-shadow: none !important;
 }
+
+/* High-contrast footer text lock across ALL themes (light & dark mode) */
+footer.theme-hero-surface {
+  color: #f1f5f9 !important;
+}
+footer.theme-hero-surface h3 {
+  color: #ffffff !important;
+}
+footer.theme-hero-surface .text-slate-500,
+footer.theme-hero-surface .text-slate-400,
+footer.theme-hero-surface .text-slate-300 {
+  color: #e2e8f0 !important;
+}
+footer.theme-hero-surface a.text-slate-300:hover,
+footer.theme-hero-surface a.text-slate-100:hover {
+  color: #ffffff !important;
+}
