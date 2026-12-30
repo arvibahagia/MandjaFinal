@@ -1113,9 +1113,7 @@ function invalidatePublicResponseCache() {
   }
 }
 
-function sendCachedPublicJson(
-  req: Request,
-  res: Response,
+function getCachedPublicJsonEntry(
   cacheKey: string,
   ttlSeconds: number,
   swrSeconds: number,
@@ -1147,6 +1145,25 @@ function sendCachedPublicJson(
     }
     publicResponseCache.set(cacheKey, entry);
   }
+  return {
+    jsonBuf: entry.jsonBuf,
+    brBuf: entry.brBuf,
+    gzBuf: entry.gzBuf,
+    etag: entry.etag,
+    ttlSeconds,
+    swrSeconds,
+  };
+}
+
+function sendCachedPublicJson(
+  req: Request,
+  res: Response,
+  cacheKey: string,
+  ttlSeconds: number,
+  swrSeconds: number,
+  computePayload: () => unknown
+) {
+  const entry = getCachedPublicJsonEntry(cacheKey, ttlSeconds, swrSeconds, computePayload);
 
   res.removeHeader('Pragma');
   res.setHeader(
@@ -6068,6 +6085,156 @@ async function startServer() {
     defaultJsonParser(req, res, next);
   });
 
+  const getCachedPublicStatsEntry = (query: {
+    kelurahan?: string;
+    period?: string;
+    status?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  }) => {
+    const rawKel = String(query.kelurahan ?? '').trim();
+    const rawPeriod = String(query.period ?? '').trim();
+    const rawStatus = String(query.status ?? '').trim();
+    const rawDateFrom = String(query.dateFrom ?? '').trim();
+    const rawDateTo = String(query.dateTo ?? '').trim();
+    const validKel = KELURAHAN_LIST.includes(rawKel as Kelurahan) ? (rawKel as Kelurahan) : undefined;
+    const validPeriod = rawPeriod === '7d' || rawPeriod === '30d' ? rawPeriod : undefined;
+    const validStatus =
+      rawStatus === 'Aktif' || rawStatus === 'Selesai' || rawStatus === 'Darurat'
+        ? rawStatus
+        : undefined;
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const validDateFrom = dateRe.test(rawDateFrom) ? rawDateFrom : undefined;
+    const validDateTo = dateRe.test(rawDateTo) ? rawDateTo : undefined;
+
+    const buildStatsPayload = () => {
+      let subset = db.reports;
+      if (validKel) {
+        subset = subset.filter((r) => r.kelurahan === validKel);
+      }
+      if (validStatus === 'Selesai') {
+        subset = subset.filter((r) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup));
+      } else if (validStatus === 'Aktif') {
+        subset = subset.filter((r) => r.tahap !== 'Selesai' && !r.kasusDitutup);
+      } else if (validStatus === 'Darurat') {
+        subset = subset.filter((r) => r.urgensi === 'Darurat');
+      }
+      if (validPeriod) {
+        const days = validPeriod === '7d' ? 7 : 30;
+        const cutoffStr = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+        subset = subset.filter((r) => (r.tanggalKejadian || r.createdAt || '').slice(0, 10) >= cutoffStr);
+      }
+      if (validDateFrom || validDateTo) {
+        subset = subset.filter((r) => {
+          const refDateStr = (r.tanggalKejadian || r.createdAt || '').slice(0, 10);
+          if (validDateFrom && refDateStr < validDateFrom) return false;
+          if (validDateTo && refDateStr > validDateTo) return false;
+          return true;
+        });
+      }
+
+      const total = subset.length;
+      const selesai = subset.filter((r) => r.tahap === 'Selesai' || Boolean(r.kasusDitutup)).length;
+      const darurat = subset.filter((r) => r.urgensi === 'Darurat').length;
+      const diproses = total - selesai;
+
+      const byKelurahan = KELURAHAN_LIST.map((kel) => {
+        const count = subset.filter((r) => r.kelurahan === kel).length;
+        return {
+          kelurahan: kel,
+          count,
+          percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+        };
+      });
+
+      const activeJenisLaporan = getEffectiveJenisLaporanList();
+      const jenisCounts = new Map<string, number>();
+      for (const j of activeJenisLaporan) jenisCounts.set(j, 0);
+      for (const r of subset) {
+        const key = activeJenisLaporan.includes(r.jenisLaporan) ? r.jenisLaporan : 'Lainnya (Sebutkan)';
+        jenisCounts.set(key, (jenisCounts.get(key) ?? 0) + 1);
+      }
+
+      const byJenis = Array.from(jenisCounts.entries())
+        .map(([jenis, count]) => ({
+          jenis,
+          count,
+          percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const tahapan: TahapLaporan[] = [
+        'Tulis Laporan',
+        'Proses Verifikasi',
+        'Tindak Lanjut',
+        'Beri Tanggapan',
+        'Selesai',
+      ];
+      const byTahap = tahapan.map((tahap) => ({
+        tahap,
+        count: subset.filter((r) => r.tahap === tahap).length,
+      }));
+
+      const urgensiList: Urgensi[] = ['Darurat', 'Tinggi', 'Sedang', 'Rendah'];
+      const byUrgensi = urgensiList.map((urgensi) => ({
+        urgensi,
+        count: subset.filter((r) => r.urgensi === urgensi).length,
+      }));
+
+      const starCounts = new Map<number, number>([
+        [5, 0],
+        [4, 0],
+        [3, 0],
+        [2, 0],
+        [1, 0],
+      ]);
+      let ratingSum = 0;
+      let totalReviews = 0;
+      for (const r of subset) {
+        if (!Array.isArray(r.reviews)) continue;
+        for (const rev of r.reviews) {
+          const rating = typeof rev.rating === 'number' ? Math.round(rev.rating) : 0;
+          if (rating >= 1 && rating <= 5) {
+            starCounts.set(rating, (starCounts.get(rating) ?? 0) + 1);
+            ratingSum += rating;
+            totalReviews += 1;
+          }
+        }
+      }
+      const avgRating = totalReviews > 0 ? Math.round((ratingSum / totalReviews) * 10) / 10 : 0;
+      const distribution = [5, 4, 3, 2, 1].map((star) => {
+        const count = starCounts.get(star) ?? 0;
+        return {
+          star,
+          count,
+          percentage: totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0,
+        };
+      });
+
+      return {
+        total,
+        selesai,
+        diproses,
+        darurat,
+        byKelurahan,
+        byJenis,
+        byTahap,
+        byUrgensi,
+        satisfaction: {
+          avgRating,
+          totalReviews,
+          distribution,
+        },
+      };
+    };
+
+    const hasFilters = Boolean(validKel || validPeriod || validStatus || validDateFrom || validDateTo);
+    const cacheKey = hasFilters
+      ? `public-stats:${validKel || '*'}:${validPeriod || '*'}:${validStatus || '*'}:${validDateFrom || '*'}:${validDateTo || '*'}`
+      : 'public-stats';
+    return getCachedPublicJsonEntry(cacheKey, 15, 60, buildStatsPayload);
+  };
+
   // Incremental Hono migration bridge: serves high-traffic public GET routes natively via Hono
   const honoApp = createHonoLightweightApp({
     getMaintenance: () => db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG,
@@ -6083,6 +6250,36 @@ async function startServer() {
       };
     },
     getSiteConfig: () => getCurrentSiteConfig(),
+    getCachedPosts: () =>
+      getCachedPublicJsonEntry('public-posts', 20, 60, () => {
+        const posts = db.posts
+          .filter((p) => p.published)
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .map((p) => ({
+            ...p,
+            commentCount: db.postComments.filter((c) => c.postId === p.id).length,
+          }));
+        return { posts };
+      }),
+    getCachedPublicStats: getCachedPublicStatsEntry,
+    getCachedCustomPagesPublic: () =>
+      getCachedPublicJsonEntry('custom-pages-public', 30, 120, () => {
+        const pages = (db.customPages || [])
+          .filter((p) => p.isPublished)
+          .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+        return { pages };
+      }),
+    getThemeSettings: () => {
+      const settings: ThemeSettings = normalizeThemeSettings(
+        db.themeSettings ?? DEFAULT_THEME_SETTINGS
+      );
+      const resolved = resolveEffectiveTheme(settings, new Date(), THEME_SCHEDULE);
+      return {
+        settings,
+        resolved,
+        schedule: THEME_SCHEDULE,
+      };
+    },
   });
   app.use(createHonoExpressBridge(honoApp));
 
