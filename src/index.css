@@ -1852,10 +1852,10 @@ html:not([data-theme="default"]) .theme-ribbon-line::after {
 }
 
 .text-gradient-ink {
-  background-image: var(--theme-text-grad-ink);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  background-image: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: inherit;
 }
 
 .bg-grid-mint {
@@ -2025,10 +2025,10 @@ body {
   }
 
   .text-gradient-ink {
-    background-image: var(--theme-text-grad-ink);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: inherit;
   }
 
   .btn-shine {
@@ -2924,10 +2924,10 @@ html[data-a11y-focus='strong'] :focus-visible {
   }
 
   html[data-color-mode='dark'] .text-gradient-ink {
-    background-image: linear-gradient(110deg, #ffffff 0%, #e2e8f0 52%, #fde68a 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: inherit;
   }
 
   html[data-color-mode='dark'] .field,
