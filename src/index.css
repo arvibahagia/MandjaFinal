@@ -1852,10 +1852,7 @@ html:not([data-theme="default"]) .theme-ribbon-line::after {
 }
 
 .page-canvas {
-  background:
-    radial-gradient(1100px 480px at 8% -8%, var(--theme-canvas-tint-1, rgba(46, 217, 154, 0.13)), transparent 60%),
-    radial-gradient(900px 460px at 92% 4%, var(--theme-canvas-tint-2, rgba(211, 245, 107, 0.12)), transparent 62%),
-    var(--theme-canvas-bg, #f2f5f3);
+  background: var(--theme-canvas-bg, #f4f6f8);
 }
 
 .bg-chat-header {
@@ -1863,9 +1860,8 @@ html:not([data-theme="default"]) .theme-ribbon-line::after {
 }
 
 .bg-chat-dots {
-  background-color: var(--theme-chat-dots-bg, #f4f7f5);
-  background-image: radial-gradient(var(--theme-chat-dots-color, rgba(15, 23, 42, 0.07)) 1.2px, transparent 1.2px);
-  background-size: 22px 22px;
+  background-color: var(--theme-chat-dots-bg, #f4f6f8);
+  background-image: none;
 }
 
 ::selection {
@@ -1942,19 +1938,15 @@ body {
   }
 
   .glass-dark {
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    -webkit-backdrop-filter: blur(18px) saturate(155%);
-    backdrop-filter: blur(18px) saturate(155%);
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: none;
   }
 
   .glass-light {
-    background: color-mix(in srgb, var(--theme-surface-card, #ffffff) 78%, transparent);
-    border: 1px solid var(--theme-border-soft, rgba(226, 232, 240, 0.9));
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-    -webkit-backdrop-filter: blur(16px) saturate(145%);
-    backdrop-filter: blur(16px) saturate(145%);
+    background: var(--theme-surface-card, #ffffff);
+    border: 1px solid var(--theme-border-soft, #cbd5e1);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
   .mask-fade-b {
@@ -1974,14 +1966,7 @@ body {
   }
 
   .noise-overlay::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0.045;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    content: none;
   }
 
   .text-gradient-ink {
@@ -1993,41 +1978,22 @@ body {
 
   .btn-shine {
     position: relative;
-    overflow: hidden;
-    isolation: isolate;
   }
 
   .btn-shine::after {
-    content: "";
-    position: absolute;
-    inset: -50% -80%;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(
-      115deg,
-      transparent 42%,
-      rgba(255, 255, 255, 0.6) 50%,
-      transparent 58%
-    );
-    transform: translateX(-130%) rotate(6deg);
-    transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .btn-shine:hover::after {
-    transform: translateX(130%) rotate(6deg);
+    content: none;
   }
 
   .card-lift {
     transition:
-      transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-      border-color 0.3s ease,
-      background-color 0.3s ease;
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
   }
 
   .card-lift:hover {
-    transform: translateY(-5px);
-    box-shadow: var(--theme-shadow-card-hover, 0 32px 68px -36px rgba(4, 35, 27, 0.42));
+    transform: none;
+    box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.12);
   }
 
   .spotlight {
@@ -2035,23 +2001,7 @@ body {
   }
 
   .spotlight::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.45s ease;
-    background: radial-gradient(
-      380px circle at var(--mx, 50%) var(--my, 50%),
-      var(--theme-spotlight-color, rgba(52, 211, 153, 0.15)),
-      transparent 68%
-    );
-  }
-
-  .spotlight:hover::before {
-    opacity: 1;
+    content: none;
   }
 
   .marquee {
@@ -2977,4 +2927,71 @@ html[data-color-mode='dark'] [role='tab']:focus-visible,
 html[data-color-mode='dark'] [tabindex]:not([tabindex='-1']):focus-visible {
   outline: 2px solid #6ee7b7 !important;
   outline-offset: 2px !important;
+}
+
+/* =========================================================================
+   GLOBAL CIVIC ANTI-SLOP LAYER (All Pages & All Dashboards)
+   Shifts overly bubbly, floating AI-template containers toward grounded,
+   high-contrast, architectural public-service UI while preserving all 8
+   themes, dark/light modes, avatars, modals, and interactive behavior.
+   ========================================================================= */
+.rounded-\[28px\],
+.rounded-\[24px\],
+.rounded-\[22px\],
+.rounded-3xl {
+  border-radius: 0.75rem !important; /* 12px: crisp architectural panels */
+}
+
+.rounded-2xl {
+  border-radius: 0.625rem !important; /* 10px: sub-cards, buttons, controls */
+}
+
+/* Flatten excessive floating shadows on in-page cards (keep modals/dialogs elevated) */
+:not([role='dialog']):not(.fixed).shadow-\[0_24px_60px_-34px_rgba\(4\,35\,27\,0\.28\)\],
+:not([role='dialog']):not(.fixed).shadow-\[0_24px_60px_-35px_rgba\(4\,11\,9\,0\.35\)\],
+:not([role='dialog']):not(.fixed).shadow-\[0_36px_90px_-52px_rgba\(4\,35\,27\,0\.4\)\],
+:not([role='dialog']):not(.fixed).shadow-xl,
+:not([role='dialog']):not(.fixed).shadow-2xl {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Grounded crisp card borders in light & dark mode */
+html[data-color-mode='light'] .border-slate-200\/60,
+html[data-color-mode='light'] .border-slate-200\/70,
+html[data-color-mode='light'] .border-slate-200\/80 {
+  border-color: #cbd5e1 !important;
+}
+
+/* Crisp typography alignment for numbers across KPI cards & tables */
+.font-display,
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Remove decorative pill styling on section eyebrows so they read as clean civic labels */
+.eyebrow {
+  font-family: inherit !important;
+  letter-spacing: 0.02em !important;
+  font-weight: 700 !important;
+}
+
+/* Clean, dignified dark hero panels without glossy shine overlays */
+.theme-hero-panel {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14) !important;
+  border-radius: 0.75rem !important;
+}
+
+/* Stronger button border/state clarity */
+button,
+a[class*='inline-flex'] {
+  transition-property: color, background-color, border-color, opacity, box-shadow;
+  transition-duration: 150ms;
+}
+
+/* Ensure non-modal dark cards stay crisp and high-contrast */
+html[data-color-mode='dark'] .rounded-3xl,
+html[data-color-mode='dark'] .rounded-2xl,
+html[data-color-mode='dark'] .rounded-\[28px\] {
+  box-shadow: none !important;
 }
