@@ -31,6 +31,15 @@ export default defineConfig(() => {
           if (fs.existsSync(distDevAttachments)) {
             fs.rmSync(distDevAttachments, {recursive: true, force: true});
           }
+          // Skip bloated local ort-wasm binaries (~29 MB); onnxEngine loads WASM on-demand from jsDelivr CDN
+          const distAssetsDir = path.resolve(distDir, 'assets');
+          if (fs.existsSync(distAssetsDir)) {
+            for (const entry of fs.readdirSync(distAssetsDir)) {
+              if (/^ort-wasm.*\.wasm$/i.test(entry)) {
+                fs.rmSync(path.join(distAssetsDir, entry), {force: true});
+              }
+            }
+          }
           // Pre-compress static assets (.js, .css, .html, .svg, .json) to .br and .gz
           // so production hosting serves compressed assets at zero runtime CPU cost.
           const precompressDir = (dir: string) => {
@@ -94,7 +103,12 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
-            if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/')) {
+            if (
+              id.includes('preact') ||
+              id.includes('react-dom') ||
+              id.includes('react-router') ||
+              id.includes('/react/')
+            ) {
               return 'vendor-react';
             }
             if (id.includes('/leaflet/')) {
@@ -120,9 +134,15 @@ export default defineConfig(() => {
       },
     },
     resolve: {
-      dedupe: ['react', 'react-dom'],
+      dedupe: ['preact', 'react', 'react-dom'],
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
+        react: 'preact/compat',
+        'react-dom/test-utils': 'preact/test-utils',
+        'react-dom/client': 'preact/compat/client',
+        'react-dom': 'preact/compat',
+        'react/jsx-runtime': 'preact/jsx-runtime',
+        'react/jsx-dev-runtime': 'preact/jsx-dev-runtime',
       },
     },
     server: {
