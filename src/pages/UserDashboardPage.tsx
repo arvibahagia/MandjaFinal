@@ -492,7 +492,7 @@ width={44} height={44} />
                   <div className="space-y-1">
                     <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-[1.85rem]">
                       {greeting},{' '}
-                      <span className="bg-gradient-to-r from-white via-mint-200 to-lime-glow bg-clip-text text-transparent">
+                      <span className="text-white">
                         {user.namaLengkap}
                       </span>
                     </h1>
