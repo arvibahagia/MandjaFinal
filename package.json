@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "dev:bun": "bun --watch server.ts",
     "start": "node server.mjs",
+    "start:bun": "bun run server.mjs",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.mjs",
+    "build:server:bun": "bun build server.ts --target=bun --outfile=server.bun.mjs",
     "build": "vite build && npm run build:server",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js server.mjs",
+    "clean": "rm -rf dist server.js server.mjs server.bun.mjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

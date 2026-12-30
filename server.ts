@@ -19,6 +19,7 @@ import {
   buildReportReceiptEmailTemplate,
   buildReportStatusUpdateEmailTemplate,
 } from './server/emailTemplates';
+import { createHonoExpressBridge, createHonoLightweightApp } from './server/honoApp';
 import {
   DEFAULT_THEME_SETTINGS,
   THEME_SCHEDULE,
@@ -6066,6 +6067,24 @@ async function startServer() {
     }
     defaultJsonParser(req, res, next);
   });
+
+  // Incremental Hono migration bridge: serves high-traffic public GET routes natively via Hono
+  const honoApp = createHonoLightweightApp({
+    getMaintenance: () => db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG,
+    getGoogleOAuthPublicConfig: () => {
+      const cfg = getGoogleOAuthConfig();
+      const explicitlyDisabled = Boolean(
+        db.googleOAuthSettings && !db.googleOAuthSettings.enabled
+      );
+      return {
+        enabled: cfg.activeForPublic,
+        configured: cfg.configured,
+        explicitlyDisabled,
+      };
+    },
+    getSiteConfig: () => getCurrentSiteConfig(),
+  });
+  app.use(createHonoExpressBridge(honoApp));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
