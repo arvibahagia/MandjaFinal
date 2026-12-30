@@ -516,7 +516,7 @@ export function SystemHealthPanel() {
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  autoRefresh ? 'animate-pulse bg-emerald-400' : 'bg-slate-400'
+                  autoRefresh ? 'bg-emerald-400' : 'bg-slate-400'
                 }`}
               />
               Auto-Refresh 30d: {autoRefresh ? 'ON' : 'OFF'}

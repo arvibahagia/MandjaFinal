@@ -4137,7 +4137,7 @@ export function AdminDashboardPage() {
                 <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5">
                   <Radio
                     className={`h-3 w-3 shrink-0 ${
-                      presence.adminOnline ? 'text-emerald-400 animate-pulse' : 'text-amber-300'
+                      presence.adminOnline ? 'text-emerald-400' : 'text-amber-300'
                     }`}
                   />
                   <span className="text-[10px] font-semibold text-slate-300">Layanan:</span>
@@ -4228,7 +4228,7 @@ export function AdminDashboardPage() {
                       <span className="inline-flex items-center gap-1.5">
                         <Radio
                           className={`h-3 w-3 shrink-0 ${
-                            presence.adminOnline ? 'text-emerald-400 animate-pulse' : 'text-amber-300'
+                            presence.adminOnline ? 'text-emerald-400' : 'text-amber-300'
                           }`}
                         />
                         <span className="text-[10px] font-semibold text-slate-300">Layanan:</span>

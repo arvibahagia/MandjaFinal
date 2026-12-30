@@ -2454,13 +2454,6 @@ export function AnggotaDashboardPage() {
                 : 'border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white'
             }`}
           >
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div
-                className={`absolute -top-20 right-0 h-44 w-44 rounded-full blur-3xl ${
-                  dutyStatus.dutyType === 'Izin' ? 'bg-violet-300/25' : 'bg-amber-300/25'
-                }`}
-              />
-            </div>
             <div
               className={`relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg ${
                 dutyStatus.dutyType === 'Izin'

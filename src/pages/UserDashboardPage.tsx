@@ -463,18 +463,6 @@ width={44} height={44} />
           <div className="min-w-0 flex-1 space-y-5">
             {/* Hero sambutan warga */}
             <section className="theme-hero-panel relative overflow-hidden rounded-[28px] border p-5 text-white sm:p-7">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-mint-400/15 blur-3xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-28 left-1/4 h-56 w-56 rounded-full bg-emerald-500/15 blur-3xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent"
-              />
 
               <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
                 <div className="space-y-2.5">

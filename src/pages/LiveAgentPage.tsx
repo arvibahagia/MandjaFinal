@@ -658,7 +658,7 @@ export function LiveAgentPage() {
                   <ShieldCheck className="h-5 w-5" />
                   <span
                     className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-[#082c23] ${
-                      presence.adminOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                      presence.adminOnline ? 'bg-emerald-400' : 'bg-amber-400'
                     }`}
                   />
                 </span>
