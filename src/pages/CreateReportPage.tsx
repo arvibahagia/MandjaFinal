@@ -621,7 +621,7 @@ export function CreateReportPage() {
                 </p>
                 <h2 className="font-display mt-3 text-2xl leading-tight font-extrabold tracking-tight">
                   Suara Anda,{' '}
-                  <span className="bg-gradient-to-r from-mint-200 via-mint-400 to-lime-glow bg-clip-text text-transparent">
+                  <span className="text-white">
                     aksi nyata kami.
                   </span>
                 </h2>
