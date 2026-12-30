@@ -17,7 +17,7 @@ export interface OfficeGeofencePoint {
 }
 
 // Radius ketat absensi: harus sangat dekat dengan Kantor Kecamatan atau Kantor Kelurahan
-export const OFFICE_GEOFENCE_RADIUS_METERS = 150;
+export const OFFICE_GEOFENCE_RADIUS_METERS = 100;
 export const MAX_GPS_ACCURACY_BUFFER_METERS = 25;
 export const MAX_ALLOWED_GPS_ACCURACY_METERS = 100;
 
@@ -66,16 +66,16 @@ export const MANDALAJATI_OFFICE_POINTS: OfficeGeofencePoint[] = [
 ];
 
 export const MANDALAJATI_GEOFENCE_AREAS: MandalajatiGeofenceArea[] = [
-  { kelurahan: 'Jatihandap', lat: -6.89397, lng: 107.66537, radiusKm: 0.15 },
-  { kelurahan: 'Karangpamulang', lat: -6.8984, lng: 107.6742, radiusKm: 0.15 },
-  { kelurahan: 'Pasir Impun', lat: -6.894955, lng: 107.677378, radiusKm: 0.15 },
-  { kelurahan: 'Sindangjaya', lat: -6.90033, lng: 107.68362, radiusKm: 0.15 },
+  { kelurahan: 'Jatihandap', lat: -6.89397, lng: 107.66537, radiusKm: 0.1 },
+  { kelurahan: 'Karangpamulang', lat: -6.8984, lng: 107.6742, radiusKm: 0.1 },
+  { kelurahan: 'Pasir Impun', lat: -6.894955, lng: 107.677378, radiusKm: 0.1 },
+  { kelurahan: 'Sindangjaya', lat: -6.90033, lng: 107.68362, radiusKm: 0.1 },
 ];
 
 export const MANDALAJATI_DISTRICT_CENTER = {
   lat: -6.895217,
   lng: 107.677077,
-  radiusKm: 0.15,
+  radiusKm: 0.1,
 };
 
 export interface GeofenceCheckResult {

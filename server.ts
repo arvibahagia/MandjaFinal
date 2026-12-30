@@ -2040,7 +2040,7 @@ function sortReportsByPriority(list: Report[]): Report[] {
   });
 }
 
-const OFFICE_GEOFENCE_RADIUS_METERS = 150;
+const OFFICE_GEOFENCE_RADIUS_METERS = 100;
 const MAX_GPS_ACCURACY_BUFFER_METERS = 25;
 const MAX_ALLOWED_GPS_ACCURACY_METERS = 100;
 
