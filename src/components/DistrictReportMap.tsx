@@ -2,6 +2,10 @@ import { useMemo, useState } from 'react';
 import { Flame, Layers, MapPin, Navigation, ShieldAlert } from 'lucide-react';
 import type { Kelurahan, PatrolReport, Report, TahapLaporan } from '../types';
 import { formatDateIndo } from '../lib/api';
+import {
+  MANDALAJATI_DISTRICT_CENTER,
+  MANDALAJATI_GEOFENCE_AREAS,
+} from '../lib/geofence';
 
 interface DistrictReportMapProps {
   reports: Report[];
@@ -18,12 +22,25 @@ const LNG_MAX = 107.694;
 const SVG_W = 800;
 const SVG_H = 500;
 
-const KELURAHAN_CENTROIDS: Record<Kelurahan, { lat: number; lng: number; color: string }> = {
-  Sindangjaya: { lat: -6.8855, lng: 107.6845, color: '#e2e8f0' },
-  'Pasir Impun': { lat: -6.8935, lng: 107.6745, color: '#dbeafe' },
-  Jatihandap: { lat: -6.8985, lng: 107.6655, color: '#dcfce7' },
-  Karangpamulang: { lat: -6.9035, lng: 107.6742, color: '#fef3c7' },
+const KELURAHAN_COLORS_MAP: Record<Kelurahan, string> = {
+  Sindangjaya: '#e2e8f0',
+  'Pasir Impun': '#dbeafe',
+  Jatihandap: '#dcfce7',
+  Karangpamulang: '#fef3c7',
 };
+
+const KELURAHAN_CENTROIDS: Record<Kelurahan, { lat: number; lng: number; color: string }> =
+  MANDALAJATI_GEOFENCE_AREAS.reduce(
+    (acc, area) => {
+      acc[area.kelurahan] = {
+        lat: area.lat,
+        lng: area.lng,
+        color: KELURAHAN_COLORS_MAP[area.kelurahan],
+      };
+      return acc;
+    },
+    {} as Record<Kelurahan, { lat: number; lng: number; color: string }>
+  );
 
 function projectCoord(lat: number, lng: number): { x: number; y: number } {
   const clampedLng = Math.max(LNG_MIN, Math.min(LNG_MAX, lng));
@@ -324,7 +341,10 @@ export function DistrictReportMap({
 
             {/* Mako Kec. Mandalajati Office Pin */}
             {(() => {
-              const mako = projectCoord(-6.8965, 107.6746);
+              const mako = projectCoord(
+                MANDALAJATI_DISTRICT_CENTER.lat,
+                MANDALAJATI_DISTRICT_CENTER.lng
+              );
               return (
                 <g transform={`translate(${mako.x}, ${mako.y})`}>
                   <rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--color-emerald-900, #064e3b)" stroke="#fff" strokeWidth="2" />

@@ -4,14 +4,23 @@ import 'leaflet/dist/leaflet.css';
 import { Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import type { Kelurahan } from '../types';
 
-const KELURAHAN_CENTERS: Record<Kelurahan, [number, number]> = {
-  Jatihandap: [-6.8985, 107.6655],
-  'Pasir Impun': [-6.8935, 107.6745],
-  Sindangjaya: [-6.8855, 107.6845],
-  Karangpamulang: [-6.9035, 107.6742],
-};
+import {
+  MANDALAJATI_DISTRICT_CENTER,
+  MANDALAJATI_GEOFENCE_AREAS,
+} from '../lib/geofence';
 
-const DEFAULT_CENTER: [number, number] = [-6.8935, 107.6745];
+const KELURAHAN_CENTERS: Record<Kelurahan, [number, number]> = MANDALAJATI_GEOFENCE_AREAS.reduce(
+  (acc, area) => {
+    acc[area.kelurahan] = [area.lat, area.lng];
+    return acc;
+  },
+  {} as Record<Kelurahan, [number, number]>
+);
+
+const DEFAULT_CENTER: [number, number] = [
+  MANDALAJATI_DISTRICT_CENTER.lat,
+  MANDALAJATI_DISTRICT_CENTER.lng,
+];
 
 interface NominatimResult {
   place_id: number;
