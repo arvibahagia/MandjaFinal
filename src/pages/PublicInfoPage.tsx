@@ -527,7 +527,7 @@ export function PublicInfoPage() {
                               <div className="flex min-w-0 items-start gap-3">
                                 <div
                                   aria-hidden="true"
-                                  className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-700 to-mint-500 text-sm font-bold text-white"
+                                  className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-bold text-white"
                                 >
                                   {initial}
                                 </div>
@@ -706,7 +706,7 @@ export function PublicInfoPage() {
           </div>
 
           {/* Interactive Category Deck: Horizontal snap-scroll rail on mobile, sleek adaptive wrap on desktop */}
-          <div className="bg-gradient-to-b from-slate-50/80 to-white px-4 py-4 sm:px-6 sm:py-5">
+          <div className="bg-slate-50 px-4 py-4 sm:px-6 sm:py-5">
             <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
               <div
                 role="tablist"
@@ -752,7 +752,7 @@ export function PublicInfoPage() {
                       {isActive && (
                         <motion.span
                           layoutId="public-info-category-indicator"
-                          className="absolute inset-x-3 bottom-0 h-[2.5px] rounded-full bg-gradient-to-r from-mint-400 to-lime-glow"
+                          className="absolute inset-x-3 bottom-0 h-[2.5px] rounded-full bg-mint-400"
                         />
                       )}
                     </button>

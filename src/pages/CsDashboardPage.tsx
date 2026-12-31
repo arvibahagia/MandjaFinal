@@ -1223,7 +1223,7 @@ export function CsDashboardPage() {
                               {sess.wargaName}
                             </p>
                             {sess.unreadByAdmin > 0 ? (
-                              <span className="shrink-0 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-2 py-0.5 text-[10px] font-black text-white shadow-sm">
+                              <span className="shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
                                 {sess.unreadByAdmin}
                               </span>
                             ) : (
@@ -1448,7 +1448,7 @@ export function CsDashboardPage() {
                           <div
                             className={`group relative max-w-[82%] px-4 py-2.5 text-xs leading-relaxed transition-all sm:max-w-[74%] ${
                               isCsMsg
-                                ? 'rounded-2xl rounded-br-sm bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white shadow-[0_10px_24px_-12px_rgba(4,120,87,0.55)]'
+                                ? 'rounded-2xl rounded-br-sm bg-emerald-700 text-white'
                                 : 'rounded-2xl rounded-bl-sm border border-slate-200/90 bg-white text-slate-800 shadow-[0_8px_20px_-14px_rgba(15,23,42,0.2)]'
                             }`}
                           >

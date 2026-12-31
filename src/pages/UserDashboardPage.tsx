@@ -421,7 +421,7 @@ export function UserDashboardPage() {
                         className="h-11 w-11 shrink-0 rounded-2xl border border-mint-400/35 object-cover shadow-lg shadow-black/30"
 width={44} height={44} />
                     ) : (
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-mint-400/30 bg-gradient-to-br from-mint-400/20 to-emerald-500/10 text-mint-300">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-mint-400/30 bg-mint-400/15 text-mint-300">
                         <UserIcon className="h-5 w-5" />
                       </span>
                     )}
@@ -591,7 +591,7 @@ width={44} height={44} />
                 </p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-mint-400 to-lime-glow transition-all duration-700"
+                    className="h-full rounded-full bg-emerald-700 transition-all duration-700"
                     style={{ width: `${personalStats.completionRate}%` }}
                   />
                 </div>
@@ -1055,7 +1055,7 @@ width={640} height={400} />
                           {/* Mobile Progress Bar */}
                           <div className="h-2 overflow-hidden rounded-full bg-slate-200/90 sm:hidden">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-mint-400 to-lime-glow transition-all duration-500"
+                              className="h-full rounded-full bg-emerald-700 transition-all duration-500"
                               style={{ width: `${progressPct}%` }}
                             />
                           </div>

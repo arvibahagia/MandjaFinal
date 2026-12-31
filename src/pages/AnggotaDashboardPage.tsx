@@ -2138,7 +2138,7 @@ export function AnggotaDashboardPage() {
 
       {/* Instruksi Darurat Massal dari Super Admin */}
       {emergencyAlerts.length > 0 && (
-        <section className="rounded-2xl border border-red-300 bg-gradient-to-r from-red-700 via-red-600 to-rose-700 p-4 text-white shadow-lg">
+        <section className="rounded-xl border border-red-800 bg-red-700 p-4 text-white">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">

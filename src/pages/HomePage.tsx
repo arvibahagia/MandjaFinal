@@ -718,7 +718,7 @@ export function HomePage() {
                   width: `${(activeStepIdx / (TRANSPARENCY_STEPS.length - 1)) * 100}%`,
                 }}
                 transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                className="h-full bg-gradient-to-r from-emerald-600 to-mint-400"
+                className="h-full bg-emerald-700"
               />
             </div>
 
@@ -771,7 +771,7 @@ export function HomePage() {
                     {isActive && (
                       <motion.span
                         layoutId="step-marker"
-                        className="absolute inset-x-4 -bottom-px h-[2px] rounded-full bg-gradient-to-r from-mint-400 to-lime-glow"
+                        className="absolute inset-x-4 -bottom-px h-[2px] rounded-full bg-mint-400"
                       />
                     )}
                   </button>
@@ -1035,7 +1035,7 @@ export function HomePage() {
                     <Reveal key={post.id} delay={0.1 + i * 0.08} className="flex-1">
                       <Link
                         to={`/informasi-publik/${post.slug}`}
-                        className="group flex h-full flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white p-5 transition-all hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5 sm:p-6 lg:p-7"
+                        className="group flex h-full flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-emerald-700/50 sm:p-6"
                       >
                         <div className="flex items-start gap-4 lg:gap-5">
                           {post.gambarUrl ? (
