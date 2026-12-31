@@ -20,6 +20,8 @@ import { formatDateIndo } from '../lib/api';
 import {
   MANDALAJATI_DISTRICT_CENTER,
   MANDALAJATI_GEOFENCE_AREAS,
+  MANDALAJATI_MAP_BOUNDS,
+  MANDALAJATI_MAP_MIN_ZOOM,
   MANDALAJATI_OFFICE_POINTS,
 } from '../lib/geofence';
 
@@ -397,6 +399,10 @@ export function DistrictReportMap({
     const map = L.map(el, {
       center: [MANDALAJATI_DISTRICT_CENTER.lat, MANDALAJATI_DISTRICT_CENTER.lng],
       zoom: 14,
+      minZoom: MANDALAJATI_MAP_MIN_ZOOM,
+      maxZoom: 19,
+      maxBounds: MANDALAJATI_MAP_BOUNDS,
+      maxBoundsViscosity: 1.0,
       zoomControl: false,
       scrollWheelZoom: true,
     });

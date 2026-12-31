@@ -557,6 +557,13 @@ export function PetaRawanBencanaPage() {
     const map = L.map(mapContainerRef.current, {
       center: DEFAULT_CENTER,
       zoom: 14,
+      minZoom: 13,
+      maxZoom: 19,
+      maxBounds: [
+        [-6.912, 107.656],
+        [-6.876, 107.696],
+      ],
+      maxBoundsViscosity: 1.0,
       zoomControl: true,
       scrollWheelZoom: false,
     });
