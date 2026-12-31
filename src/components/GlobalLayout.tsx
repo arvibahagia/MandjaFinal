@@ -55,7 +55,9 @@ import {
 import { isLinmasRwMember, ReportNotification, type SiteConfig } from '../types';
 import { HorizontalLogo, LinmasEmblem } from './LinmasLogo';
 import { EASE_OUT } from './ui/motion';
-import { FloatingLiveChat } from './FloatingLiveChat';
+const FloatingLiveChat = React.lazy(() =>
+  import('./FloatingLiveChat').then((m) => ({ default: m.FloatingLiveChat }))
+);
 import { ModalPortal } from './ModalPortal';
 import { useConfirm } from './ConfirmProvider';
 import { DevicePermissionsCard } from './DevicePermissionsCard';
@@ -1945,7 +1947,11 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         !isStaffUser &&
         location.pathname !== '/cs' &&
         location.pathname !== '/layanan-pengaduan-langsung' &&
-        location.pathname !== '/live-agent' && <FloatingLiveChat />}
+        location.pathname !== '/live-agent' && (
+          <React.Suspense fallback={null}>
+            <FloatingLiveChat />
+          </React.Suspense>
+        )}
 
       <AnimatePresence>
         {showBackToTop && !isDedicatedMaintenanceScreen && (

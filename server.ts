@@ -25828,11 +25828,23 @@ async function startServer() {
           estimatedEnd: String(maintPayload.estimatedEnd || ''),
           updatedAt: maintPayload.updatedAt || '',
         }).replace(/</g, '\\u003c');
-        const cacheKey = `${cachedIndexMtime}|${safeJson}`;
+        const effectiveThemeSettings = normalizeThemeSettings(
+          db.themeSettings ?? DEFAULT_THEME_SETTINGS
+        );
+        const resolvedThemeNow = resolveEffectiveTheme(
+          effectiveThemeSettings,
+          new Date(),
+          THEME_SCHEDULE
+        );
+        const safeThemeJson = JSON.stringify({
+          theme: resolvedThemeNow.theme,
+          settings: effectiveThemeSettings,
+        }).replace(/</g, '\\u003c');
+        const cacheKey = `${cachedIndexMtime}|${safeJson}|${safeThemeJson}`;
         if (cacheKey !== cachedHtmlKey || !cachedHtmlRaw) {
           const injected = cachedIndexRaw.replace(
             '</head>',
-            `<script>window.__SIMANDJA_MAINTENANCE__=${safeJson};</script></head>`
+            `<script>window.__SIMANDJA_MAINTENANCE__=${safeJson};window.__SIMANDJA_THEME__=${safeThemeJson};</script></head>`
           );
           cachedHtmlRaw = Buffer.from(injected, 'utf8');
           cachedHtmlBr = zlib.brotliCompressSync(cachedHtmlRaw, {

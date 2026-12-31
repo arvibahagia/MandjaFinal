@@ -41,10 +41,17 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { subscribeWsEvent } = useAuth();
 
-  const cached = useMemo(() => loadThemeCache(), []);
-  const [settings, setSettings] = useState<ThemeSettings>(
-    cached?.settings ?? DEFAULT_THEME_SETTINGS
-  );
+  const initialSettings = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const injected = (window as unknown as { __SIMANDJA_THEME__?: { settings?: ThemeSettings } })
+        .__SIMANDJA_THEME__;
+      if (injected?.settings) {
+        return normalizeThemeSettings(injected.settings);
+      }
+    }
+    return loadThemeCache()?.settings ?? DEFAULT_THEME_SETTINGS;
+  }, []);
+  const [settings, setSettings] = useState<ThemeSettings>(initialSettings);
   const [schedule, setSchedule] = useState<ThemeScheduleEntry[]>(THEME_SCHEDULE);
   const [previewDraft, setPreviewDraft] = useState<ThemeSettings | null>(null);
   const [loading, setLoading] = useState<boolean>(true);

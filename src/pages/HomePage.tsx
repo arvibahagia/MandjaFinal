@@ -29,7 +29,9 @@ import { getPublicCategoryMeta } from '../lib/publicInfoCategories';
 import { getPageText, isSectionVisible, usePublicSiteConfig } from '../lib/siteConfig';
 import { PublicPost, Report, ReportStats, TahapLaporan } from '../types';
 import { CountUp, Reveal, SectionHeading, SpotlightCard } from '../components/ui/motion';
-import { HomePopupModal } from '../components/HomePopupModal';
+const HomePopupModal = lazy(() =>
+  import('../components/HomePopupModal').then((m) => ({ default: m.HomePopupModal }))
+);
 
 const DistrictReportMap = lazy(() =>
   import('../components/DistrictReportMap').then((m) => ({ default: m.DistrictReportMap }))
@@ -1230,7 +1232,9 @@ export function HomePage() {
           </div>
         </div>
       </section>
-      <HomePopupModal />
+      <Suspense fallback={null}>
+        <HomePopupModal />
+      </Suspense>
     </div>
   );
 }
