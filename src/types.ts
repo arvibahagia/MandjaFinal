@@ -362,6 +362,8 @@ export interface FaceVerificationSettings {
   challengeCount?: 1 | 2;
   strictAntiSpoof?: boolean;
   preferredEngine?: 'auto' | 'human' | 'onnx';
+  arcfaceOnnxUrl?: string;
+  minifasnetOnnxUrl?: string;
   updatedAt?: string;
   updatedBy?: string;
 }

@@ -9,6 +9,8 @@ const DEFAULT_MINIFASNET_URL = (import.meta.env.VITE_MINIFASNET_ONNX_URL || '').
 let ortModulePromise: Promise<typeof import('onnxruntime-web')> | null = null;
 let arcfaceSession: InferenceSession | null = null;
 let antispoofSession: InferenceSession | null = null;
+let loadedArcfaceUrl = '';
+let loadedAntispoofUrl = '';
 let initPromise: Promise<OnnxEngineStatus> | null = null;
 let cachedStatus: OnnxEngineStatus = {
   available: false,
@@ -100,11 +102,30 @@ export async function initOnnxFaceEngine(options?: {
   arcfaceUrl?: string;
   antispoofUrl?: string;
 }): Promise<OnnxEngineStatus> {
-  if (cachedStatus.available) return cachedStatus;
-  if (initPromise) return initPromise;
+  const arcUrl = (
+    options?.arcfaceUrl !== undefined ? options.arcfaceUrl : DEFAULT_ARCFACE_URL
+  ).trim();
+  const antiUrl = (
+    options?.antispoofUrl !== undefined ? options.antispoofUrl : DEFAULT_MINIFASNET_URL
+  ).trim();
 
-  const arcUrl = (options?.arcfaceUrl ?? DEFAULT_ARCFACE_URL).trim();
-  const antiUrl = (options?.antispoofUrl ?? DEFAULT_MINIFASNET_URL).trim();
+  if (arcUrl !== loadedArcfaceUrl) {
+    arcfaceSession = null;
+    loadedArcfaceUrl = arcUrl;
+  }
+  if (antiUrl !== loadedAntispoofUrl) {
+    antispoofSession = null;
+    loadedAntispoofUrl = antiUrl;
+  }
+
+  const arcReady = !arcUrl || Boolean(arcfaceSession);
+  const antiReady = !antiUrl || Boolean(antispoofSession);
+  if (arcUrl || antiUrl) {
+    if (arcReady && antiReady && cachedStatus.available) {
+      return cachedStatus;
+    }
+  }
+  if (initPromise) return initPromise;
 
   if (!arcUrl && !antiUrl) {
     cachedStatus = {
@@ -112,7 +133,7 @@ export async function initOnnxFaceEngine(options?: {
       arcfaceReady: false,
       antispoofReady: false,
       provider: 'none',
-      reason: 'VITE_ARCFACE_ONNX_URL / VITE_MINIFASNET_ONNX_URL belum diatur.',
+      reason: 'URL model ONNX dikosongkan (menggunakan fallback @vladmandic/human).',
     };
     return cachedStatus;
   }

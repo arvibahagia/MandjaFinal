@@ -13929,7 +13929,28 @@ async function startServer() {
       challengeCount,
       strictAntiSpoof,
       preferredEngine,
+      arcfaceOnnxUrl,
+      minifasnetOnnxUrl,
     } = req.body ?? {};
+
+    const isValidModelUrl = (val: string) =>
+      val === '' || val.startsWith('/') || /^https?:\/\//i.test(val);
+
+    const nextArcfaceUrl =
+      typeof arcfaceOnnxUrl === 'string'
+        ? arcfaceOnnxUrl.trim().slice(0, 500)
+        : currentSettings.arcfaceOnnxUrl;
+    const nextMinifasnetUrl =
+      typeof minifasnetOnnxUrl === 'string'
+        ? minifasnetOnnxUrl.trim().slice(0, 500)
+        : currentSettings.minifasnetOnnxUrl;
+
+    if (!isValidModelUrl(nextArcfaceUrl ?? '') || !isValidModelUrl(nextMinifasnetUrl ?? '')) {
+      res.status(400).json({
+        error: 'URL model ONNX harus diawali https://, http://, atau / (atau dikosongkan untuk menghapus).',
+      });
+      return;
+    }
 
     const nextAllowFace =
       typeof allowFaceAttendance === 'boolean'
@@ -13970,6 +13991,8 @@ async function startServer() {
         preferredEngine === 'auto' || preferredEngine === 'human' || preferredEngine === 'onnx'
           ? preferredEngine
           : currentSettings.preferredEngine,
+      arcfaceOnnxUrl: nextArcfaceUrl,
+      minifasnetOnnxUrl: nextMinifasnetUrl,
       updatedAt: new Date().toISOString(),
       updatedBy: actor.namaLengkap,
     });

@@ -1,12 +1,21 @@
 import type { Config, FaceResult, Human, Result } from '@vladmandic/human';
 import type { FaceVerificationSettings } from '../types';
 
+export const DEFAULT_ARCFACE_ONNX_URL =
+  'https://huggingface.co/aabahagia/Absensi/resolve/main/w600k_r50.onnx';
+export const DEFAULT_MINIFASNET_ONNX_URL =
+  'https://huggingface.co/aabahagia/Absensi/resolve/main/MiniFASNetV2.onnx';
+
 export const DEFAULT_FACE_SETTINGS: FaceVerificationSettings = {
   minSimilarity: 0.7,
   minLiveness: 0.6,
   minAntispoof: 0.6,
   allowFaceAttendance: true,
   allowManualFallback: true,
+  arcfaceOnnxUrl:
+    (import.meta.env.VITE_ARCFACE_ONNX_URL || '').trim() || DEFAULT_ARCFACE_ONNX_URL,
+  minifasnetOnnxUrl:
+    (import.meta.env.VITE_MINIFASNET_ONNX_URL || '').trim() || DEFAULT_MINIFASNET_ONNX_URL,
 };
 
 export const HUMAN_CDN_MODELS_PATH =

@@ -256,8 +256,24 @@ export interface FaceVerificationSettings {
   challengeCount?: 1 | 2;
   strictAntiSpoof?: boolean;
   preferredEngine?: 'auto' | 'human' | 'onnx';
+  arcfaceOnnxUrl?: string;
+  minifasnetOnnxUrl?: string;
   updatedAt?: string;
   updatedBy?: string;
+}
+
+export const DEFAULT_ARCFACE_ONNX_URL =
+  'https://huggingface.co/aabahagia/Absensi/resolve/main/w600k_r50.onnx';
+export const DEFAULT_MINIFASNET_ONNX_URL =
+  'https://huggingface.co/aabahagia/Absensi/resolve/main/MiniFASNetV2.onnx';
+
+function sanitizeOnnxModelUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().slice(0, 500);
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return '';
 }
 
 export const DEFAULT_FACE_VERIFICATION_SETTINGS: FaceVerificationSettings = {
@@ -270,6 +286,8 @@ export const DEFAULT_FACE_VERIFICATION_SETTINGS: FaceVerificationSettings = {
   challengeCount: 1,
   strictAntiSpoof: false,
   preferredEngine: 'auto',
+  arcfaceOnnxUrl: DEFAULT_ARCFACE_ONNX_URL,
+  minifasnetOnnxUrl: DEFAULT_MINIFASNET_ONNX_URL,
 };
 
 export function normalizeFaceVerificationSettings(
@@ -308,6 +326,20 @@ export function normalizeFaceVerificationSettings(
       ? input.preferredEngine
       : 'auto';
 
+  const envArcface =
+    typeof process !== 'undefined' ? sanitizeOnnxModelUrl(process.env.VITE_ARCFACE_ONNX_URL) : '';
+  const envMinifasnet =
+    typeof process !== 'undefined' ? sanitizeOnnxModelUrl(process.env.VITE_MINIFASNET_ONNX_URL) : '';
+
+  const arcfaceOnnxUrl =
+    typeof input?.arcfaceOnnxUrl === 'string'
+      ? sanitizeOnnxModelUrl(input.arcfaceOnnxUrl)
+      : envArcface || DEFAULT_ARCFACE_ONNX_URL;
+  const minifasnetOnnxUrl =
+    typeof input?.minifasnetOnnxUrl === 'string'
+      ? sanitizeOnnxModelUrl(input.minifasnetOnnxUrl)
+      : envMinifasnet || DEFAULT_MINIFASNET_ONNX_URL;
+
   return {
     minSimilarity: clamp(
       input?.minSimilarity,
@@ -333,6 +365,8 @@ export function normalizeFaceVerificationSettings(
     challengeCount,
     strictAntiSpoof,
     preferredEngine,
+    arcfaceOnnxUrl,
+    minifasnetOnnxUrl,
     updatedAt: input?.updatedAt ? String(input.updatedAt) : undefined,
     updatedBy: input?.updatedBy ? String(input.updatedBy) : undefined,
   };
