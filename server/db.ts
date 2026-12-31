@@ -399,6 +399,237 @@ export function normalizeFaceVerificationSettings(
   };
 }
 
+export interface HazardZone {
+  id: string;
+  name: string;
+  kelurahan: Kelurahan;
+  hazardType: 'Tanah Longsor' | 'Banjir / Genangan' | 'Angin Kencang' | 'Kebakaran';
+  riskLevel: 'Tinggi' | 'Sedang' | 'Rendah';
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+  elevationNote: string;
+  mitigation: string;
+}
+
+export const DEFAULT_HAZARD_ZONES: HazardZone[] = [
+  {
+    id: 'hz-jt-01',
+    name: 'Koridor Tebingan & Kirmir Jl. Jatihandap Utara',
+    kelurahan: 'Jatihandap',
+    hazardType: 'Tanah Longsor',
+    riskLevel: 'Tinggi',
+    lat: -6.8898,
+    lng: 107.6648,
+    radiusMeters: 360,
+    elevationNote: 'Kontur lereng curam penyangga Kawasan Bandung Utara (KBU)',
+    mitigation: 'Pantau retakan tebing & kirmir saat hujan berdurasi >2 jam; siapkan jalur evakuasi RW.',
+  },
+  {
+    id: 'hz-jt-02',
+    name: 'Bantaran Sungai Cidurian / Cikadut — Jatihandap',
+    kelurahan: 'Jatihandap',
+    hazardType: 'Banjir / Genangan',
+    riskLevel: 'Tinggi',
+    lat: -6.8962,
+    lng: 107.6665,
+    radiusMeters: 320,
+    elevationNote: 'Titik limpasan banjir cileuncang dan sedimentasi lumpur dari hulu',
+    mitigation: 'Jaga kebersihan gorong-gorong; hindari melintas saat debit aliran sungai meningkat tajam.',
+  },
+  {
+    id: 'hz-jt-03',
+    name: 'Akses Perbukitan Cicaheum – Jatihandap Barat',
+    kelurahan: 'Jatihandap',
+    hazardType: 'Angin Kencang',
+    riskLevel: 'Sedang',
+    lat: -6.8948,
+    lng: 107.6621,
+    radiusMeters: 280,
+    elevationNote: 'Pepohonan tinggi di sepanjang bahu jalan rawan dahan patah saat pancaroba',
+    mitigation: 'Hindari berteduh di bawah pohon besar/baliho saat angin kencang disertai hujan.',
+  },
+  {
+    id: 'hz-pi-01',
+    name: 'Lereng Utara KBU — Pasir Impun Atas',
+    kelurahan: 'Pasir Impun',
+    hazardType: 'Tanah Longsor',
+    riskLevel: 'Tinggi',
+    lat: -6.8879,
+    lng: 107.6788,
+    radiusMeters: 400,
+    elevationNote: 'Zona perbukitan utara dengan kemiringan tinggi dan limpasan air permukaan',
+    mitigation: 'Cek stabilitas tembok penahan tanah (TPT) dan saluran resapan secara berkala.',
+  },
+  {
+    id: 'hz-pi-02',
+    name: 'Saluran Drainase Utama Jl. Pasir Impun Tengah',
+    kelurahan: 'Pasir Impun',
+    hazardType: 'Banjir / Genangan',
+    riskLevel: 'Sedang',
+    lat: -6.8935,
+    lng: 107.6768,
+    radiusMeters: 300,
+    elevationNote: 'Aliran air cepat dari utara menuruni jalur jalan menuju A.H. Nasution',
+    mitigation: 'Kerja bakti normalisasi sedimentasi dan pembukaan mulut air sebelum puncak hujan.',
+  },
+  {
+    id: 'hz-pi-03',
+    name: 'Jalur Pohon Penyangga Pasir Impun Timur',
+    kelurahan: 'Pasir Impun',
+    hazardType: 'Angin Kencang',
+    riskLevel: 'Sedang',
+    lat: -6.8922,
+    lng: 107.6805,
+    radiusMeters: 270,
+    elevationNote: 'Koridor angin lembah lereng utara rawan pohon tumbang',
+    mitigation: 'Koordinasikan pemangkasan berkala pohon rapuh bersama Satgas Linmas & DPKP.',
+  },
+  {
+    id: 'hz-sj-01',
+    name: 'Tebingan Permukiman Sindangjaya Utara (Perbatasan KBU)',
+    kelurahan: 'Sindangjaya',
+    hazardType: 'Tanah Longsor',
+    riskLevel: 'Tinggi',
+    lat: -6.8946,
+    lng: 107.6868,
+    radiusMeters: 380,
+    elevationNote: 'Kontur berbukit menuju Sindanglaya rawan kirmir roboh & erosi tebing',
+    mitigation: 'Laporkan segera retakan tanah atau rembesan air keruh di dinding penahan tanah.',
+  },
+  {
+    id: 'hz-sj-02',
+    name: 'Simpul Drainase Jl. Sindangjaya – Arcamanik',
+    kelurahan: 'Sindangjaya',
+    hazardType: 'Banjir / Genangan',
+    riskLevel: 'Sedang',
+    lat: -6.9021,
+    lng: 107.6844,
+    radiusMeters: 300,
+    elevationNote: 'Titik pertemuan aliran permukaan saat curah hujan intensitas tinggi',
+    mitigation: 'Pantau elevasi air di jembatan kecil dan pastikan bebas tumpukan sampah.',
+  },
+  {
+    id: 'hz-sj-03',
+    name: 'Kawasan Terbuka Sindangjaya Timur',
+    kelurahan: 'Sindangjaya',
+    hazardType: 'Angin Kencang',
+    riskLevel: 'Sedang',
+    lat: -6.8988,
+    lng: 107.6889,
+    radiusMeters: 290,
+    elevationNote: 'Hembusan angin kencang musiman dari kaki Gunung Manglayang',
+    mitigation: 'Periksa kekuatan atap seng/kanopi ringan dan jaringan kabel udara sekitar rumah.',
+  },
+  {
+    id: 'hz-kp-01',
+    name: 'Koridor Genangan Jl. A.H. Nasution – Pasir Impun Barat',
+    kelurahan: 'Karangpamulang',
+    hazardType: 'Banjir / Genangan',
+    riskLevel: 'Tinggi',
+    lat: -6.9016,
+    lng: 107.6736,
+    radiusMeters: 340,
+    elevationNote: 'Titik cekungan penerima aliran air dari Pasir Impun dan Jatihandap',
+    mitigation: 'Waspadai genangan cepat saat hujan deras; atur lalu lintas bersama Linmas & Dishub.',
+  },
+  {
+    id: 'hz-kp-02',
+    name: 'Permukiman Padat Karangpamulang RW 02 – RW 05',
+    kelurahan: 'Karangpamulang',
+    hazardType: 'Kebakaran',
+    riskLevel: 'Sedang',
+    lat: -6.8976,
+    lng: 107.6725,
+    radiusMeters: 280,
+    elevationNote: 'Kepadatan hunian tinggi dengan gang sempit memerlukan kesiagaan APAR & hidran',
+    mitigation: 'Periksa instalasi listrik berkala, sediakan APAR tingkat RW, dan jaga akses mobil damkar.',
+  },
+  {
+    id: 'hz-kp-03',
+    name: 'Saluran Pembatas Karangpamulang Selatan',
+    kelurahan: 'Karangpamulang',
+    hazardType: 'Banjir / Genangan',
+    riskLevel: 'Sedang',
+    lat: -6.9001,
+    lng: 107.6778,
+    radiusMeters: 270,
+    elevationNote: 'Penyempitan saluran drainase permukiman saat hujan deras berkepanjangan',
+    mitigation: 'Laksanakan gerebek sedimen rutin dan hindari pembuangan sampah ke saluran air.',
+  },
+];
+
+const VALID_KELURAHAN_SET = new Set<string>([
+  'Jatihandap',
+  'Pasir Impun',
+  'Sindangjaya',
+  'Karangpamulang',
+]);
+const VALID_HAZARD_TYPES = new Set<string>([
+  'Tanah Longsor',
+  'Banjir / Genangan',
+  'Angin Kencang',
+  'Kebakaran',
+]);
+const VALID_RISK_LEVELS = new Set<string>(['Tinggi', 'Sedang', 'Rendah']);
+
+export function normalizeHazardZoneItem(raw: unknown, fallbackId?: string): HazardZone | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 160) : '';
+  const kelurahan = typeof obj.kelurahan === 'string' ? obj.kelurahan.trim() : '';
+  const hazardType = typeof obj.hazardType === 'string' ? obj.hazardType.trim() : '';
+  const riskLevel = typeof obj.riskLevel === 'string' ? obj.riskLevel.trim() : '';
+  const lat = Number(obj.lat);
+  const lng = Number(obj.lng);
+  const radiusMeters = Math.round(Number(obj.radiusMeters));
+  if (
+    !name ||
+    !VALID_KELURAHAN_SET.has(kelurahan) ||
+    !VALID_HAZARD_TYPES.has(hazardType) ||
+    !VALID_RISK_LEVELS.has(riskLevel) ||
+    !Number.isFinite(lat) ||
+    lat < -90 ||
+    lat > 90 ||
+    !Number.isFinite(lng) ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+  const safeId =
+    typeof obj.id === 'string' && obj.id.trim()
+      ? obj.id.trim().slice(0, 80)
+      : fallbackId || `hz-${Date.now().toString(36)}`;
+  return {
+    id: safeId,
+    name,
+    kelurahan: kelurahan as Kelurahan,
+    hazardType: hazardType as HazardZone['hazardType'],
+    riskLevel: riskLevel as HazardZone['riskLevel'],
+    lat: Math.round(lat * 1_000_000) / 1_000_000,
+    lng: Math.round(lng * 1_000_000) / 1_000_000,
+    radiusMeters: Number.isFinite(radiusMeters)
+      ? Math.max(50, Math.min(5000, radiusMeters))
+      : 300,
+    elevationNote:
+      typeof obj.elevationNote === 'string' ? obj.elevationNote.trim().slice(0, 300) : '',
+    mitigation: typeof obj.mitigation === 'string' ? obj.mitigation.trim().slice(0, 400) : '',
+  };
+}
+
+export function normalizeHazardZones(raw: unknown): HazardZone[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_HAZARD_ZONES.map((z) => ({ ...z }));
+  }
+  const result: HazardZone[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = normalizeHazardZoneItem(raw[i], `hz-${i + 1}`);
+    if (item) result.push(item);
+  }
+  return result;
+}
+
 export interface KtaCard {
   id: string;
   userId: string;
@@ -1004,6 +1235,7 @@ export interface DatabaseSchema {
     updatedAt?: string;
     updatedBy?: string;
   };
+  hazardZones?: HazardZone[];
   themeSettings?: {
     theme_mode: 'auto' | 'manual';
     active_manual_theme:
@@ -2299,6 +2531,16 @@ function hydrateFromRows(rows: {
       googleOAuthSettings = undefined;
     }
   }
+  let hazardZones: HazardZone[] = normalizeHazardZones(undefined);
+  const hazardZonesMeta = rows.meta.find((m) => String(m.meta_key) === 'hazardZones');
+  if (hazardZonesMeta?.meta_value) {
+    try {
+      hazardZones = normalizeHazardZones(JSON.parse(String(hazardZonesMeta.meta_value)));
+    } catch {
+      hazardZones = normalizeHazardZones(undefined);
+    }
+  }
+
   let themeSettings: DatabaseSchema['themeSettings'] = undefined;
   const themeMeta = rows.meta.find((m) => String(m.meta_key) === 'themeSettings');
   if (themeMeta && typeof themeMeta.meta_value === 'string') {
@@ -2796,6 +3038,7 @@ function hydrateFromRows(rows: {
     whatsappSettings,
     turnstileSettings,
     googleOAuthSettings,
+    hazardZones,
     themeSettings,
     reportDispositionResponses,
     chatSessionTargets,
@@ -2858,6 +3101,7 @@ function computeTableSignatures(data: DatabaseSchema): Record<string, string> {
       whatsappSettings: data.whatsappSettings ?? null,
       turnstileSettings: data.turnstileSettings ?? null,
       googleOAuthSettings: data.googleOAuthSettings ?? null,
+      hazardZones: normalizeHazardZones(data.hazardZones),
       themeSettings: data.themeSettings ?? null,
       reportDispositionResponses: data.reportDispositionResponses ?? {},
       chatSessionTargets: data.chatSessionTargets ?? {},
@@ -3485,6 +3729,9 @@ function writeSqliteSchemaData(
           .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
           .run('googleOAuthSettings', JSON.stringify(data.googleOAuthSettings));
       }
+      sqliteDb
+        .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
+        .run('hazardZones', JSON.stringify(normalizeHazardZones(data.hazardZones)));
       if (data.themeSettings) {
         sqliteDb
           .prepare(`INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)`)
@@ -4116,6 +4363,7 @@ async function writeMysqlSchemaData(conn: PoolConnection, data: DatabaseSchema) 
       ...(data.whatsappSettings ? [['whatsappSettings', data.whatsappSettings] as [string, unknown]] : []),
       ...(data.turnstileSettings ? [['turnstileSettings', data.turnstileSettings] as [string, unknown]] : []),
       ...(data.googleOAuthSettings ? [['googleOAuthSettings', data.googleOAuthSettings] as [string, unknown]] : []),
+      ['hazardZones', normalizeHazardZones(data.hazardZones)],
       ...(data.themeSettings ? [['themeSettings', data.themeSettings] as [string, unknown]] : []),
       ['reportDispositionResponses', data.reportDispositionResponses ?? {}],
       ['chatSessionTargets', data.chatSessionTargets ?? {}],
@@ -4402,6 +4650,7 @@ export function generateMysqlDumpSql(
           `INSERT INTO app_meta (meta_key, meta_value) VALUES ('googleOAuthSettings', ${sqlVal(JSON.stringify(data.googleOAuthSettings))});`,
         ]
       : []),
+    `INSERT INTO app_meta (meta_key, meta_value) VALUES ('hazardZones', ${sqlVal(JSON.stringify(normalizeHazardZones(data.hazardZones)))});`,
     ...(data.themeSettings
       ? [
           `INSERT INTO app_meta (meta_key, meta_value) VALUES ('themeSettings', ${sqlVal(JSON.stringify(data.themeSettings))});`,

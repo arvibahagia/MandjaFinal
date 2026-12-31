@@ -167,6 +167,9 @@ const ScheduleManagerPanel = lazy(() =>
 const SiteConfigManagerPanel = lazy(() =>
   import('../components/SiteConfigManagerPanel').then((m) => ({ default: m.SiteConfigManagerPanel }))
 );
+const AdminHazardZonesPanel = lazy(() =>
+  import('../components/AdminHazardZonesPanel').then((m) => ({ default: m.AdminHazardZonesPanel }))
+);
 const TteSettingsPanel = lazy(() =>
   import('../components/TteSettingsPanel').then((m) => ({ default: m.TteSettingsPanel }))
 );
@@ -10117,9 +10120,14 @@ width={640} height={400} />
 
           {/* TAB: PENGATURAN SITUS, HALAMAN KUSTOM & API KEY (KHUSUS SUPER ADMIN) */}
           {activeTab === 'site_config' && isSuperAdmin && (
-            <Suspense fallback={<LazyPanelFallback label="Memuat pengaturan situs..." />}>
-              <SiteConfigManagerPanel initialSubTab={siteConfigInitialTab} />
-            </Suspense>
+            <div className="space-y-6">
+              <Suspense fallback={<LazyPanelFallback label="Memuat pengaturan situs..." />}>
+                <SiteConfigManagerPanel initialSubTab={siteConfigInitialTab} />
+              </Suspense>
+              <Suspense fallback={<LazyPanelFallback label="Memuat pengelola zona rawan bencana..." />}>
+                <AdminHazardZonesPanel isSuperAdmin={isSuperAdmin} />
+              </Suspense>
+            </div>
           )}
 
           {/* Tab kesehatan website dan server */}
