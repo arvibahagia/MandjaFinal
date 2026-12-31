@@ -1216,6 +1216,12 @@ export interface DatabaseSchema {
     apiUrl?: string;
     phoneNumberId?: string;
     apiKeyEnc?: { ciphertext: string; iv: string; authTag: string; last4: string };
+    groupForwardEnabled?: boolean;
+    groupIds?: {
+      semuanya?: string;
+      kecamatan?: string;
+      kelurahan?: Partial<Record<Kelurahan, string>>;
+    };
     updatedAt?: string;
     updatedBy?: string;
   };

@@ -17355,6 +17355,36 @@ async function startServer() {
     return digits;
   };
 
+  const normalizeWhatsappGroupTarget = (raw: string): string => {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    if (/^[0-9-]{8,40}@g\.us$/i.test(clean)) return clean.toLowerCase();
+    if (/^[0-9-]{10,32}$/.test(clean)) return clean;
+    return '';
+  };
+
+  const sanitizeWhatsappGroupIds = (
+    raw: unknown
+  ): { semuanya?: string; kecamatan?: string; kelurahan?: Partial<Record<Kelurahan, string>> } => {
+    const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const semuanya = normalizeWhatsappGroupTarget(String(src.semuanya || ''));
+    const kecamatan = normalizeWhatsappGroupTarget(String(src.kecamatan || ''));
+    const rawKel =
+      src.kelurahan && typeof src.kelurahan === 'object'
+        ? (src.kelurahan as Record<string, unknown>)
+        : {};
+    const kelurahan: Partial<Record<Kelurahan, string>> = {};
+    for (const kel of KELURAHAN_LIST) {
+      const val = normalizeWhatsappGroupTarget(String(rawKel[kel] || ''));
+      if (val) kelurahan[kel] = val;
+    }
+    return {
+      ...(semuanya ? { semuanya } : {}),
+      ...(kecamatan ? { kecamatan } : {}),
+      ...(Object.keys(kelurahan).length > 0 ? { kelurahan } : {}),
+    };
+  };
+
   const isSafeExternalUrl = (rawUrl: string): boolean => {
     try {
       const parsed = new URL(rawUrl);
@@ -17407,6 +17437,8 @@ async function startServer() {
     const apiKey = String(savedKey || envKey || '').trim();
     const enabled =
       saved?.enabled !== undefined ? Boolean(saved.enabled) : Boolean(apiKey);
+    const groupForwardEnabled = Boolean(saved?.groupForwardEnabled);
+    const groupIds = sanitizeWhatsappGroupIds(saved?.groupIds);
     const source: 'dashboard' | 'env' | 'none' =
       saved?.apiKeyEnc && savedKey
         ? 'dashboard'
@@ -17427,6 +17459,8 @@ async function startServer() {
       source,
       configured,
       activeForPublic: Boolean(enabled && configured),
+      groupForwardEnabled,
+      groupIds,
       updatedAt: saved?.updatedAt || '',
       updatedBy: saved?.updatedBy || '',
     };
@@ -17435,13 +17469,28 @@ async function startServer() {
   const sendWhatsappMessage = async (
     toRaw: string,
     message: string,
-    override?: { provider: WhatsappProvider; apiUrl: string; phoneNumberId: string; apiKey: string }
+    override?: { provider: WhatsappProvider; apiUrl: string; phoneNumberId: string; apiKey: string },
+    opts?: { isGroup?: boolean; imageUrl?: string }
   ): Promise<{ ok: boolean; error?: string }> => {
-    const target = normalizeWhatsappTarget(toRaw);
+    const isGroup = Boolean(opts?.isGroup);
+    const target = isGroup
+      ? normalizeWhatsappGroupTarget(toRaw)
+      : normalizeWhatsappTarget(toRaw);
     if (!target) {
-      return { ok: false, error: 'Nomor WhatsApp tujuan tidak valid.' };
+      return {
+        ok: false,
+        error: isGroup
+          ? 'ID Grup WhatsApp tujuan tidak valid (format: 120363xxxxxxxxx@g.us).'
+          : 'Nomor WhatsApp tujuan tidak valid.',
+      };
     }
     const cfg = override || getEffectiveWhatsappConfig();
+    if (isGroup && cfg.provider === 'meta') {
+      return {
+        ok: false,
+        error: 'Meta WhatsApp Cloud API tidak mendukung pengiriman ke grup WhatsApp biasa. Gunakan Fonnte, Wablas, atau Custom.',
+      };
+    }
     if (!override) {
       const fullCfg = getEffectiveWhatsappConfig();
       if (!fullCfg.enabled || !fullCfg.configured) {
@@ -17467,18 +17516,33 @@ async function startServer() {
       let headers: Record<string, string> = {};
       let body = '';
 
+      const safeImageUrl =
+        opts?.imageUrl && /^https?:\/\//i.test(opts.imageUrl) && isSafeExternalUrl(opts.imageUrl)
+          ? opts.imageUrl
+          : '';
+
       if (cfg.provider === 'fonnte') {
         headers = {
           Authorization: cfg.apiKey,
           'Content-Type': 'application/json',
         };
-        body = JSON.stringify({ target, message, countryCode: '62' });
+        body = JSON.stringify({
+          target,
+          message,
+          ...(isGroup ? {} : { countryCode: '62' }),
+          ...(safeImageUrl ? { url: safeImageUrl } : {}),
+        });
       } else if (cfg.provider === 'wablas') {
         headers = {
           Authorization: cfg.apiKey,
           'Content-Type': 'application/json',
         };
-        body = JSON.stringify({ phone: target, message });
+        body = JSON.stringify({
+          phone: target,
+          message,
+          ...(isGroup ? { isGroup: true } : {}),
+          ...(safeImageUrl ? { image: safeImageUrl } : {}),
+        });
       } else if (cfg.provider === 'meta') {
         if (!cfg.phoneNumberId) {
           return { ok: false, error: 'Phone Number ID wajib diisi untuk Meta WhatsApp Cloud API.' };
@@ -17498,7 +17562,13 @@ async function startServer() {
           Authorization: `Bearer ${cfg.apiKey}`,
           'Content-Type': 'application/json',
         };
-        body = JSON.stringify({ target, phone: target, message });
+        body = JSON.stringify({
+          target,
+          phone: target,
+          message,
+          ...(isGroup ? { isGroup: true } : {}),
+          ...(safeImageUrl ? { imageUrl: safeImageUrl } : {}),
+        });
       }
 
       const resp = await fetch(endpoint, {
@@ -17588,6 +17658,8 @@ async function startServer() {
       source: cfg.source,
       configured: cfg.configured,
       activeForPublic: cfg.activeForPublic,
+      groupForwardEnabled: cfg.groupForwardEnabled,
+      groupIds: cfg.groupIds,
       updatedAt: cfg.updatedAt,
       updatedBy: cfg.updatedBy,
     });
@@ -17612,6 +17684,14 @@ async function startServer() {
     }
     const phoneNumberId = String(body.phoneNumberId ?? prev?.phoneNumberId ?? '').trim().slice(0, 80);
     const enabled = body.enabled !== undefined ? Boolean(body.enabled) : Boolean(prev?.enabled);
+    const groupForwardEnabled =
+      body.groupForwardEnabled !== undefined
+        ? Boolean(body.groupForwardEnabled)
+        : Boolean(prev?.groupForwardEnabled);
+    const groupIds =
+      body.groupIds !== undefined
+        ? sanitizeWhatsappGroupIds(body.groupIds)
+        : sanitizeWhatsappGroupIds(prev?.groupIds);
     const clearApiKey = Boolean(body.clearApiKey);
     const rawKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
 
@@ -17632,6 +17712,8 @@ async function startServer() {
       apiUrl: rawApiUrl || DEFAULT_WA_API_URLS[provider],
       phoneNumberId,
       apiKeyEnc,
+      groupForwardEnabled,
+      groupIds,
       updatedAt: new Date().toISOString(),
       updatedBy: req.currentUser!.namaLengkap,
     };
@@ -17648,6 +17730,8 @@ async function startServer() {
       source: cfg.source,
       configured: cfg.configured,
       activeForPublic: cfg.activeForPublic,
+      groupForwardEnabled: cfg.groupForwardEnabled,
+      groupIds: cfg.groupIds,
       updatedAt: cfg.updatedAt,
       updatedBy: cfg.updatedBy,
     });
@@ -17936,8 +18020,16 @@ async function startServer() {
     }
     const body = (req.body || {}) as Record<string, unknown>;
     const toPhone = String(body.toPhone || '').trim();
-    if (!normalizeWhatsappTarget(toPhone)) {
-      res.status(400).json({ error: 'Masukkan nomor WhatsApp tujuan pengujian yang valid (contoh: 081234567890).' });
+    const isGroupTest = toPhone.toLowerCase().endsWith('@g.us');
+    const validTarget = isGroupTest
+      ? normalizeWhatsappGroupTarget(toPhone)
+      : normalizeWhatsappTarget(toPhone);
+    if (!validTarget) {
+      res.status(400).json({
+        error: isGroupTest
+          ? 'ID Grup WhatsApp pengujian tidak valid (contoh: 120363xxxxxxxxx@g.us).'
+          : 'Masukkan nomor WhatsApp atau ID Grup (@g.us) tujuan pengujian yang valid.',
+      });
       return;
     }
     const current = getEffectiveWhatsappConfig();
@@ -17955,14 +18047,17 @@ async function startServer() {
     };
     const result = await sendWhatsappMessage(
       toPhone,
-      `*Tes Koneksi WhatsApp API — LAPOR SiMandja*\n\nPengaturan gateway *${provider.toUpperCase()}* berhasil terhubung. Update resi pelapor akan terkirim otomatis ke nomor WhatsApp pelapor.`,
-      testCfg
+      isGroupTest
+        ? `*Tes Grup WhatsApp — LAPOR SiMandja*\n\nKoneksi gateway *${provider.toUpperCase()}* berhasil terhubung ke grup ini. Laporan kegiatan & temuan kejadian akan diteruskan otomatis sesuai aturan grup.`
+        : `*Tes Koneksi WhatsApp API — LAPOR SiMandja*\n\nPengaturan gateway *${provider.toUpperCase()}* berhasil terhubung. Update resi pelapor akan terkirim otomatis ke nomor WhatsApp pelapor.`,
+      testCfg,
+      { isGroup: isGroupTest }
     );
     if (!result.ok) {
       res.status(400).json({ error: result.error || 'Pengujian WhatsApp API gagal.' });
       return;
     }
-    res.json({ ok: true, message: `Pesan uji berhasil dikirim ke ${normalizeWhatsappTarget(toPhone)}.` });
+    res.json({ ok: true, message: `Pesan uji berhasil dikirim ke ${validTarget}.` });
   });
 
   function getServerApiKey(name: string): string {
@@ -19302,6 +19397,44 @@ async function startServer() {
     };
   };
 
+  const forwardAutoMessageToWhatsappGroups = async (
+    targetKeys: string[],
+    text: string,
+    imageUrl?: string
+  ) => {
+    try {
+      const cfg = getEffectiveWhatsappConfig();
+      if (!cfg.enabled || !cfg.configured || !cfg.groupForwardEnabled) return;
+      if (cfg.provider === 'meta') return;
+
+      const waTargets = new Set<string>();
+      for (const key of targetKeys) {
+        if (key === GROUP_KEY_SEMUANYA && cfg.groupIds.semuanya) {
+          waTargets.add(cfg.groupIds.semuanya);
+        } else if (key === GROUP_KEY_KECAMATAN && cfg.groupIds.kecamatan) {
+          waTargets.add(cfg.groupIds.kecamatan);
+        } else if (key.startsWith('group:kelurahan:')) {
+          const kel = key.slice('group:kelurahan:'.length) as Kelurahan;
+          const kelGid = cfg.groupIds.kelurahan?.[kel];
+          if (kelGid) waTargets.add(kelGid);
+        }
+      }
+      if (waTargets.size === 0) return;
+
+      for (const gid of waTargets) {
+        const res = await sendWhatsappMessage(gid, text, undefined, {
+          isGroup: true,
+          imageUrl,
+        });
+        if (!res.ok) {
+          console.warn(`[WA Group Forward] Gagal kirim ke ${gid}: ${res.error || 'unknown error'}`);
+        }
+      }
+    } catch (err) {
+      console.warn('[WA Group Forward] Error:', (err as Error)?.message || err);
+    }
+  };
+
   const pushSystemAutoMessageToGroups = (
     targetKeys: string[],
     user: StoredUser,
@@ -19338,6 +19471,7 @@ async function startServer() {
     if (db.internalChatMessages.length > 5000) {
       db.internalChatMessages = db.internalChatMessages.slice(-5000);
     }
+    void forwardAutoMessageToWhatsappGroups(targetKeys, text, imageUrl);
   };
 
   const postActivityToInternalGroups = (
