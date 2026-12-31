@@ -34,7 +34,6 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useAccessibility } from '../context/AccessibilityContext';
 import { PwaInstallBanner } from './PwaInstallBanner';
@@ -255,8 +254,29 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { scrollYProgress } = useScroll();
-  const progressX = useSpring(scrollYProgress, { stiffness: 180, damping: 30, mass: 0.3 });
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = progressBarRef.current;
+      if (!el) return;
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      el.style.transform = `scaleX(${ratio})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    update();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [location.pathname]);
 
   type UnifiedTickerItem = {
     id: string;
@@ -528,10 +548,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     }`}
                   >
                     {active && (
-                      <motion.span
-                        layoutId="nav-pill"
-                        className="absolute inset-0 rounded-full bg-mint-400 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)]"
-                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      <span
+                        className="absolute inset-0 rounded-full bg-mint-400 shadow-[0_10px_24px_-12px_rgba(52,211,153,0.9)] transition-opacity duration-200"
                       />
                     )}
                     <span className="relative z-10">{item.label}</span>
@@ -597,13 +615,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     )}
                   </button>
 
-                  <AnimatePresence>
-                    {notifOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -8, scale: 0.97 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                        transition={{ duration: 0.2, ease: EASE_OUT }}
+                  {notifOpen && (
+                      <div
                         className="absolute top-full -right-12 z-[80] mt-2 flex max-h-[min(340px,calc(100dvh-132px))] w-[min(296px,calc(100vw-1.25rem))] origin-top-right flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_22px_50px_-20px_rgba(4,11,9,0.42)] sm:right-0 sm:max-h-[420px] sm:w-[360px] sm:rounded-2xl lg:max-h-[480px] lg:w-[400px]"
                       >
                         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-ink-950 px-3 py-2 text-white">
@@ -775,9 +788,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                             ));
                           })()}
                         </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                      </div>
+                  )}
                 </div>
               )}
 
@@ -837,52 +849,42 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Scroll progress */}
-          <motion.div
+          <div
+            ref={progressBarRef}
             aria-hidden="true"
             style={{
-              scaleX: progressX,
+              transform: 'scaleX(0)',
               background: 'var(--theme-ribbon, linear-gradient(90deg, #0f4635 0%, #2ed99a 50%, #d3f56b 100%))',
             }}
             className="absolute inset-x-0 bottom-0 h-[2px] origin-left"
           />
 
           {/* Mobile drawer */}
-          <AnimatePresence initial={false}>
-            {mobileOpen && (
-              <motion.div
-                key="mobile-drawer"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.34, ease: EASE_OUT }}
-                className="overflow-hidden border-t border-white/10 bg-ink-950 xl:hidden"
-              >
-                <div className="container-shell space-y-4 py-5">
-                  <nav aria-label="Navigasi Mobile" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    {navItems.map((item, index) => {
-                      const active = isPathActive(item.to);
-                      return (
-                        <motion.div
-                          key={item.to}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: 0.03 * index, duration: 0.3 }}
+          {mobileOpen && (
+            <div
+              className="overflow-hidden border-t border-white/10 bg-ink-950 xl:hidden"
+            >
+              <div className="container-shell space-y-4 py-5">
+                <nav aria-label="Navigasi Mobile" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {navItems.map((item) => {
+                    const active = isPathActive(item.to);
+                    return (
+                      <div key={item.to}>
+                        <NavLink
+                          to={item.to}
+                          onClick={closeAllHeaderOverlays}
+                          className={`flex items-center justify-between rounded-xl border px-3.5 py-3 text-sm font-semibold transition-colors ${
+                            active
+                              ? 'border-mint-400/40 bg-mint-400/15 text-white'
+                              : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.06] hover:text-white'
+                          }`}
                         >
-                          <NavLink
-                            to={item.to}
-                            onClick={closeAllHeaderOverlays}
-                            className={`flex items-center justify-between rounded-xl border px-3.5 py-3 text-sm font-semibold transition-colors ${
-                              active
-                                ? 'border-mint-400/40 bg-mint-400/15 text-white'
-                                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.06] hover:text-white'
-                            }`}
-                          >
-                            {item.label}
-                            {active && <span className="h-1.5 w-1.5 rounded-full bg-mint-400" />}
-                          </NavLink>
-                        </motion.div>
-                      );
-                    })}
+                          {item.label}
+                          {active && <span className="h-1.5 w-1.5 rounded-full bg-mint-400" />}
+                        </NavLink>
+                      </div>
+                    );
+                  })}
                     {!isStaffUser && (
                       <NavLink
                         to="/layanan-pengaduan-langsung"
@@ -950,9 +952,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     )}
                   </div>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+            </div>
+          )}
           <ThemeHeaderDecorations />
         </header>
       )}
@@ -1032,26 +1033,17 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Post-Login & Click-to-View Information Pop-up Modal (Hanya Dashboard Anggota & Admin Kelurahan) */}
-      <AnimatePresence>
-        {isInfoNotifDashboard && loginPopupOpen && infoFeeds.length > 0 && (
-          <ModalPortal>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="no-print fixed inset-0 z-[115] flex items-center justify-center bg-ink-950/70 p-3 backdrop-blur-sm sm:p-5"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="simandja-info-popup-title"
+      {isInfoNotifDashboard && loginPopupOpen && infoFeeds.length > 0 && (
+        <ModalPortal>
+          <div
+            className="no-print fixed inset-0 z-[115] flex items-center justify-center bg-ink-950/70 p-3 backdrop-blur-sm sm:p-5"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="simandja-info-popup-title"
+          >
+            <div
+              className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-200/80 bg-white shadow-[0_28px_70px_-24px_rgba(4,11,9,0.75)] sm:max-h-[84dvh] sm:max-w-[450px] md:max-w-[490px]"
             >
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 12 }}
-                transition={{ duration: 0.24, ease: EASE_OUT }}
-                className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-200/80 bg-white shadow-[0_28px_70px_-24px_rgba(4,11,9,0.75)] sm:max-h-[84dvh] sm:max-w-[450px] md:max-w-[490px]"
-              >
               <div className="flex items-center justify-between gap-2.5 border-b border-white/10 bg-ink-950 px-4 py-3 text-white">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-mint-400/30 bg-mint-400/15 text-mint-300">
@@ -1237,11 +1229,10 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   Mengerti &amp; Tutup
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-          </ModalPortal>
-        )}
-      </AnimatePresence>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
 
       {/* Maintenance indicator */}
       {maintenance.enabled && user?.role === 'super_admin' && !isDedicatedMaintenanceScreen && (
@@ -1274,18 +1265,13 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <AnimatePresence>
-        {authToast && (
-          <motion.div
-            key={authToast.id}
-            initial={{ opacity: 0, y: 18, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.96 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            role="status"
-            aria-live="polite"
-            className="no-print pointer-events-none fixed bottom-3.5 left-3 z-[150] w-[min(280px,calc(100vw-5.25rem))] sm:bottom-4 sm:left-4 sm:w-[308px]"
-          >
+      {authToast && (
+        <div
+          key={authToast.id}
+          role="status"
+          aria-live="polite"
+          className="no-print pointer-events-none fixed bottom-3.5 left-3 z-[150] w-[min(280px,calc(100vw-5.25rem))] sm:bottom-4 sm:left-4 sm:w-[308px]"
+        >
             <div
               className={`pointer-events-auto relative overflow-hidden rounded-xl border px-3 py-2 text-white shadow-[0_16px_40px_-14px_rgba(4,11,9,0.65)] sm:px-3.5 sm:py-2.5 ${
                 authToast.type === 'success'
@@ -1346,10 +1332,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <X className="h-3 w-3" />
                 </button>
               </div>
-              <motion.div
-                initial={{ scaleX: 1 }}
-                animate={{ scaleX: 0 }}
-                transition={{ duration: 4.5, ease: 'linear' }}
+              <div
                 className={`absolute right-0 bottom-0 left-0 h-[2px] origin-left ${
                   authToast.type === 'success'
                     ? 'bg-mint-400'
@@ -1361,9 +1344,8 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 }`}
               />
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       {sessionNotice && (
         <div className="no-print border-b border-red-200 bg-red-50 px-4 py-3">
@@ -1529,15 +1511,9 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       )}
 
       <main id="konten-utama" className="min-w-0 w-full flex-1">
-        <motion.div
-          key={location.pathname}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="min-w-0"
-        >
+        <div key={location.pathname} className="min-w-0">
           {children}
-        </motion.div>
+        </div>
       </main>
 
       {/* Footer (disembunyikan di maintenance, dashboard admin/CS/anggota & layanan pengaduan langsung) */}
@@ -1953,27 +1929,22 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
           </React.Suspense>
         )}
 
-      <AnimatePresence>
-        {showBackToTop && !isDedicatedMaintenanceScreen && (
-          <motion.button
-            type="button"
-            initial={{ opacity: 0, scale: 0.8, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.8, y: 10 }}
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            aria-label="Kembali ke atas"
-            className={`no-print fixed right-4 sm:right-6 z-40 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-ink-950 text-white shadow-xl ring-1 ring-white/10 transition-colors hover:bg-ink-800 ${
-              !isStaffUser &&
-              location.pathname !== '/layanan-pengaduan-langsung' &&
-              location.pathname !== '/live-agent'
-                ? 'bottom-24 sm:bottom-28'
-                : 'bottom-4 sm:bottom-5'
-            }`}
-          >
-            <ArrowUp className="h-4 w-4" />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {showBackToTop && !isDedicatedMaintenanceScreen && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Kembali ke atas"
+          className={`no-print fixed right-4 sm:right-6 z-40 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-ink-950 text-white shadow-xl ring-1 ring-white/10 transition-colors hover:bg-ink-800 ${
+            !isStaffUser &&
+            location.pathname !== '/layanan-pengaduan-langsung' &&
+            location.pathname !== '/live-agent'
+              ? 'bottom-24 sm:bottom-28'
+              : 'bottom-4 sm:bottom-5'
+          }`}
+        >
+          <ArrowUp className="h-4 w-4" />
+        </button>
+      )}
 
       {!isDedicatedMaintenanceScreen && <PwaInstallBanner />}
     </div>

@@ -97,6 +97,7 @@ export default defineConfig(() => {
           return deps.filter(
             (dep) =>
               !dep.includes('vendor-maps') &&
+              !dep.includes('vendor-motion') &&
               !dep.includes('jspdf') &&
               !dep.includes('html2canvas') &&
               !dep.includes('qrcode')
@@ -117,9 +118,6 @@ export default defineConfig(() => {
             }
             if (id.includes('/leaflet/')) {
               return 'vendor-maps';
-            }
-            if (id.includes('motion') || id.includes('framer-motion')) {
-              return 'vendor-motion';
             }
             if (id.includes('lucide-react')) {
               return 'vendor-icons';

@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   UserCheck,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { getPublicCategoryMeta } from '../lib/publicInfoCategories';
@@ -491,10 +490,7 @@ export function HomePage() {
 
           {/* Operational facts */}
           {isSectionVisible(siteConfig, 'home.factsStrip') && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.45, duration: 0.7 }}
+          <div
             className="relative mt-12 grid grid-cols-2 gap-y-6 border-t border-white/25 pt-7 md:grid-cols-4 lg:mt-16 lg:pt-8"
           >
             {[
@@ -520,7 +516,7 @@ export function HomePage() {
                 </div>
               </div>
             ))}
-          </motion.div>
+          </div>
           )}
         </div>
       </section>
@@ -665,12 +661,9 @@ export function HomePage() {
                       </div>
                       {typeof kpi.progress === 'number' && (
                         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            whileInView={{ width: `${kpi.progress}%` }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                            className="h-full rounded-full bg-emerald-600"
+                          <div
+                            className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-700 ease-out"
+                            style={{ transform: `scaleX(${Math.max(0, Math.min(1, kpi.progress / 100))})` }}
                           />
                         </div>
                       )}
@@ -781,12 +774,11 @@ export function HomePage() {
               aria-hidden="true"
               className="absolute top-[22px] right-8 left-8 hidden h-px bg-slate-300/70 lg:block"
             >
-              <motion.div
-                animate={{
-                  width: `${(activeStepIdx / (TRANSPARENCY_STEPS.length - 1)) * 100}%`,
+              <div
+                className="h-full w-full origin-left bg-emerald-700 transition-transform duration-500 ease-out"
+                style={{
+                  transform: `scaleX(${activeStepIdx / (TRANSPARENCY_STEPS.length - 1)})`,
                 }}
-                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                className="h-full bg-emerald-700"
               />
             </div>
 
@@ -837,8 +829,7 @@ export function HomePage() {
                       </p>
                     </div>
                     {isActive && (
-                      <motion.span
-                        layoutId="step-marker"
+                      <span
                         className="absolute inset-x-4 -bottom-px h-[2px] rounded-full bg-mint-400"
                       />
                     )}
@@ -848,15 +839,10 @@ export function HomePage() {
             </div>
           </div>
 
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeStep.num}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="relative mt-5 overflow-hidden rounded-3xl bg-ink-950 p-6 text-white sm:p-8 lg:mt-6 lg:p-10"
-            >
+          <div
+            key={activeStep.num}
+            className="relative mt-5 overflow-hidden rounded-3xl bg-ink-950 p-6 text-white transition-opacity duration-300 sm:p-8 lg:mt-6 lg:p-10"
+          >
 
               <div className="relative grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
                 <div className="space-y-3 lg:col-span-7">
@@ -935,8 +921,7 @@ export function HomePage() {
                   </div>
                 </div>
               </div>
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </div>
       </section>
       )}
