@@ -364,6 +364,8 @@ export interface FaceVerificationSettings {
   preferredEngine?: 'auto' | 'human' | 'onnx';
   arcfaceOnnxUrl?: string;
   minifasnetOnnxUrl?: string;
+  minAttendanceRadiusMeters?: number;
+  maxAttendanceRadiusMeters?: number;
   updatedAt?: string;
   updatedBy?: string;
 }
