@@ -2930,10 +2930,9 @@ html[data-color-mode='dark'] [tabindex]:not([tabindex='-1']):focus-visible {
 }
 
 /* =========================================================================
-   GLOBAL CIVIC ANTI-SLOP LAYER (All Pages & All Dashboards)
-   Shifts overly bubbly, floating AI-template containers toward grounded,
-   high-contrast, architectural public-service UI while preserving all 8
-   themes, dark/light modes, avatars, modals, and interactive behavior.
+   GLOBAL CIVIC DESIGN LAYER (All Pages & All Dashboards)
+   Grounds public-service containers into high-contrast, architectural UI
+   while preserving all 8 themes, dark/light modes, avatars, modals, and behavior.
    ========================================================================= */
 .rounded-\[28px\],
 .rounded-\[24px\],

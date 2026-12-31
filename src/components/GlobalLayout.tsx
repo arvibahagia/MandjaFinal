@@ -232,7 +232,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
     authToast,
     dismissAuthToast,
     maintenance,
-    maintenanceLoaded,
     serverDown,
     activeEmergencyBanner,
     dismissEmergencyBanner,
@@ -391,7 +390,6 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
   const isDedicatedMaintenanceScreen =
     location.pathname === '/maintenance' ||
     serverDown ||
-    (!maintenanceLoaded && location.pathname !== '/masuk') ||
     (maintenance.enabled && user?.role !== 'super_admin');
 
   const isInfoNotifDashboard =

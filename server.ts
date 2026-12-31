@@ -9853,6 +9853,71 @@ async function startServer() {
     res.json({ ok: true, id: report.id });
   });
 
+  app.patch('/api/reports/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    const report = db.reports.find((r) => r.id === req.params.id);
+    if (!report) {
+      res.status(404).json({ error: 'Laporan tidak ditemukan.' });
+      return;
+    }
+    if (user.role !== 'pelapor' || report.userId !== user.id) {
+      res.status(403).json({
+        error: 'Hanya pelapor pemilik laporan yang dapat mengubah laporan ini.',
+      });
+      return;
+    }
+    if (report.tahap !== 'Tulis Laporan') {
+      res.status(400).json({
+        error:
+          'Laporan yang sudah masuk tahap verifikasi atau tindak lanjut tidak dapat diubah.',
+      });
+      return;
+    }
+
+    const { judul, isiLaporan, lokasi, kelurahan, urgensi } = req.body ?? {};
+    const nextJudul = typeof judul === 'string' ? judul.trim() : report.judul;
+    const nextIsi = typeof isiLaporan === 'string' ? isiLaporan.trim() : report.isiLaporan;
+    const nextLokasi = typeof lokasi === 'string' ? lokasi.trim() : report.lokasi;
+    const nextKelurahan = typeof kelurahan === 'string' ? kelurahan.trim() : report.kelurahan;
+    const nextUrgensi = typeof urgensi === 'string' ? urgensi.trim() : report.urgensi;
+
+    if (!nextJudul || !nextIsi || !nextLokasi) {
+      res.status(400).json({
+        error: 'Judul, lokasi, dan kronologi laporan tidak boleh kosong.',
+      });
+      return;
+    }
+    if (nextJudul.length > 200 || nextIsi.length > 5000 || nextLokasi.length > 400) {
+      res.status(400).json({
+        error: 'Panjang teks melebihi batas (Judul maks 200, Lokasi maks 400, Kronologi maks 5.000 karakter).',
+      });
+      return;
+    }
+    if (!KELURAHAN_LIST.includes(nextKelurahan as Kelurahan)) {
+      res.status(400).json({
+        error: 'Kelurahan harus salah satu dari 4 kelurahan Kecamatan Mandalajati.',
+      });
+      return;
+    }
+    const validUrgensi: Urgensi[] = ['Darurat', 'Tinggi', 'Sedang', 'Rendah'];
+    if (!validUrgensi.includes(nextUrgensi as Urgensi)) {
+      res.status(400).json({ error: 'Tingkat urgensi tidak valid.' });
+      return;
+    }
+
+    report.judul = nextJudul;
+    report.isiLaporan = nextIsi;
+    report.lokasi = nextLokasi;
+    report.kelurahan = nextKelurahan as Kelurahan;
+    report.urgensi = nextUrgensi as Urgensi;
+    report.updatedAt = new Date().toISOString();
+
+    saveDatabase();
+    broadcastReportScoped(report);
+
+    res.json({ report });
+  });
+
   // Super Admin & Scoped Admin Kelurahan: Designate (Tunjuk) Anggota + Notify On-Duty / Non-Shift Anggota
   const notifySuperAdminsKelurahanTakeover = (
     actor: StoredUser,
@@ -12954,7 +13019,7 @@ async function startServer() {
     const storageRwStatus: HealthLevel = storageRwOk ? 'healthy' : 'critical';
     overallStatus = escalate(overallStatus, storageRwStatus);
 
-    // 6. Cache & WebSocket & Push & Gemini AI Key (boolean only — never leak secrets)
+    // 6. Cache, WebSocket & Push Status
     const cacheSize = publicResponseCache.size;
     const cacheStatus: HealthLevel = cacheSize >= 120 ? 'warning' : 'healthy';
 
@@ -25629,6 +25694,8 @@ async function startServer() {
         'Disallow: /anggota',
         'Disallow: /dashboard',
         'Disallow: /pengaturan',
+        'Disallow: /cs',
+        'Disallow: /reset-sandi',
         '',
         `Sitemap: ${base}/sitemap.xml`,
         '',
@@ -25783,7 +25850,7 @@ async function startServer() {
         etag: true,
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
           } else if (
             filePath.includes(`${path.sep}assets${path.sep}`) &&
             /[-.][a-zA-Z0-9_-]{6,}\.(js|css|wasm)$/.test(filePath)
@@ -25808,11 +25875,11 @@ async function startServer() {
     app.get('*', (req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       const acceptEncoding = String(req.headers['accept-encoding'] || '');
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-      res.setHeader('Pragma', 'no-cache');
+      // Use no-cache (not no-store) so browsers can use Back/Forward Cache (bfcache) while still revalidating fresh HTML
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
       res.setHeader('Vary', 'Accept-Encoding');
 
-      // Inject live maintenance state into RAM-cached, compressed HTML so frame 1 never flashes and TTFB stays minimal
+      // Inject live maintenance state, theme, and absolute SEO meta URLs into RAM-cached compressed HTML so frame 1 never flashes and TTFB stays minimal
       try {
         const stat = fs.statSync(indexHtml);
         if (stat.mtimeMs !== cachedIndexMtime || !cachedIndexRaw) {
@@ -25820,6 +25887,7 @@ async function startServer() {
           cachedIndexMtime = stat.mtimeMs;
           cachedHtmlKey = '';
         }
+        const seoBase = resolveSeoBaseUrl(req);
         const maintPayload = db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG;
         const safeJson = JSON.stringify({
           enabled: Boolean(maintPayload.enabled),
@@ -25840,12 +25908,23 @@ async function startServer() {
           theme: resolvedThemeNow.theme,
           settings: effectiveThemeSettings,
         }).replace(/</g, '\\u003c');
-        const cacheKey = `${cachedIndexMtime}|${safeJson}|${safeThemeJson}`;
+        const cleanPath = String(req.path || '/').replace(/["'<>&]/g, '');
+        const cacheKey = `${cachedIndexMtime}|${seoBase}|${safeJson}|${safeThemeJson}`;
         if (cacheKey !== cachedHtmlKey || !cachedHtmlRaw) {
-          const injected = cachedIndexRaw.replace(
-            '</head>',
-            `<script>window.__SIMANDJA_MAINTENANCE__=${safeJson};window.__SIMANDJA_THEME__=${safeThemeJson};</script></head>`
-          );
+          const absLogo = `${seoBase}/assets/logo-simandja.png`;
+          const injected = cachedIndexRaw
+            .replace(
+              'content="/assets/logo-simandja.png"',
+              `content="${absLogo}"`
+            )
+            .replace(
+              'content="/assets/logo-simandja.png"',
+              `content="${absLogo}"`
+            )
+            .replace(
+              '</head>',
+              `<link rel="canonical" href="${seoBase}/" /><meta property="og:url" content="${seoBase}/" /><script>window.__SIMANDJA_MAINTENANCE__=${safeJson};window.__SIMANDJA_THEME__=${safeThemeJson};</script></head>`
+            );
           cachedHtmlRaw = Buffer.from(injected, 'utf8');
           cachedHtmlBr = zlib.brotliCompressSync(cachedHtmlRaw, {
             params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
@@ -25857,6 +25936,16 @@ async function startServer() {
           res.setHeader('X-Maintenance-Mode', '1');
         }
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        if (cleanPath !== '/' && cachedHtmlRaw) {
+          const perPathHtml = cachedHtmlRaw
+            .toString('utf8')
+            .replace(
+              `<link rel="canonical" href="${seoBase}/" /><meta property="og:url" content="${seoBase}/" />`,
+              `<link rel="canonical" href="${seoBase}${cleanPath}" /><meta property="og:url" content="${seoBase}${cleanPath}" />`
+            );
+          res.send(perPathHtml);
+          return;
+        }
         if (/\bbr\b/i.test(acceptEncoding) && cachedHtmlBr) {
           res.setHeader('Content-Encoding', 'br');
           res.send(cachedHtmlBr);

@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive,
-  ArrowUpRight,
+  Bell,
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Compass,
   Eye,
@@ -17,6 +19,7 @@ import {
   MapPin,
   MessageCircle,
   MessageSquare,
+  Pencil,
   Printer,
   Search,
   Send,
@@ -37,7 +40,14 @@ import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { computeReportSla } from '../lib/sla';
-import { Report, TAHAPAN_TRANSPARANSI, Urgensi } from '../types';
+import {
+  KELURAHAN_LIST,
+  Kelurahan,
+  Report,
+  TAHAPAN_TRANSPARANSI,
+  URGENSI_LIST,
+  Urgensi,
+} from '../types';
 
 const URGENCY_STYLES: Record<
   Urgensi,
@@ -116,6 +126,9 @@ export function UserDashboardPage() {
   const [previewPhoto, setPreviewPhoto] = useState<{ src: string; caption: string } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'Aktif' | 'Selesai'>('Aktif');
+  const [urgencyFilter, setUrgencyFilter] = useState<'Semua' | Urgensi>('Semua');
+  const [sortOrder, setSortOrder] = useState<'prioritas' | 'terbaru' | 'terlama'>('prioritas');
+  const [activityExpanded, setActivityExpanded] = useState(false);
 
   // Per-report Review & Reply Thread State
   const [openReviewId, setOpenReviewId] = useState<string | null>(focusReportId || null);
@@ -123,6 +136,24 @@ export function UserDashboardPage() {
   const [reviewText, setReviewText] = useState<Record<string, string>>({});
   const [reviewSubmittingId, setReviewSubmittingId] = useState<string | null>(null);
   const [reviewNotice, setReviewNotice] = useState<Record<string, string>>({});
+
+  // Edit unverified report state
+  const [editingReport, setEditingReport] = useState<Report | null>(null);
+  const [editForm, setEditForm] = useState<{
+    judul: string;
+    kelurahan: Kelurahan;
+    urgensi: Urgensi;
+    lokasi: string;
+    isiLaporan: string;
+  }>({
+    judul: '',
+    kelurahan: KELURAHAN_LIST[0],
+    urgensi: 'Sedang',
+    lokasi: '',
+    isiLaporan: '',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
 
   // Delete unverified report state
   const [confirmDeleteReport, setConfirmDeleteReport] = useState<Report | null>(null);
@@ -207,6 +238,54 @@ export function UserDashboardPage() {
     return { total, aktif, selesai, completionRate };
   }, [reports]);
 
+  const unreadReplyReportIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const n of notifications) {
+      if (!n.read && n.type === 'review_reply') {
+        ids.add(n.reportId);
+      }
+    }
+    return ids;
+  }, [notifications]);
+
+  const recentActivities = useMemo(() => {
+    if (notifications.length > 0) {
+      return notifications.slice(0, 4).map((n) => ({
+        id: n.id,
+        reportId: n.reportId,
+        ticketNumber: n.ticketNumber,
+        text: n.message,
+        createdAt: n.createdAt,
+        unread: !n.read,
+      }));
+    }
+    const items: Array<{
+      id: string;
+      reportId: string;
+      ticketNumber: string;
+      text: string;
+      createdAt: string;
+      unread: boolean;
+    }> = [];
+    for (const r of reports) {
+      const hist = r.progressHistory || [];
+      for (const h of hist) {
+        if (h.tahap === 'Tulis Laporan' && hist.length > 1) continue;
+        items.push({
+          id: `${r.id}-${h.id}`,
+          reportId: r.id,
+          ticketNumber: r.ticketNumber,
+          text: `${h.tahap}: ${h.catatan}`,
+          createdAt: h.timestamp,
+          unread: false,
+        });
+      }
+    }
+    return items
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 4);
+  }, [notifications, reports]);
+
   const filteredReports = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const urgWeight: Record<string, number> = {
@@ -220,6 +299,7 @@ export function UserDashboardPage() {
         const isDone = r.tahap === 'Selesai' || Boolean(r.kasusDitutup);
         if (statusFilter === 'Aktif' && isDone) return false;
         if (statusFilter === 'Selesai' && !isDone) return false;
+        if (urgencyFilter !== 'Semua' && r.urgensi !== urgencyFilter) return false;
         if (!q) return true;
         return (
           r.ticketNumber.toLowerCase().includes(q) ||
@@ -229,12 +309,18 @@ export function UserDashboardPage() {
       })
       .slice()
       .sort((a, b) => {
+        if (sortOrder === 'terbaru') {
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        }
+        if (sortOrder === 'terlama') {
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        }
         const ua = urgWeight[a.urgensi] ?? 9;
         const ub = urgWeight[b.urgensi] ?? 9;
         if (ua !== ub) return ua - ub;
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
-  }, [reports, searchTerm, statusFilter]);
+  }, [reports, searchTerm, statusFilter, urgencyFilter, sortOrder]);
 
   useEffect(() => {
     if (filteredReports.length === 0) return;
@@ -278,6 +364,42 @@ export function UserDashboardPage() {
     if (!ok) return;
     await logout();
     navigate('/');
+  };
+
+  const openEditModal = (rep: Report) => {
+    setEditError('');
+    setEditingReport(rep);
+    setEditForm({
+      judul: rep.judul,
+      kelurahan: rep.kelurahan,
+      urgensi: rep.urgensi,
+      lokasi: rep.lokasi,
+      isiLaporan: rep.isiLaporan,
+    });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingReport) return;
+    setSavingEdit(true);
+    setEditError('');
+    setDeleteNotice('');
+    try {
+      const res = await apiFetch<{ report: Report }>(
+        `/api/reports/${encodeURIComponent(editingReport.id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(editForm),
+        }
+      );
+      setReports((prev) => prev.map((r) => (r.id === res.report.id ? res.report : r)));
+      setDeleteNotice(`Laporan ${res.report.ticketNumber} berhasil diperbarui.`);
+      setEditingReport(null);
+    } catch (err) {
+      setEditError((err as Error).message);
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -359,43 +481,30 @@ export function UserDashboardPage() {
           to: '/buat-laporan',
         },
         {
+          id: 'peta_bencana',
+          label: 'Peta Bencana',
+          icon: Compass,
+          to: '/peta-rawan-bencana',
+        },
+        {
+          id: 'live_chat',
+          label: 'Live Chat Posko',
+          icon: MessageCircle,
+          to: '/layanan-pengaduan-langsung',
+        },
+        {
+          id: 'bantuan_darurat',
+          label: 'Bantuan Darurat',
+          icon: Headphones,
+          to: '/pusat-bantuan',
+        },
+        {
           id: 'pengaturan',
           label: 'Pengaturan Profil',
           icon: Settings,
           to: '/pengaturan',
         },
       ],
-    },
-  ];
-
-  const quickServices = [
-    {
-      to: '/buat-laporan',
-      title: 'Buat Laporan',
-      desc: 'Kirim aduan disertai foto & lokasi',
-      icon: FilePlus2,
-      tone: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80 group-hover:bg-emerald-600 group-hover:text-white',
-    },
-    {
-      to: '/peta-rawan-bencana',
-      title: 'Peta Bencana',
-      desc: 'Pantau cuaca & titik rawan wilayah',
-      icon: Compass,
-      tone: 'bg-sky-50 text-sky-700 ring-sky-200/80 group-hover:bg-sky-600 group-hover:text-white',
-    },
-    {
-      to: '/layanan-pengaduan-langsung',
-      title: 'Live Chat Posko',
-      desc: 'Tanya langsung petugas piket',
-      icon: MessageCircle,
-      tone: 'bg-teal-50 text-teal-700 ring-teal-200/80 group-hover:bg-teal-600 group-hover:text-white',
-    },
-    {
-      to: '/pusat-bantuan',
-      title: 'Bantuan Darurat',
-      desc: 'Nomor penting & kontak cepat 24 jam',
-      icon: Headphones,
-      tone: 'bg-amber-50 text-amber-700 ring-amber-200/80 group-hover:bg-amber-600 group-hover:text-white',
     },
   ];
 
@@ -508,6 +617,30 @@ width={44} height={44} />
                   </Link>
                 </div>
               </div>
+
+              <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/10 pt-3 text-[11px] font-semibold text-slate-200 lg:hidden">
+                <Link
+                  to="/peta-rawan-bencana"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-mint-300"
+                >
+                  <Compass className="h-3.5 w-3.5 text-mint-300" />
+                  Peta Bencana
+                </Link>
+                <Link
+                  to="/layanan-pengaduan-langsung"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-mint-300"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-mint-300" />
+                  Live Chat
+                </Link>
+                <Link
+                  to="/pusat-bantuan"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-mint-300"
+                >
+                  <Headphones className="h-3.5 w-3.5 text-mint-300" />
+                  Darurat
+                </Link>
+              </div>
             </section>
 
             {/* Kartu statistik ringkasan */}
@@ -598,37 +731,6 @@ width={44} height={44} />
               </div>
             </div>
 
-            {/* Akses cepat layanan */}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {quickServices.map((svc) => {
-                const Icon = svc.icon;
-                return (
-                  <Link
-                    key={svc.to}
-                    to={svc.to}
-                    className="group flex items-start justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-xs transition-all hover:border-emerald-300 hover:bg-white hover:shadow-md"
-                  >
-                    <div className="flex min-w-0 items-start gap-2.5">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 transition-all duration-200 ${svc.tone}`}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-ink-950 group-hover:text-emerald-900">
-                          {svc.title}
-                        </p>
-                        <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-slate-500">
-                          {svc.desc}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-emerald-700" />
-                  </Link>
-                );
-              })}
-            </div>
-
             {newTicket && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300/70 bg-gradient-to-r from-emerald-50 via-white to-mint-50/40 p-4 text-sm text-emerald-950 shadow-sm">
                 <div className="flex items-start gap-3">
@@ -664,6 +766,82 @@ width={44} height={44} />
                 >
                   Tutup
                 </button>
+              </div>
+            )}
+
+            {recentActivities.length > 0 && (
+              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setActivityExpanded((prev) => !prev)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-slate-50/80"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
+                      <Bell className="h-3.5 w-3.5" />
+                      {recentActivities.some((a) => a.unread) && (
+                        <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                      )}
+                    </span>
+                    <div className="min-w-0 truncate text-xs text-slate-700">
+                      <span className="mr-1.5 font-mono text-[10.5px] font-bold text-emerald-800">
+                        {recentActivities[0].ticketNumber}
+                      </span>
+                      <span className="font-medium">{recentActivities[0].text}</span>
+                    </div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-slate-500">
+                    {activityExpanded ? 'Tutup' : `Aktivitas (${recentActivities.length})`}
+                    {activityExpanded ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                </button>
+                {activityExpanded && (
+                  <ul className="divide-y divide-slate-100 border-t border-slate-100 bg-slate-50/50">
+                    {recentActivities.map((act) => (
+                      <li key={act.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = reports.find((r) => r.id === act.reportId);
+                            if (target) {
+                              const isDone =
+                                target.tahap === 'Selesai' || Boolean(target.kasusDitutup);
+                              setStatusFilter(isDone ? 'Selesai' : 'Aktif');
+                              setUrgencyFilter('Semua');
+                              setSearchTerm('');
+                              setOpenReviewId(target.id);
+                              window.setTimeout(() => {
+                                document
+                                  .getElementById(`report-card-${target.id}`)
+                                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              }, 80);
+                            }
+                          }}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-emerald-50/50"
+                        >
+                          <div className="min-w-0 truncate text-slate-700">
+                            <span
+                              className={`mr-2 inline-block h-1.5 w-1.5 rounded-full align-middle ${
+                                act.unread ? 'bg-amber-500' : 'bg-emerald-400'
+                              }`}
+                            />
+                            <span className="mr-1.5 font-mono text-[10.5px] font-bold text-ink-950">
+                              {act.ticketNumber}
+                            </span>
+                            <span>{act.text}</span>
+                          </div>
+                          <span className="shrink-0 font-mono text-[10px] text-slate-400 tabular-nums">
+                            {formatDateIndo(act.createdAt, true)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 
@@ -733,26 +911,55 @@ width={44} height={44} />
               </div>
 
               {reports.length > 0 && (
-                <div className="relative">
-                  <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    aria-label="Cari laporan pengaduan"
-                    placeholder="Cari nomor tiket, judul laporan, atau lokasi kejadian..."
-                    className="field rounded-2xl border-slate-200 bg-slate-50/70 py-3 pl-11 pr-10 text-xs transition-colors focus:bg-white"
-                  />
-                  {searchTerm && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchTerm('')}
-                      aria-label="Hapus pencarian"
-                      className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      aria-label="Cari laporan pengaduan"
+                      placeholder="Cari nomor tiket, judul laporan, atau lokasi kejadian..."
+                      className="field rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pl-11 pr-10 text-xs transition-colors focus:bg-white"
+                    />
+                    {searchTerm && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchTerm('')}
+                        aria-label="Hapus pencarian"
+                        className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <select
+                      aria-label="Filter urgensi"
+                      value={urgencyFilter}
+                      onChange={(e) => setUrgencyFilter(e.target.value as 'Semua' | Urgensi)}
+                      className="field w-auto cursor-pointer rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pr-8 pl-3 text-xs font-semibold text-slate-700 transition-colors focus:bg-white"
                     >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                      <option value="Semua">Semua Urgensi</option>
+                      {URGENSI_LIST.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Urutkan laporan"
+                      value={sortOrder}
+                      onChange={(e) =>
+                        setSortOrder(e.target.value as 'prioritas' | 'terbaru' | 'terlama')
+                      }
+                      className="field w-auto cursor-pointer rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pr-8 pl-3 text-xs font-semibold text-slate-700 transition-colors focus:bg-white"
+                    >
+                      <option value="prioritas">Prioritas</option>
+                      <option value="terbaru">Terbaru</option>
+                      <option value="terlama">Terlama</option>
+                    </select>
+                  </div>
                 </div>
               )}
 
@@ -839,6 +1046,24 @@ width={44} height={44} />
                           ? [rep.fotoUrl]
                           : [];
                     const currentStarValue = reviewRating[rep.id] ?? 5;
+                    const proofPhotos = (rep.progressHistory || [])
+                      .filter((h) => Boolean(h.fotoUrl))
+                      .map((h) => ({
+                        src: h.fotoUrl!,
+                        caption: `${rep.ticketNumber} · Bukti ${h.tahap} (${h.updatedBy})`,
+                      }));
+                    const officerEntries = (rep.progressHistory || []).filter(
+                      (h) => h.tahap !== 'Tulis Laporan' && h.catatan
+                    );
+                    const latestOfficerNote =
+                      officerEntries.length > 0
+                        ? officerEntries[officerEntries.length - 1]
+                        : null;
+                    const hasUnreadReply = unreadReplyReportIds.has(rep.id);
+                    const needsReview =
+                      rep.tahap === 'Selesai' &&
+                      !rep.kasusDitutup &&
+                      !(rep.reviews || []).some((rv) => rv.authorRole === 'pelapor');
 
                     return (
                       <article
@@ -922,65 +1147,135 @@ width={44} height={44} />
                               </span>
                             </div>
 
-                            {photos.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                                  <Camera className="h-3.5 w-3.5 text-emerald-700" />
-                                  {photos.length} Lampiran Foto:
-                                </span>
-                                {photos.map((photoSrc, idx) => (
-                                  <button
-                                    key={`${rep.id}-photo-${idx}`}
-                                    type="button"
-                                    onClick={() =>
-                                      setPreviewPhoto({
-                                        src: photoSrc,
-                                        caption: `${rep.ticketNumber} · Foto Kejadian ${idx + 1}/${photos.length}`,
-                                      })
-                                    }
-                                    title={`Perbesar foto kejadian ${idx + 1}`}
-                                    className="group relative h-12 w-12 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-xs transition-all hover:scale-105 hover:border-emerald-400 hover:shadow-md"
-                                  >
-                                    <img
-                                      src={photoSrc}
-                                      alt={`Foto kejadian ${idx + 1} ${rep.ticketNumber}`}
-                                      loading="lazy"
-                                      decoding="async"
-                                      className="h-full w-full object-cover"
-width={640} height={400} />
-                                  </button>
-                                ))}
+                            {(photos.length > 0 || proofPhotos.length > 0) && (
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                {photos.length > 0 && (
+                                  <>
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                                      <Camera className="h-3.5 w-3.5 text-emerald-700" />
+                                      {photos.length} Foto:
+                                    </span>
+                                    {photos.map((photoSrc, idx) => (
+                                      <button
+                                        key={`${rep.id}-photo-${idx}`}
+                                        type="button"
+                                        onClick={() =>
+                                          setPreviewPhoto({
+                                            src: photoSrc,
+                                            caption: `${rep.ticketNumber} · Foto Kejadian ${idx + 1}/${photos.length}`,
+                                          })
+                                        }
+                                        title={`Perbesar foto kejadian ${idx + 1}`}
+                                        className="group relative h-11 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-xs transition-all hover:scale-105 hover:border-emerald-400 hover:shadow-md"
+                                      >
+                                        <img
+                                          src={photoSrc}
+                                          alt={`Foto kejadian ${idx + 1} ${rep.ticketNumber}`}
+                                          loading="lazy"
+                                          decoding="async"
+                                          className="h-full w-full object-cover"
+                                          width={640}
+                                          height={400}
+                                        />
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                                {proofPhotos.length > 0 && (
+                                  <>
+                                    <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-800">
+                                      <ShieldCheck className="h-3 w-3" />
+                                      Bukti Petugas ({proofPhotos.length}):
+                                    </span>
+                                    {proofPhotos.map((pf, idx) => (
+                                      <button
+                                        key={`${rep.id}-proof-${idx}`}
+                                        type="button"
+                                        onClick={() => setPreviewPhoto(pf)}
+                                        title={pf.caption}
+                                        className="group relative h-11 w-11 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-emerald-300 bg-emerald-50 shadow-xs transition-all hover:scale-105 hover:border-emerald-500 hover:shadow-md"
+                                      >
+                                        <img
+                                          src={pf.src}
+                                          alt={pf.caption}
+                                          loading="lazy"
+                                          decoding="async"
+                                          className="h-full w-full object-cover"
+                                          width={640}
+                                          height={400}
+                                        />
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
                               </div>
+                            )}
+
+                            {latestOfficerNote && (
+                              <p className="truncate text-[11px] text-emerald-900/80">
+                                <span className="font-bold text-emerald-800">
+                                  Catatan {latestOfficerNote.updatedBy}:
+                                </span>{' '}
+                                {latestOfficerNote.catatan}
+                              </p>
                             )}
                           </div>
 
                           <div className="flex shrink-0 flex-wrap items-center gap-2">
                             {rep.tahap === 'Tulis Laporan' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDeleteError('');
-                                  setConfirmDeleteReport(rep);
-                                }}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Hapus
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(rep)}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDeleteError('');
+                                    setConfirmDeleteReport(rep);
+                                  }}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Hapus
+                                </button>
+                              </>
                             )}
                             <button
                               type="button"
                               onClick={() =>
                                 setOpenReviewId((curr) => (curr === rep.id ? null : rep.id))
                               }
-                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                              title={
+                                hasUnreadReply
+                                  ? 'Ada balasan baru dari Super Admin'
+                                  : needsReview
+                                    ? 'Laporan selesai — silakan beri penilaian'
+                                    : 'Lihat ulasan dan balasan'
+                              }
+                              className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                                 openReviewId === rep.id
                                   ? 'border-emerald-600 bg-emerald-50 text-emerald-950 shadow-xs'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                                  : hasUnreadReply
+                                    ? 'border-emerald-400 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-50'
+                                    : needsReview
+                                      ? 'border-amber-300 bg-amber-50/70 text-amber-900 hover:bg-amber-50'
+                                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                               }`}
                             >
                               <MessageSquare className="h-3.5 w-3.5" />
                               Ulasan ({rep.reviews?.length || 0})
+                              {(hasUnreadReply || needsReview) && (
+                                <span
+                                  className={`h-2 w-2 rounded-full ${
+                                    hasUnreadReply ? 'bg-emerald-500' : 'bg-amber-500'
+                                  }`}
+                                />
+                              )}
                             </button>
                             <Link
                               to={`/cek-status/${encodeURIComponent(rep.ticketNumber)}`}
@@ -1237,6 +1532,140 @@ width={640} height={400} />
             mode="receipt"
             onClose={() => setSelectedReceipt(null)}
           />
+        )}
+
+        {editingReport && (
+          <ModalPortal>
+            <div
+              className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-sm sm:p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Edit laporan ${editingReport.ticketNumber}`}
+            >
+              <form
+                onSubmit={handleSaveEdit}
+                className="max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:p-6"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="font-mono text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+                      Edit Laporan · {editingReport.ticketNumber}
+                    </p>
+                    <h3 className="font-display text-lg font-extrabold text-slate-900">
+                      Perbarui Detail Laporan
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingReport(null)}
+                    aria-label="Tutup dialog edit"
+                    className="cursor-pointer rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <label className="block space-y-1">
+                    <span className="font-bold text-slate-700">Judul Laporan</span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={200}
+                      value={editForm.judul}
+                      onChange={(e) => setEditForm((f) => ({ ...f, judul: e.target.value }))}
+                      className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1">
+                      <span className="font-bold text-slate-700">Kelurahan</span>
+                      <select
+                        value={editForm.kelurahan}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, kelurahan: e.target.value as Kelurahan }))
+                        }
+                        className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                      >
+                        {KELURAHAN_LIST.map((k) => (
+                          <option key={k} value={k}>
+                            {k}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="font-bold text-slate-700">Urgensi</span>
+                      <select
+                        value={editForm.urgensi}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, urgensi: e.target.value as Urgensi }))
+                        }
+                        className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                      >
+                        {URGENSI_LIST.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <label className="block space-y-1">
+                    <span className="font-bold text-slate-700">Lokasi Kejadian</span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={400}
+                      value={editForm.lokasi}
+                      onChange={(e) => setEditForm((f) => ({ ...f, lokasi: e.target.value }))}
+                      className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-bold text-slate-700">Kronologi / Isi Laporan</span>
+                    <textarea
+                      required
+                      rows={4}
+                      maxLength={5000}
+                      value={editForm.isiLaporan}
+                      onChange={(e) => setEditForm((f) => ({ ...f, isiLaporan: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs transition-colors focus:border-emerald-700 focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                {editError && (
+                  <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+                    {editError}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEditingReport(null)}
+                    disabled={savingEdit}
+                    className="cursor-pointer rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-900 disabled:opacity-60"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </ModalPortal>
         )}
 
         {confirmDeleteReport && (

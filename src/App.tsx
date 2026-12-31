@@ -6,6 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AccessibilityWidget } from './components/AccessibilityWidget';
 import { ConfirmProvider } from './components/ConfirmProvider';
+import { RouteSeoHead } from './components/RouteSeoHead';
 import { HomePage } from './pages/HomePage';
 
 const CHUNK_RELOAD_KEY = 'simandja_chunk_reload_ts';
@@ -215,12 +216,8 @@ function MaintenanceCheckFallback() {
 }
 
 function AppRoutes() {
-  const { user, maintenance, maintenanceLoaded, serverDown } = useAuth();
+  const { user, maintenance, serverDown } = useAuth();
   const location = useLocation();
-
-  if (!maintenanceLoaded && !serverDown && location.pathname !== '/masuk') {
-    return <MaintenanceCheckFallback />;
-  }
 
   const isMaintenanceBlocked =
     serverDown ||
@@ -287,6 +284,7 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <BrowserRouter>
+        <RouteSeoHead />
         <AuthProvider>
           <ThemeProvider>
             <AccessibilityProvider>

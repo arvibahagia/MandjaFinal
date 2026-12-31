@@ -26,11 +26,6 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
-          // Skip unreferenced development attachments from production dist output
-          const distDevAttachments = path.resolve(distDir, 'assets/aistudio');
-          if (fs.existsSync(distDevAttachments)) {
-            fs.rmSync(distDevAttachments, {recursive: true, force: true});
-          }
           // Skip bloated local ort-wasm binaries (~29 MB); onnxEngine loads WASM on-demand from jsDelivr CDN
           const distAssetsDir = path.resolve(distDir, 'assets');
           if (fs.existsSync(distAssetsDir)) {
@@ -140,7 +135,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
+      // HMR can be disabled via DISABLE_HMR=true env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
