@@ -494,7 +494,7 @@ width={44} height={44} />
                 <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                   <Link
                     to="/buat-laporan"
-                    className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-emerald-300 px-5 py-3 text-xs font-extrabold text-ink-950 transition-all hover:brightness-105"
+                    className="inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-xs font-extrabold text-ink-950 transition-colors hover:bg-mint-300"
                   >
                     <FilePlus2 className="h-4 w-4" />
                     Buat Laporan Baru

@@ -354,7 +354,7 @@ export function TrackStatusPage() {
             <button
               type="button"
               onClick={startQrScan}
-              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-gradient-to-b from-emerald-50 to-white px-4 py-3.5 text-sm font-semibold whitespace-nowrap text-emerald-950 transition-colors hover:border-emerald-300 hover:bg-emerald-50"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm font-semibold whitespace-nowrap text-emerald-950 transition-colors hover:border-emerald-300 hover:bg-emerald-100"
             >
               <QrCode className="h-4 w-4 text-emerald-700" />
               Pindai QR

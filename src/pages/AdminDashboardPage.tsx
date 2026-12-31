@@ -7535,7 +7535,7 @@ width={640} height={400} />
                           type="button"
                           onClick={openFollowUpModal}
                           title="Kirim Follow Up laporan ini ke Admin Kelurahan terkait & naikkan ke urutan paling atas"
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-amber-400 bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm hover:from-amber-600 hover:to-orange-600"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-amber-700 bg-amber-600 px-2.5 py-1 text-[10px] font-extrabold text-white transition-colors hover:bg-amber-700"
                         >
                           <ArrowUp className="w-3 h-3 shrink-0" />
                           <span>Follow Up</span>
@@ -11100,7 +11100,7 @@ width={640} height={400} />
                   <button
                     type="submit"
                     disabled={sendingFollowUp || !followUpReportId}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:from-amber-600 hover:to-orange-600 disabled:opacity-60 cursor-pointer"
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-amber-700 disabled:opacity-60"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                     {sendingFollowUp ? 'Mengirim Follow Up...' : 'Kirim Follow Up'}
