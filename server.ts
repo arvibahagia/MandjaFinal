@@ -15628,11 +15628,12 @@ async function startServer() {
     }
 
     db.activityReports.unshift(built.activity);
+    const sentGroups = postActivityToInternalGroups(user, built.activity);
     saveDatabase();
 
     broadcastActivityScoped('activity:created', built.activity);
 
-    res.status(201).json({ activity: built.activity });
+    res.status(201).json({ activity: built.activity, sentGroups });
   });
 
   app.post('/api/activities/batch', requireAuth, (req: AuthedRequest, res) => {
@@ -15666,8 +15667,12 @@ async function startServer() {
     }
 
     // Insert preserving submission order (newest at top)
+    let sentGroups: string[] = [];
     for (let i = created.length - 1; i >= 0; i -= 1) {
       db.activityReports.unshift(created[i]);
+    }
+    for (const act of created) {
+      sentGroups = postActivityToInternalGroups(user, act);
     }
     saveDatabase();
 
@@ -15675,7 +15680,7 @@ async function startServer() {
       broadcastActivityScoped('activity:created', act);
     }
 
-    res.status(201).json({ activities: created, count: created.length });
+    res.status(201).json({ activities: created, count: created.length, sentGroups });
   });
 
   app.post('/api/activities/review-bulk', requireAuth, (req: AuthedRequest, res) => {
@@ -19269,6 +19274,134 @@ async function startServer() {
     }
   };
 
+  const resolveMemberAutoBroadcastGroupKeys = (
+    user: StoredUser,
+    fallbackUnitOrKel?: string
+  ): { targetKeys: string[]; kelurahan?: Kelurahan; isKelurahanMember: boolean } => {
+    const isKelMember =
+      isSatlinmasKelurahanUser(user) ||
+      (isLinmasRwUser(user) && Boolean(user.kelurahan && KELURAHAN_LIST.includes(user.kelurahan)));
+
+    if (isKelMember) {
+      const candidate = String(fallbackUnitOrKel || '').trim() as Kelurahan;
+      const resolvedKel = KELURAHAN_LIST.includes(candidate)
+        ? candidate
+        : user.kelurahan && KELURAHAN_LIST.includes(user.kelurahan)
+          ? user.kelurahan
+          : undefined;
+      const targetKeys = resolvedKel
+        ? Array.from(new Set([makeKelurahanGroupKey(resolvedKel), GROUP_KEY_SEMUANYA]))
+        : [GROUP_KEY_SEMUANYA];
+      return { targetKeys, kelurahan: resolvedKel, isKelurahanMember: true };
+    }
+
+    return {
+      targetKeys: Array.from(new Set([GROUP_KEY_SEMUANYA, GROUP_KEY_KECAMATAN])),
+      kelurahan: user.kelurahan && KELURAHAN_LIST.includes(user.kelurahan) ? user.kelurahan : undefined,
+      isKelurahanMember: false,
+    };
+  };
+
+  const pushSystemAutoMessageToGroups = (
+    targetKeys: string[],
+    user: StoredUser,
+    kelurahan: Kelurahan | undefined,
+    text: string,
+    imageUrl?: string
+  ) => {
+    if (!Array.isArray(db.internalChatMessages)) {
+      db.internalChatMessages = [];
+    }
+    const createdAt = new Date().toISOString();
+    for (const channelKey of targetKeys) {
+      const msg: InternalChatMessage = {
+        id: `icm-auto-${crypto.randomUUID().slice(0, 8)}`,
+        channelType: 'group',
+        channelKey,
+        senderId: 'system',
+        senderName: user.namaLengkap,
+        senderRole: user.role,
+        senderKelurahan: kelurahan,
+        senderAvatarUrl: user.avatarUrl || undefined,
+        text,
+        imageUrl: imageUrl || undefined,
+        isSystem: true,
+        readByIds: [user.id],
+        createdAt,
+      };
+      db.internalChatMessages.push(msg);
+      const recipients = db.users.filter((u) => isUserInInternalGroup(u, channelKey));
+      for (const r of recipients) {
+        broadcastToUser(r.id, { type: 'internal_chat:message', payload: { message: msg } });
+      }
+    }
+    if (db.internalChatMessages.length > 5000) {
+      db.internalChatMessages = db.internalChatMessages.slice(-5000);
+    }
+  };
+
+  const postActivityToInternalGroups = (
+    user: StoredUser,
+    activity: ActivityReport
+  ): string[] => {
+    const { targetKeys, kelurahan, isKelurahanMember } = resolveMemberAutoBroadcastGroupKeys(
+      user,
+      activity.unitTugas
+    );
+    const jenisLabel =
+      activity.jenisKegiatan === 'Lainnya' && activity.jenisLainnya
+        ? activity.jenisLainnya
+        : activity.jenisKegiatan;
+    const scopeLabel = isKelurahanMember && kelurahan ? `Kel. ${kelurahan}` : activity.unitTugas;
+    const lines = [
+      `[Laporan Kegiatan · ${scopeLabel}]`,
+      `Judul: ${activity.judul}`,
+      `Jenis: ${jenisLabel}`,
+      `Lokasi: ${activity.lokasi}`,
+    ];
+    if (activity.deskripsi) {
+      lines.push(`Catatan: ${activity.deskripsi}`);
+    }
+    lines.push(`Pelapor: ${activity.namaAnggota} (${activity.unitTugas})`);
+    if (Array.isArray(activity.fotoUrls) && activity.fotoUrls.length > 1) {
+      lines.push(`Lampiran: ${activity.fotoUrls.length} foto dokumentasi`);
+    }
+    pushSystemAutoMessageToGroups(
+      targetKeys,
+      user,
+      kelurahan,
+      lines.join('\n'),
+      activity.fotoUrl
+    );
+    return targetKeys;
+  };
+
+  const postPatrolFindingToInternalGroups = (
+    user: StoredUser,
+    finding: PatrolReport
+  ): string[] => {
+    const { targetKeys, kelurahan } = resolveMemberAutoBroadcastGroupKeys(
+      user,
+      finding.kelurahan
+    );
+    const lines = [
+      `[Temuan Kejadian · ${finding.urgensi}]`,
+      `Judul: ${finding.judul}`,
+      `Kategori: ${finding.kategori}`,
+      `Lokasi: ${finding.lokasi} (Kel. ${finding.kelurahan})`,
+      `Uraian: ${finding.deskripsi}`,
+      `Pelapor: ${finding.namaAnggota} (${finding.unitTugas})`,
+    ];
+    pushSystemAutoMessageToGroups(
+      targetKeys,
+      user,
+      kelurahan ?? finding.kelurahan,
+      lines.join('\n'),
+      finding.fotoUrl
+    );
+    return targetKeys;
+  };
+
   app.get('/api/internal-chat/bootstrap', requireAuth, (req: AuthedRequest, res) => {
     const me = req.currentUser!;
     if (!['super_admin', 'admin_kelurahan', 'anggota'].includes(me.role)) {
@@ -19976,12 +20109,13 @@ async function startServer() {
       staffNotifs.push(nf);
     }
 
+    const sentGroups = postPatrolFindingToInternalGroups(user, finding);
     saveDatabase();
     broadcastPatrolScoped('patrol:created', finding);
     for (const nf of staffNotifs) {
       broadcastToUser(nf.userId, { type: 'notification:created', payload: nf });
     }
-    res.status(201).json({ finding });
+    res.status(201).json({ finding, sentGroups });
   });
 
   app.patch('/api/patrol-findings/:id', requireAuth, (req: AuthedRequest, res) => {
