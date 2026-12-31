@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -27,9 +27,13 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { getPublicCategoryMeta } from '../lib/publicInfoCategories';
 import { getPageText, isSectionVisible, usePublicSiteConfig } from '../lib/siteConfig';
-import { PublicPost, ReportStats, TahapLaporan } from '../types';
+import { PublicPost, Report, ReportStats, TahapLaporan } from '../types';
 import { CountUp, Reveal, SectionHeading, SpotlightCard } from '../components/ui/motion';
 import { HomePopupModal } from '../components/HomePopupModal';
+
+const DistrictReportMap = lazy(() =>
+  import('../components/DistrictReportMap').then((m) => ({ default: m.DistrictReportMap }))
+);
 
 interface TransparencyStep {
   num: string;
@@ -137,6 +141,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const [quickTicket, setQuickTicket] = useState('');
   const [stats, setStats] = useState<ReportStats | null>(null);
+  const [mapReports, setMapReports] = useState<Report[]>([]);
   const [allPosts, setAllPosts] = useState<PublicPost[]>([]);
   const [activeKelurahan, setActiveKelurahan] = useState<string | null>(null);
   const [activeStepIdx, setActiveStepIdx] = useState(0);
@@ -148,6 +153,15 @@ export function HomePage() {
       .catch(() => null);
   }, []);
 
+  const fetchPublicMapReports = useCallback((bypassCache = false) => {
+    apiFetch<{ reports?: Report[] }>(
+      '/api/reports/public-map',
+      bypassCache ? { cache: 'no-store' } : undefined
+    )
+      .then((res) => setMapReports(Array.isArray(res?.reports) ? res.reports : []))
+      .catch(() => null);
+  }, []);
+
   const fetchPublicPosts = useCallback((bypassCache = false) => {
     apiFetch<{ posts?: PublicPost[] }>('/api/posts', bypassCache ? { cache: 'no-store' } : undefined)
       .then((res) => setAllPosts(Array.isArray(res?.posts) ? res.posts : []))
@@ -156,19 +170,21 @@ export function HomePage() {
 
   useEffect(() => {
     fetchPublicStats(false);
+    fetchPublicMapReports(false);
     fetchPublicPosts(false);
-  }, [fetchPublicStats, fetchPublicPosts]);
+  }, [fetchPublicStats, fetchPublicMapReports, fetchPublicPosts]);
 
   useEffect(() => {
     return subscribeWsEvent((evt) => {
       if (evt.type === 'report:created' || evt.type === 'report:updated' || evt.type === 'stats:changed') {
         fetchPublicStats(true);
+        fetchPublicMapReports(true);
       }
       if (evt.type === 'posts:updated') {
         fetchPublicPosts(true);
       }
     });
-  }, [subscribeWsEvent, fetchPublicStats, fetchPublicPosts]);
+  }, [subscribeWsEvent, fetchPublicStats, fetchPublicMapReports, fetchPublicPosts]);
 
   const totalReports = stats?.total || 0;
   const resolutionRate =
@@ -605,236 +621,108 @@ export function HomePage() {
             ))}
           </div>
 
-          {/* Two-column institutional analytical tables */}
-          <div className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Distribusi Tahapan Penanganan */}
-            <Reveal delay={0.08} className="lg:col-span-7">
-              <div className="border-t-2 border-ink-950 pt-5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
-                      Indikator 01 · Alur Penanganan
-                    </p>
-                    <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
-                      Distribusi Tahapan Penanganan
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Proporsi seluruh laporan pada 5 tahapan resmi. Pilih baris untuk melihat detail alur.
-                    </p>
-                  </div>
-                  <div className="text-xs text-slate-600 tabular-nums">
-                    {topCategory ? (
-                      <span>
-                        Dominan:{' '}
-                        <strong className="font-semibold text-ink-950">{topCategory.jenis}</strong>
-                        <span aria-hidden="true" className="mx-1.5 text-slate-300">
-                          ·
-                        </span>
-                      </span>
-                    ) : null}
-                    <span className="font-mono font-bold text-ink-950">
-                      {stats ? `${totalReports} total` : '—'}
-                    </span>
-                  </div>
+          {/* Sebaran 4 Kelurahan — compact 4-column institutional strip */}
+          <Reveal delay={0.08}>
+            <div className="mt-10 border-t-2 border-emerald-700 pt-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    Indikator 01 · Cakupan Wilayah
+                  </p>
+                  <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
+                    Sebaran 4 Kelurahan
+                  </h3>
                 </div>
-
-                {stats ? (
-                  <>
-                    {/* Clean flat stacked bar */}
-                    <div className="mt-5 flex h-3 w-full overflow-hidden rounded-[2px] bg-slate-100">
-                      {totalReports > 0 ? (
-                        stats.byTahap.map((item, idx) => {
-                          const pct = (item.count / totalReports) * 100;
-                          if (pct <= 0) return null;
-                          return (
-                            <motion.div
-                              key={item.tahap}
-                              initial={{ width: 0 }}
-                              whileInView={{ width: `${pct}%` }}
-                              viewport={{ once: true }}
-                              transition={{ duration: 0.65, delay: idx * 0.04 }}
-                              title={`${item.tahap}: ${item.count} laporan (${Math.round(pct)}%)`}
-                              style={{
-                                backgroundColor: TAHAP_COLORS[idx % TAHAP_COLORS.length],
-                              }}
-                              className="h-full"
-                            />
-                          );
-                        })
-                      ) : (
-                        <div className="h-full w-full bg-slate-200" />
-                      )}
-                    </div>
-
-                    {totalReports === 0 && (
-                      <p className="mt-2.5 text-xs text-slate-500">
-                        Belum ada laporan tercatat. Grafik terisi otomatis saat laporan pertama masuk.
-                      </p>
-                    )}
-
-                    {/* Publication-grade table column header */}
-                    <div className="mt-5 flex items-center gap-3 border-b border-slate-300 px-2 pb-2 font-mono text-[10px] font-bold tracking-[0.1em] text-slate-500 uppercase">
-                      <span className="w-2.5 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 flex-1">Tahapan Resmi</span>
-                      <span className="hidden w-28 sm:block lg:w-36">Distribusi</span>
-                      <span className="w-10 text-right">Jml</span>
-                      <span className="w-11 text-right">Porsi</span>
-                    </div>
-
-                    <div className="divide-y divide-slate-200 border-b border-slate-300">
-                      {stats.byTahap.map((item, idx) => {
-                        const pct =
-                          totalReports > 0 ? Math.round((item.count / totalReports) * 100) : 0;
-                        const isSelectedStage = activeStepIdx === idx;
-                        const color = TAHAP_COLORS[idx % TAHAP_COLORS.length];
-                        return (
-                          <button
-                            key={item.tahap}
-                            type="button"
-                            onClick={() => handleSelectStageFromDistribution(idx)}
-                            className={`flex w-full cursor-pointer items-center gap-3 px-2 py-3 text-left transition-colors ${
-                              isSelectedStage
-                                ? 'bg-emerald-50/80'
-                                : 'hover:bg-slate-50'
-                            }`}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
-                              style={{ backgroundColor: color }}
-                            />
-                            <span
-                              className={`min-w-0 flex-1 truncate text-xs sm:text-[13px] ${
-                                isSelectedStage
-                                  ? 'font-bold text-ink-950'
-                                  : 'font-medium text-slate-800'
-                              }`}
-                            >
-                              {item.tahap}
-                            </span>
-                            <div className="hidden h-1.5 w-28 overflow-hidden bg-slate-100 sm:block lg:w-36">
-                              <div
-                                className="h-full transition-all duration-300"
-                                style={{
-                                  width: `${pct}%`,
-                                  backgroundColor: color,
-                                }}
-                              />
-                            </div>
-                            <span className="w-10 text-right font-mono text-xs font-bold text-ink-950 tabular-nums sm:text-sm">
-                              {item.count}
-                            </span>
-                            <span className="w-11 text-right font-mono text-xs text-slate-500 tabular-nums">
-                              {pct}%
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-5 h-44 animate-pulse bg-slate-100" />
-                )}
+                <span className="text-xs text-slate-500 tabular-nums">
+                  {selectedKelData
+                    ? `Kel. ${selectedKelData.kelurahan}: ${selectedKelData.count} dari ${totalReports} laporan`
+                    : `${totalReports} laporan tercatat di wilayah kecamatan`}
+                </span>
               </div>
-            </Reveal>
 
-            {/* Sebaran 4 Kelurahan */}
-            <Reveal delay={0.12} className="lg:col-span-5">
-              <div className="border-t-2 border-emerald-700 pt-5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
-                      Indikator 02 · Cakupan Wilayah
-                    </p>
-                    <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
-                      Sebaran 4 Kelurahan
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {selectedKelData
-                        ? `Kel. ${selectedKelData.kelurahan}: ${selectedKelData.count} dari ${totalReports} laporan`
-                        : `${totalReports} laporan tercatat di wilayah kecamatan`}
-                    </p>
-                  </div>
-                  {selectedKelData && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveKelurahan(null)}
-                      className="shrink-0 cursor-pointer text-xs font-semibold text-emerald-700 underline underline-offset-4 hover:text-ink-950"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-
-                {stats ? (
-                  <>
-                    <div className="mt-5 flex items-center justify-between gap-3 border-b border-slate-300 px-2 pb-2 font-mono text-[10px] font-bold tracking-[0.1em] text-slate-500 uppercase">
-                      <span>Wilayah Kelurahan</span>
-                      <span>Jml · Porsi</span>
-                    </div>
-                    <div className="divide-y divide-slate-200 border-b border-slate-300">
-                      {stats.byKelurahan.map((k) => {
-                        const isSelected = activeKelurahan === k.kelurahan;
-                        return (
-                          <button
-                            key={k.kelurahan}
-                            type="button"
-                            onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
-                            onMouseLeave={() => setActiveKelurahan(null)}
-                            onClick={() =>
-                              setActiveKelurahan((prev) =>
-                                prev === k.kelurahan ? null : k.kelurahan
-                              )
-                            }
-                            className={`w-full cursor-pointer px-2 py-3 text-left transition-colors ${
-                              isSelected ? 'bg-emerald-50/80' : 'hover:bg-slate-50'
-                            }`}
-                          >
-                            <div className="flex items-baseline justify-between gap-3">
-                              <span
-                                className={`text-xs sm:text-[13px] ${
-                                  isSelected
-                                    ? 'font-bold text-emerald-900'
-                                    : 'font-semibold text-slate-800'
-                                }`}
-                              >
-                                Kel. {k.kelurahan}
-                              </span>
-                              <span className="shrink-0 font-mono text-xs text-slate-700 tabular-nums">
-                                <strong className="font-bold text-ink-950">{k.count}</strong>
-                                <span className="mx-1 text-slate-400">·</span>
-                                {k.percentage}%
-                              </span>
-                            </div>
-                            <div className="mt-2 h-1.5 w-full overflow-hidden bg-slate-100">
-                              <div
-                                className={`h-full transition-all duration-300 ${
-                                  isSelected ? 'bg-emerald-700' : 'bg-emerald-700/80'
-                                }`}
-                                style={{ width: `${k.percentage}%` }}
-                              />
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between px-2 text-xs">
-                      <span className="font-semibold text-slate-600">Total 4 Kelurahan</span>
-                      <Link
-                        to="/statistik#peta-rawan"
-                        className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline"
+              {stats ? (
+                <div className="mt-4 grid grid-cols-1 divide-y divide-slate-200 border-y border-slate-300 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+                  {stats.byKelurahan.map((k, idx) => {
+                    const isSelected = activeKelurahan === k.kelurahan;
+                    return (
+                      <button
+                        key={k.kelurahan}
+                        type="button"
+                        onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
+                        onMouseLeave={() => setActiveKelurahan(null)}
+                        onClick={() =>
+                          setActiveKelurahan((prev) =>
+                            prev === k.kelurahan ? null : k.kelurahan
+                          )
+                        }
+                        className={`cursor-pointer px-4 py-3.5 text-left transition-colors ${
+                          idx >= 2 ? 'sm:border-t sm:border-slate-200 lg:border-t-0' : ''
+                        } ${idx % 2 === 1 ? 'sm:border-l sm:border-slate-200' : ''} ${
+                          isSelected ? 'bg-emerald-50/80' : 'hover:bg-slate-50'
+                        }`}
                       >
-                        Buka Peta Heatmap
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-5 h-48 animate-pulse bg-slate-100" />
-                )}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs font-bold text-ink-950">Kel. {k.kelurahan}</span>
+                          <span className="font-mono text-xs text-slate-700 tabular-nums">
+                            <strong className="font-bold text-ink-950">{k.count}</strong>
+                            <span className="mx-1 text-slate-400">·</span>
+                            {k.percentage}%
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 w-full overflow-hidden bg-slate-100">
+                          <div
+                            className={`h-full transition-all duration-300 ${
+                              isSelected ? 'bg-emerald-700' : 'bg-emerald-700/80'
+                            }`}
+                            style={{ width: `${k.percentage}%` }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="mt-4 h-20 animate-pulse bg-slate-100" />
+              )}
+            </div>
+          </Reveal>
+
+          {/* Peta Heatmap Geospasial (menggantikan Distribusi Tahapan Penanganan) */}
+          <Reveal delay={0.12}>
+            <div id="peta-rawan" className="mt-10 scroll-mt-24 border-t-2 border-ink-950 pt-5">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    Indikator 02 · Pemetaan Geospasial
+                  </p>
+                  <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
+                    Peta Heatmap &amp; Sebaran Kejadian
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Visualisasi kepadatan laporan warga (identitas disamarkan) dan kantor resmi
+                    se-Kecamatan Mandalajati.
+                  </p>
+                </div>
+                <Link
+                  to="/statistik"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline"
+                >
+                  Lihat Analisis Lengkap
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-            </Reveal>
-          </div>
+
+              <Suspense
+                fallback={
+                  <div className="flex h-[480px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-500">
+                    Memuat peta heatmap interaktif...
+                  </div>
+                }
+              >
+                <DistrictReportMap reports={mapReports} />
+              </Suspense>
+            </div>
+          </Reveal>
         </div>
       </section>
       )}

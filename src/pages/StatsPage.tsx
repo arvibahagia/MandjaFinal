@@ -30,7 +30,6 @@ import {
   TAHAPAN_TRANSPARANSI,
   URGENSI_LIST,
 } from '../types';
-import { DistrictReportMap } from '../components/DistrictReportMap';
 import { PageHero } from '../components/ui/PageHero';
 import { CountUp, Reveal } from '../components/ui/motion';
 import { useAuth } from '../context/AuthContext';
@@ -430,13 +429,6 @@ export function StatsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-              <a
-                href="#peta-rawan"
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-700/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100/70"
-              >
-                Peta Rawan
-                <ArrowDownRight className="h-3.5 w-3.5" />
-              </a>
               <button
                 type="button"
                 onClick={handleExportPublicCsv}
@@ -1126,34 +1118,9 @@ export function StatsPage() {
           </section>
         </Reveal>
 
-        {/* Peta Daerah Rawan & Sebaran Kejadian */}
-        <Reveal delay={0.08}>
-          <section id="peta-rawan" className="border-t-2 border-ink-950 pt-5">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
-                  Pemetaan Geografis Wilayah
-                </p>
-                <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-ink-950">
-                  Peta Daerah Rawan &amp; Sebaran Laporan
-                  {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Visualisasi titik laporan non-spam (identitas pelapor disamarkan) dan zona rawan
-                  se-Kecamatan Mandalajati.
-                </p>
-              </div>
-              <span className="font-mono text-xs font-bold text-ink-950 tabular-nums">
-                {scopedView.filteredMapReports.length} titik aktif
-              </span>
-            </div>
-            <DistrictReportMap reports={scopedView.filteredMapReports} />
-          </section>
-        </Reveal>
-
         <p className="border-t border-slate-200 pt-5 text-center text-xs text-slate-500">
-          Seluruh angka statistik dan titik peta bersumber langsung dari basis data laporan warga
-          serta pembaruan petugas lapangan.
+          Seluruh angka statistik bersumber langsung dari basis data laporan warga serta pembaruan
+          petugas lapangan.
         </p>
       </div>
     </div>
