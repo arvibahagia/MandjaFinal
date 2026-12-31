@@ -21760,9 +21760,9 @@ async function startServer() {
     app.use(
       '/assets',
       express.static(publicAssetsDir, {
-        maxAge: '1d',
+        maxAge: '30d',
         setHeaders: (res) => {
-          res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+          res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=604800');
         },
       })
     );
@@ -25767,11 +25767,11 @@ async function startServer() {
         res.setHeader('Cache-Control', 'no-cache');
       } else if (
         resolved.includes(`${path.sep}assets${path.sep}`) &&
-        /\.[a-zA-Z0-9_-]{6,}\.(js|css)$/.test(resolved)
+        /[-.][a-zA-Z0-9_-]{6,}\.(js|css|wasm)$/.test(resolved)
       ) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       } else {
-        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=604800');
       }
       res.sendFile(compressedPath);
     });
@@ -25779,18 +25779,18 @@ async function startServer() {
     app.use(
       express.static(distDir, {
         index: false,
-        maxAge: '1d',
+        maxAge: '30d',
         etag: true,
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
           } else if (
             filePath.includes(`${path.sep}assets${path.sep}`) &&
-            /\.[a-zA-Z0-9_-]{6,}\.(js|css)$/.test(filePath)
+            /[-.][a-zA-Z0-9_-]{6,}\.(js|css|wasm)$/.test(filePath)
           ) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           } else {
-            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=604800');
           }
         },
       })
