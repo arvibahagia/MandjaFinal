@@ -265,7 +265,7 @@ export interface FaceVerificationSettings {
 export const DEFAULT_ARCFACE_ONNX_URL =
   'https://huggingface.co/aabahagia/Absensi/resolve/main/w600k_r50.onnx';
 export const DEFAULT_MINIFASNET_ONNX_URL =
-  'https://huggingface.co/aabahagia/Absensi/resolve/main/MiniFASNetV2.onnx';
+  'https://huggingface.co/aabahagia/Absensi/resolve/main/minifasnet_v2.onnx';
 
 function sanitizeOnnxModelUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
