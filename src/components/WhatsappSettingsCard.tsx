@@ -14,6 +14,19 @@ import { useConfirm } from './ConfirmProvider';
 
 type WhatsappProvider = 'fonnte' | 'wablas' | 'meta' | 'custom';
 
+const KELURAHAN_NAMES = [
+  'Pasir Impun',
+  'Karangpamulang',
+  'Jatihandap',
+  'Sindangjaya',
+] as const;
+
+interface WhatsappGroupIds {
+  semuanya?: string;
+  kecamatan?: string;
+  kelurahan?: Record<string, string>;
+}
+
 interface WhatsappSettingsResponse {
   enabled: boolean;
   provider: WhatsappProvider;
@@ -24,6 +37,8 @@ interface WhatsappSettingsResponse {
   source: 'dashboard' | 'env' | 'none';
   configured: boolean;
   activeForPublic: boolean;
+  groupForwardEnabled?: boolean;
+  groupIds?: WhatsappGroupIds;
   updatedAt?: string;
   updatedBy?: string;
 }
@@ -43,6 +58,10 @@ export function WhatsappSettingsCard() {
   const [phoneNumberId, setPhoneNumberId] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [groupForwardEnabled, setGroupForwardEnabled] = useState(false);
+  const [groupSemuanya, setGroupSemuanya] = useState('');
+  const [groupKecamatan, setGroupKecamatan] = useState('');
+  const [groupKelurahan, setGroupKelurahan] = useState<Record<string, string>>({});
   const [testPhone, setTestPhone] = useState('');
   const [meta, setMeta] = useState<
     Pick<WhatsappSettingsResponse, 'hasApiKey' | 'apiKeyLast4' | 'source' | 'configured' | 'activeForPublic'>
@@ -67,6 +86,10 @@ export function WhatsappSettingsCard() {
         setProvider(res.provider || 'fonnte');
         setApiUrl(res.apiUrl || DEFAULT_URLS[res.provider || 'fonnte'] || '');
         setPhoneNumberId(res.phoneNumberId || '');
+        setGroupForwardEnabled(Boolean(res.groupForwardEnabled));
+        setGroupSemuanya(res.groupIds?.semuanya || '');
+        setGroupKecamatan(res.groupIds?.kecamatan || '');
+        setGroupKelurahan(res.groupIds?.kelurahan || {});
         setMeta({
           hasApiKey: res.hasApiKey,
           apiKeyLast4: res.apiKeyLast4,
@@ -102,10 +125,20 @@ export function WhatsappSettingsCard() {
           provider,
           apiUrl: apiUrl.trim(),
           phoneNumberId: phoneNumberId.trim(),
+          groupForwardEnabled,
+          groupIds: {
+            semuanya: groupSemuanya.trim(),
+            kecamatan: groupKecamatan.trim(),
+            kelurahan: groupKelurahan,
+          },
           ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
         }),
       });
       setApiKey('');
+      setGroupForwardEnabled(Boolean(res.groupForwardEnabled));
+      setGroupSemuanya(res.groupIds?.semuanya || '');
+      setGroupKecamatan(res.groupIds?.kecamatan || '');
+      setGroupKelurahan(res.groupIds?.kelurahan || {});
       setMeta({
         hasApiKey: res.hasApiKey,
         apiKeyLast4: res.apiKeyLast4,
@@ -115,8 +148,8 @@ export function WhatsappSettingsCard() {
       });
       setMsg(
         res.activeForPublic
-          ? 'Pengaturan WhatsApp API tersimpan & AKTIF. Kolom No. WhatsApp kini tampil di form laporan masyarakat.'
-          : 'Pengaturan WhatsApp API tersimpan (nonaktif / API Key belum lengkap). Kolom No. WhatsApp otomatis disembunyikan dari form laporan masyarakat.'
+          ? 'Pengaturan WhatsApp API tersimpan & AKTIF. Update resi dan penerusan grup WA (jika dicentang) siap berjalan.'
+          : 'Pengaturan WhatsApp & ID Grup tersimpan. Pengiriman otomatis akan aktif segera setelah API Key diisi dan diaktifkan.'
       );
     } catch (e) {
       setErr((e as Error).message || 'Gagal menyimpan pengaturan WhatsApp API.');
@@ -331,6 +364,80 @@ export function WhatsappSettingsCard() {
         </label>
       </div>
 
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+        <label className="flex items-start justify-between gap-3 cursor-pointer">
+          <div>
+            <p className="text-xs font-bold text-ink-900">
+              Penerusan Otomatis ke Grup WhatsApp
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Laporan kegiatan &amp; temuan kejadian anggota otomatis diteruskan ke Grup WA yang sesuai:
+              Satgas Linmas ke <strong>Semuanya &amp; Kecamatan</strong>, anggota kelurahan ke{' '}
+              <strong>Grup Kelurahan &amp; Semuanya</strong>.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={groupForwardEnabled}
+            onChange={(e) => setGroupForwardEnabled(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-700"
+          />
+        </label>
+
+        {provider === 'meta' && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+            Meta WhatsApp Cloud API tidak mendukung pengiriman ke grup WA biasa. Pilih{' '}
+            <strong>Fonnte</strong>, <strong>Wablas</strong>, atau <strong>Custom</strong> untuk fitur grup WA.
+          </div>
+        )}
+
+        {!meta.configured && (
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600">
+            API Key belum diisi. Anda tetap bisa mengisi &amp; menyimpan ID Grup WA sekarang; pengiriman otomatis akan langsung jalan begitu API Key diisi nanti.
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600">
+              ID Grup WA Semuanya (Gabungan)
+            </span>
+            <input
+              value={groupSemuanya}
+              onChange={(e) => setGroupSemuanya(e.target.value)}
+              placeholder="120363xxxxxxxxx@g.us"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600">
+              ID Grup WA Satgas Linmas (Kecamatan)
+            </span>
+            <input
+              value={groupKecamatan}
+              onChange={(e) => setGroupKecamatan(e.target.value)}
+              placeholder="120363xxxxxxxxx@g.us"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
+            />
+          </label>
+          {KELURAHAN_NAMES.map((kel) => (
+            <label key={kel} className="block space-y-1">
+              <span className="text-[11px] font-bold text-slate-600">
+                ID Grup WA Kel. {kel}
+              </span>
+              <input
+                value={groupKelurahan[kel] || ''}
+                onChange={(e) =>
+                  setGroupKelurahan((prev) => ({ ...prev, [kel]: e.target.value }))
+                }
+                placeholder="120363xxxxxxxxx@g.us"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-600 leading-relaxed">
         <strong>Opsi API Resmi &amp; Gratis (Legal):</strong> Gunakan paket gratis/trial resmi dari{' '}
         <strong>Meta WhatsApp Cloud API</strong> (developers.facebook.com: kuota uji &amp; free tier bulanan),{' '}
@@ -362,7 +469,7 @@ export function WhatsappSettingsCard() {
         <input
           value={testPhone}
           onChange={(e) => setTestPhone(e.target.value)}
-          placeholder="No. WA tujuan tes (misal: 081234567890)"
+          placeholder="No. WA atau ID Grup (0812... / 120363...@g.us)"
           className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
         />
         <button
