@@ -7424,6 +7424,61 @@ async function startServer() {
     }
   }
 
+  interface GooglePendingRegisterPayload {
+    email: string;
+    name: string;
+    avatarUrl?: string;
+    rememberMe: boolean;
+    kelurahan?: Kelurahan;
+    nonce: string;
+    exp: number;
+  }
+
+  function signGooglePendingRegisterToken(payload: GooglePendingRegisterPayload): string {
+    const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto
+      .createHmac('sha256', getGoogleOAuthSecret())
+      .update(`pending:${encoded}`)
+      .digest('base64url');
+    return `${encoded}.${sig}`;
+  }
+
+  function verifyGooglePendingRegisterToken(rawToken: string): GooglePendingRegisterPayload | null {
+    const parts = rawToken.split('.');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+    const expectedSig = crypto
+      .createHmac('sha256', getGoogleOAuthSecret())
+      .update(`pending:${parts[0]}`)
+      .digest('base64url');
+    if (!timingSafeStringEqual(parts[1], expectedSig)) return null;
+    try {
+      const parsed = JSON.parse(
+        Buffer.from(parts[0], 'base64url').toString('utf8')
+      ) as Partial<GooglePendingRegisterPayload>;
+      if (typeof parsed.email !== 'string' || !parsed.email.includes('@')) return null;
+      if (typeof parsed.nonce !== 'string' || !parsed.nonce) return null;
+      if (typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null;
+      const kel =
+        typeof parsed.kelurahan === 'string' && KELURAHAN_LIST.includes(parsed.kelurahan as Kelurahan)
+          ? (parsed.kelurahan as Kelurahan)
+          : undefined;
+      return {
+        email: parsed.email.trim().toLowerCase(),
+        name: typeof parsed.name === 'string' ? parsed.name.trim().slice(0, 100) : '',
+        avatarUrl:
+          typeof parsed.avatarUrl === 'string' && /^https:\/\//i.test(parsed.avatarUrl)
+            ? parsed.avatarUrl
+            : undefined,
+        rememberMe: parsed.rememberMe !== false,
+        kelurahan: kel,
+        nonce: parsed.nonce,
+        exp: parsed.exp,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   function getDashboardPathForRole(role: UserRole): string {
     if (role === 'super_admin' || role === 'admin_kelurahan') return '/admin';
     if (role === 'cs') return '/cs';
@@ -7615,58 +7670,27 @@ async function startServer() {
           return;
         }
 
-        const newUsername = generateUniqueUsernameFromEmail(cleanEmail);
-        pendingAuthUsernames.add(newUsername);
-        lockedUsername = newUsername;
-
-        const cleanNameRaw = String(profile.name || cleanEmail.split('@')[0] || 'Warga Mandalajati')
+        const cleanNameRaw = String(profile.name || '')
           .trim()
           .replace(/[<>{}]/g, '')
           .replace(/\s+/g, ' ')
           .slice(0, 100);
-        const cleanName = cleanNameRaw.length >= 3 ? cleanNameRaw : 'Warga Mandalajati';
         const safeAvatar =
           typeof profile.picture === 'string' && /^https:\/\//i.test(profile.picture)
             ? profile.picture
             : undefined;
-        const randomHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
 
-        // Final race check right before insert
-        if (db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
-          res.redirect(
-            302,
-            `/daftar?googleError=already_registered&googleEmail=${encodeURIComponent(cleanEmail)}`
-          );
-          return;
-        }
-
-        const newUser: StoredUser = {
-          id: `usr-${crypto.randomUUID().slice(0, 8)}`,
-          username: newUsername,
-          namaLengkap: cleanName,
+        const pendingToken = signGooglePendingRegisterToken({
           email: cleanEmail,
-          kelurahan: state.kelurahan,
+          name: cleanNameRaw,
           avatarUrl: safeAvatar,
-          passwordHash: randomHash,
-          role: 'pelapor',
-          status: 'Aktif',
-          emailVerified: true,
-          googleLinked: true,
-          createdAt: new Date().toISOString(),
-        };
+          rememberMe: state.rememberMe,
+          kelurahan: state.kelurahan,
+          nonce: crypto.randomBytes(16).toString('hex'),
+          exp: Date.now() + 15 * 60 * 1000,
+        });
 
-        db.users.push(newUser);
-
-        const previousToken = extractAuthToken(req);
-        db.sessions = db.sessions.filter(
-          (s) => !isSessionExpired(s.createdAt) && (!previousToken || s.token !== previousToken)
-        );
-        const token = crypto.randomBytes(32).toString('hex');
-        db.sessions.push({ token, userId: newUser.id, createdAt: new Date().toISOString() });
-        saveDatabase();
-
-        setAuthCookie(res, req, token, state.rememberMe);
-        res.redirect(302, `${getDashboardPathForRole(newUser.role)}?welcome=google`);
+        res.redirect(302, `/daftar?googleComplete=${encodeURIComponent(pendingToken)}`);
         return;
       }
 
@@ -7721,6 +7745,169 @@ async function startServer() {
     } catch (err) {
       console.error('[auth/google/callback] error:', err);
       res.redirect(302, `${returnPath}?googleError=failed`);
+    } finally {
+      if (lockedEmail) pendingAuthEmails.delete(lockedEmail);
+      if (lockedUsername) pendingAuthUsernames.delete(lockedUsername);
+    }
+  });
+
+  app.get('/api/auth/google/pending-info', (req, res) => {
+    const rawToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+    const pending = rawToken ? verifyGooglePendingRegisterToken(rawToken) : null;
+    if (!pending || usedGoogleOAuthNonces.has(pending.nonce)) {
+      res.status(400).json({
+        error: 'Sesi pendaftaran Google tidak valid atau sudah kedaluwarsa. Silakan ulangi daftar dengan Google.',
+      });
+      return;
+    }
+    const existing = db.users.find((u) => u.email.trim().toLowerCase() === pending.email);
+    if (existing) {
+      res.status(409).json({
+        error: 'Kamu sudah punya akun, silakan login.',
+        alreadyRegistered: true,
+        email: pending.email,
+      });
+      return;
+    }
+    res.json({
+      email: pending.email,
+      namaLengkap: pending.name,
+      kelurahan: pending.kelurahan || '',
+      avatarUrl: pending.avatarUrl || '',
+    });
+  });
+
+  app.post('/api/auth/google/complete-registration', async (req, res) => {
+    let lockedEmail = '';
+    let lockedUsername = '';
+    try {
+      if (db.maintenance?.enabled) {
+        res.status(503).json({
+          error: 'Portal sedang dalam pemeliharaan (Mode Maintenance). Pendaftaran baru ditutup sementara.',
+          maintenance: true,
+        });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        googleToken?: unknown;
+        namaLengkap?: unknown;
+        kelurahan?: unknown;
+        agreedTerms?: unknown;
+      };
+
+      const rawToken = typeof body.googleToken === 'string' ? body.googleToken.trim() : '';
+      const pending = rawToken ? verifyGooglePendingRegisterToken(rawToken) : null;
+      if (!pending) {
+        res.status(400).json({
+          error: 'Sesi pendaftaran Google tidak valid atau sudah kedaluwarsa. Silakan ulangi daftar dengan Google.',
+        });
+        return;
+      }
+
+      pruneExpiredGoogleOAuthNonces(Date.now());
+      if (usedGoogleOAuthNonces.has(pending.nonce)) {
+        res.status(409).json({
+          error: 'Pendaftaran ini sudah diproses sebelumnya. Silakan masuk ke akun Anda.',
+        });
+        return;
+      }
+
+      const cleanName = String(body.namaLengkap || '')
+        .trim()
+        .replace(/\s+/g, ' ');
+      if (cleanName.length < 3 || cleanName.length > 100 || /[<>{}]/.test(cleanName)) {
+        res.status(400).json({
+          error: 'Nama Lengkap wajib diisi 3–100 karakter dan tidak boleh mengandung karakter khusus HTML (< > { }).',
+        });
+        return;
+      }
+
+      const kelurahanRaw = String(body.kelurahan || '').trim();
+      if (!KELURAHAN_LIST.includes(kelurahanRaw as Kelurahan)) {
+        res.status(400).json({
+          error: 'Kelurahan wajib dipilih untuk memetakan wilayah laporan Anda.',
+        });
+        return;
+      }
+
+      if (body.agreedTerms !== true) {
+        res.status(400).json({
+          error: 'Anda wajib mencentang persetujuan Syarat & Ketentuan serta Kebijakan Privasi.',
+        });
+        return;
+      }
+
+      const cleanEmail = pending.email;
+      if (pendingAuthEmails.has(cleanEmail)) {
+        res.status(409).json({
+          error: 'Permintaan pendaftaran sedang diproses. Silakan tunggu sebentar.',
+        });
+        return;
+      }
+      pendingAuthEmails.add(cleanEmail);
+      lockedEmail = cleanEmail;
+
+      if (db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
+        res.status(409).json({
+          error: 'Kamu sudah punya akun, silakan login.',
+          alreadyRegistered: true,
+        });
+        return;
+      }
+
+      const newUsername = generateUniqueUsernameFromEmail(cleanEmail);
+      pendingAuthUsernames.add(newUsername);
+      lockedUsername = newUsername;
+
+      const randomHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+
+      // Final race check right before insert
+      if (db.users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
+        res.status(409).json({
+          error: 'Kamu sudah punya akun, silakan login.',
+          alreadyRegistered: true,
+        });
+        return;
+      }
+
+      usedGoogleOAuthNonces.set(pending.nonce, pending.exp);
+
+      const newUser: StoredUser = {
+        id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+        username: newUsername,
+        namaLengkap: cleanName,
+        email: cleanEmail,
+        kelurahan: kelurahanRaw as Kelurahan,
+        avatarUrl: pending.avatarUrl,
+        passwordHash: randomHash,
+        role: 'pelapor',
+        status: 'Aktif',
+        emailVerified: true,
+        googleLinked: true,
+        createdAt: new Date().toISOString(),
+      };
+
+      db.users.push(newUser);
+
+      const previousToken = extractAuthToken(req);
+      db.sessions = db.sessions.filter(
+        (s) => !isSessionExpired(s.createdAt) && (!previousToken || s.token !== previousToken)
+      );
+      const token = crypto.randomBytes(32).toString('hex');
+      db.sessions.push({ token, userId: newUser.id, createdAt: new Date().toISOString() });
+      saveDatabase();
+
+      setAuthCookie(res, req, token, pending.rememberMe);
+      res.status(201).json({
+        token,
+        user: sanitizeUser(newUser),
+        rememberMe: pending.rememberMe,
+        message: 'Selamat akun Anda berhasil didaftarkan melalui Google!',
+      });
+    } catch (err) {
+      console.error('[auth/google/complete-registration] error:', err);
+      res.status(500).json({ error: 'Gagal menyelesaikan pendaftaran akun Google.' });
     } finally {
       if (lockedEmail) pendingAuthEmails.delete(lockedEmail);
       if (lockedUsername) pendingAuthUsernames.delete(lockedUsername);
