@@ -256,32 +256,32 @@ export function HomePage() {
       hint: 'Mencakup 4 kelurahan',
       icon: ClipboardList,
       tone: 'slate' as const,
-      badge: 'Semua waktu',
+      meta: 'Semua waktu',
     },
     {
       label: 'Selesai Ditangani',
       value: stats?.selesai,
-      hint: stats ? `${resolutionRate}% dari total aduan tuntas` : 'Rasio penyelesaian',
+      hint: stats ? `${resolutionRate}% aduan tuntas` : 'Rasio penyelesaian',
       icon: CheckCircle2,
       tone: 'emerald' as const,
-      badge: stats ? `${resolutionRate}%` : '—',
+      meta: stats ? `${resolutionRate}%` : '—',
       progress: resolutionRate,
     },
     {
       label: 'Sedang Diproses',
       value: stats?.diproses,
-      hint: 'Verifikasi & tindak lanjut petugas',
+      hint: 'Verifikasi & tindak lanjut',
       icon: Clock,
       tone: 'amber' as const,
-      badge: 'Aktif',
+      meta: 'Aktif',
     },
     {
       label: 'Prioritas Darurat',
       value: stats?.darurat,
-      hint: 'Ditangani piket siaga Mako',
+      hint: 'Piket siaga Mako',
       icon: AlertTriangle,
       tone: 'red' as const,
-      badge: 'Siaga',
+      meta: 'Siaga',
     },
   ];
 
@@ -564,61 +564,105 @@ export function HomePage() {
             />
           </Reveal>
 
-          {/* Institutional data source metadata bar */}
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[11px] text-slate-500">
-            <span className="font-mono font-semibold tracking-[0.08em] text-slate-600 uppercase">
-              Sumber: Basis Data Laporan Warga · Kec. Mandalajati
-            </span>
-            <span className="font-mono tabular-nums">
-              {stats ? `${totalReports} entri terverifikasi · Real-time` : 'Memuat ringkasan data...'}
-            </span>
-          </div>
-
-          {/* Single unified KPI ledger strip: 2x2 on mobile, 4-column horizontal row on desktop */}
-          <div className="mt-2 grid grid-cols-2 border-y-2 border-ink-950 bg-white lg:grid-cols-4">
-            {kpis.map((kpi, index) => (
-              <div
-                key={kpi.label}
-                className={`flex flex-col justify-between py-5 sm:py-6 ${
-                  index % 2 === 1 ? 'border-l border-slate-200 pl-4 sm:pl-6' : 'pr-4 sm:pr-6'
-                } ${index >= 2 ? 'border-t border-slate-200 lg:border-t-0' : ''} ${
-                  index > 0 ? 'lg:border-l lg:border-slate-300 lg:pl-6' : ''
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-600">{kpi.label}</p>
-                    <span className="font-mono text-[10px] font-bold text-slate-400 tabular-nums">
-                      0{index + 1}
-                    </span>
-                  </div>
-                  <p className="font-display mt-2.5 text-3xl font-extrabold tracking-tight text-ink-950 tabular-nums sm:text-4xl lg:text-[2.75rem]">
-                    {kpi.value === undefined ? '—' : <CountUp value={kpi.value} />}
-                  </p>
-                </div>
-                <div className="mt-3">
-                  <p className="text-xs leading-snug text-slate-500">
-                    {kpi.hint}
-                    {kpi.badge ? (
-                      <span className="ml-1.5 font-mono font-bold text-emerald-800 tabular-nums">
-                        ({kpi.badge})
-                      </span>
-                    ) : null}
-                  </p>
-                  {typeof kpi.progress === 'number' && (
-                    <div className="mt-2.5 h-1.5 w-full max-w-[200px] overflow-hidden bg-slate-200">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        whileInView={{ width: `${kpi.progress}%` }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                        className="h-full bg-emerald-700"
-                      />
-                    </div>
-                  )}
-                </div>
+          {/* Unified institutional KPI card (opaque surface prevents background motif bleed) */}
+          <div className="relative z-10 mt-7 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            {/* Metadata header bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2 text-[11px] font-semibold tracking-[0.06em] text-slate-700 uppercase">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
+                <span className="truncate">Basis Data Laporan Warga · Kec. Mandalajati</span>
               </div>
-            ))}
+              <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
+                {stats ? `${totalReports} entri · Real-time` : 'Memuat data...'}
+              </span>
+            </div>
+
+            {/* KPI grid: 2x2 on mobile, 4-column horizontal row on desktop */}
+            <div className="grid grid-cols-2 lg:grid-cols-4">
+              {kpis.map((kpi, index) => {
+                const Icon = kpi.icon;
+                const accentBar =
+                  kpi.tone === 'emerald'
+                    ? 'bg-emerald-600'
+                    : kpi.tone === 'amber'
+                      ? 'bg-amber-500'
+                      : kpi.tone === 'red'
+                        ? 'bg-rose-600'
+                        : 'bg-ink-900';
+                const iconBox =
+                  kpi.tone === 'emerald'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : kpi.tone === 'amber'
+                      ? 'border-amber-200 bg-amber-50 text-amber-700'
+                      : kpi.tone === 'red'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-slate-100 text-ink-900';
+                const metaBadge =
+                  kpi.tone === 'emerald'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : kpi.tone === 'amber'
+                      ? 'border-amber-200 bg-amber-50 text-amber-800'
+                      : kpi.tone === 'red'
+                        ? 'border-rose-200 bg-rose-50 text-rose-800'
+                        : 'border-slate-200 bg-slate-100 text-slate-700';
+
+                return (
+                  <div
+                    key={kpi.label}
+                    className={`relative flex flex-col justify-between p-4 sm:p-5 lg:p-6 ${
+                      index % 2 === 1 ? 'border-l border-slate-200' : ''
+                    } ${index >= 2 ? 'border-t border-slate-200 lg:border-t-0' : ''} ${
+                      index > 0 ? 'lg:border-l lg:border-slate-200' : ''
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-0 top-0 h-[3px] ${accentBar}`}
+                    />
+
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-semibold leading-snug text-slate-600">
+                          {kpi.label}
+                        </p>
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${iconBox}`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      </div>
+                      <p className="font-display mt-3 text-3xl font-extrabold tracking-tight text-ink-950 tabular-nums sm:text-4xl lg:text-[2.6rem]">
+                        {kpi.value === undefined ? '—' : <CountUp value={kpi.value} />}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-slate-100">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-medium leading-snug text-slate-500">
+                          {kpi.hint}
+                        </span>
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${metaBadge}`}
+                        >
+                          {kpi.meta}
+                        </span>
+                      </div>
+                      {typeof kpi.progress === 'number' && (
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            whileInView={{ width: `${kpi.progress}%` }}
+                            viewport={{ once: true }}
+                            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                            className="h-full rounded-full bg-emerald-600"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Peta Heatmap Geospasial */}
