@@ -523,7 +523,7 @@ export function HomePage() {
         );
       })()}
 
-      {/* Analytics */}
+      {/* Analytics — Civic Editorial Ledger (theme-aware across all 8 themes) */}
       {isSectionVisible(siteConfig, 'home.analytics') && (
       <section className="relative bg-white">
         <div className="container-shell py-16 sm:py-20">
@@ -535,257 +535,256 @@ export function HomePage() {
                   Rekap aduan yang bisa <span className="text-gradient-ink">Anda cek.</span>
                 </>
               }
-              description="Jumlah laporan masuk, yang sudah selesai, dan kelurahan dengan aduan terbanyak."
+              description="Jumlah laporan masuk, yang sudah selesai, dan sebaran aduan di 4 kelurahan Kecamatan Mandalajati."
               action={
                 <Link
                   to="/statistik"
-                  className="group inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-ink-950 shadow-sm transition-all hover:border-emerald-300 hover:shadow-md"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:border-emerald-700 hover:text-emerald-800"
                 >
-                  Dasbor Analitik Lengkap
-                  <ArrowUpRight className="h-4 w-4 text-emerald-600 transition-transform group-hover:rotate-45" />
+                  Lihat Statistik Lengkap
+                  <ArrowUpRight className="h-4 w-4 text-emerald-700" />
                 </Link>
               }
             />
           </Reveal>
 
-          {/* Full-width KPI strip: 2x2 on mobile, 4-column horizontal row on desktop */}
-          <div className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
-            {kpis.map((kpi, index) => {
-              const Icon = kpi.icon;
-              const style = KPI_STYLES[kpi.tone];
-              return (
-                <Reveal key={kpi.label} delay={index * 0.07} className="h-full">
-                  <SpotlightCard className="card-lift group relative h-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:p-6">
-                    <div className="relative flex items-start justify-between gap-2">
-                      <p className="text-[11px] leading-snug font-semibold text-slate-500 lg:text-xs">
-                        {kpi.label}
-                      </p>
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 lg:h-10 lg:w-10 ${style.icon}`}
-                      >
-                        <Icon className="h-4 w-4 lg:h-5 lg:w-5" />
-                      </span>
-                    </div>
-                    <div className="relative mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 lg:mt-4">
-                      <p
-                        className={`font-display text-2xl font-extrabold tracking-tight tabular-nums sm:text-[2.15rem] lg:text-[2.5rem] ${style.value}`}
-                      >
-                        {kpi.value === undefined ? '—' : <CountUp value={kpi.value} />}
-                      </p>
-                      {kpi.badge && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wide text-slate-600 lg:text-[11px]">
-                          {kpi.badge}
-                        </span>
-                      )}
-                    </div>
-                    <p className="relative mt-1.5 text-[11px] leading-snug text-slate-500 lg:text-xs">
-                      {kpi.hint}
-                    </p>
-                    {typeof kpi.progress === 'number' && (
-                      <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-emerald-100 lg:mt-4">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          whileInView={{ width: `${kpi.progress}%` }}
-                          viewport={{ once: true }}
-                          transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-mint-400"
-                        />
-                      </div>
-                    )}
-                  </SpotlightCard>
-                </Reveal>
-              );
-            })}
-          </div>
-
-          <div className="mt-5 grid items-stretch gap-5 lg:mt-6 lg:grid-cols-12 lg:gap-6">
-            <Reveal delay={0.15} className="lg:col-span-7">
-              <div className="flex h-full flex-col justify-between rounded-3xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white p-5 sm:p-6 lg:p-7">
+          {/* Single unified KPI ledger strip: 2x2 on mobile, 4-column horizontal row on desktop */}
+          <div className="mt-10 grid grid-cols-2 border-y border-slate-300 lg:grid-cols-4">
+            {kpis.map((kpi, index) => (
+              <div
+                key={kpi.label}
+                className={`flex flex-col justify-between py-5 sm:py-6 ${
+                  index % 2 === 1 ? 'border-l border-slate-200 pl-4 sm:pl-6' : 'pr-4 sm:pr-6'
+                } ${index >= 2 ? 'border-t border-slate-200 lg:border-t-0' : ''} ${
+                  index > 0 ? 'lg:border-l lg:border-slate-300 lg:pl-6' : ''
+                }`}
+              >
                 <div>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="font-display text-sm font-bold text-ink-950 lg:text-lg">
-                        Distribusi Tahapan Penanganan
-                      </h3>
-                      <p className="mt-0.5 text-[11px] text-slate-500 lg:text-xs">
-                        Proporsi seluruh laporan di 5 tahapan akuntabilitas · Ketuk tahap untuk detail
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 text-[11px] font-medium text-slate-500 lg:text-xs">
-                      {topCategory && (
-                        <>
-                          <span>
-                            Dominan:{' '}
-                            <strong className="font-semibold text-ink-950">
-                              {topCategory.jenis}
-                            </strong>
-                          </span>
-                          <span aria-hidden="true" className="text-slate-300">
-                            ·
-                          </span>
-                        </>
-                      )}
-                      <span className="font-mono font-bold text-ink-950 tabular-nums">
-                        {stats ? `${totalReports} Total` : '—'}
+                  <p className="text-xs font-semibold text-slate-600">{kpi.label}</p>
+                  <p className="font-display mt-2 text-3xl font-extrabold tracking-tight text-ink-950 tabular-nums sm:text-4xl lg:text-[2.65rem]">
+                    {kpi.value === undefined ? '—' : <CountUp value={kpi.value} />}
+                  </p>
+                </div>
+                <div className="mt-2">
+                  <p className="text-xs leading-snug text-slate-500">
+                    {kpi.hint}
+                    {kpi.badge ? (
+                      <span className="ml-1.5 font-mono font-bold text-emerald-800 tabular-nums">
+                        ({kpi.badge})
                       </span>
+                    ) : null}
+                  </p>
+                  {typeof kpi.progress === 'number' && (
+                    <div className="mt-2.5 h-[3px] w-full max-w-[180px] overflow-hidden bg-slate-200">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        whileInView={{ width: `${kpi.progress}%` }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                        className="h-full bg-emerald-700"
+                      />
                     </div>
-                  </div>
-
-                  {stats ? (
-                    <>
-                      <div className="mt-5 flex h-3.5 w-full gap-1 overflow-hidden rounded-full bg-slate-100 p-0.5 lg:mt-6 lg:h-4">
-                        {totalReports > 0 ? (
-                          stats.byTahap.map((item, idx) => {
-                            const pct = (item.count / totalReports) * 100;
-                            if (pct <= 0) return null;
-                            return (
-                              <motion.div
-                                key={item.tahap}
-                                initial={{ width: 0 }}
-                                whileInView={{ width: `${pct}%` }}
-                                viewport={{ once: true }}
-                                transition={{ duration: 0.9, delay: idx * 0.06 }}
-                                title={`${item.tahap}: ${item.count} laporan`}
-                                style={{
-                                  backgroundColor: TAHAP_COLORS[idx % TAHAP_COLORS.length],
-                                }}
-                                className="h-full rounded-full"
-                              />
-                            );
-                          })
-                        ) : (
-                          stats.byTahap.map((item, idx) => (
-                            <div
-                              key={item.tahap}
-                              style={{
-                                backgroundColor: TAHAP_COLORS[idx % TAHAP_COLORS.length],
-                              }}
-                              className="h-full flex-1 rounded-full opacity-25"
-                            />
-                          ))
-                        )}
-                      </div>
-
-                      {totalReports === 0 && (
-                        <p className="mt-2.5 text-[11px] text-slate-500 lg:text-xs">
-                          Begitu laporan pertama masuk, progresnya muncul di sini.
-                        </p>
-                      )}
-
-                      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 lg:mt-6 lg:gap-3">
-                        {stats.byTahap.map((item, idx) => {
-                          const pct =
-                            totalReports > 0 ? Math.round((item.count / totalReports) * 100) : 0;
-                          const isSelectedStage = activeStepIdx === idx;
-                          return (
-                            <button
-                              key={item.tahap}
-                              type="button"
-                              onClick={() => handleSelectStageFromDistribution(idx)}
-                              className={`group flex min-h-[60px] cursor-pointer flex-col justify-between rounded-2xl border p-2.5 text-left transition-all lg:min-h-[82px] lg:p-3.5 ${
-                                isSelectedStage
-                                  ? 'border-emerald-300 bg-emerald-50/70 shadow-xs'
-                                  : 'border-slate-200/75 bg-white hover:border-emerald-200 hover:bg-slate-50/80'
-                              }`}
-                            >
-                              <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-600 lg:text-[11px]">
-                                <span
-                                  className="h-2 w-2 shrink-0 rounded-[3px]"
-                                  style={{
-                                    backgroundColor: TAHAP_COLORS[idx % TAHAP_COLORS.length],
-                                  }}
-                                />
-                                <span className="truncate">{item.tahap}</span>
-                              </div>
-                              <div className="mt-1.5 flex items-baseline justify-between gap-1 pl-3.5">
-                                <span className="font-mono text-sm font-bold text-ink-950 tabular-nums lg:text-lg">
-                                  {item.count}
-                                </span>
-                                <span className="font-mono text-[10px] text-slate-400 tabular-nums lg:text-[11px]">
-                                  {pct}%
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="mt-5 h-20 animate-pulse rounded-2xl bg-slate-100 lg:h-28" />
                   )}
                 </div>
               </div>
-            </Reveal>
+            ))}
+          </div>
 
-            {/* Sebaran 4 Kelurahan */}
-            <Reveal delay={0.2} className="lg:col-span-5">
-              <div className="flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-ink-950 p-5 text-white sm:p-6 lg:p-7">
-                <div>
-                  <h3 className="font-display text-lg font-bold text-white">
-                    Sebaran 4 Kelurahan
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {selectedKelData
-                      ? `Kel. ${selectedKelData.kelurahan}: ${selectedKelData.count} dari ${totalReports} laporan`
-                      : `${totalReports} laporan tercatat di Kecamatan Mandalajati`}
-                  </p>
+          {/* Two-column open editorial breakdown (no nested boxes, no dark island card) */}
+          <div className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Distribusi Tahapan Penanganan */}
+            <Reveal delay={0.08} className="lg:col-span-7">
+              <div className="border-t-2 border-ink-950 pt-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-ink-950 lg:text-lg">
+                      Tahapan Penanganan
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Proporsi seluruh laporan di 5 tahapan resmi. Pilih baris untuk melihat detail alur.
+                    </p>
+                  </div>
+                  <div className="text-xs text-slate-600 tabular-nums">
+                    {topCategory ? (
+                      <span>
+                        Dominan: <strong className="font-semibold text-ink-950">{topCategory.jenis}</strong>
+                        <span aria-hidden="true" className="mx-1.5 text-slate-300">
+                          ·
+                        </span>
+                      </span>
+                    ) : null}
+                    <span className="font-mono font-bold text-ink-950">
+                      {stats ? `${totalReports} total` : '—'}
+                    </span>
+                  </div>
+                </div>
 
-                  {stats ? (
-                    <div className="mt-5 divide-y divide-white/10 border-t border-white/10">
-                      {stats.byKelurahan.map((k) => {
-                        const isSelected = activeKelurahan === k.kelurahan;
+                {stats ? (
+                  <>
+                    {/* Clean flat stacked bar */}
+                    <div className="mt-5 flex h-2.5 w-full overflow-hidden rounded-[2px] bg-slate-100">
+                      {totalReports > 0 ? (
+                        stats.byTahap.map((item, idx) => {
+                          const pct = (item.count / totalReports) * 100;
+                          if (pct <= 0) return null;
+                          return (
+                            <motion.div
+                              key={item.tahap}
+                              initial={{ width: 0 }}
+                              whileInView={{ width: `${pct}%` }}
+                              viewport={{ once: true }}
+                              transition={{ duration: 0.65, delay: idx * 0.04 }}
+                              title={`${item.tahap}: ${item.count} laporan`}
+                              style={{
+                                backgroundColor: TAHAP_COLORS[idx % TAHAP_COLORS.length],
+                              }}
+                              className="h-full"
+                            />
+                          );
+                        })
+                      ) : (
+                        <div className="h-full w-full bg-slate-200" />
+                      )}
+                    </div>
+
+                    {totalReports === 0 && (
+                      <p className="mt-2.5 text-xs text-slate-500">
+                        Belum ada laporan tercatat. Grafik terisi otomatis saat laporan pertama masuk.
+                      </p>
+                    )}
+
+                    {/* Flat hairline ledger rows instead of nested white cards */}
+                    <div className="mt-4 divide-y divide-slate-200 border-b border-slate-200">
+                      {stats.byTahap.map((item, idx) => {
+                        const pct =
+                          totalReports > 0 ? Math.round((item.count / totalReports) * 100) : 0;
+                        const isSelectedStage = activeStepIdx === idx;
+                        const color = TAHAP_COLORS[idx % TAHAP_COLORS.length];
                         return (
                           <button
-                            key={k.kelurahan}
+                            key={item.tahap}
                             type="button"
-                            onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
-                            onMouseLeave={() => setActiveKelurahan(null)}
-                            onClick={() =>
-                              setActiveKelurahan((prev) =>
-                                prev === k.kelurahan ? null : k.kelurahan
-                              )
-                            }
-                            className={`w-full cursor-pointer px-2 py-3.5 text-left transition-colors ${
-                              isSelected ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'
+                            onClick={() => handleSelectStageFromDistribution(idx)}
+                            className={`flex w-full cursor-pointer items-center gap-3 px-2 py-3 text-left transition-colors ${
+                              isSelectedStage
+                                ? 'bg-emerald-50/80'
+                                : 'hover:bg-slate-50'
                             }`}
                           >
-                            <div className="flex items-baseline justify-between gap-3 text-xs">
-                              <span
-                                className={`font-semibold ${
-                                  isSelected ? 'text-mint-300' : 'text-slate-200'
-                                }`}
-                              >
-                                Kel. {k.kelurahan}
-                              </span>
-                              <span className="shrink-0 font-mono text-[11px] text-slate-300 tabular-nums">
-                                {k.count} · {k.percentage}%
-                              </span>
-                            </div>
-                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <span
+                              aria-hidden="true"
+                              className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                              style={{ backgroundColor: color }}
+                            />
+                            <span
+                              className={`min-w-0 flex-1 truncate text-xs sm:text-[13px] ${
+                                isSelectedStage
+                                  ? 'font-bold text-ink-950'
+                                  : 'font-medium text-slate-800'
+                              }`}
+                            >
+                              {item.tahap}
+                            </span>
+                            <div className="hidden h-1.5 w-28 overflow-hidden bg-slate-100 sm:block lg:w-36">
                               <div
-                                className={`h-full rounded-full transition-all duration-300 ${
-                                  isSelected ? 'bg-mint-300' : 'bg-mint-400/75'
-                                }`}
-                                style={{ width: `${k.percentage}%` }}
+                                className="h-full transition-all duration-300"
+                                style={{
+                                  width: `${pct}%`,
+                                  backgroundColor: color,
+                                }}
                               />
                             </div>
+                            <span className="w-10 text-right font-mono text-xs font-bold text-ink-950 tabular-nums sm:text-sm">
+                              {item.count}
+                            </span>
+                            <span className="w-10 text-right font-mono text-xs text-slate-500 tabular-nums">
+                              {pct}%
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="mt-6 h-48 animate-pulse rounded-xl bg-white/[0.04]" />
+                  </>
+                ) : (
+                  <div className="mt-5 h-44 animate-pulse bg-slate-100" />
+                )}
+              </div>
+            </Reveal>
+
+            {/* Sebaran 4 Kelurahan */}
+            <Reveal delay={0.12} className="lg:col-span-5">
+              <div className="border-t-2 border-emerald-700 pt-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-ink-950 lg:text-lg">
+                      Sebaran 4 Kelurahan
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {selectedKelData
+                        ? `Kel. ${selectedKelData.kelurahan}: ${selectedKelData.count} dari ${totalReports} laporan`
+                        : `${totalReports} laporan tercatat di wilayah kecamatan`}
+                    </p>
+                  </div>
+                  {selectedKelData && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveKelurahan(null)}
+                      className="shrink-0 cursor-pointer text-xs font-semibold text-emerald-700 underline underline-offset-4 hover:text-ink-950"
+                    >
+                      Reset
+                    </button>
                   )}
                 </div>
 
-                {selectedKelData && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveKelurahan(null)}
-                    className="mt-4 cursor-pointer self-start text-[11px] font-semibold text-mint-300 underline underline-offset-4 hover:text-white"
-                  >
-                    Tampilkan semua kelurahan
-                  </button>
+                {stats ? (
+                  <div className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
+                    {stats.byKelurahan.map((k) => {
+                      const isSelected = activeKelurahan === k.kelurahan;
+                      return (
+                        <button
+                          key={k.kelurahan}
+                          type="button"
+                          onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
+                          onMouseLeave={() => setActiveKelurahan(null)}
+                          onClick={() =>
+                            setActiveKelurahan((prev) =>
+                              prev === k.kelurahan ? null : k.kelurahan
+                            )
+                          }
+                          className={`w-full cursor-pointer px-2 py-3.5 text-left transition-colors ${
+                            isSelected ? 'bg-emerald-50/80' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span
+                              className={`text-xs sm:text-[13px] ${
+                                isSelected
+                                  ? 'font-bold text-emerald-900'
+                                  : 'font-semibold text-slate-800'
+                              }`}
+                            >
+                              Kel. {k.kelurahan}
+                            </span>
+                            <span className="shrink-0 font-mono text-xs text-slate-700 tabular-nums">
+                              <strong className="font-bold text-ink-950">{k.count}</strong>
+                              <span className="mx-1 text-slate-400">·</span>
+                              {k.percentage}%
+                            </span>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full overflow-hidden bg-slate-100">
+                            <div
+                              className={`h-full transition-all duration-300 ${
+                                isSelected ? 'bg-emerald-700' : 'bg-emerald-600/75'
+                              }`}
+                              style={{ width: `${k.percentage}%` }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-5 h-48 animate-pulse bg-slate-100" />
                 )}
               </div>
             </Reveal>
