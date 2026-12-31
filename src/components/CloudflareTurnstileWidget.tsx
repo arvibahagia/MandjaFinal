@@ -289,7 +289,7 @@ export function CloudflareTurnstileWidget({
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-full min-w-0 max-w-full py-1 ${className}`}
+      className={`relative mx-auto w-full min-w-0 max-w-[360px] py-1 ${className}`}
     >
       <div
         className="relative flex w-full items-start justify-center"
