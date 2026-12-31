@@ -467,25 +467,6 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <label
-              htmlFor="login-remember"
-              className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 select-none"
-            >
-              <input
-                id="login-remember"
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-4 w-4 cursor-pointer rounded border-slate-300 text-emerald-700 accent-emerald-700"
-              />
-              <span>Ingat saya</span>
-            </label>
-            <span className="text-[11px] text-slate-500">
-              {rememberMe ? 'Sesi aktif hingga 7 hari' : 'Hanya selama tab terbuka'}
-            </span>
-          </div>
-
           {(turnstileCfgLoading || (turnstileCfg.enabled && turnstileCfg.siteKey)) && (
             <div className="space-y-1.5">
               {turnstileCfgLoading ? (
@@ -520,6 +501,25 @@ export function LoginPage() {
               )}
             </div>
           )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <label
+              htmlFor="login-remember"
+              className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 select-none"
+            >
+              <input
+                id="login-remember"
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 cursor-pointer rounded border-slate-300 text-emerald-700 accent-emerald-700"
+              />
+              <span>Ingat saya</span>
+            </label>
+            <span className="text-[11px] text-slate-500">
+              {rememberMe ? 'Sesi aktif hingga 7 hari' : 'Hanya selama tab terbuka'}
+            </span>
+          </div>
 
           <button
             type="submit"

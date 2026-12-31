@@ -22,7 +22,7 @@ import { ModalPortal } from '../components/ModalPortal';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { EASE_OUT } from '../components/ui/motion';
 import { PrivasiContent, SyaratContent } from './LegalPage';
-import { KELURAHAN_LIST, type Kelurahan } from '../types';
+import { KELURAHAN_LIST, type Kelurahan, type PublicUser } from '../types';
 
 interface TurnstileConfig {
   enabled: boolean;
@@ -37,7 +37,7 @@ const REGISTER_FEATURES = [
 ];
 
 export function RegisterPage() {
-  const { user, showAuthToast, subscribeWsEvent } = useAuth();
+  const { user, setSession, showAuthToast, subscribeWsEvent } = useAuth();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
@@ -117,10 +117,69 @@ export function RegisterPage() {
   const [resendBusy, setResendBusy] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
+  // Google OAuth post-callback completion step (name, kelurahan, terms)
+  const [googleCompleteToken, setGoogleCompleteToken] = useState('');
+  const [googlePendingLoading, setGooglePendingLoading] = useState(false);
+  const [googlePendingEmail, setGooglePendingEmail] = useState('');
+  const [googlePendingAvatar, setGooglePendingAvatar] = useState('');
+
   // Handle Google OAuth callback results & clean query string
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      const gComplete = params.get('googleComplete');
+      if (gComplete) {
+        setGoogleCompleteToken(gComplete);
+        setGooglePendingLoading(true);
+        setError('');
+        setAgreedTerms(false);
+        setTermsError('');
+        params.delete('googleComplete');
+        const nextSearch = params.toString();
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+        );
+        (async () => {
+          try {
+            const info = await apiFetch<{
+              email: string;
+              namaLengkap?: string;
+              kelurahan?: string;
+              avatarUrl?: string;
+            }>(`/api/auth/google/pending-info?token=${encodeURIComponent(gComplete)}`, {
+              cache: 'no-store',
+            });
+            setGooglePendingEmail(info.email || '');
+            setGooglePendingAvatar(info.avatarUrl || '');
+            if (info.namaLengkap) setNamaLengkap(info.namaLengkap);
+            if (info.kelurahan && KELURAHAN_LIST.includes(info.kelurahan as Kelurahan)) {
+              setKelurahan(info.kelurahan as Kelurahan);
+            }
+          } catch (err) {
+            const eObj = err as Error & { status?: number; data?: { alreadyRegistered?: boolean; email?: string } };
+            setGoogleCompleteToken('');
+            if (eObj.status === 409 || eObj.data?.alreadyRegistered) {
+              const dupMsg = eObj.message || 'Kamu sudah punya akun, silakan login.';
+              setAlreadyRegistered(true);
+              setGoogleDuplicateEmail(eObj.data?.email || '');
+              setError(dupMsg);
+              showAuthToast({ type: 'error', title: 'Akun Sudah Terdaftar', message: dupMsg });
+            } else {
+              const msg =
+                eObj.message ||
+                'Sesi pendaftaran Google tidak valid atau sudah kedaluwarsa. Silakan ulangi daftar dengan Google.';
+              setError(msg);
+              showAuthToast({ type: 'error', title: 'Sesi Google Kedaluwarsa', message: msg });
+            }
+          } finally {
+            setGooglePendingLoading(false);
+          }
+        })();
+        return;
+      }
+
       const gErr = params.get('googleError');
       if (!gErr) return;
       const gEmail = params.get('googleEmail') || '';
@@ -593,7 +652,228 @@ export function RegisterPage() {
                 </div>
               )}
 
-              {verifyStep ? (
+              {googleCompleteToken ? (
+                <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5">
+                  <div className="space-y-1">
+                    <h3 className="font-display text-base font-extrabold text-ink-950">
+                      Lengkapi Pendaftaran Google
+                    </h3>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      Satu langkah lagi sebelum akun aktif. Pastikan nama lengkap, kelurahan, dan
+                      persetujuan ketentuan sudah terisi.
+                    </p>
+                  </div>
+
+                  {googlePendingLoading ? (
+                    <div className="py-6 text-center text-xs font-medium text-slate-500">
+                      Memuat data akun Google...
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (submitInFlightRef.current || submitting) return;
+                        setError('');
+                        setTermsError('');
+
+                        const cleanName = namaLengkap.trim().replace(/\s+/g, ' ');
+                        if (cleanName.length < 3 || cleanName.length > 100 || /[<>{}]/.test(cleanName)) {
+                          setError(
+                            'Nama Lengkap wajib diisi 3–100 karakter dan tidak boleh mengandung karakter khusus HTML (< > { }).'
+                          );
+                          return;
+                        }
+                        if (!kelurahan || !KELURAHAN_LIST.includes(kelurahan)) {
+                          setError('Kelurahan wajib dipilih untuk memetakan wilayah laporan Anda.');
+                          return;
+                        }
+                        if (!agreedTerms) {
+                          setTermsError(
+                            'Harap centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.'
+                          );
+                          return;
+                        }
+
+                        submitInFlightRef.current = true;
+                        setSubmitting(true);
+                        try {
+                          const res = await apiFetch<{
+                            token: string;
+                            user: PublicUser;
+                            rememberMe?: boolean;
+                            message?: string;
+                          }>('/api/auth/google/complete-registration', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                              googleToken: googleCompleteToken,
+                              namaLengkap: cleanName,
+                              kelurahan,
+                              agreedTerms: true,
+                            }),
+                          });
+                          showAuthToast({
+                            type: 'success',
+                            title: 'Pendaftaran Google Berhasil',
+                            message:
+                              res.message ||
+                              `Selamat datang, ${res.user.namaLengkap}! Akun Anda berhasil didaftarkan.`,
+                          });
+                          setSession(res.token, res.user, res.rememberMe !== false);
+                          navigate(getDashboardRouteForRole(res.user.role), { replace: true });
+                        } catch (err) {
+                          const eObj = err as Error & {
+                            status?: number;
+                            data?: { alreadyRegistered?: boolean };
+                          };
+                          if (eObj.status === 409 && eObj.data?.alreadyRegistered) {
+                            setAlreadyRegistered(true);
+                            setGoogleDuplicateEmail(googlePendingEmail);
+                          }
+                          const msg =
+                            eObj.message || 'Gagal menyelesaikan pendaftaran akun Google.';
+                          setError(msg);
+                          showAuthToast({
+                            type: 'error',
+                            title: 'Pendaftaran Belum Selesai',
+                            message: msg,
+                          });
+                        } finally {
+                          submitInFlightRef.current = false;
+                          setSubmitting(false);
+                        }
+                      }}
+                      className="space-y-4"
+                    >
+                      {googlePendingEmail && (
+                        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                          {googlePendingAvatar ? (
+                            <img
+                              src={googlePendingAvatar}
+                              alt={googlePendingEmail}
+                              referrerPolicy="no-referrer"
+                              className="h-8 w-8 shrink-0 rounded-full object-cover"
+                            />
+                          ) : (
+                            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-semibold text-emerald-700">
+                              Akun Google Terverifikasi
+                            </p>
+                            <p className="truncate text-xs font-bold text-ink-950">
+                              {googlePendingEmail}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label htmlFor="google-reg-name" className="field-label">
+                          Nama Lengkap <span className="text-red-600">*</span>
+                        </label>
+                        <input
+                          id="google-reg-name"
+                          type="text"
+                          required
+                          minLength={3}
+                          maxLength={100}
+                          autoComplete="name"
+                          value={namaLengkap}
+                          onChange={(e) => setNamaLengkap(e.target.value)}
+                          placeholder="Masukkan nama lengkap Anda"
+                          className="auth-input"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="google-reg-kelurahan" className="field-label">
+                          Kelurahan Domisili <span className="text-red-600">*</span>
+                        </label>
+                        <select
+                          id="google-reg-kelurahan"
+                          required
+                          value={kelurahan}
+                          onChange={(e) => setKelurahan(e.target.value as Kelurahan | '')}
+                          className="auth-input"
+                        >
+                          <option value="">-- Pilih Kelurahan --</option>
+                          {KELURAHAN_LIST.map((kel) => (
+                            <option key={kel} value={kel}>
+                              {kel}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="google-reg-terms"
+                          className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-700 select-none"
+                        >
+                          <input
+                            id="google-reg-terms"
+                            type="checkbox"
+                            checked={agreedTerms}
+                            onChange={(e) => {
+                              setAgreedTerms(e.target.checked);
+                              if (e.target.checked) setTermsError('');
+                            }}
+                            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-emerald-700 accent-emerald-700"
+                          />
+                          <span>
+                            Saya telah membaca dan menyetujui{' '}
+                            <button
+                              type="button"
+                              onClick={() => setLegalPreview('syarat')}
+                              className="cursor-pointer font-bold text-emerald-800 underline hover:text-emerald-950"
+                            >
+                              Syarat &amp; Ketentuan
+                            </button>{' '}
+                            serta{' '}
+                            <button
+                              type="button"
+                              onClick={() => setLegalPreview('privasi')}
+                              className="cursor-pointer font-bold text-emerald-800 underline hover:text-emerald-950"
+                            >
+                              Kebijakan Privasi
+                            </button>
+                            .
+                          </span>
+                        </label>
+                        {termsError && (
+                          <p className="flex items-start gap-1.5 text-xs font-semibold text-red-700">
+                            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span>{termsError}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {submitting ? 'Menyimpan Akun...' : 'Selesaikan Pendaftaran'}
+                        <ArrowRight className="h-4 w-4 text-mint-300 transition-transform group-hover:translate-x-1" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGoogleCompleteToken('');
+                          setGooglePendingEmail('');
+                          setGooglePendingAvatar('');
+                          setError('');
+                          setTermsError('');
+                        }}
+                        className="w-full cursor-pointer py-1 text-center text-xs font-semibold text-slate-500 hover:text-ink-950"
+                      >
+                        Batalkan &amp; kembali ke halaman daftar
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ) : verifyStep ? (
                 <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 sm:p-5">
                   <div className="space-y-1">
                     <h3 className="font-display text-base font-extrabold text-ink-950">
