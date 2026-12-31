@@ -111,12 +111,16 @@
             'imlek': '#7d1111',
             'linmas-mendagri': '#1f242b'
           };
-          var raw = window.localStorage.getItem('simandja_theme_cache_v1');
           var theme = 'default';
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed && typeof parsed.theme === 'string' && allowed.indexOf(parsed.theme) !== -1) {
-              theme = parsed.theme;
+          if (window.__SIMANDJA_THEME__ && typeof window.__SIMANDJA_THEME__.theme === 'string' && allowed.indexOf(window.__SIMANDJA_THEME__.theme) !== -1) {
+            theme = window.__SIMANDJA_THEME__.theme;
+          } else {
+            var raw = window.localStorage.getItem('simandja_theme_cache_v1');
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && typeof parsed.theme === 'string' && allowed.indexOf(parsed.theme) !== -1) {
+                theme = parsed.theme;
+              }
             }
           }
           document.documentElement.setAttribute('data-theme', theme);
