@@ -294,15 +294,15 @@ export function HomePage() {
           <div className="theme-motif-overlay mask-fade-b absolute inset-0" />
         </div>
 
-        <div className="relative container-shell pt-10 pb-14 sm:pt-14 sm:pb-16 lg:pt-20 lg:pb-24 xl:pt-24 xl:pb-28">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12 xl:gap-16">
+        <div className="relative container-shell pt-10 pb-12 sm:pt-14 sm:pb-14 lg:pt-16 lg:pb-16 xl:pt-20 xl:pb-20">
+          <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-10 xl:gap-14">
             {/* Left Copy — focused single column on mobile, editorial lead on desktop */}
             <div className="lg:col-span-7">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-6 lg:space-y-8"
+                className="space-y-6 lg:space-y-7"
               >
                 <h1 className="font-display text-[2.15rem] leading-[1.08] font-extrabold tracking-[-0.035em] text-balance text-white sm:text-5xl lg:text-[3.75rem] lg:leading-[1.03] xl:text-[4.25rem]">
                   {getPageText(siteConfig, 'home.heroTitle', 'Laporkan kejadian di')}{' '}
@@ -323,7 +323,7 @@ export function HomePage() {
                   {user && user.role !== 'pelapor' ? (
                     <Link
                       to={getDashboardRouteForRole(user.role)}
-                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-mint-400 px-6 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300 active:bg-mint-200 lg:min-h-[52px] lg:px-7 lg:text-[15px]"
+                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-mint-400 px-6 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300 active:bg-mint-200 lg:min-h-[50px] lg:px-7 lg:text-[15px]"
                     >
                       Buka Dashboard Petugas
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -331,7 +331,7 @@ export function HomePage() {
                   ) : (
                     <Link
                       to="/buat-laporan"
-                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-mint-400 px-6 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300 active:bg-mint-200 lg:min-h-[52px] lg:px-7 lg:text-[15px]"
+                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-mint-400 px-6 py-3 text-sm font-bold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300 active:bg-mint-200 lg:min-h-[50px] lg:px-7 lg:text-[15px]"
                     >
                       {getPageText(siteConfig, 'home.ctaPrimary', 'Buat Laporan')}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -339,7 +339,7 @@ export function HomePage() {
                   )}
                   <Link
                     to="/cek-status"
-                    className="group inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-5 py-3 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:border-mint-400/50 hover:bg-white/[0.1] lg:min-h-[52px] lg:px-6 lg:text-[15px]"
+                    className="group inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-5 py-3 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:border-mint-400/50 hover:bg-white/[0.1] lg:min-h-[50px] lg:px-6 lg:text-[15px]"
                   >
                     <Search className="h-4 w-4 text-mint-300" aria-hidden="true" />
                     {getPageText(siteConfig, 'home.ctaSecondary', 'Lacak Laporan')}
@@ -348,28 +348,28 @@ export function HomePage() {
               </motion.div>
             </div>
 
-            {/* Right Desktop Command Panel — hidden on mobile so phone hero stays compact & fast */}
+            {/* Right Desktop Command Panel — top-aligned & height-matched with left copy */}
             <motion.aside
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
               className="hidden lg:col-span-5 lg:block"
               aria-label="Panel Ringkasan Cepat Layanan"
             >
-              <div className="overflow-hidden rounded-3xl border border-white/15 bg-ink-950/75 shadow-[0_32px_80px_-32px_rgba(0,0,0,0.65)]">
+              <div className="overflow-hidden rounded-2xl border border-white/15 bg-ink-950/80">
                 {/* Panel header */}
-                <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+                <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
                   <div>
-                    <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-mint-300 uppercase">
+                    <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-mint-300 uppercase">
                       Ringkasan Data Real-Time
                     </p>
-                    <h2 className="font-display mt-0.5 text-base font-bold text-white">
+                    <h2 className="font-display mt-0.5 text-sm font-bold text-white">
                       Pusat Layanan Mandalajati
                     </h2>
                   </div>
                   <Link
                     to="/statistik"
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-semibold text-mint-300 transition-colors hover:bg-white/[0.12]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-mint-300 transition-colors hover:bg-white/[0.12]"
                   >
                     Statistik
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -378,27 +378,27 @@ export function HomePage() {
 
                 {/* Live metrics from real API */}
                 <div className="grid grid-cols-2 divide-x divide-y divide-white/10 border-b border-white/10">
-                  <div className="p-5">
+                  <div className="px-4 py-3">
                     <p className="text-[11px] font-medium text-slate-400">Total Masuk</p>
-                    <p className="font-display mt-1 text-2xl font-extrabold text-white tabular-nums xl:text-3xl">
+                    <p className="font-display mt-0.5 text-2xl font-extrabold text-white tabular-nums">
                       {stats ? <CountUp value={stats.total} /> : '—'}
                     </p>
                   </div>
-                  <div className="p-5">
+                  <div className="px-4 py-3">
                     <p className="text-[11px] font-medium text-slate-400">Selesai Ditangani</p>
-                    <p className="font-display mt-1 text-2xl font-extrabold text-mint-300 tabular-nums xl:text-3xl">
+                    <p className="font-display mt-0.5 text-2xl font-extrabold text-mint-300 tabular-nums">
                       {stats ? <CountUp value={stats.selesai} /> : '—'}
                     </p>
                   </div>
-                  <div className="p-5">
+                  <div className="px-4 py-3">
                     <p className="text-[11px] font-medium text-slate-400">Sedang Diproses</p>
-                    <p className="font-display mt-1 text-2xl font-extrabold text-amber-300 tabular-nums xl:text-3xl">
+                    <p className="font-display mt-0.5 text-2xl font-extrabold text-amber-300 tabular-nums">
                       {stats ? <CountUp value={stats.diproses} /> : '—'}
                     </p>
                   </div>
-                  <div className="p-5">
+                  <div className="px-4 py-3">
                     <p className="text-[11px] font-medium text-slate-400">Rasio Tuntas</p>
-                    <p className="font-display mt-1 text-2xl font-extrabold text-emerald-300 tabular-nums xl:text-3xl">
+                    <p className="font-display mt-0.5 text-2xl font-extrabold text-emerald-300 tabular-nums">
                       {stats ? `${resolutionRate}%` : '—'}
                     </p>
                   </div>
@@ -411,7 +411,7 @@ export function HomePage() {
                     const cleaned = quickTicket.trim().toUpperCase();
                     navigate(cleaned ? `/cek-status/${encodeURIComponent(cleaned)}` : '/cek-status');
                   }}
-                  className="space-y-2.5 border-b border-white/10 px-6 py-4"
+                  className="space-y-2 border-b border-white/10 px-5 py-3"
                 >
                   <label
                     htmlFor="hero-quick-ticket"
@@ -426,11 +426,11 @@ export function HomePage() {
                       value={quickTicket}
                       onChange={(e) => setQuickTicket(e.target.value)}
                       placeholder="Contoh: SMJ-2026-0001"
-                      className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2 font-mono text-xs text-white uppercase placeholder:font-sans placeholder:text-slate-400 placeholder:normal-case focus:border-mint-400 focus:outline-none"
+                      className="min-h-[38px] min-w-0 flex-1 rounded-lg border border-white/15 bg-white/[0.08] px-3 py-1.5 font-mono text-xs text-white uppercase placeholder:font-sans placeholder:text-slate-400 placeholder:normal-case focus:border-mint-400 focus:outline-none"
                     />
                     <button
                       type="submit"
-                      className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-mint-400 px-4 py-2 text-xs font-bold text-ink-950 transition-colors hover:bg-mint-300"
+                      className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-mint-400 px-3.5 py-1.5 text-xs font-bold text-ink-950 transition-colors hover:bg-mint-300"
                     >
                       <Search className="h-3.5 w-3.5" aria-hidden="true" />
                       Lacak
@@ -439,33 +439,33 @@ export function HomePage() {
                 </form>
 
                 {/* Desktop quick destinations */}
-                <div className="grid grid-cols-2 gap-2 p-4">
+                <div className="grid grid-cols-2 gap-1.5 p-3">
                   <Link
                     to="/peta-rawan-bencana"
-                    className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.09] hover:text-white"
+                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.09] hover:text-white"
                   >
-                    <MapIcon className="h-4 w-4 shrink-0 text-mint-300" aria-hidden="true" />
+                    <MapIcon className="h-3.5 w-3.5 shrink-0 text-mint-300" aria-hidden="true" />
                     <span className="truncate">Peta Bencana</span>
                   </Link>
                   <Link
                     to="/darurat"
-                    className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-rose-400/40 hover:bg-white/[0.09] hover:text-white"
+                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-rose-400/40 hover:bg-white/[0.09] hover:text-white"
                   >
-                    <PhoneCall className="h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
+                    <PhoneCall className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
                     <span className="truncate">Nomor Darurat</span>
                   </Link>
                   <Link
                     to="/layanan-pengaduan-langsung"
-                    className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-amber-400/40 hover:bg-white/[0.09] hover:text-white"
+                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-amber-400/40 hover:bg-white/[0.09] hover:text-white"
                   >
-                    <MessageSquareText className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+                    <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
                     <span className="truncate">Live Chat Piket</span>
                   </Link>
                   <Link
                     to="/panduan"
-                    className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.09] hover:text-white"
+                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-mint-400/40 hover:bg-white/[0.09] hover:text-white"
                   >
-                    <BookOpen className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
                     <span className="truncate">Panduan Warga</span>
                   </Link>
                 </div>
@@ -1091,83 +1091,74 @@ export function HomePage() {
 
       {/* Quick access */}
       <section className="border-t border-slate-200/70 bg-[#eef3ee]">
-        <div className="container-shell py-8 md:py-14 lg:py-16">
-          <div className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
+        <div className="container-shell py-8 md:py-9">
+          <div className="grid gap-3 md:grid-cols-3 md:gap-4">
             <Reveal>
               <Link
                 to="/buat-laporan"
-                className="group flex h-full items-center gap-3.5 rounded-2xl bg-ink-950 p-4 text-white transition-all hover:bg-ink-900 md:flex-col md:items-stretch md:justify-between md:gap-6 md:rounded-3xl md:p-6 lg:p-7"
+                className="group flex h-full items-center gap-3.5 rounded-xl bg-ink-950 px-4 py-3.5 text-white transition-colors hover:bg-ink-900"
               >
-                <div className="flex shrink-0 items-center justify-between md:w-full md:items-start">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint-400 text-ink-950 md:h-12 md:w-12 md:rounded-2xl">
-                    <FileEdit className="h-4.5 w-4.5 md:h-5 md:w-5" aria-hidden="true" />
-                  </span>
-                  <ArrowRight className="hidden h-5 w-5 shrink-0 text-mint-300 transition-transform group-hover:translate-x-1 md:block" aria-hidden="true" />
-                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-mint-400 text-ink-950">
+                  <FileEdit className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
                 <div className="min-w-0 flex-1">
-                  <span className="hidden text-[11px] font-semibold tracking-wide text-mint-300 uppercase md:block">
+                  <span className="block text-[10px] font-semibold tracking-wide text-mint-300 uppercase">
                     Formulir warga
                   </span>
-                  <span className="font-display block text-sm font-bold text-white md:mt-1 md:text-lg lg:text-xl">
+                  <span className="font-display block truncate text-sm font-bold text-white lg:text-[15px]">
                     Buat laporan pengaduan
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-300 md:mt-1.5 md:text-xs md:leading-relaxed">
+                  <span className="mt-0.5 block truncate text-[11px] text-slate-300">
                     Kirim aduan disertai foto dan titik lokasi.
                   </span>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-mint-300 transition-transform group-hover:translate-x-1 md:hidden" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-mint-300 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
             </Reveal>
 
             <Reveal delay={0.07}>
               <Link
                 to="/cek-status"
-                className="group flex h-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-all hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5 md:flex-col md:items-stretch md:justify-between md:gap-6 md:rounded-3xl md:p-6 lg:p-7"
+                className="group flex h-full items-center gap-3.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 transition-colors hover:border-emerald-700/50"
               >
-                <div className="flex shrink-0 items-center justify-between md:w-full md:items-start">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-100 md:h-12 md:w-12 md:rounded-2xl">
-                    <Search className="h-4.5 w-4.5 md:h-5 md:w-5" aria-hidden="true" />
-                  </span>
-                  <ArrowRight className="hidden h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-emerald-700 md:block" aria-hidden="true" />
-                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-100">
+                  <Search className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
                 <div className="min-w-0 flex-1">
-                  <span className="hidden text-[11px] font-semibold tracking-wide text-emerald-700 uppercase md:block">
+                  <span className="block text-[10px] font-semibold tracking-wide text-emerald-700 uppercase">
                     Pelacakan publik
                   </span>
-                  <span className="font-display block text-sm font-bold text-ink-950 md:mt-1 md:text-lg lg:text-xl">
+                  <span className="font-display block truncate text-sm font-bold text-ink-950 lg:text-[15px]">
                     Cek status laporan Anda
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-500 md:mt-1.5 md:text-xs md:leading-relaxed">
+                  <span className="mt-0.5 block truncate text-[11px] text-slate-500">
                     Lacak nomor tiket atau pindai QR resi.
                   </span>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-emerald-700 md:hidden" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-700" aria-hidden="true" />
               </Link>
             </Reveal>
 
             <Reveal delay={0.14}>
               <Link
                 to="/layanan-pengaduan-langsung"
-                className="group flex h-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-all hover:border-amber-300 hover:shadow-lg hover:shadow-amber-950/5 md:flex-col md:items-stretch md:justify-between md:gap-6 md:rounded-3xl md:p-6 lg:p-7"
+                className="group flex h-full items-center gap-3.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 transition-colors hover:border-amber-600/50"
               >
-                <div className="flex shrink-0 items-center justify-between md:w-full md:items-start">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition-colors group-hover:bg-amber-100 md:h-12 md:w-12 md:rounded-2xl">
-                    <MessageSquareText className="h-4.5 w-4.5 md:h-5 md:w-5" aria-hidden="true" />
-                  </span>
-                  <ArrowRight className="hidden h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-amber-600 md:block" aria-hidden="true" />
-                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 transition-colors group-hover:bg-amber-100">
+                  <MessageSquareText className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
                 <div className="min-w-0 flex-1">
-                  <span className="hidden text-[11px] font-semibold tracking-wide text-amber-700 uppercase md:block">
+                  <span className="block text-[10px] font-semibold tracking-wide text-amber-700 uppercase">
                     Respon cepat
                   </span>
-                  <span className="font-display block text-sm font-bold text-ink-950 md:mt-1 md:text-lg lg:text-xl">
+                  <span className="font-display block truncate text-sm font-bold text-ink-950 lg:text-[15px]">
                     Pengaduan langsung
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-500 md:mt-1.5 md:text-xs md:leading-relaxed">
+                  <span className="mt-0.5 block truncate text-[11px] text-slate-500">
                     Obrolan langsung dengan admin piket Mako.
                   </span>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-amber-600 md:hidden" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-600" aria-hidden="true" />
               </Link>
             </Reveal>
           </div>
