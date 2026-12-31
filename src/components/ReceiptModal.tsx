@@ -843,7 +843,7 @@ width={640} height={400} />
         <div className="theme-page-bg flex-1 overflow-y-auto overscroll-contain p-2.5 sm:p-6">
           <div className="print-container bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-[0_24px_60px_-35px_rgba(4,11,9,0.35)]">
             {/* Dark Obsidian & Mint Signature Banner */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 px-4 py-4 sm:px-7 sm:py-7 text-white border-b-4 border-mint-400">
+            <div className="relative overflow-hidden border-b-4 border-mint-400 bg-ink-950 px-4 py-4 text-white sm:px-7 sm:py-7">
 
               <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-5">
                 <div className="min-w-0 space-y-2.5 sm:space-y-4">

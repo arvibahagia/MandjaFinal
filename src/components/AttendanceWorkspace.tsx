@@ -1676,7 +1676,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     <div className="space-y-6">
       {/* Banner sesi piket aktif */}
       {myActiveAttendance && myActiveClockOutLock && (
-        <section className="relative overflow-hidden rounded-2xl border border-amber-300/90 bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-950 p-5 text-white shadow-lg">
+        <section className="relative overflow-hidden rounded-xl border border-amber-400/70 bg-ink-950 p-5 text-white">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">

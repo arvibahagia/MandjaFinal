@@ -833,7 +833,7 @@ export function SiteConfigManagerPanel({
       {subTab === 'darurat' && (
         <div className="space-y-5">
           {/* Aturan Jam Piket Sistem (Absensi & Pengingat Otomatis) */}
-          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 p-4 shadow-xs sm:p-5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">

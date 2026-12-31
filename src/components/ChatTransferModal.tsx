@@ -45,7 +45,7 @@ export function CitizenChatConnectionBanner({
     const unitLabel = getCitizenConnectedUnitLabel(info);
     return (
       <div
-        className={`flex items-start gap-2 border-b border-emerald-200/90 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 text-emerald-950 ${
+        className={`flex items-start gap-2 border-b border-emerald-200 bg-emerald-50 text-emerald-950 ${
           compact ? 'px-3 py-2 text-[11px]' : 'px-4 py-2.5 text-xs sm:px-6'
         }`}
       >

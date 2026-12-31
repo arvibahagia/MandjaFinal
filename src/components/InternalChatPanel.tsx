@@ -869,7 +869,7 @@ export function InternalChatPanel({
                       className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
                         isActiveGroup
                           ? 'border-emerald-700 bg-emerald-800 text-white shadow-lg shadow-emerald-950/20'
-                          : 'border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 to-white text-ink-950 hover:border-emerald-400'
+                          : 'border-emerald-200 bg-emerald-50 text-ink-950 hover:border-emerald-400'
                       }`}
                     >
                       <div className="relative shrink-0">

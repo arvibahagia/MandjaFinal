@@ -495,8 +495,8 @@ export function AnggotaEventDutyCard({
             key={ev.id}
             className={`relative overflow-hidden rounded-2xl border p-4 shadow-md transition-all ${
               isBig
-                ? 'border-rose-300/80 bg-gradient-to-br from-rose-950 via-slate-900 to-fuchsia-950 text-white'
-                : 'border-sky-300/80 bg-gradient-to-br from-sky-950 via-slate-900 to-indigo-950 text-white'
+                ? 'border-rose-400/60 bg-rose-950 text-white'
+                : 'border-sky-400/60 bg-slate-900 text-white'
             }`}
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

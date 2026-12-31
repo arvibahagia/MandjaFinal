@@ -60,7 +60,7 @@ function SignatoryEditorCard({
       onSubmit={handleSubmit}
       className={`min-w-0 rounded-2xl border p-4 sm:p-5 space-y-4 ${
         isPrimary
-          ? 'border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white shadow-sm'
+          ? 'border-emerald-200 bg-emerald-50/60'
           : 'border-slate-200 bg-white'
       }`}
     >
