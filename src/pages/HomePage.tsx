@@ -548,8 +548,18 @@ export function HomePage() {
             />
           </Reveal>
 
+          {/* Institutional data source metadata bar */}
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[11px] text-slate-500">
+            <span className="font-mono font-semibold tracking-[0.08em] text-slate-600 uppercase">
+              Sumber: Basis Data Laporan Warga · Kec. Mandalajati
+            </span>
+            <span className="font-mono tabular-nums">
+              {stats ? `${totalReports} entri terverifikasi · Real-time` : 'Memuat ringkasan data...'}
+            </span>
+          </div>
+
           {/* Single unified KPI ledger strip: 2x2 on mobile, 4-column horizontal row on desktop */}
-          <div className="mt-10 grid grid-cols-2 border-y border-slate-300 lg:grid-cols-4">
+          <div className="mt-2 grid grid-cols-2 border-y-2 border-ink-950 bg-white lg:grid-cols-4">
             {kpis.map((kpi, index) => (
               <div
                 key={kpi.label}
@@ -560,12 +570,17 @@ export function HomePage() {
                 }`}
               >
                 <div>
-                  <p className="text-xs font-semibold text-slate-600">{kpi.label}</p>
-                  <p className="font-display mt-2 text-3xl font-extrabold tracking-tight text-ink-950 tabular-nums sm:text-4xl lg:text-[2.65rem]">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-600">{kpi.label}</p>
+                    <span className="font-mono text-[10px] font-bold text-slate-400 tabular-nums">
+                      0{index + 1}
+                    </span>
+                  </div>
+                  <p className="font-display mt-2.5 text-3xl font-extrabold tracking-tight text-ink-950 tabular-nums sm:text-4xl lg:text-[2.75rem]">
                     {kpi.value === undefined ? '—' : <CountUp value={kpi.value} />}
                   </p>
                 </div>
-                <div className="mt-2">
+                <div className="mt-3">
                   <p className="text-xs leading-snug text-slate-500">
                     {kpi.hint}
                     {kpi.badge ? (
@@ -575,7 +590,7 @@ export function HomePage() {
                     ) : null}
                   </p>
                   {typeof kpi.progress === 'number' && (
-                    <div className="mt-2.5 h-[3px] w-full max-w-[180px] overflow-hidden bg-slate-200">
+                    <div className="mt-2.5 h-1.5 w-full max-w-[200px] overflow-hidden bg-slate-200">
                       <motion.div
                         initial={{ width: 0 }}
                         whileInView={{ width: `${kpi.progress}%` }}
@@ -590,24 +605,28 @@ export function HomePage() {
             ))}
           </div>
 
-          {/* Two-column open editorial breakdown (no nested boxes, no dark island card) */}
+          {/* Two-column institutional analytical tables */}
           <div className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
             {/* Distribusi Tahapan Penanganan */}
             <Reveal delay={0.08} className="lg:col-span-7">
               <div className="border-t-2 border-ink-950 pt-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
-                    <h3 className="font-display text-base font-bold text-ink-950 lg:text-lg">
-                      Tahapan Penanganan
+                    <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                      Indikator 01 · Alur Penanganan
+                    </p>
+                    <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
+                      Distribusi Tahapan Penanganan
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Proporsi seluruh laporan di 5 tahapan resmi. Pilih baris untuk melihat detail alur.
+                      Proporsi seluruh laporan pada 5 tahapan resmi. Pilih baris untuk melihat detail alur.
                     </p>
                   </div>
                   <div className="text-xs text-slate-600 tabular-nums">
                     {topCategory ? (
                       <span>
-                        Dominan: <strong className="font-semibold text-ink-950">{topCategory.jenis}</strong>
+                        Dominan:{' '}
+                        <strong className="font-semibold text-ink-950">{topCategory.jenis}</strong>
                         <span aria-hidden="true" className="mx-1.5 text-slate-300">
                           ·
                         </span>
@@ -622,7 +641,7 @@ export function HomePage() {
                 {stats ? (
                   <>
                     {/* Clean flat stacked bar */}
-                    <div className="mt-5 flex h-2.5 w-full overflow-hidden rounded-[2px] bg-slate-100">
+                    <div className="mt-5 flex h-3 w-full overflow-hidden rounded-[2px] bg-slate-100">
                       {totalReports > 0 ? (
                         stats.byTahap.map((item, idx) => {
                           const pct = (item.count / totalReports) * 100;
@@ -634,7 +653,7 @@ export function HomePage() {
                               whileInView={{ width: `${pct}%` }}
                               viewport={{ once: true }}
                               transition={{ duration: 0.65, delay: idx * 0.04 }}
-                              title={`${item.tahap}: ${item.count} laporan`}
+                              title={`${item.tahap}: ${item.count} laporan (${Math.round(pct)}%)`}
                               style={{
                                 backgroundColor: TAHAP_COLORS[idx % TAHAP_COLORS.length],
                               }}
@@ -653,8 +672,16 @@ export function HomePage() {
                       </p>
                     )}
 
-                    {/* Flat hairline ledger rows instead of nested white cards */}
-                    <div className="mt-4 divide-y divide-slate-200 border-b border-slate-200">
+                    {/* Publication-grade table column header */}
+                    <div className="mt-5 flex items-center gap-3 border-b border-slate-300 px-2 pb-2 font-mono text-[10px] font-bold tracking-[0.1em] text-slate-500 uppercase">
+                      <span className="w-2.5 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">Tahapan Resmi</span>
+                      <span className="hidden w-28 sm:block lg:w-36">Distribusi</span>
+                      <span className="w-10 text-right">Jml</span>
+                      <span className="w-11 text-right">Porsi</span>
+                    </div>
+
+                    <div className="divide-y divide-slate-200 border-b border-slate-300">
                       {stats.byTahap.map((item, idx) => {
                         const pct =
                           totalReports > 0 ? Math.round((item.count / totalReports) * 100) : 0;
@@ -697,7 +724,7 @@ export function HomePage() {
                             <span className="w-10 text-right font-mono text-xs font-bold text-ink-950 tabular-nums sm:text-sm">
                               {item.count}
                             </span>
-                            <span className="w-10 text-right font-mono text-xs text-slate-500 tabular-nums">
+                            <span className="w-11 text-right font-mono text-xs text-slate-500 tabular-nums">
                               {pct}%
                             </span>
                           </button>
@@ -716,7 +743,10 @@ export function HomePage() {
               <div className="border-t-2 border-emerald-700 pt-5">
                 <div className="flex items-baseline justify-between gap-2">
                   <div>
-                    <h3 className="font-display text-base font-bold text-ink-950 lg:text-lg">
+                    <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                      Indikator 02 · Cakupan Wilayah
+                    </p>
+                    <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
                       Sebaran 4 Kelurahan
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -737,52 +767,68 @@ export function HomePage() {
                 </div>
 
                 {stats ? (
-                  <div className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
-                    {stats.byKelurahan.map((k) => {
-                      const isSelected = activeKelurahan === k.kelurahan;
-                      return (
-                        <button
-                          key={k.kelurahan}
-                          type="button"
-                          onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
-                          onMouseLeave={() => setActiveKelurahan(null)}
-                          onClick={() =>
-                            setActiveKelurahan((prev) =>
-                              prev === k.kelurahan ? null : k.kelurahan
-                            )
-                          }
-                          className={`w-full cursor-pointer px-2 py-3.5 text-left transition-colors ${
-                            isSelected ? 'bg-emerald-50/80' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-baseline justify-between gap-3">
-                            <span
-                              className={`text-xs sm:text-[13px] ${
-                                isSelected
-                                  ? 'font-bold text-emerald-900'
-                                  : 'font-semibold text-slate-800'
-                              }`}
-                            >
-                              Kel. {k.kelurahan}
-                            </span>
-                            <span className="shrink-0 font-mono text-xs text-slate-700 tabular-nums">
-                              <strong className="font-bold text-ink-950">{k.count}</strong>
-                              <span className="mx-1 text-slate-400">·</span>
-                              {k.percentage}%
-                            </span>
-                          </div>
-                          <div className="mt-2 h-1.5 w-full overflow-hidden bg-slate-100">
-                            <div
-                              className={`h-full transition-all duration-300 ${
-                                isSelected ? 'bg-emerald-700' : 'bg-emerald-600/75'
-                              }`}
-                              style={{ width: `${k.percentage}%` }}
-                            />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <>
+                    <div className="mt-5 flex items-center justify-between gap-3 border-b border-slate-300 px-2 pb-2 font-mono text-[10px] font-bold tracking-[0.1em] text-slate-500 uppercase">
+                      <span>Wilayah Kelurahan</span>
+                      <span>Jml · Porsi</span>
+                    </div>
+                    <div className="divide-y divide-slate-200 border-b border-slate-300">
+                      {stats.byKelurahan.map((k) => {
+                        const isSelected = activeKelurahan === k.kelurahan;
+                        return (
+                          <button
+                            key={k.kelurahan}
+                            type="button"
+                            onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
+                            onMouseLeave={() => setActiveKelurahan(null)}
+                            onClick={() =>
+                              setActiveKelurahan((prev) =>
+                                prev === k.kelurahan ? null : k.kelurahan
+                              )
+                            }
+                            className={`w-full cursor-pointer px-2 py-3 text-left transition-colors ${
+                              isSelected ? 'bg-emerald-50/80' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-baseline justify-between gap-3">
+                              <span
+                                className={`text-xs sm:text-[13px] ${
+                                  isSelected
+                                    ? 'font-bold text-emerald-900'
+                                    : 'font-semibold text-slate-800'
+                                }`}
+                              >
+                                Kel. {k.kelurahan}
+                              </span>
+                              <span className="shrink-0 font-mono text-xs text-slate-700 tabular-nums">
+                                <strong className="font-bold text-ink-950">{k.count}</strong>
+                                <span className="mx-1 text-slate-400">·</span>
+                                {k.percentage}%
+                              </span>
+                            </div>
+                            <div className="mt-2 h-1.5 w-full overflow-hidden bg-slate-100">
+                              <div
+                                className={`h-full transition-all duration-300 ${
+                                  isSelected ? 'bg-emerald-700' : 'bg-emerald-700/80'
+                                }`}
+                                style={{ width: `${k.percentage}%` }}
+                              />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between px-2 text-xs">
+                      <span className="font-semibold text-slate-600">Total 4 Kelurahan</span>
+                      <Link
+                        to="/statistik#peta-rawan"
+                        className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline"
+                      >
+                        Buka Peta Heatmap
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </>
                 ) : (
                   <div className="mt-5 h-48 animate-pulse bg-slate-100" />
                 )}
