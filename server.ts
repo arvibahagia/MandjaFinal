@@ -619,21 +619,31 @@ const SATGAS_KECAMATAN_SEED_ACCOUNTS: Array<{
   },
 ];
 
-const DEFAULT_SUPER_ADMIN_HASH =
-  '$2b$10$25rg/YQQUP2y8uTlYsMDRuqXOQ9bl1nq6sEmGh3Pezj0BNjnbpqXm';
-const DEFAULT_SATGAS_STAFF_HASH =
-  '$2b$10$25rg/YQQUP2y8uTlYsMDRuqXOQ9bl1nq6sEmGh3Pezj0BNjnbpqXm';
+let cachedEphemeralSuperHash: string | null = null;
+let cachedEphemeralStaffHash: string | null = null;
 
 function getSuperAdminPasswordHash(): string {
   const envPw = process.env.SUPER_ADMIN_PASSWORD?.trim();
   if (envPw) return bcrypt.hashSync(envPw, 10);
-  return DEFAULT_SUPER_ADMIN_HASH;
+  if (!cachedEphemeralSuperHash) {
+    console.warn(
+      '[SiMandja] SUPER_ADMIN_PASSWORD belum diset. Menggunakan hash acak sementara untuk akun seed baru (set SUPER_ADMIN_PASSWORD di .env untuk login seed).'
+    );
+    cachedEphemeralSuperHash = bcrypt.hashSync(crypto.randomBytes(24).toString('base64url'), 10);
+  }
+  return cachedEphemeralSuperHash;
 }
 
 function getSatgasDefaultPasswordHash(): string {
   const envPw = process.env.DEFAULT_STAFF_PASSWORD?.trim();
   if (envPw) return bcrypt.hashSync(envPw, 10);
-  return DEFAULT_SATGAS_STAFF_HASH;
+  if (!cachedEphemeralStaffHash) {
+    console.warn(
+      '[SiMandja] DEFAULT_STAFF_PASSWORD belum diset. Menggunakan hash acak sementara untuk akun staf seed baru (set DEFAULT_STAFF_PASSWORD di .env untuk login seed).'
+    );
+    cachedEphemeralStaffHash = bcrypt.hashSync(crypto.randomBytes(24).toString('base64url'), 10);
+  }
+  return cachedEphemeralStaffHash;
 }
 
 function getCoreAdminSeedAccounts(createdAtSuper: string, createdAtKel: string): StoredUser[] {
@@ -781,7 +791,10 @@ function migrateDatabase(parsed: DatabaseSchema): DatabaseSchema {
     if (superUsr.username === 'superadmin') {
       superUsr.username = 'admin';
       superUsr.passwordHash = getSuperAdminPasswordHash();
-    } else if (process.env.SUPER_ADMIN_PASSWORD?.trim()) {
+    } else if (
+      !superUsr.passwordHash ||
+      (process.env.RESET_SUPER_ADMIN_PASSWORD === 'true' && process.env.SUPER_ADMIN_PASSWORD?.trim())
+    ) {
       superUsr.passwordHash = getSuperAdminPasswordHash();
     }
     superUsr.emailVerified = true;
@@ -8574,7 +8587,7 @@ async function startServer() {
 
       const passwordMatched = user
         ? await bcrypt.compare(rawPassword, user.passwordHash)
-        : await bcrypt.compare(rawPassword, DEFAULT_SATGAS_STAFF_HASH).then(() => false);
+        : await bcrypt.compare(rawPassword, getSatgasDefaultPasswordHash()).then(() => false);
 
       if (!user || !passwordMatched) {
         const nextAccountCount = (currentAccountAttempt?.count ?? 0) + 1;
