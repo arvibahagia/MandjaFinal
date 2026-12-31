@@ -1009,11 +1009,17 @@ export async function renderKtaSideImages(
       ? `Kel. ${kta.kelurahan}`
       : 'Kec. Mandalajati';
 
-  // Front card
+  // Front card (clipped to ISO/IEC 7810 ID-1 CR80 rounded corners: 3.18mm = 32px)
+  const CARD_RADIUS = 32;
   const frontCanvas = document.createElement('canvas');
   frontCanvas.width = W;
   frontCanvas.height = H;
   const fctx = frontCanvas.getContext('2d')!;
+
+  fctx.clearRect(0, 0, W, H);
+  fctx.save();
+  fillRoundRect(fctx, 0, 0, W, H, CARD_RADIUS);
+  fctx.clip();
 
   fctx.fillStyle = '#ffffff';
   fctx.fillRect(0, 0, W, H);
@@ -1208,12 +1214,26 @@ export async function renderKtaSideImages(
   // Bottom border strip front
   fctx.fillStyle = '#064e3b';
   fctx.fillRect(0, H - 8, W, 8);
+  fctx.restore();
 
-  // Back card
+  // Subtle hairline outer border following rounded card perimeter
+  fctx.save();
+  fillRoundRect(fctx, 1, 1, W - 2, H - 2, CARD_RADIUS - 1);
+  fctx.strokeStyle = 'rgba(148,163,184,0.55)';
+  fctx.lineWidth = 2;
+  fctx.stroke();
+  fctx.restore();
+
+  // Back card (clipped to ISO/IEC 7810 ID-1 CR80 rounded corners: 3.18mm = 32px)
   const backCanvas = document.createElement('canvas');
   backCanvas.width = W;
   backCanvas.height = H;
   const bctx = backCanvas.getContext('2d')!;
+
+  bctx.clearRect(0, 0, W, H);
+  bctx.save();
+  fillRoundRect(bctx, 0, 0, W, H, CARD_RADIUS);
+  bctx.clip();
 
   bctx.fillStyle = '#ffffff';
   bctx.fillRect(0, 0, W, H);
@@ -1330,6 +1350,15 @@ export async function renderKtaSideImages(
 
   bctx.fillStyle = '#040b09';
   bctx.fillRect(0, H - 8, W, 8);
+  bctx.restore();
+
+  // Subtle hairline outer border following rounded card perimeter
+  bctx.save();
+  fillRoundRect(bctx, 1, 1, W - 2, H - 2, CARD_RADIUS - 1);
+  bctx.strokeStyle = 'rgba(148,163,184,0.55)';
+  bctx.lineWidth = 2;
+  bctx.stroke();
+  bctx.restore();
 
   return {
     frontDataUrl: frontCanvas.toDataURL('image/png'),
