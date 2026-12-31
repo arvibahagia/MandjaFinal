@@ -820,7 +820,7 @@ export function HomePage() {
                       </span>
                       <span
                         className={`font-mono text-xs font-bold tabular-nums ${
-                          isActive ? 'text-mint-300' : 'text-slate-400'
+                          isActive ? 'text-mint-300' : 'text-slate-600'
                         }`}
                       >
                         {step.num}
@@ -830,7 +830,7 @@ export function HomePage() {
                       <h3 className="font-display text-sm font-bold sm:text-[15px] lg:text-base">{step.title}</h3>
                       <p
                         className={`mt-1 line-clamp-2 text-[11px] leading-relaxed lg:text-xs ${
-                          isActive ? 'text-slate-400' : 'text-slate-500'
+                          isActive ? 'text-slate-300' : 'text-slate-600'
                         }`}
                       >
                         {step.desc}
@@ -1005,7 +1005,7 @@ export function HomePage() {
                       <span>{tag}</span>
                       <span
                         className={`font-mono text-[10px] font-bold tabular-nums ${
-                          isActive ? 'text-mint-300' : 'text-slate-400'
+                          isActive ? 'text-mint-300' : 'text-slate-600'
                         }`}
                       >
                         {count}

@@ -7,8 +7,8 @@ export function LinmasEmblem({ className = 'w-14 h-14' }: { className?: string }
     <img
       src={OFFICIAL_LOGO_CREST}
       alt="Logo Satgas Linmas Kecamatan Mandalajati"
-      width={229}
-      height={220}
+      width={128}
+      height={123}
       loading="eager"
       decoding="sync"
       fetchPriority="high"
@@ -35,8 +35,8 @@ export function HorizontalLogo({
       <img
         src={light ? OFFICIAL_LOGO_HORIZONTAL_LIGHT : OFFICIAL_LOGO_HORIZONTAL}
         alt="LAPOR SiMandja - Satgas Linmas Kecamatan Mandalajati"
-        width={560}
-        height={168}
+        width={400}
+        height={120}
         loading="eager"
         decoding="sync"
         fetchPriority="high"
