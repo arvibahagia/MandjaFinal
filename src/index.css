@@ -2384,10 +2384,10 @@ body.chat-fullpage-mode footer {
   body.printing-kta .kta-print-card {
     width: 85.6mm !important;
     height: 54mm !important;
-    border-radius: 3mm !important;
+    border-radius: 3.18mm !important;
     overflow: hidden !important;
-    border: 0.35mm solid #94a3b8 !important;
-    background: #ffffff !important;
+    border: none !important;
+    background: transparent !important;
   }
   body.printing-kta .kta-print-card-img {
     width: 100% !important;
