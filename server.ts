@@ -25798,6 +25798,13 @@ async function startServer() {
     app.use('/api', (_req, res) => {
       res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
     });
+    let cachedIndexMtime = 0;
+    let cachedIndexRaw = '';
+    let cachedHtmlKey = '';
+    let cachedHtmlRaw: Buffer | null = null;
+    let cachedHtmlBr: Buffer | null = null;
+    let cachedHtmlGz: Buffer | null = null;
+
     app.get('*', (req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       const acceptEncoding = String(req.headers['accept-encoding'] || '');
@@ -25805,31 +25812,53 @@ async function startServer() {
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Vary', 'Accept-Encoding');
 
-      // Inject live maintenance state into HTML so frame 1 never flashes HomePage or any other page
-      if (fs.existsSync(indexHtml)) {
-        try {
-          const maintPayload = db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG;
-          const safeJson = JSON.stringify({
-            enabled: Boolean(maintPayload.enabled),
-            title: String(maintPayload.title || DEFAULT_MAINTENANCE_CONFIG.title),
-            message: String(maintPayload.message || DEFAULT_MAINTENANCE_CONFIG.message),
-            estimatedEnd: String(maintPayload.estimatedEnd || ''),
-            updatedAt: maintPayload.updatedAt || '',
-          }).replace(/</g, '\\u003c');
-          const html = fs.readFileSync(indexHtml, 'utf8');
-          const injected = html.replace(
+      // Inject live maintenance state into RAM-cached, compressed HTML so frame 1 never flashes and TTFB stays minimal
+      try {
+        const stat = fs.statSync(indexHtml);
+        if (stat.mtimeMs !== cachedIndexMtime || !cachedIndexRaw) {
+          cachedIndexRaw = fs.readFileSync(indexHtml, 'utf8');
+          cachedIndexMtime = stat.mtimeMs;
+          cachedHtmlKey = '';
+        }
+        const maintPayload = db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG;
+        const safeJson = JSON.stringify({
+          enabled: Boolean(maintPayload.enabled),
+          title: String(maintPayload.title || DEFAULT_MAINTENANCE_CONFIG.title),
+          message: String(maintPayload.message || DEFAULT_MAINTENANCE_CONFIG.message),
+          estimatedEnd: String(maintPayload.estimatedEnd || ''),
+          updatedAt: maintPayload.updatedAt || '',
+        }).replace(/</g, '\\u003c');
+        const cacheKey = `${cachedIndexMtime}|${safeJson}`;
+        if (cacheKey !== cachedHtmlKey || !cachedHtmlRaw) {
+          const injected = cachedIndexRaw.replace(
             '</head>',
             `<script>window.__SIMANDJA_MAINTENANCE__=${safeJson};</script></head>`
           );
-          if (maintPayload.enabled) {
-            res.setHeader('X-Maintenance-Mode', '1');
-          }
-          res.setHeader('Content-Type', 'text/html; charset=utf-8');
-          res.send(injected);
-          return;
-        } catch {
-          // fall back to static file sending
+          cachedHtmlRaw = Buffer.from(injected, 'utf8');
+          cachedHtmlBr = zlib.brotliCompressSync(cachedHtmlRaw, {
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
+          });
+          cachedHtmlGz = zlib.gzipSync(cachedHtmlRaw, { level: 6 });
+          cachedHtmlKey = cacheKey;
         }
+        if (maintPayload.enabled) {
+          res.setHeader('X-Maintenance-Mode', '1');
+        }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        if (/\bbr\b/i.test(acceptEncoding) && cachedHtmlBr) {
+          res.setHeader('Content-Encoding', 'br');
+          res.send(cachedHtmlBr);
+          return;
+        }
+        if (/\bgzip\b/i.test(acceptEncoding) && cachedHtmlGz) {
+          res.setHeader('Content-Encoding', 'gzip');
+          res.send(cachedHtmlGz);
+          return;
+        }
+        res.send(cachedHtmlRaw);
+        return;
+      } catch {
+        // fall back to static file sending
       }
 
       if (/\bbr\b/i.test(acceptEncoding) && fs.existsSync(`${indexHtml}.br`)) {
