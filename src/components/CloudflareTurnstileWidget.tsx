@@ -172,12 +172,12 @@ export function CloudflareTurnstileWidget({
   onExpireRef.current = onExpire;
   onErrorRef.current = onError;
 
-  // Measure real inner container width (accounting for 8px side breathing room) with a 2px deadband
+  // Measure real inner container width with a 2px deadband
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el) return;
     const measure = () => {
-      const w = Math.floor(el.getBoundingClientRect().width) - 8;
+      const w = Math.floor(el.getBoundingClientRect().width);
       if (w > 0) {
         setContainerWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
       }
@@ -188,7 +188,7 @@ export function CloudflareTurnstileWidget({
       return () => window.removeEventListener('resize', measure);
     }
     const ro = new ResizeObserver((entries) => {
-      const w = Math.floor(entries[0]?.contentRect?.width ?? 0) - 8;
+      const w = Math.floor(entries[0]?.contentRect?.width ?? 0);
       if (w > 0) {
         setContainerWidth((prev) => (Math.abs(prev - w) >= 2 ? w : prev));
       }
@@ -197,7 +197,7 @@ export function CloudflareTurnstileWidget({
     return () => ro.disconnect();
   }, []);
 
-  // Scale smoothly on narrow screens (<308px) while keeping all four widget borders unclipped
+  // Scale smoothly on narrow screens (<300px) while keeping all four widget borders unclipped
   const fitScale = containerWidth > 0 ? Math.max(0.55, containerWidth / NORMAL_WIDTH) : 1;
   const scale = Math.min(1, Math.floor(fitScale * 1000) / 1000);
   const scaledHeight = Math.ceil(NORMAL_HEIGHT * scale);
@@ -224,7 +224,7 @@ export function CloudflareTurnstileWidget({
         const id = window.turnstile.render(mountRef.current, {
           sitekey: siteKey.trim(),
           theme,
-          size: 'normal',
+          size: 'flexible',
           language: 'id',
           callback: (token: string) => {
             if (!cancelled) {
@@ -289,7 +289,7 @@ export function CloudflareTurnstileWidget({
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-full min-w-0 max-w-full px-1 py-1 ${className}`}
+      className={`relative w-full min-w-0 max-w-full py-1 ${className}`}
     >
       <div
         className="relative flex w-full items-start justify-center"
@@ -297,11 +297,11 @@ export function CloudflareTurnstileWidget({
       >
         <div
           ref={mountRef}
-          className={`shrink-0 transition-opacity duration-200 ${
-            loading ? 'pointer-events-none opacity-0' : 'opacity-100'
-          }`}
+          className={`transition-opacity duration-200 ${
+            scale < 1 ? 'shrink-0' : 'w-full'
+          } ${loading ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
           style={{
-            width: `${NORMAL_WIDTH}px`,
+            width: scale < 1 ? `${NORMAL_WIDTH}px` : '100%',
             height: `${NORMAL_HEIGHT}px`,
             transform: scale < 1 ? `scale(${scale})` : undefined,
             transformOrigin: 'top center',
@@ -309,7 +309,7 @@ export function CloudflareTurnstileWidget({
         />
 
         {loading && !loadError && (
-          <div className="absolute inset-x-0 top-0 mx-auto flex h-[65px] w-full max-w-[300px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-600">
+          <div className="absolute inset-x-0 top-0 flex h-[65px] w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-600">
             <ShieldCheck className="h-4 w-4 shrink-0 animate-pulse text-emerald-700" />
             <span className="truncate">Memuat verifikasi keamanan...</span>
           </div>
