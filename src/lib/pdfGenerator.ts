@@ -531,18 +531,28 @@ export async function downloadRecapPdf(params: {
         ];
 
   const boxW = (pageW - margin * 2 - 9) / 4;
+  const kpiAccents: [number, number, number][] = [
+    [15, 23, 42],
+    [5, 150, 105],
+    [217, 119, 6],
+    [3, 105, 161],
+  ];
   summaryItems.forEach(([lbl, val], idx) => {
     const bx = margin + idx * (boxW + 3);
+    const [ar, ag, ab] = kpiAccents[idx] || [15, 23, 42];
     doc.setFillColor(255, 255, 255);
     doc.setDrawColor(203, 213, 225);
-    doc.roundedRect(bx, 58, boxW, 13, 2, 2, 'FD');
+    doc.setLineWidth(0.3);
+    doc.roundedRect(bx, 58, boxW, 15, 2, 2, 'FD');
+    doc.setFillColor(ar, ag, ab);
+    doc.rect(bx, 60.5, 1.4, 10, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.8);
+    doc.setFontSize(6.6);
     doc.setTextColor(100, 116, 139);
-    doc.text(lbl, bx + 3, 62.5);
-    doc.setFontSize(10.5);
+    doc.text(lbl, bx + 4, 63.2);
+    doc.setFontSize(11);
     doc.setTextColor(4, 11, 9);
-    doc.text(val, bx + 3, 68.5);
+    doc.text(val, bx + 4, 69.8);
   });
 
   if (type === 'kegiatan') {
@@ -603,12 +613,25 @@ export async function downloadRecapPdf(params: {
           });
 
     autoTable(doc, {
-      startY: 74,
+      startY: 79,
       margin: { left: margin, right: margin, bottom: 18 },
       head,
       body,
-      styles: { fontSize: 7.8, cellPadding: 2.3, valign: 'top', textColor: [15, 23, 42] },
-      headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+      styles: {
+        fontSize: 7.5,
+        cellPadding: 2.4,
+        valign: 'top',
+        textColor: [15, 23, 42],
+        lineColor: [226, 232, 240],
+        lineWidth: 0.2,
+      },
+      headStyles: {
+        fillColor: [4, 11, 9],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        cellPadding: 2.6,
+        valign: 'middle',
+      },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: includePhotos
         ? {
@@ -689,20 +712,33 @@ export async function downloadRecapPdf(params: {
           });
 
     autoTable(doc, {
-      startY: 70,
-      margin: { left: margin, right: margin, bottom: 14 },
+      startY: 79,
+      margin: { left: margin, right: margin, bottom: 18 },
       head,
       body,
-      styles: { fontSize: 6.8, cellPadding: 1.35, valign: 'top', textColor: [15, 23, 42] },
-      headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+      styles: {
+        fontSize: 7.3,
+        cellPadding: 2.4,
+        valign: 'top',
+        textColor: [15, 23, 42],
+        lineColor: [226, 232, 240],
+        lineWidth: 0.2,
+      },
+      headStyles: {
+        fillColor: [4, 11, 9],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        cellPadding: 2.6,
+        valign: 'middle',
+      },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: {
-        0: { cellWidth: 8, halign: 'center' },
-        1: { cellWidth: 42 },
-        2: { cellWidth: 46 },
-        3: { cellWidth: 38 },
-        4: { cellWidth: 28 },
-        5: { cellWidth: 23 },
+        0: { cellWidth: 9, halign: 'center' },
+        1: { cellWidth: 54 },
+        2: { cellWidth: 48 },
+        3: { cellWidth: 42 },
+        4: { cellWidth: 26 },
+        5: { cellWidth: 20, halign: 'center' },
       },
     });
   }
@@ -710,7 +746,7 @@ export async function downloadRecapPdf(params: {
   // Signature block on final page
   const lastTableY =
     (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 120;
-  let sigY = lastTableY + 6;
+  let sigY = lastTableY + 10;
   if (sigY + 26 > pageH - 10) {
     doc.addPage();
     sigY = 16;
