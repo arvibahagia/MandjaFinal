@@ -623,6 +623,7 @@ export function AdminDashboardPage() {
   const [faceSettings, setFaceSettings] = useState<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
   const [previewAttendance, setPreviewAttendance] = useState<AttendanceRecord | null>(null);
   const [deviceLockUser, setDeviceLockUser] = useState<PublicUser | null>(null);
+  const [togglingDeviceLockUserId, setTogglingDeviceLockUserId] = useState<string | null>(null);
 
   // Leave Requests State (Izin Anggota Satgas Linmas & Satlinmas Kelurahan)
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
@@ -2846,6 +2847,40 @@ export function AdminDashboardPage() {
       setUserErrorMsg((err as Error).message || 'Gagal mereset data wajah pegawai.');
     } finally {
       setResettingFaceUserId(null);
+    }
+  };
+
+  const handleToggleDeviceLock = async (targetUser: PublicUser) => {
+    const nextEnabled = !targetUser.deviceLockEnabled;
+    setTogglingDeviceLockUserId(targetUser.id);
+    setUserSaveMsg('');
+    setUserErrorMsg('');
+    try {
+      const res = await apiFetch<{ ok: boolean; deviceLockEnabled: boolean; user?: PublicUser }>(
+        `/api/admin/users/${encodeURIComponent(targetUser.id)}/device-lock`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ enabled: nextEnabled }),
+        }
+      );
+      setUsersList((prev) =>
+        prev.map((u) =>
+          u.id === targetUser.id
+            ? { ...u, ...(res.user || {}), deviceLockEnabled: res.deviceLockEnabled }
+            : u
+        )
+      );
+      setUserSaveMsg(
+        res.deviceLockEnabled
+          ? `Fitur Lock ID perangkat diaktifkan untuk ${targetUser.namaLengkap}.`
+          : `Fitur Lock ID perangkat dinonaktifkan untuk ${targetUser.namaLengkap}.`
+      );
+    } catch (err) {
+      setUserErrorMsg(
+        err instanceof Error ? err.message : 'Gagal mengubah status Lock ID perangkat.'
+      );
+    } finally {
+      setTogglingDeviceLockUserId(null);
     }
   };
 
@@ -8173,19 +8208,45 @@ width={40} height={40} />
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                           {(isSuperAdmin || user.role === 'cs') && u.role === 'anggota' && (
-                            <button
-                              type="button"
-                              onClick={() => setDeviceLockUser(u)}
-                              title="Kelola kunci ID perangkat (1 akun = 1 HP) untuk anggota ini"
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border cursor-pointer ${
-                                u.deviceLockEnabled
-                                  ? 'text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border-emerald-300'
-                                  : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border-slate-300'
-                              }`}
-                            >
-                              <Lock className="w-3.5 h-3.5" />
-                              {u.deviceLockEnabled ? `Lock HP (${u.registeredDeviceCount ?? 0})` : 'Lock ID HP'}
-                            </button>
+                            <>
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  disabled={togglingDeviceLockUserId === u.id}
+                                  onClick={() => void handleToggleDeviceLock(u)}
+                                  title={
+                                    u.deviceLockEnabled
+                                      ? 'Nonaktifkan fitur Lock ID untuk anggota ini'
+                                      : 'Aktifkan fitur Lock ID untuk anggota ini'
+                                  }
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border cursor-pointer disabled:opacity-60 ${
+                                    u.deviceLockEnabled
+                                      ? 'text-amber-900 bg-amber-50 hover:bg-amber-100 border-amber-300'
+                                      : 'text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border-emerald-300'
+                                  }`}
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  {togglingDeviceLockUserId === u.id
+                                    ? 'Proses...'
+                                    : u.deviceLockEnabled
+                                      ? 'Nonaktifkan Lock ID'
+                                      : 'Aktifkan Lock ID'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setDeviceLockUser(u)}
+                                title="Kelola daftar ID perangkat (1 akun = 1 HP) untuk anggota ini"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border cursor-pointer ${
+                                  u.deviceLockEnabled
+                                    ? 'text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border-emerald-300'
+                                    : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border-slate-300'
+                                }`}
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                                {u.deviceLockEnabled ? `Kelola HP (${u.registeredDeviceCount ?? 0})` : 'Kelola ID HP'}
+                              </button>
+                            </>
                           )}
                           {isSuperAdmin &&
                             u.role === 'anggota' &&

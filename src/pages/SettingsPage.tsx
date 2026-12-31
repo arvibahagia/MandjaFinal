@@ -144,7 +144,7 @@ export function SettingsPage() {
       (user.memberCategory === 'satgas' ||
         user.unitTugas === 'Satgas Linmas Kecamatan' ||
         (!user.kelurahan && user.memberCategory !== 'satlinmas')));
-  const isKelurahanLocked = user.role === 'admin_kelurahan' || user.role === 'anggota';
+  const isKelurahanLocked = user.role === 'admin_kelurahan';
   const liveKodeWilayah = getKodeWilayah(kelurahan || undefined, user.unitTugas);
 
   const passChecks = {
@@ -387,6 +387,11 @@ export function SettingsPage() {
       return;
     }
 
+    if (isAnggota && !kelurahan) {
+      setErrorMsg('Kelurahan wajib dipilih sebagai acuan kode wilayah nomor KTA.');
+      return;
+    }
+
     const confirmed = await confirmAction({
       title: 'Konfirmasi Simpan Profil',
       message: 'Apakah Anda yakin perubahan data profil Anda sudah benar?',
@@ -402,7 +407,11 @@ export function SettingsPage() {
         body: JSON.stringify({
           namaLengkap: namaLengkap.trim(),
           noHp: cleanPhone,
-          kelurahan: isKelurahanLocked || isKecamatanScope ? undefined : kelurahan || undefined,
+          kelurahan: isAnggota
+            ? kelurahan
+            : isKelurahanLocked || isKecamatanScope
+              ? undefined
+              : kelurahan || undefined,
           rw: isLinmasRw ? rw.trim() : undefined,
           tahunPengangkatan: isAnggota ? tahunPengangkatan.trim() : undefined,
           nik: canEditNik ? cleanNik : undefined,
@@ -596,12 +605,13 @@ width={64} height={64} />
                 />
               </div>
 
-              {!isKecamatanScope && (
+              {(isAnggota || !isKecamatanScope) && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Wilayah Kelurahan {isKelurahanLocked ? '(Ditetapkan Admin)' : ''}
+                    Wilayah Kelurahan {isAnggota ? <span className="text-rose-600">* (Wajib)</span> : isKelurahanLocked ? '(Ditetapkan Admin)' : ''}
                   </label>
                   <select
+                    required={isAnggota}
                     value={kelurahan}
                     disabled={isKelurahanLocked}
                     onChange={(e) => setKelurahan(e.target.value as Kelurahan | '')}
@@ -618,11 +628,17 @@ width={64} height={64} />
                     <MapPin className="w-3.5 h-3.5 shrink-0" />
                     Kode Wilayah Kemendagri: <strong>{liveKodeWilayah}</strong>
                   </p>
-                  {isKelurahanLocked && (
+                  {isAnggota ? (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {isKecamatanScope
+                        ? 'Khusus Satgas Kecamatan: kelurahan hanya dipakai sebagai acuan kode desa/kelurahan pada nomor KTA (satuan tugas tetap Satgas Linmas Kecamatan).'
+                        : 'Wajib dipilih sebagai acuan kelurahan tugas dan kode wilayah pada nomor KTA Anda.'}
+                    </p>
+                  ) : isKelurahanLocked ? (
                     <p className="mt-1 text-[11px] text-slate-500">
                       Wilayah tugas hanya dapat diubah oleh Super Admin Kecamatan.
                     </p>
-                  )}
+                  ) : null}
                 </div>
               )}
 

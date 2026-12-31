@@ -9102,22 +9102,37 @@ async function startServer() {
       }
       user.avatarUrl = checkAvatar.value;
     }
-    if (kelurahan !== undefined && kelurahan !== '' && kelurahan !== null) {
-      if (!KELURAHAN_LIST.includes(kelurahan)) {
-        res.status(400).json({ error: 'Pilihan kelurahan tidak valid.' });
-        return;
-      }
-      if (user.role === 'admin_kelurahan' || user.role === 'anggota') {
-        if (user.kelurahan && kelurahan !== user.kelurahan) {
-          res.status(403).json({
-            error:
-              'Wilayah kelurahan tugas hanya dapat diubah oleh Super Admin Kecamatan demi menjaga batas kewenangan wilayah.',
+    let kelurahanChangedForKta = false;
+    if (kelurahan !== undefined) {
+      if (kelurahan === '' || kelurahan === null) {
+        if (user.role === 'anggota') {
+          res.status(400).json({
+            error: 'Kelurahan wajib dipilih sebagai acuan kode wilayah nomor KTA.',
           });
           return;
         }
       } else {
-        user.kelurahan = kelurahan;
+        if (!KELURAHAN_LIST.includes(kelurahan)) {
+          res.status(400).json({ error: 'Pilihan kelurahan tidak valid.' });
+          return;
+        }
+        if (user.role === 'admin_kelurahan') {
+          if (user.kelurahan && kelurahan !== user.kelurahan) {
+            res.status(403).json({
+              error:
+                'Wilayah kelurahan tugas hanya dapat diubah oleh Super Admin Kecamatan demi menjaga batas kewenangan wilayah.',
+            });
+            return;
+          }
+        } else {
+          if (user.kelurahan !== kelurahan) {
+            user.kelurahan = kelurahan;
+            kelurahanChangedForKta = true;
+          }
+        }
       }
+    } else if (user.role === 'anggota' && !user.kelurahan) {
+      // Encourage selecting kelurahan on full profile save when missing
     }
     if (rw !== undefined && isLinmasRwUser(user)) {
       user.rw = normalizeRwValue(rw);
@@ -9203,7 +9218,10 @@ async function startServer() {
         }
         if (user.kelurahan) {
           ownedKta.kelurahan = user.kelurahan;
-          if (user.memberCategory !== 'satgas') {
+          const isSatgasMember =
+            user.memberCategory === 'satgas' ||
+            user.unitTugas === 'Satgas Linmas Kecamatan';
+          if (!isSatgasMember) {
             ownedKta.unitTugas = user.kelurahan;
           }
         }
@@ -9214,6 +9232,16 @@ async function startServer() {
         if (tahunPengangkatan !== undefined) {
           ownedKta.tahunPengangkatan = user.tahunPengangkatan || ownedKta.tanggalTerbit.slice(0, 4);
           syncKtaNumberWithYear(ownedKta, db.ktaCards || [], ownedKta.tahunPengangkatan);
+        }
+        if (kelurahanChangedForKta && user.kelurahan) {
+          ownedKta.nomorKta = generatePermendagriKtaNumber(
+            ownedKta.unitTugas,
+            ownedKta.tanggalTerbit,
+            db.ktaCards || [],
+            ownedKta.id,
+            user.kelurahan,
+            ownedKta.tahunPengangkatan
+          );
         }
         syncExistingKtaWithUser(ownedKta, user);
         ownedKta.updatedAt = new Date().toISOString();
