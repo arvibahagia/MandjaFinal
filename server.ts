@@ -36,12 +36,16 @@ import { WebSocket, WebSocketServer } from 'ws';
 import {
   DatabaseManager,
   DEFAULT_FACE_VERIFICATION_SETTINGS,
+  DEFAULT_HAZARD_ZONES,
   DEFAULT_MAINTENANCE_CONFIG,
   DEFAULT_SHIFT_HOURS,
   DEFAULT_TTE_SETTINGS,
   generateMysqlDumpSql,
   normalizeFaceVerificationSettings,
+  normalizeHazardZoneItem,
+  normalizeHazardZones,
   normalizeTteSettings,
+  type HazardZone,
   type AccountStatus,
   type ActivityReport,
   type AdminAuditLog,
@@ -6794,153 +6798,9 @@ async function startServer() {
       },
     ];
 
-    // Real geographic hazard registry grounded in BPBD Kota Bandung, BPS Podes, & KBU topography
-    const hazardZones = [
-      {
-        id: 'hz-jt-01',
-        name: 'Koridor Tebingan & Kirmir Jl. Jatihandap Utara',
-        kelurahan: 'Jatihandap',
-        hazardType: 'Tanah Longsor',
-        riskLevel: 'Tinggi',
-        lat: -6.8898,
-        lng: 107.6648,
-        radiusMeters: 360,
-        elevationNote: 'Kontur lereng curam penyangga Kawasan Bandung Utara (KBU)',
-        mitigation: 'Pantau retakan tebing & kirmir saat hujan berdurasi >2 jam; siapkan jalur evakuasi RW.',
-      },
-      {
-        id: 'hz-jt-02',
-        name: 'Bantaran Sungai Cidurian / Cikadut — Jatihandap',
-        kelurahan: 'Jatihandap',
-        hazardType: 'Banjir / Genangan',
-        riskLevel: 'Tinggi',
-        lat: -6.8962,
-        lng: 107.6665,
-        radiusMeters: 320,
-        elevationNote: 'Titik limpasan banjir cileuncang dan sedimentasi lumpur dari hulu',
-        mitigation: 'Jaga kebersihan gorong-gorong; hindari melintas saat debit aliran sungai meningkat tajam.',
-      },
-      {
-        id: 'hz-jt-03',
-        name: 'Akses Perbukitan Cicaheum – Jatihandap Barat',
-        kelurahan: 'Jatihandap',
-        hazardType: 'Angin Kencang',
-        riskLevel: 'Sedang',
-        lat: -6.8948,
-        lng: 107.6621,
-        radiusMeters: 280,
-        elevationNote: 'Pepohonan tinggi di sepanjang bahu jalan rawan dahan patah saat pancaroba',
-        mitigation: 'Hindari berteduh di bawah pohon besar/baliho saat angin kencang disertai hujan.',
-      },
-      {
-        id: 'hz-pi-01',
-        name: 'Lereng Utara KBU — Pasir Impun Atas',
-        kelurahan: 'Pasir Impun',
-        hazardType: 'Tanah Longsor',
-        riskLevel: 'Tinggi',
-        lat: -6.8879,
-        lng: 107.6788,
-        radiusMeters: 400,
-        elevationNote: 'Zona perbukitan utara dengan kemiringan tinggi dan limpasan air permukaan',
-        mitigation: 'Cek stabilitas tembok penahan tanah (TPT) dan saluran resapan secara berkala.',
-      },
-      {
-        id: 'hz-pi-02',
-        name: 'Saluran Drainase Utama Jl. Pasir Impun Tengah',
-        kelurahan: 'Pasir Impun',
-        hazardType: 'Banjir / Genangan',
-        riskLevel: 'Sedang',
-        lat: -6.8935,
-        lng: 107.6768,
-        radiusMeters: 300,
-        elevationNote: 'Aliran air cepat dari utara menuruni jalur jalan menuju A.H. Nasution',
-        mitigation: 'Kerja bakti normalisasi sedimentasi dan pembukaan mulut air sebelum puncak hujan.',
-      },
-      {
-        id: 'hz-pi-03',
-        name: 'Jalur Pohon Penyangga Pasir Impun Timur',
-        kelurahan: 'Pasir Impun',
-        hazardType: 'Angin Kencang',
-        riskLevel: 'Sedang',
-        lat: -6.8922,
-        lng: 107.6805,
-        radiusMeters: 270,
-        elevationNote: 'Koridor angin lembah lereng utara rawan pohon tumbang',
-        mitigation: 'Koordinasikan pemangkasan berkala pohon rapuh bersama Satgas Linmas & DPKP.',
-      },
-      {
-        id: 'hz-sj-01',
-        name: 'Tebingan Permukiman Sindangjaya Utara (Perbatasan KBU)',
-        kelurahan: 'Sindangjaya',
-        hazardType: 'Tanah Longsor',
-        riskLevel: 'Tinggi',
-        lat: -6.8946,
-        lng: 107.6868,
-        radiusMeters: 380,
-        elevationNote: 'Kontur berbukit menuju Sindanglaya rawan kirmir roboh & erosi tebing',
-        mitigation: 'Laporkan segera retakan tanah atau rembesan air keruh di dinding penahan tanah.',
-      },
-      {
-        id: 'hz-sj-02',
-        name: 'Simpul Drainase Jl. Sindangjaya – Arcamanik',
-        kelurahan: 'Sindangjaya',
-        hazardType: 'Banjir / Genangan',
-        riskLevel: 'Sedang',
-        lat: -6.9021,
-        lng: 107.6844,
-        radiusMeters: 300,
-        elevationNote: 'Titik pertemuan aliran permukaan saat curah hujan intensitas tinggi',
-        mitigation: 'Pantau elevasi air di jembatan kecil dan pastikan bebas tumpukan sampah.',
-      },
-      {
-        id: 'hz-sj-03',
-        name: 'Kawasan Terbuka Sindangjaya Timur',
-        kelurahan: 'Sindangjaya',
-        hazardType: 'Angin Kencang',
-        riskLevel: 'Sedang',
-        lat: -6.8988,
-        lng: 107.6889,
-        radiusMeters: 290,
-        elevationNote: 'Hembusan angin kencang musiman dari kaki Gunung Manglayang',
-        mitigation: 'Periksa kekuatan atap seng/kanopi ringan dan jaringan kabel udara sekitar rumah.',
-      },
-      {
-        id: 'hz-kp-01',
-        name: 'Koridor Genangan Jl. A.H. Nasution – Pasir Impun Barat',
-        kelurahan: 'Karangpamulang',
-        hazardType: 'Banjir / Genangan',
-        riskLevel: 'Tinggi',
-        lat: -6.9016,
-        lng: 107.6736,
-        radiusMeters: 340,
-        elevationNote: 'Titik cekungan penerima aliran air dari Pasir Impun dan Jatihandap',
-        mitigation: 'Waspadai genangan cepat saat hujan deras; atur lalu lintas bersama Linmas & Dishub.',
-      },
-      {
-        id: 'hz-kp-02',
-        name: 'Permukiman Padat Karangpamulang RW 02 – RW 05',
-        kelurahan: 'Karangpamulang',
-        hazardType: 'Kebakaran',
-        riskLevel: 'Sedang',
-        lat: -6.8976,
-        lng: 107.6725,
-        radiusMeters: 280,
-        elevationNote: 'Kepadatan hunian tinggi dengan gang sempit memerlukan kesiagaan APAR & hidran',
-        mitigation: 'Periksa instalasi listrik berkala, sediakan APAR tingkat RW, dan jaga akses mobil damkar.',
-      },
-      {
-        id: 'hz-kp-03',
-        name: 'Saluran Pembatas Karangpamulang Selatan',
-        kelurahan: 'Karangpamulang',
-        hazardType: 'Banjir / Genangan',
-        riskLevel: 'Sedang',
-        lat: -6.9001,
-        lng: 107.6778,
-        radiusMeters: 270,
-        elevationNote: 'Penyempitan saluran drainase permukiman saat hujan deras berkepanjangan',
-        mitigation: 'Laksanakan gerebek sedimen rutin dan hindari pembuangan sampah ke saluran air.',
-      },
-    ];
+    const hazardZones: HazardZone[] = Array.isArray(db.hazardZones)
+      ? db.hazardZones
+      : normalizeHazardZones(undefined);
 
     const kelurahanBaselines = [
       {
@@ -7130,6 +6990,153 @@ async function startServer() {
       ],
       updatedAt: new Date().toISOString(),
     });
+  });
+
+  // Super Admin CRUD: Zona Rawan Bencana (persisted in SQLite app_meta 'hazardZones')
+  app.get('/api/admin/hazard-zones', requireAuth, (req: AuthedRequest, res) => {
+    if (req.currentUser!.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengelola zona rawan bencana.' });
+      return;
+    }
+    const zones = Array.isArray(db.hazardZones)
+      ? db.hazardZones
+      : normalizeHazardZones(undefined);
+    res.json({ zones });
+  });
+
+  app.post('/api/admin/hazard-zones', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat menambah zona rawan bencana.' });
+      return;
+    }
+    const zone = normalizeHazardZoneItem(
+      { ...(req.body ?? {}), id: `hz-${crypto.randomUUID().slice(0, 8)}` }
+    );
+    if (!zone) {
+      res.status(400).json({
+        error: 'Data zona tidak valid. Pastikan nama, kelurahan, jenis bahaya, tingkat risiko, serta koordinat lat/lng terisi benar.',
+      });
+      return;
+    }
+    const current = Array.isArray(db.hazardZones)
+      ? [...db.hazardZones]
+      : normalizeHazardZones(undefined);
+    current.unshift(zone);
+    db.hazardZones = current;
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actorId: actor.id,
+      actorName: actor.namaLengkap,
+      actorRole: actor.role,
+      action: 'Tambah Zona Rawan Bencana',
+      category: 'sistem',
+      targetLabel: zone.name,
+      details: `${zone.kelurahan} · ${zone.hazardType} (${zone.riskLevel}) · Radius ${zone.radiusMeters} m`,
+      createdAt: new Date().toISOString(),
+    });
+    saveDatabase();
+    res.status(201).json({ zone, zones: current });
+  });
+
+  app.put('/api/admin/hazard-zones/:id', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah zona rawan bencana.' });
+      return;
+    }
+    const targetId = String(req.params.id || '').trim();
+    const current = Array.isArray(db.hazardZones)
+      ? [...db.hazardZones]
+      : normalizeHazardZones(undefined);
+    const idx = current.findIndex((z) => z.id === targetId);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Zona rawan bencana tidak ditemukan.' });
+      return;
+    }
+    const updated = normalizeHazardZoneItem({
+      ...current[idx],
+      ...(req.body ?? {}),
+      id: targetId,
+    });
+    if (!updated) {
+      res.status(400).json({ error: 'Data perubahan zona tidak valid.' });
+      return;
+    }
+    current[idx] = updated;
+    db.hazardZones = current;
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actorId: actor.id,
+      actorName: actor.namaLengkap,
+      actorRole: actor.role,
+      action: 'Edit Zona Rawan Bencana',
+      category: 'sistem',
+      targetLabel: updated.name,
+      details: `${updated.kelurahan} · ${updated.hazardType} (${updated.riskLevel}) · Radius ${updated.radiusMeters} m`,
+      createdAt: new Date().toISOString(),
+    });
+    saveDatabase();
+    res.json({ zone: updated, zones: current });
+  });
+
+  app.delete('/api/admin/hazard-zones/:id', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus zona rawan bencana.' });
+      return;
+    }
+    const targetId = String(req.params.id || '').trim();
+    const current = Array.isArray(db.hazardZones)
+      ? [...db.hazardZones]
+      : normalizeHazardZones(undefined);
+    const target = current.find((z) => z.id === targetId);
+    if (!target) {
+      res.status(404).json({ error: 'Zona rawan bencana tidak ditemukan.' });
+      return;
+    }
+    const next = current.filter((z) => z.id !== targetId);
+    db.hazardZones = next;
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actorId: actor.id,
+      actorName: actor.namaLengkap,
+      actorRole: actor.role,
+      action: 'Hapus Zona Rawan Bencana',
+      category: 'sistem',
+      targetLabel: target.name,
+      details: `${target.kelurahan} · ${target.hazardType} (${target.riskLevel})`,
+      createdAt: new Date().toISOString(),
+    });
+    saveDatabase();
+    res.json({ ok: true, zones: next });
+  });
+
+  app.post('/api/admin/hazard-zones/reset', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.currentUser!;
+    if (actor.role !== 'super_admin') {
+      res.status(403).json({ error: 'Hanya Super Admin yang dapat mereset zona rawan bencana.' });
+      return;
+    }
+    const restored = DEFAULT_HAZARD_ZONES.map((z) => ({ ...z }));
+    db.hazardZones = restored;
+    if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+    db.auditLogs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actorId: actor.id,
+      actorName: actor.namaLengkap,
+      actorRole: actor.role,
+      action: 'Reset Default Zona Rawan Bencana',
+      category: 'sistem',
+      targetLabel: '12 Zona Standar Mandalajati',
+      details: 'Mengembalikan daftar 12 zona rawan bencana bawaan Kecamatan Mandalajati.',
+      createdAt: new Date().toISOString(),
+    });
+    saveDatabase();
+    res.json({ zones: restored, message: '12 zona rawan bencana default berhasil dipulihkan.' });
   });
 
   app.get('/api/maintenance', (req, res) => {
