@@ -1050,7 +1050,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.24, ease: EASE_OUT }}
                 className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-200/80 bg-white shadow-[0_28px_70px_-24px_rgba(4,11,9,0.75)] sm:max-h-[84dvh] sm:max-w-[450px] md:max-w-[490px]"
               >
-              <div className="flex items-center justify-between gap-2.5 border-b border-white/10 bg-gradient-to-r from-ink-950 via-ink-900 to-emerald-950 px-4 py-3 text-white">
+              <div className="flex items-center justify-between gap-2.5 border-b border-white/10 bg-ink-950 px-4 py-3 text-white">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-mint-400/30 bg-mint-400/15 text-mint-300">
                     <Megaphone className="h-4 w-4" />
@@ -1243,7 +1243,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
 
       {/* Maintenance indicator */}
       {maintenance.enabled && user?.role === 'super_admin' && !isDedicatedMaintenanceScreen && (
-        <div className="no-print border-b border-amber-500/40 bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-300 px-4 py-2.5 text-ink-950">
+        <div className="no-print border-b border-amber-500/50 bg-amber-300 px-4 py-2.5 text-ink-950">
           <div className="container-shell flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
             <span className="flex items-center gap-2">
               <Wrench className="h-4 w-4 shrink-0" />
@@ -1350,7 +1350,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 4.5, ease: 'linear' }}
                 className={`absolute right-0 bottom-0 left-0 h-[2px] origin-left ${
                   authToast.type === 'success'
-                    ? 'bg-gradient-to-r from-mint-400 to-lime-glow'
+                    ? 'bg-mint-400'
                     : authToast.type === 'warning'
                       ? 'bg-amber-400'
                       : authToast.type === 'info'
@@ -1440,7 +1440,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {incomingAlert && (
-        <div className="no-print border-b border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50 px-3 py-2 sm:px-4 sm:py-3">
+        <div className="no-print border-b border-amber-300 bg-amber-50 px-3 py-2 sm:px-4 sm:py-3">
           <div className="container-shell flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-md shadow-amber-500/20 sm:h-10 sm:w-10 sm:rounded-xl sm:shadow-lg">
@@ -1485,7 +1485,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {pelaporAlert && (
-        <div className="no-print border-b border-emerald-300 bg-gradient-to-r from-emerald-50 to-mint-200/40 px-3 py-2 sm:px-4 sm:py-3">
+        <div className="no-print border-b border-emerald-300 bg-emerald-50 px-3 py-2 sm:px-4 sm:py-3">
           <div className="container-shell flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-ink-950 text-white shadow-md shadow-emerald-950/15 sm:h-10 sm:w-10 sm:rounded-xl sm:shadow-lg">

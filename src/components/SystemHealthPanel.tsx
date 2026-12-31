@@ -178,7 +178,7 @@ function getGaugeClasses(percent: number | null): {
   }
   if (percent > 85) {
     return {
-      bar: 'bg-gradient-to-r from-red-500 to-rose-600',
+      bar: 'bg-red-600',
       text: 'text-red-700',
       badge: 'border-red-200 bg-red-50 text-red-700',
       label: 'Kritis',
@@ -186,14 +186,14 @@ function getGaugeClasses(percent: number | null): {
   }
   if (percent >= 70) {
     return {
-      bar: 'bg-gradient-to-r from-amber-400 to-orange-500',
+      bar: 'bg-amber-500',
       text: 'text-amber-700',
       badge: 'border-amber-200 bg-amber-50 text-amber-800',
       label: 'Peringatan',
     };
   }
   return {
-    bar: 'bg-gradient-to-r from-emerald-500 to-mint-400',
+    bar: 'bg-emerald-700',
     text: 'text-emerald-700',
     badge: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     label: 'Sehat',

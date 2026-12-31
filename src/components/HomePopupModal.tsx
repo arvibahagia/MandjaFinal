@@ -29,7 +29,7 @@ const THEME_STYLES: Record<
   }
 > = {
   emerald: {
-    headerBg: 'bg-gradient-to-br from-[#06231a] via-[#0a3c2d] to-[#0f5e45]',
+    headerBg: 'bg-[#06231a]',
     accentBar: 'from-emerald-400 via-mint-300 to-emerald-500',
     badgeBg: 'bg-mint-400/20 border-mint-300/35',
     badgeText: 'text-mint-200',
@@ -40,7 +40,7 @@ const THEME_STYLES: Record<
     border: 'border-emerald-200/80',
   },
   amber: {
-    headerBg: 'bg-gradient-to-br from-[#3b2104] via-[#6b3a07] to-[#8f500b]',
+    headerBg: 'bg-[#3b2104]',
     accentBar: 'from-amber-300 via-yellow-300 to-amber-500',
     badgeBg: 'bg-amber-300/20 border-amber-200/40',
     badgeText: 'text-amber-100',
@@ -51,7 +51,7 @@ const THEME_STYLES: Record<
     border: 'border-amber-200/90',
   },
   rose: {
-    headerBg: 'bg-gradient-to-br from-[#3b0912] via-[#751526] to-[#991b1b]',
+    headerBg: 'bg-[#3b0912]',
     accentBar: 'from-rose-400 via-red-400 to-rose-500',
     badgeBg: 'bg-rose-300/20 border-rose-200/40',
     badgeText: 'text-rose-100',
@@ -62,7 +62,7 @@ const THEME_STYLES: Record<
     border: 'border-rose-200/90',
   },
   slate: {
-    headerBg: 'bg-gradient-to-br from-[#060f0d] via-[#11211d] to-[#1e312c]',
+    headerBg: 'bg-[#060f0d]',
     accentBar: 'from-slate-300 via-mint-300 to-slate-400',
     badgeBg: 'bg-white/15 border-white/25',
     badgeText: 'text-slate-100',
