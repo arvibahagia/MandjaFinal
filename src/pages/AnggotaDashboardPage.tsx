@@ -261,6 +261,7 @@ export function AnggotaDashboardPage() {
   const [ktaEditOpen, setKtaEditOpen] = useState(false);
   const [editNomorKta, setEditNomorKta] = useState('');
   const [editNikKta, setEditNikKta] = useState('');
+  const [editKelurahanKta, setEditKelurahanKta] = useState<Kelurahan | ''>('');
   const [editTahunPengangkatan, setEditTahunPengangkatan] = useState('');
   const [ktaEditSaving, setKtaEditSaving] = useState(false);
   const [ktaEditMsg, setKtaEditMsg] = useState('');
@@ -1101,6 +1102,7 @@ export function AnggotaDashboardPage() {
     setEditNomorKta(card?.nomorKta || '');
     setEditNikKta((card?.nik || '').replace(/\D/g, '').slice(0, 16));
     setEditTahunPengangkatan(card?.tahunPengangkatan || user.tahunPengangkatan || '');
+    setEditKelurahanKta(card?.kelurahan || user.kelurahan || '');
     setKtaEditOpen(true);
   };
 
@@ -1109,6 +1111,10 @@ export function AnggotaDashboardPage() {
     if (ktaEditSaving) return;
     setKtaEditMsg('');
     setKtaEditErr('');
+    if (!editKelurahanKta) {
+      setKtaEditErr('Kelurahan wajib dipilih sebagai acuan kode wilayah nomor KTA.');
+      return;
+    }
     const cleanNomorKta = editNomorKta.trim().toUpperCase();
     if (cleanNomorKta && (cleanNomorKta.length < 4 || cleanNomorKta.length > 48 || /[<>{}]/.test(cleanNomorKta))) {
       setKtaEditErr('Nomor KTA harus berisi 4 hingga 48 karakter yang valid.');
@@ -1125,7 +1131,7 @@ export function AnggotaDashboardPage() {
     }
     const confirmed = await confirmAction({
       title: 'Konfirmasi Perubahan KTA',
-      message: 'Apakah Anda yakin perubahan Nomor KTA, NIK, dan Tahun Pengangkatan sudah benar?',
+      message: 'Apakah Anda yakin perubahan Kelurahan, Nomor KTA, NIK, dan Tahun Pengangkatan sudah benar?',
       confirmLabel: 'Ya, Sudah Benar',
       variant: 'primary',
     });
@@ -1133,17 +1139,27 @@ export function AnggotaDashboardPage() {
 
     setKtaEditSaving(true);
     try {
+      const kelChanged = editKelurahanKta !== (user.kelurahan || '');
+      const originalNomorKta = (myKta?.nomorKta || '').trim().toUpperCase();
+      const nomorEditedManually = Boolean(cleanNomorKta && cleanNomorKta !== originalNomorKta);
+
+      await apiFetch<{ user: unknown }>('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ kelurahan: editKelurahanKta }),
+      });
+
       const res = await apiFetch<{ kta: KtaCard }>('/api/kta/me', {
         method: 'PATCH',
         body: JSON.stringify({
-          nomorKta: cleanNomorKta || undefined,
+          nomorKta: kelChanged && !nomorEditedManually ? undefined : cleanNomorKta || undefined,
           nik: cleanNik,
           tahunPengangkatan: editTahunPengangkatan.trim() || undefined,
         }),
       });
       setMyKta(res.kta);
+      setEditNomorKta(res.kta.nomorKta || '');
       await refreshUser();
-      setKtaEditMsg('Nomor KTA, NIK & Tahun Pengangkatan berhasil diperbarui dan tersimpan permanen.');
+      setKtaEditMsg('Kelurahan, Nomor KTA, NIK & Tahun Pengangkatan berhasil diperbarui dan tersimpan permanen.');
     } catch (err) {
       setKtaEditErr((err as Error).message);
     } finally {
@@ -4321,8 +4337,28 @@ width={640} height={400} />
                     className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs focus:border-emerald-700 focus:outline-none"
                   />
                 </div>
+                <div className="min-w-0">
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Kelurahan (Acuan Nomor KTA) <span className="text-rose-600">* Wajib</span>
+                  </label>
+                  <select
+                    required
+                    value={editKelurahanKta}
+                    onChange={(e) => setEditKelurahanKta(e.target.value as Kelurahan | '')}
+                    className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold focus:border-emerald-700 focus:outline-none"
+                  >
+                    <option value="">-- Pilih Kelurahan --</option>
+                    {KELURAHAN_LIST.map((k) => (
+                      <option key={k} value={k}>
+                        Kelurahan {k}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <p className="text-[11px] leading-relaxed text-slate-500">
-                  Kode Wilayah otomatis mengikuti kelurahan di profil Anda ({getKodeWilayah(user.kelurahan, user.unitTugas)}). Foto KTA mengacu pada Foto Profil Anda.
+                  {user.memberCategory === 'satgas' || user.unitTugas === 'Satgas Linmas Kecamatan'
+                    ? `Khusus Satgas Kecamatan: kelurahan hanya dipakai sebagai acuan kode desa/kelurahan pada nomor KTA (${getKodeWilayah(editKelurahanKta || undefined, user.unitTugas)}), satuan tugas tetap Satgas Linmas Kecamatan. Foto KTA mengacu pada Foto Profil Anda.`
+                    : `Kode Wilayah otomatis mengikuti kelurahan di profil Anda (${getKodeWilayah(editKelurahanKta || undefined, user.unitTugas)}). Foto KTA mengacu pada Foto Profil Anda.`}
                 </p>
                 <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                   <button
