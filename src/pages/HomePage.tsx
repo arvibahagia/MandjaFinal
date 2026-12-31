@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -142,6 +142,28 @@ export function HomePage() {
   const [quickTicket, setQuickTicket] = useState('');
   const [stats, setStats] = useState<ReportStats | null>(null);
   const [mapReports, setMapReports] = useState<Report[]>([]);
+  const [shouldLoadMap, setShouldLoadMap] = useState(false);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (shouldLoadMap) return;
+    const el = mapContainerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldLoadMap(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoadMap(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '250px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shouldLoadMap]);
   const [allPosts, setAllPosts] = useState<PublicPost[]>([]);
   const [activeKelurahan, setActiveKelurahan] = useState<string | null>(null);
   const [activeStepIdx, setActiveStepIdx] = useState(0);
@@ -298,12 +320,7 @@ export function HomePage() {
           <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-10 xl:gap-14">
             {/* Left Copy — focused single column on mobile, editorial lead on desktop */}
             <div className="lg:col-span-7">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-6 lg:space-y-7"
-              >
+              <div className="space-y-6 lg:space-y-7">
                 <h1 className="font-display text-[2.15rem] leading-[1.08] font-extrabold tracking-[-0.035em] text-balance text-white sm:text-5xl lg:text-[3.75rem] lg:leading-[1.03] xl:text-[4.25rem]">
                   {getPageText(siteConfig, 'home.heroTitle', 'Laporkan kejadian di')}{' '}
                   <span className="text-mint-300">
@@ -345,14 +362,11 @@ export function HomePage() {
                     {getPageText(siteConfig, 'home.ctaSecondary', 'Lacak Laporan')}
                   </Link>
                 </div>
-              </motion.div>
+              </div>
             </div>
 
             {/* Right Desktop Command Panel — top-aligned & height-matched with left copy */}
-            <motion.aside
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            <aside
               className="hidden lg:col-span-5 lg:block"
               aria-label="Panel Ringkasan Cepat Layanan"
             >
@@ -470,7 +484,7 @@ export function HomePage() {
                   </Link>
                 </div>
               </div>
-            </motion.aside>
+            </aside>
           </div>
 
           {/* Operational facts */}
@@ -690,15 +704,23 @@ export function HomePage() {
                 </Link>
               </div>
 
-              <Suspense
-                fallback={
+              <div ref={mapContainerRef} className="min-h-[280px] sm:min-h-[340px]">
+                {shouldLoadMap ? (
+                  <Suspense
+                    fallback={
+                      <div className="flex h-[280px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-500 sm:h-[340px]">
+                        Memuat peta heatmap interaktif...
+                      </div>
+                    }
+                  >
+                    <DistrictReportMap reports={mapReports} compact />
+                  </Suspense>
+                ) : (
                   <div className="flex h-[280px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-500 sm:h-[340px]">
-                    Memuat peta heatmap interaktif...
+                    Peta heatmap dimuat saat Anda menggulir ke area ini.
                   </div>
-                }
-              >
-                <DistrictReportMap reports={mapReports} compact />
-              </Suspense>
+                )}
+              </div>
             </div>
           </Reveal>
         </div>
