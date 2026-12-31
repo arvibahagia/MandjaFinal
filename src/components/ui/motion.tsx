@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useInView, useReducedMotion } from 'motion/react';
 
 export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
@@ -12,16 +11,53 @@ type RevealProps = {
 };
 
 export function Reveal({ children, className, delay = 0, y = 26, once = true }: RevealProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setVisible(true);
+      return;
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            if (once) io.disconnect();
+          } else if (!once) {
+            setVisible(false);
+          }
+        }
+      },
+      { rootMargin: '-40px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [once]);
+
   return (
-    <motion.div
+    <div
+      ref={ref}
       className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once, margin: '-70px' }}
-      transition={{ duration: 0.75, delay, ease: EASE_OUT }}
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translate3d(0, 0, 0)' : `translate3d(0, ${y}px, 0)`,
+        transition: `opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
+        willChange: visible ? 'auto' : 'opacity, transform',
+      }}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -37,12 +73,34 @@ export function CountUp({
   suffix?: string;
 }) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const inView = useInView(ref, { once: true, margin: '-30px' });
-  const reduceMotion = useReducedMotion();
+  const [inView, setInView] = useState(false);
   const [display, setDisplay] = useState(0);
 
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '-30px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (!inView) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduceMotion) {
       setDisplay(value);
       return;
@@ -57,7 +115,7 @@ export function CountUp({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [inView, value, duration, reduceMotion]);
+  }, [inView, value, duration]);
 
   return (
     <span ref={ref} className={className}>
@@ -115,7 +173,7 @@ export function SectionHeading({
           : 'md:flex-row md:items-end md:justify-between'
       }`}
     >
-      <div className={`space-y-2.5 ${align === 'center' ? 'max-w-2xl' : 'max-w-2xl'}`}>
+      <div className="max-w-2xl space-y-2.5">
         <p className={`eyebrow ${isDark ? 'text-mint-300' : 'text-emerald-700'}`}>
           <span
             aria-hidden="true"
