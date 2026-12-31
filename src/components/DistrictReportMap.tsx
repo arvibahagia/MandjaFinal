@@ -38,16 +38,25 @@ interface HeatPoint {
   weight: number;
 }
 
+const CARTO_API_KEY = (import.meta.env.VITE_CARTO_API_KEY as string | undefined)?.trim() || '';
+
 const BASEMAP_CONFIG: Record<
   BasemapId,
   { label: string; url: string; attribution: string; maxZoom: number }
 > = {
-  light: {
-    label: 'Peta Bersih',
-    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    maxZoom: 19,
-  },
+  light: CARTO_API_KEY
+    ? {
+        label: 'Peta Bersih',
+        url: `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`,
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 19,
+      }
+    : {
+        label: 'Peta Bersih',
+        url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+      },
   osm: {
     label: 'Peta Jalan',
     url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',

@@ -621,79 +621,13 @@ export function HomePage() {
             ))}
           </div>
 
-          {/* Sebaran 4 Kelurahan — compact 4-column institutional strip */}
+          {/* Peta Heatmap Geospasial */}
           <Reveal delay={0.08}>
-            <div className="mt-10 border-t-2 border-emerald-700 pt-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
-                    Indikator 01 · Cakupan Wilayah
-                  </p>
-                  <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
-                    Sebaran 4 Kelurahan
-                  </h3>
-                </div>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {selectedKelData
-                    ? `Kel. ${selectedKelData.kelurahan}: ${selectedKelData.count} dari ${totalReports} laporan`
-                    : `${totalReports} laporan tercatat di wilayah kecamatan`}
-                </span>
-              </div>
-
-              {stats ? (
-                <div className="mt-4 grid grid-cols-1 divide-y divide-slate-200 border-y border-slate-300 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-                  {stats.byKelurahan.map((k, idx) => {
-                    const isSelected = activeKelurahan === k.kelurahan;
-                    return (
-                      <button
-                        key={k.kelurahan}
-                        type="button"
-                        onMouseEnter={() => setActiveKelurahan(k.kelurahan)}
-                        onMouseLeave={() => setActiveKelurahan(null)}
-                        onClick={() =>
-                          setActiveKelurahan((prev) =>
-                            prev === k.kelurahan ? null : k.kelurahan
-                          )
-                        }
-                        className={`cursor-pointer px-4 py-3.5 text-left transition-colors ${
-                          idx >= 2 ? 'sm:border-t sm:border-slate-200 lg:border-t-0' : ''
-                        } ${idx % 2 === 1 ? 'sm:border-l sm:border-slate-200' : ''} ${
-                          isSelected ? 'bg-emerald-50/80' : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-xs font-bold text-ink-950">Kel. {k.kelurahan}</span>
-                          <span className="font-mono text-xs text-slate-700 tabular-nums">
-                            <strong className="font-bold text-ink-950">{k.count}</strong>
-                            <span className="mx-1 text-slate-400">·</span>
-                            {k.percentage}%
-                          </span>
-                        </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden bg-slate-100">
-                          <div
-                            className={`h-full transition-all duration-300 ${
-                              isSelected ? 'bg-emerald-700' : 'bg-emerald-700/80'
-                            }`}
-                            style={{ width: `${k.percentage}%` }}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="mt-4 h-20 animate-pulse bg-slate-100" />
-              )}
-            </div>
-          </Reveal>
-
-          {/* Peta Heatmap Geospasial (menggantikan Distribusi Tahapan Penanganan) */}
-          <Reveal delay={0.12}>
             <div id="peta-rawan" className="mt-10 scroll-mt-24 border-t-2 border-ink-950 pt-5">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
-                    Indikator 02 · Pemetaan Geospasial
+                    Pemetaan Geospasial Wilayah
                   </p>
                   <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
                     Peta Heatmap &amp; Sebaran Kejadian
