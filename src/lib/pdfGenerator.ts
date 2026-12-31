@@ -1026,7 +1026,7 @@ export async function renderKtaSideImages(
   // Transparent Linmas emblem watermark on front body background (enlarged)
   if (linmasLogoImg) {
     fctx.save();
-    fctx.globalAlpha = 0.095;
+    fctx.globalAlpha = 0.06;
     drawImageContain(fctx, linmasLogoImg, W / 2 - 186, 154, 372, 372);
     fctx.restore();
   }
@@ -1221,7 +1221,7 @@ export async function renderKtaSideImages(
   // Transparent Linmas emblem watermark on back card background (enlarged)
   if (linmasLogoImg) {
     bctx.save();
-    bctx.globalAlpha = 0.075;
+    bctx.globalAlpha = 0.05;
     drawImageContain(bctx, linmasLogoImg, W / 2 - 195, 109, 390, 390);
     bctx.restore();
   }
