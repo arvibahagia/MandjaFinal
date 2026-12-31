@@ -1,0 +1,17 @@
+# LAPOR SiMandja
+
+> Sistem Informasi Pengaduan Masyarakat dan Koordinasi Satgas Linmas Kecamatan Mandalajati, Kota Bandung, Jawa Barat.
+
+LAPOR SiMandja adalah platform layanan publik resmi Satgas Linmas Kecamatan Mandalajati untuk menerima pengaduan warga, memantau status penanganan secara transparan, menyajikan informasi publik, serta memetakan titik rawan bencana dan gangguan trantibum di empat kelurahan: Jatihandap, Pasir Impun, Sindangjaya, dan Karangpamulang.
+
+## Halaman Utama
+- [Beranda](https://laporsimandja.ai.studio/): Ringkasan layanan pengaduan, alur akuntabilitas publik, statistik penanganan, dan peta sebaran laporan Kecamatan Mandalajati.
+- [Buat Laporan](/buat-laporan): Formulir pengaduan masyarakat untuk kategori Trantibum, kebencanaan, keamanan lingkungan, dan bantuan sosial.
+- [Lacak Status](/lacak): Pelacakan progres penanganan laporan berdasarkan kode tiket resmi.
+- [Statistik Publik](/statistik): Data kinerja penanganan dan rekapitulasi laporan per kelurahan dan kategori.
+- [Peta Rawan Bencana](/peta-rawan-bencana): Peta sebaran dan pemantauan titik rawan bencana wilayah Kecamatan Mandalajati.
+- [Informasi Publik](/informasi): Pengumuman resmi, berita kegiatan, dan edukasi kesiapsiagaan warga.
+- [Panduan](/panduan): Panduan penggunaan layanan pengaduan dan pelacakan tiket.
+- [Darurat](/darurat): Daftar kontak layanan darurat dan posko siaga Kecamatan Mandalajati.
+- [Tentang Kami](/tentang): Profil Satgas Linmas Kecamatan Mandalajati.
+- [Kontak](/kontak): Informasi kontak dan lokasi kantor layanan.

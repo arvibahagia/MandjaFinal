@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { GlobalLayout } from './components/GlobalLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -217,35 +217,6 @@ function MaintenanceCheckFallback() {
 function AppRoutes() {
   const { user, maintenance, maintenanceLoaded, serverDown } = useAuth();
   const location = useLocation();
-
-  // Warm up key citizen page chunks during idle time (skip during maintenance or slow connections)
-  useEffect(() => {
-    if (!maintenanceLoaded || maintenance.enabled || serverDown) return;
-    const conn = (navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }).connection;
-    if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') {
-      return;
-    }
-    const prefetchCoreRoutes = () => {
-      void import('./pages/CreateReportPage');
-      void import('./pages/TrackStatusPage');
-      void import('./pages/PublicInfoPage');
-      void import('./pages/LiveAgentPage');
-      void import('./pages/StatsPage');
-      void import('./pages/LoginPage');
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(prefetchCoreRoutes, { timeout: 2500 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(prefetchCoreRoutes, 2000);
-    return () => window.clearTimeout(timer);
-  }, [maintenanceLoaded, maintenance.enabled, serverDown]);
 
   if (!maintenanceLoaded && !serverDown && location.pathname !== '/masuk') {
     return <MaintenanceCheckFallback />;
