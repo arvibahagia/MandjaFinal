@@ -1023,11 +1023,11 @@ export async function renderKtaSideImages(
   fctx.fillStyle = bgWash;
   fctx.fillRect(0, 145, W, H - 145);
 
-  // Transparent Linmas emblem watermark on front body background
+  // Transparent Linmas emblem watermark on front body background (enlarged)
   if (linmasLogoImg) {
     fctx.save();
-    fctx.globalAlpha = 0.085;
-    drawImageContain(fctx, linmasLogoImg, W / 2 - 145, 168, 290, 290);
+    fctx.globalAlpha = 0.095;
+    drawImageContain(fctx, linmasLogoImg, W / 2 - 186, 154, 372, 372);
     fctx.restore();
   }
 
@@ -1047,70 +1047,61 @@ export async function renderKtaSideImages(
   fctx.fillStyle = stripGrad;
   fctx.fillRect(0, 140, W, 7);
 
-  // Left Crest: Logo Linmas (aspect-ratio preserved)
-  fctx.save();
-  fillRoundRect(fctx, 26, 22, 92, 92, 18);
-  fctx.fillStyle = 'rgba(255,255,255,0.12)';
-  fctx.fill();
-  fctx.strokeStyle = 'rgba(94,234,180,0.45)';
-  fctx.lineWidth = 1.8;
-  fctx.stroke();
-  if (linmasLogoImg) {
-    drawImageContain(fctx, linmasLogoImg, 34, 30, 76, 76);
-  }
-  fctx.restore();
+  // Both header logos: no box frame, matched exact height & horizontal midline
+  const logoH = isLinmasRw ? 84 : 90;
+  const logoY = isLinmasRw ? 18 : Math.round((140 - logoH) / 2);
+  const logoPadX = 24;
 
-  // Header Typography
+  // Left Logo: Linmas (no container box)
+  const linmasRatio = linmasLogoImg
+    ? Math.max(1, linmasLogoImg.naturalWidth || linmasLogoImg.width) /
+      Math.max(1, linmasLogoImg.naturalHeight || linmasLogoImg.height)
+    : 1024 / 934;
+  const linmasW = Math.round(logoH * linmasRatio);
+  if (linmasLogoImg) {
+    fctx.drawImage(linmasLogoImg, logoPadX, logoY, linmasW, logoH);
+  }
+
+  // Right Logo: Kota Bandung (no container box, same height & Y as Linmas)
+  const bandungRatio = bandungLogoImg
+    ? Math.max(1, bandungLogoImg.naturalWidth || bandungLogoImg.width) /
+      Math.max(1, bandungLogoImg.naturalHeight || bandungLogoImg.height)
+    : 1024 / 883;
+  const bandungW = Math.round(logoH * bandungRatio);
+  const bandungX = W - logoPadX - bandungW;
+  if (bandungLogoImg) {
+    fctx.drawImage(bandungLogoImg, bandungX, logoY, bandungW, logoH);
+  }
+
+  // Header Typography (aligned next to left logo)
+  const textX = logoPadX + linmasW + 18;
   fctx.fillStyle = '#9df3cd';
   fctx.font = 'bold 16px "Plus Jakarta Sans", Arial, sans-serif';
-  fctx.fillText('PEMERINTAH KOTA BANDUNG · KEC. MANDALAJATI', 136, 46);
+  fctx.fillText('PEMERINTAH KOTA BANDUNG · KEC. MANDALAJATI', textX, 46);
 
   fctx.fillStyle = '#ffffff';
   fctx.font = '800 28px "Plus Jakarta Sans", Arial, sans-serif';
-  fctx.fillText('KARTU TANDA ANGGOTA', 136, 82);
+  fctx.fillText('KARTU TANDA ANGGOTA', textX, 82);
 
   fctx.fillStyle = '#d3f56b';
   fctx.font = 'bold 19px "JetBrains Mono", "Courier New", monospace';
-  fctx.fillText(kta.nomorKta, 136, 114);
+  fctx.fillText(kta.nomorKta, textX, 114);
 
-  // Right Crest: Logo Kota Bandung (replaces AKTIF pill, aspect-ratio preserved)
+  // Badge Kategori Linmas RW neatly below Kota Bandung logo
   if (isLinmasRw) {
+    const pillW = Math.max(96, bandungW);
+    const pillX = Math.round(bandungX + bandungW / 2 - pillW / 2);
     fctx.save();
-    fillRoundRect(fctx, W - 110, 16, 82, 82, 16);
-    fctx.fillStyle = 'rgba(255,255,255,0.12)';
-    fctx.fill();
-    fctx.strokeStyle = 'rgba(94,234,180,0.45)';
-    fctx.lineWidth = 1.8;
-    fctx.stroke();
-    if (bandungLogoImg) {
-      drawImageContain(fctx, bandungLogoImg, W - 103, 23, 68, 68);
-    }
-    fctx.restore();
-
-    // Badge Kategori Linmas RW neatly below Kota Bandung logo
-    fctx.save();
-    fillRoundRect(fctx, W - 122, 104, 106, 26, 13);
+    fillRoundRect(fctx, pillX, logoY + logoH + 6, pillW, 22, 11);
     fctx.fillStyle = 'rgba(211,245,107,0.22)';
     fctx.fill();
     fctx.strokeStyle = '#d3f56b';
-    fctx.lineWidth = 1.4;
+    fctx.lineWidth = 1.3;
     fctx.stroke();
     fctx.fillStyle = '#ecfccb';
-    fctx.font = '800 12.5px "Plus Jakarta Sans", Arial, sans-serif';
+    fctx.font = '800 11.5px "Plus Jakarta Sans", Arial, sans-serif';
     fctx.textAlign = 'center';
-    fctx.fillText('LINMAS RW', W - 69, 121);
-    fctx.restore();
-  } else {
-    fctx.save();
-    fillRoundRect(fctx, W - 118, 22, 92, 92, 18);
-    fctx.fillStyle = 'rgba(255,255,255,0.12)';
-    fctx.fill();
-    fctx.strokeStyle = 'rgba(94,234,180,0.45)';
-    fctx.lineWidth = 1.8;
-    fctx.stroke();
-    if (bandungLogoImg) {
-      drawImageContain(fctx, bandungLogoImg, W - 110, 30, 76, 76);
-    }
+    fctx.fillText('LINMAS RW', pillX + pillW / 2, logoY + logoH + 21);
     fctx.restore();
   }
 
@@ -1227,11 +1218,11 @@ export async function renderKtaSideImages(
   bctx.fillStyle = '#ffffff';
   bctx.fillRect(0, 0, W, H);
 
-  // Transparent Linmas emblem watermark on back card background
+  // Transparent Linmas emblem watermark on back card background (enlarged)
   if (linmasLogoImg) {
     bctx.save();
-    bctx.globalAlpha = 0.065;
-    drawImageContain(bctx, linmasLogoImg, W / 2 - 125, 110, 250, 250);
+    bctx.globalAlpha = 0.075;
+    drawImageContain(bctx, linmasLogoImg, W / 2 - 195, 109, 390, 390);
     bctx.restore();
   }
 
