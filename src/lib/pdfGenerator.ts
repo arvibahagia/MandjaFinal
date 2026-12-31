@@ -830,11 +830,13 @@ export async function downloadUsersPdf(params: {
   );
 
   doc.setDrawColor(15, 23, 42);
-  doc.setLineWidth(0.5);
+  doc.setLineWidth(0.7);
   doc.line(margin, 25, pageW - margin, 25);
+  doc.setLineWidth(0.25);
+  doc.line(margin, 26, pageW - margin, 26);
 
   autoTable(doc, {
-    startY: 29,
+    startY: 31,
     margin: { left: margin, right: margin, bottom: 16 },
     head: [['No', 'Nama Lengkap', 'Username', 'Email', 'Peran', 'Unit / Kelurahan', 'Status', 'Verifikasi Wajah']],
     body: users.map((u, idx) => [
@@ -847,15 +849,28 @@ export async function downloadUsersPdf(params: {
       u.status || 'Aktif',
       u.role === 'anggota' ? (u.faceRegistered ? 'Terdaftar' : 'Belum Daftar') : '—',
     ]),
-    styles: { fontSize: 8, cellPadding: 2.3, textColor: [15, 23, 42] },
-    headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: {
+      fontSize: 7.8,
+      cellPadding: 2.4,
+      valign: 'middle',
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+    },
+    headStyles: {
+      fillColor: [4, 11, 9],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      cellPadding: 2.6,
+      valign: 'middle',
+    },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     columnStyles: {
       0: { cellWidth: 10, halign: 'center' },
       2: { cellWidth: 32 },
-      5: { cellWidth: 38 },
-      6: { cellWidth: 20 },
-      7: { cellWidth: 28 },
+      5: { cellWidth: 40 },
+      6: { cellWidth: 20, halign: 'center' },
+      7: { cellWidth: 28, halign: 'center' },
     },
   });
 
@@ -2608,22 +2623,31 @@ export async function downloadExecutiveMonthlyPdf(
     { label: 'RATA-RATA RESPON', value: summary.kpi.avgResponseLabel, sub: 'Waktu verifikasi/proses' },
     { label: 'GIAT & PRESENSI', value: String(summary.kpi.totalAttendance), sub: `${summary.kpi.totalActivities} giat tercatat` },
   ];
+  const execKpiAccents: [number, number, number][] = [
+    [15, 23, 42],
+    [5, 150, 105],
+    [217, 119, 6],
+    [3, 105, 161],
+  ];
   kpiBoxes.forEach((box, idx) => {
     const bx = margin + idx * (boxW + boxGap);
+    const [ar, ag, ab] = execKpiAccents[idx] || [15, 23, 42];
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
     doc.roundedRect(bx, y, boxW, 14.5, 1.8, 1.8, 'FD');
+    doc.setFillColor(ar, ag, ab);
+    doc.rect(bx, y + 2.2, 1.3, 10.1, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6);
     doc.setTextColor(100, 116, 139);
-    doc.text(box.label, bx + 2.5, y + 4);
+    doc.text(box.label, bx + 3.4, y + 4);
     doc.setFontSize(10.5);
     doc.setTextColor(4, 11, 9);
-    doc.text(box.value, bx + 2.5, y + 9.2);
+    doc.text(box.value, bx + 3.4, y + 9.2);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.1);
     doc.setTextColor(16, 185, 129);
-    doc.text(box.sub, bx + 2.5, y + 12.6);
+    doc.text(box.sub, bx + 3.4, y + 12.6);
   });
   y += 18.5;
 
@@ -2687,9 +2711,15 @@ export async function downloadExecutiveMonthlyPdf(
       `${k.completionRate}%`,
     ]),
     theme: 'grid',
-    styles: { fontSize: 7, cellPadding: 1.4, textColor: [15, 23, 42] },
-    headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 7.1, cellPadding: 1.9, valign: 'middle', textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
+    headStyles: { fillColor: [4, 11, 9], textColor: [255, 255, 255], fontStyle: 'bold', cellPadding: 2.1, valign: 'middle' },
     alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      1: { halign: 'center' },
+      2: { halign: 'center' },
+      3: { halign: 'center' },
+      4: { halign: 'center' },
+    },
   });
 
   const afterKelY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 25;
@@ -2719,8 +2749,8 @@ export async function downloadExecutiveMonthlyPdf(
         ? topCategories.map((j, idx) => [String(idx + 1), j.jenis, String(j.count)])
         : [['-', 'Belum ada laporan periode ini', '0']],
     theme: 'grid',
-    styles: { fontSize: 6.5, cellPadding: 1.25, textColor: [15, 23, 42] },
-    headStyles: { fillColor: [16, 100, 74], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 6.7, cellPadding: 1.7, valign: 'middle', textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
+    headStyles: { fillColor: [16, 100, 74], textColor: [255, 255, 255], fontStyle: 'bold', cellPadding: 1.9, valign: 'middle' },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     columnStyles: {
       0: { cellWidth: 7, halign: 'center' },
