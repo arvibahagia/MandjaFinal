@@ -32,7 +32,7 @@ import {
 } from '../types';
 import { DistrictReportMap } from '../components/DistrictReportMap';
 import { PageHero } from '../components/ui/PageHero';
-import { CountUp, Reveal, SpotlightCard } from '../components/ui/motion';
+import { CountUp, Reveal } from '../components/ui/motion';
 import { useAuth } from '../context/AuthContext';
 
 const KELURAHAN_COLORS = ['#0f766e', '#0284c7', '#d97706', '#7c3aed'] as const;
@@ -43,18 +43,18 @@ const KELURAHAN_DOT_CLASSES = [
   'bg-violet-600',
 ] as const;
 const KELURAHAN_BAR_CLASSES = [
-  'bg-gradient-to-r from-teal-700 to-teal-500',
-  'bg-gradient-to-r from-sky-600 to-sky-400',
-  'bg-gradient-to-r from-amber-600 to-amber-400',
-  'bg-gradient-to-r from-violet-600 to-violet-400',
+  'bg-teal-700',
+  'bg-sky-600',
+  'bg-amber-600',
+  'bg-violet-600',
 ] as const;
 
 const TAHAP_BAR_CLASSES = [
   'bg-slate-400',
-  'bg-sky-500',
+  'bg-sky-600',
   'bg-amber-500',
-  'bg-violet-500',
-  'bg-emerald-500',
+  'bg-violet-600',
+  'bg-emerald-700',
 ] as const;
 
 const URGENSI_META: Record<string, { barClass: string; badgeClass: string; desc: string }> = {
@@ -402,7 +402,7 @@ export function StatsPage() {
       />
 
       {/* Analytical Control Bar */}
-      <div className="border-b border-slate-200/90 bg-white/90">
+      <div className="border-b border-slate-300/80 bg-white">
         <div className="container-shell space-y-2.5 py-3.5">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -417,10 +417,10 @@ export function StatsPage() {
                     key={kel}
                     type="button"
                     onClick={() => setSelectedKelurahan(kel)}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all sm:px-3 ${
+                    className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 ${
                       active
-                        ? 'bg-ink-950 text-white shadow-xs'
-                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-ink-950 text-white'
+                        : 'border border-slate-300/80 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     {kel === 'Semua' ? 'Semua Wilayah' : `Kel. ${kel}`}
@@ -432,7 +432,7 @@ export function StatsPage() {
             <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
               <a
                 href="#peta-rawan"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-700/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100/70"
               >
                 Peta Rawan
                 <ArrowDownRight className="h-3.5 w-3.5" />
@@ -441,7 +441,7 @@ export function StatsPage() {
                 type="button"
                 onClick={handleExportPublicCsv}
                 disabled={scopedView.filteredMapReports.length === 0}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 disabled:opacity-50"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-700/50 hover:text-ink-950 disabled:opacity-50"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
                 Unduh CSV ({scopedView.filteredMapReports.length})
@@ -449,7 +449,7 @@ export function StatsPage() {
               <button
                 type="button"
                 onClick={() => fetchStatsAndMap(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-emerald-700' : ''}`} />
                 Perbarui
@@ -458,7 +458,7 @@ export function StatsPage() {
           </div>
 
           {/* Row 2: Filter Periode Tanggal & Status Laporan */}
-          <div className="flex flex-col gap-2 border-t border-slate-100 pt-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-2 border-t border-slate-200 pt-2.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                 <CalendarDays className="h-3.5 w-3.5 text-emerald-700" />
@@ -482,10 +482,10 @@ export function StatsPage() {
                       setDateTo('');
                     }
                   }}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                     periodPreset === p.key
                       ? 'bg-emerald-700 text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      : 'border border-slate-300/80 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {p.label}
@@ -521,12 +521,12 @@ export function StatsPage() {
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                     statusFilter === st
                       ? st === 'Darurat'
                         ? 'bg-red-600 text-white'
                         : 'bg-ink-950 text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      : 'border border-slate-300/80 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {st}
@@ -542,7 +542,7 @@ export function StatsPage() {
                     setDateTo('');
                     setStatusFilter('Semua');
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300/80 bg-white px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50"
                 >
                   <X className="h-3 w-3" />
                   Reset
@@ -553,177 +553,164 @@ export function StatsPage() {
         </div>
       </div>
 
-      <div className="container-shell space-y-5 py-8 sm:py-10">
-        {/* Ringkasan kinerja */}
+      <div className="container-shell space-y-10 py-8 sm:space-y-12 sm:py-12">
+        {/* Ringkasan Kinerja — open civic header + single solid theme ring */}
         <Reveal>
-          <section className="relative overflow-hidden rounded-[28px] border border-emerald-200/75 bg-gradient-to-br from-white via-[#f7fbf8] to-emerald-50/75 p-5 shadow-[0_24px_60px_-42px_rgba(4,35,27,0.35)] sm:p-7">
+          <section className="border-t-2 border-ink-950 pt-5">
             <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-8">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/80 bg-emerald-50 px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-800 uppercase">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    Ringkasan Kinerja
+              <div className="space-y-3 lg:col-span-8">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                  <span className="font-mono font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    Rekap Kinerja Wilayah
                   </span>
-                  <span className="font-mono text-xs font-medium text-slate-500 tabular-nums">
+                  <span className="text-slate-300">·</span>
+                  <span className="font-mono text-slate-500 tabular-nums">
                     Diperbarui {updatedTimeText}
                   </span>
                   <button
                     type="button"
                     onClick={() => fetchStatsAndMap(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-ink-950 underline decoration-slate-300 underline-offset-4 transition-colors hover:text-emerald-700 hover:decoration-emerald-700"
                   >
                     <RefreshCw
-                      className={`h-3.5 w-3.5 text-slate-600 ${refreshing ? 'animate-spin text-emerald-700' : ''}`}
+                      className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-emerald-700' : ''}`}
                     />
-                    Segarkan
+                    Segarkan data
                   </button>
                 </div>
 
-                <div className="space-y-1.5">
-                  <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink-950 sm:text-[28px]">
-                    Penanganan terus bergerak.
-                  </h2>
-                  <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
-                    Dari <strong className="font-bold text-ink-950">{viewTotal}</strong> laporan warga
-                    {selectedKelurahan !== 'Semua' ? ` di Kel. ${selectedKelurahan}` : ''},{' '}
-                    <strong className="font-bold text-emerald-700">{scopedView.selesai}</strong> sudah
-                    tuntas dan{' '}
-                    <strong className="font-bold text-amber-700">{scopedView.diproses}</strong> sedang
-                    diproses oleh petugas piket di lapangan.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-2xs">
-                    <p className="font-display text-2xl font-extrabold text-emerald-700 tabular-nums">
-                      {resolutionRate}%
-                    </p>
-                    <p className="mt-0.5 text-xs font-medium text-slate-500">Tingkat tuntas</p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-2xs">
-                    <p className="font-display text-2xl font-extrabold text-amber-700 tabular-nums">
-                      {inProgressRate}%
-                    </p>
-                    <p className="mt-0.5 text-xs font-medium text-slate-500">Sedang diproses</p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-2xs">
-                    <p className="font-display text-2xl font-extrabold text-red-600 tabular-nums">
-                      {emergencyRate}%
-                    </p>
-                    <p className="mt-0.5 text-xs font-medium text-slate-500">Prioritas darurat</p>
-                  </div>
-                </div>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink-950 sm:text-[30px]">
+                  {resolutionRate >= 70
+                    ? 'Mayoritas laporan sudah tuntas ditangani.'
+                    : 'Penanganan laporan terus berjalan di lapangan.'}
+                </h2>
+                <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
+                  Dari <strong className="font-bold text-ink-950 tabular-nums">{viewTotal}</strong>{' '}
+                  laporan warga
+                  {selectedKelurahan !== 'Semua' ? ` di Kel. ${selectedKelurahan}` : ''}, sebanyak{' '}
+                  <strong className="font-bold text-emerald-700 tabular-nums">
+                    {scopedView.selesai}
+                  </strong>{' '}
+                  telah selesai,{' '}
+                  <strong className="font-bold text-amber-700 tabular-nums">
+                    {scopedView.diproses}
+                  </strong>{' '}
+                  masih dalam penanganan petugas piket, dan{' '}
+                  <strong className="font-bold text-red-700 tabular-nums">
+                    {emergencyRate}%
+                  </strong>{' '}
+                  tercatat sebagai prioritas darurat.
+                </p>
               </div>
 
-              <div className="flex items-center justify-center lg:col-span-4">
-                <div className="relative flex h-44 w-44 items-center justify-center">
+              <div className="flex items-center justify-start gap-5 lg:col-span-4 lg:justify-end">
+                <div className="relative flex h-28 w-28 shrink-0 items-center justify-center sm:h-32 sm:w-32">
                   <svg
                     viewBox="0 0 144 144"
                     className="h-full w-full -rotate-90"
                     aria-label={`Tingkat ketuntasan ${resolutionRate}%`}
                   >
-                    <defs>
-                      <linearGradient id="kinerjaRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#10b981" />
-                        <stop offset="100%" stopColor="#a3e635" />
-                      </linearGradient>
-                    </defs>
                     <circle
                       cx="72"
                       cy="72"
                       r={ringRadius}
                       fill="none"
-                      stroke="#e5e7eb"
-                      strokeWidth="12"
+                      stroke="currentColor"
+                      strokeWidth="10"
+                      className="text-slate-200"
                     />
                     <circle
                       cx="72"
                       cy="72"
                       r={ringRadius}
                       fill="none"
-                      stroke="url(#kinerjaRingGrad)"
-                      strokeWidth="12"
-                      strokeLinecap="round"
+                      stroke="currentColor"
+                      strokeWidth="10"
+                      strokeLinecap="butt"
                       strokeDasharray={ringCircumference}
                       strokeDashoffset={ringStrokeOffset}
-                      className="transition-all duration-700"
+                      className="text-emerald-700 transition-all duration-700"
                     />
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="font-display text-3xl font-extrabold tracking-tight text-ink-950 tabular-nums">
+                    <span className="font-display text-2xl font-extrabold tracking-tight text-ink-950 tabular-nums">
                       {resolutionRate}%
                     </span>
-                    <span className="mt-0.5 font-mono text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
-                      TUNTAS
-                    </span>
-                    <span className="mt-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800 tabular-nums">
-                      {scopedView.selesai}/{viewTotal}
+                    <span className="font-mono text-[9px] font-bold tracking-[0.18em] text-slate-500 uppercase">
+                      Tuntas
                     </span>
                   </div>
                 </div>
+                <div className="space-y-1 text-xs">
+                  <p className="font-mono font-bold text-ink-950 tabular-nums">
+                    {scopedView.selesai} / {viewTotal} laporan
+                  </p>
+                  <p className="text-slate-500 tabular-nums">
+                    {inProgressRate}% sedang diproses
+                  </p>
+                  <p className="text-slate-500 tabular-nums">
+                    {emergencyRate}% prioritas darurat
+                  </p>
+                </div>
               </div>
             </div>
-          </section>
-        </Reveal>
 
-        {/* KPI Row */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kpis.map((kpi, index) => {
-            const Icon = kpi.icon;
-            return (
-              <Reveal key={kpi.label} delay={index * 0.05} className="h-full">
-                <SpotlightCard className="card-lift relative h-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-500">{kpi.label}</p>
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${kpi.chip}`}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </span>
-                  </div>
+            {/* Unified KPI Ledger Strip */}
+            <div className="mt-7 grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-300 bg-white/75 lg:grid-cols-4">
+              {kpis.map((kpi, idx) => (
+                <div
+                  key={kpi.label}
+                  className={`px-4 py-4 sm:px-6 sm:py-5 ${
+                    idx >= 2 ? 'border-t border-slate-200 lg:border-t-0' : ''
+                  }`}
+                >
+                  <p className="text-[11px] font-semibold text-slate-500">{kpi.label}</p>
                   <p
-                    className={`font-display mt-3 text-3xl font-extrabold tracking-tight tabular-nums ${kpi.color}`}
+                    className={`font-display mt-1.5 text-3xl font-extrabold tracking-tight tabular-nums ${
+                      idx === 1
+                        ? 'text-emerald-700'
+                        : idx === 3
+                          ? 'text-red-700'
+                          : 'text-ink-950'
+                    }`}
                   >
                     <CountUp value={kpi.value} />
                   </p>
                   <p className="mt-1 text-[11px] text-slate-500 tabular-nums">{kpi.hint}</p>
                   {typeof kpi.progress === 'number' && (
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-emerald-100">
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-[2px] bg-slate-200/80">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${kpi.progress}%` }}
-                        transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-mint-400"
+                        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                        className="h-full rounded-[2px] bg-emerald-700"
                       />
                     </div>
                   )}
-                </SpotlightCard>
-              </Reveal>
-            );
-          })}
-        </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </Reveal>
 
         {/* Donut + Category Ranking */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
           <Reveal className="lg:col-span-5">
-            <section className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="eyebrow text-emerald-700">Sebaran Wilayah</p>
-                  <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
-                    Proporsi Empat Kelurahan
-                  </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Klik kelurahan untuk memfilter seluruh metrik analitik &amp; peta.
-                  </p>
-                </div>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-800">
-                  <MapPin className="h-4 w-4" />
-                </span>
+            <section className="border-t-2 border-emerald-700 pt-5">
+              <div>
+                <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                  Sebaran Wilayah
+                </p>
+                <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-ink-950">
+                  Proporsi Empat Kelurahan
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Pilih salah satu kelurahan untuk menyaring angka dan peta di halaman ini.
+                </p>
               </div>
 
-              <div className="mt-5 flex flex-col items-center gap-6 xl:flex-row">
-                <div className="relative h-48 w-48 shrink-0">
+              <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row lg:flex-col xl:flex-row">
+                <div className="relative h-44 w-44 shrink-0">
                   <svg
                     viewBox="0 0 180 180"
                     className="h-full w-full"
@@ -734,8 +721,8 @@ export function StatsPage() {
                       cy="90"
                       r={radius}
                       fill="none"
-                      stroke="#f1f5f9"
-                      strokeWidth="22"
+                      stroke="#e2e8f0"
+                      strokeWidth="20"
                     />
                     {stats.byKelurahan.map((item, idx) => {
                       const segLength =
@@ -751,7 +738,7 @@ export function StatsPage() {
                           r={radius}
                           fill="none"
                           stroke={KELURAHAN_COLORS[idx % KELURAHAN_COLORS.length]}
-                          strokeWidth={activeKelKey === item.kelurahan ? 26 : 22}
+                          strokeWidth={activeKelKey === item.kelurahan ? 24 : 20}
                           strokeDasharray={`${segLength} ${circumference}`}
                           strokeDashoffset={dashOffset}
                           transform="rotate(-90 90 90)"
@@ -770,7 +757,7 @@ export function StatsPage() {
                     })}
                     <text
                       x="90"
-                      y="82"
+                      y="84"
                       textAnchor="middle"
                       fontSize="26"
                       fontWeight="800"
@@ -780,7 +767,7 @@ export function StatsPage() {
                     </text>
                     <text
                       x="90"
-                      y="100"
+                      y="101"
                       textAnchor="middle"
                       fontSize="9"
                       fontWeight="600"
@@ -792,7 +779,7 @@ export function StatsPage() {
                     {activeKel && (
                       <text
                         x="90"
-                        y="116"
+                        y="117"
                         textAnchor="middle"
                         fontSize="11"
                         fontWeight="700"
@@ -804,7 +791,7 @@ export function StatsPage() {
                   </svg>
                 </div>
 
-                <div className="w-full flex-1 space-y-2">
+                <div className="w-full flex-1 divide-y divide-slate-200 border-y border-slate-200">
                   {stats.byKelurahan.map((item, idx) => {
                     const isFocused =
                       hoveredKelurahan === item.kelurahan || selectedKelurahan === item.kelurahan;
@@ -819,34 +806,32 @@ export function StatsPage() {
                             prev === item.kelurahan ? 'Semua' : item.kelurahan
                           )
                         }
-                        className={`w-full cursor-pointer rounded-xl border p-2.5 text-left transition-colors ${
-                          isFocused
-                            ? 'border-emerald-300 bg-emerald-50/50'
-                            : 'border-slate-100 bg-slate-50/50 hover:border-slate-200 hover:bg-slate-50'
+                        className={`w-full cursor-pointer px-2 py-3 text-left transition-colors ${
+                          isFocused ? 'bg-emerald-50/70' : 'hover:bg-slate-50'
                         }`}
                       >
-                        <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
-                          <span className="flex min-w-0 items-center gap-2 font-semibold text-slate-700">
+                        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                          <span className="flex min-w-0 items-center gap-2 font-semibold text-ink-950">
                             <span
-                              className={`h-2.5 w-2.5 shrink-0 rounded-[3px] ${
+                              className={`h-2.5 w-2.5 shrink-0 rounded-[2px] ${
                                 KELURAHAN_DOT_CLASSES[idx % KELURAHAN_DOT_CLASSES.length]
                               }`}
                             />
                             <span className="truncate">Kel. {item.kelurahan}</span>
                           </span>
-                          <span className="shrink-0 font-mono text-[11px] font-bold text-slate-700 tabular-nums">
+                          <span className="shrink-0 font-mono text-xs font-bold text-ink-950 tabular-nums">
                             {item.count}{' '}
                             <span className="font-normal text-slate-500">({item.percentage}%)</span>
                           </span>
                         </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-200/70">
+                        <div className="h-1.5 overflow-hidden rounded-[2px] bg-slate-200/80">
                           <motion.div
                             initial={{ width: 0 }}
                             animate={{
                               width: `${Math.max(item.percentage, item.count > 0 ? 4 : 0)}%`,
                             }}
                             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                            className={`h-full rounded-full ${
+                            className={`h-full rounded-[2px] ${
                               KELURAHAN_BAR_CLASSES[idx % KELURAHAN_BAR_CLASSES.length]
                             }`}
                           />
@@ -860,96 +845,88 @@ export function StatsPage() {
           </Reveal>
 
           <Reveal delay={0.05} className="lg:col-span-7">
-            <section className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <div>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="eyebrow text-emerald-700">Klasifikasi Gangguan</p>
-                    <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
-                      Peringkat Kategori Laporan
-                      {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
-                    </h2>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      Distribusi aduan berdasarkan jenis gangguan ketenteraman dan ketertiban umum.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowEmptyCategories((v) => !v)}
-                      className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
-                    >
-                      {showEmptyCategories ? 'Hanya Terisi' : 'Tampilkan Semua'}
-                    </button>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-800">
-                      <ShieldCheck className="h-4 w-4" />
-                    </span>
-                  </div>
+            <section className="border-t-2 border-ink-950 pt-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    Klasifikasi Gangguan
+                  </p>
+                  <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-ink-950">
+                    Peringkat Kategori Laporan
+                    {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Urutan jenis gangguan ketenteraman dan ketertiban umum terbanyak.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEmptyCategories((v) => !v)}
+                  className="cursor-pointer border-b border-slate-300 pb-0.5 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-700 hover:text-emerald-700"
+                >
+                  {showEmptyCategories ? 'Sembunyikan yang kosong' : 'Tampilkan semua kategori'}
+                </button>
+              </div>
 
-                <div className="mt-5 space-y-2.5">
-                  {displayJenis.map((item, idx) => (
-                    <div
-                      key={item.jenis}
-                      className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 transition-colors hover:border-slate-200 hover:bg-slate-50"
-                    >
-                      <div className="flex items-center justify-between gap-3 text-xs">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white font-mono text-[10px] font-bold text-slate-600 tabular-nums">
-                            {idx + 1}
-                          </span>
-                          <span className="truncate font-semibold text-slate-800">
-                            {item.jenis}
-                          </span>
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] font-bold text-ink-950 tabular-nums">
-                          {item.count}{' '}
-                          <span className="font-normal text-slate-500">({item.percentage}%)</span>
+              <div className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
+                {displayJenis.map((item, idx) => (
+                  <div key={item.jenis} className="py-3 transition-colors hover:bg-slate-50/70">
+                    <div className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="w-6 shrink-0 font-mono text-xs font-bold text-slate-400 tabular-nums">
+                          {String(idx + 1).padStart(2, '0')}
                         </span>
+                        <span className="truncate font-semibold text-ink-950">{item.jenis}</span>
                       </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200/75">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{
-                            width: `${Math.max(item.percentage, item.count > 0 ? 3 : 0)}%`,
-                          }}
-                          transition={{ duration: 0.75, delay: idx * 0.03 }}
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-700 to-mint-400"
-                        />
-                      </div>
+                      <span className="shrink-0 font-mono text-xs font-bold text-ink-950 tabular-nums">
+                        {item.count}{' '}
+                        <span className="font-normal text-slate-500">({item.percentage}%)</span>
+                      </span>
                     </div>
-                  ))}
-                  {displayJenis.length === 0 && (
-                    <p className="py-10 text-center text-sm text-slate-500">
-                      Belum ada data kategori laporan pada filter wilayah ini.
-                    </p>
-                  )}
-                </div>
+                    <div className="mt-2 ml-9 h-1.5 overflow-hidden rounded-[2px] bg-slate-200/80">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{
+                          width: `${Math.max(item.percentage, item.count > 0 ? 3 : 0)}%`,
+                        }}
+                        transition={{ duration: 0.7, delay: idx * 0.03 }}
+                        className="h-full rounded-[2px] bg-emerald-700"
+                      />
+                    </div>
+                  </div>
+                ))}
+                {displayJenis.length === 0 && (
+                  <p className="py-10 text-center text-sm text-slate-500">
+                    Belum ada data kategori laporan pada filter wilayah ini.
+                  </p>
+                )}
               </div>
             </section>
           </Reveal>
         </div>
 
         {/* Tahapan Funnel + Urgensi Matrix */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-12">
           <Reveal>
-            <section className="h-full rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <div className="flex items-start justify-between gap-2">
+            <section className="border-t-2 border-ink-950 pt-5">
+              <div className="flex items-end justify-between gap-2">
                 <div>
-                  <p className="eyebrow text-emerald-700">Alur Akuntabilitas</p>
-                  <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
+                  <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    Alur Akuntabilitas
+                  </p>
+                  <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-ink-950">
                     Distribusi Tahapan Penanganan
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Jumlah laporan di setiap tahap penanganan.
+                  <p className="mt-1 text-xs text-slate-500">
+                    Jumlah laporan di setiap tahap dari masuk hingga selesai.
                   </p>
                 </div>
-                <span className="font-mono text-xs font-bold text-slate-500 tabular-nums">
-                  {viewTotal} Total
+                <span className="shrink-0 font-mono text-xs font-bold text-slate-500 tabular-nums">
+                  {viewTotal} total
                 </span>
               </div>
 
-              <div className="mt-5 flex h-3 gap-1 overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-5 flex h-3 gap-0.5 overflow-hidden rounded-[2px] bg-slate-200/70">
                 {scopedView.byTahap.map((item, idx) => {
                   const pct = viewTotal > 0 ? (item.count / viewTotal) * 100 : 0;
                   if (pct <= 0) return null;
@@ -960,29 +937,29 @@ export function StatsPage() {
                       animate={{ width: `${pct}%` }}
                       transition={{ duration: 0.7, delay: idx * 0.04 }}
                       title={`${item.tahap}: ${item.count}`}
-                      className={`h-full rounded-full ${TAHAP_BAR_CLASSES[idx % TAHAP_BAR_CLASSES.length]}`}
+                      className={`h-full ${TAHAP_BAR_CLASSES[idx % TAHAP_BAR_CLASSES.length]}`}
                     />
                   );
                 })}
               </div>
 
-              <div className="mt-4 divide-y divide-slate-100">
+              <div className="mt-4 divide-y divide-slate-200 border-b border-slate-200">
                 {scopedView.byTahap.map((item, idx) => {
                   const pct = viewTotal > 0 ? Math.round((item.count / viewTotal) * 100) : 0;
                   return (
                     <div
                       key={item.tahap}
-                      className="flex items-center justify-between py-2.5 text-xs"
+                      className="flex items-center justify-between py-2.5 text-xs sm:text-sm"
                     >
                       <span className="flex items-center gap-2.5 font-medium text-slate-700">
                         <span
-                          className={`h-2.5 w-2.5 shrink-0 rounded-[3px] ${
+                          className={`h-2.5 w-2.5 shrink-0 rounded-[2px] ${
                             TAHAP_BAR_CLASSES[idx % TAHAP_BAR_CLASSES.length]
                           }`}
                         />
                         {item.tahap}
                       </span>
-                      <span className="font-mono font-bold text-ink-950 tabular-nums">
+                      <span className="font-mono text-xs font-bold text-ink-950 tabular-nums">
                         {item.count}{' '}
                         <span className="font-normal text-slate-500">({pct}%)</span>
                       </span>
@@ -994,23 +971,25 @@ export function StatsPage() {
           </Reveal>
 
           <Reveal delay={0.05}>
-            <section className="h-full rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <div className="flex items-start justify-between gap-2">
+            <section className="border-t-2 border-emerald-700 pt-5">
+              <div className="flex items-end justify-between gap-2">
                 <div>
-                  <p className="eyebrow text-emerald-700">Prioritas Respons</p>
-                  <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
+                  <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    Prioritas Respons
+                  </p>
+                  <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-ink-950">
                     Komposisi Tingkat Urgensi
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     Klasifikasi tingkat kedaruratan penanganan di lapangan.
                   </p>
                 </div>
-                <span className="font-mono text-xs font-bold text-slate-500 tabular-nums">
-                  4 Tingkat
+                <span className="shrink-0 font-mono text-xs font-bold text-slate-500 tabular-nums">
+                  4 tingkat
                 </span>
               </div>
 
-              <div className="mt-5 flex h-3 gap-1 overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-5 flex h-3 gap-0.5 overflow-hidden rounded-[2px] bg-slate-200/70">
                 {scopedView.byUrgensi.map((item) => {
                   const pct = viewTotal > 0 ? (item.count / viewTotal) * 100 : 0;
                   if (pct <= 0) return null;
@@ -1022,33 +1001,33 @@ export function StatsPage() {
                       animate={{ width: `${pct}%` }}
                       transition={{ duration: 0.7, delay: 0.08 }}
                       title={`${item.urgensi}: ${item.count}`}
-                      className={`h-full rounded-full ${meta?.barClass || 'bg-slate-600'}`}
+                      className={`h-full ${meta?.barClass || 'bg-slate-600'}`}
                     />
                   );
                 })}
               </div>
 
-              <div className="mt-4 divide-y divide-slate-100">
+              <div className="mt-4 divide-y divide-slate-200 border-b border-slate-200">
                 {scopedView.byUrgensi.map((item) => {
                   const pct = viewTotal > 0 ? Math.round((item.count / viewTotal) * 100) : 0;
                   const meta = URGENSI_META[item.urgensi];
                   return (
                     <div
                       key={item.urgensi}
-                      className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                      className="flex items-center justify-between gap-3 py-2.5 text-xs sm:text-sm"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
-                          className={`h-2.5 w-2.5 shrink-0 rounded-[3px] ${
+                          className={`h-2.5 w-2.5 shrink-0 rounded-[2px] ${
                             meta?.barClass || 'bg-slate-600'
                           }`}
                         />
-                        <span className="font-semibold text-slate-800">{item.urgensi}</span>
-                        <span className="hidden truncate text-[11px] text-slate-500 sm:inline">
+                        <span className="font-semibold text-ink-950">{item.urgensi}</span>
+                        <span className="hidden truncate text-xs text-slate-500 sm:inline">
                           · {meta?.desc}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono font-bold text-ink-950 tabular-nums">
+                      <span className="shrink-0 font-mono text-xs font-bold text-ink-950 tabular-nums">
                         {item.count}{' '}
                         <span className="font-normal text-slate-500">({pct}%)</span>
                       </span>
@@ -1062,20 +1041,22 @@ export function StatsPage() {
 
         {/* Indeks Kepuasan / Rating Warga */}
         <Reveal delay={0.06}>
-          <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <section className="border-t-2 border-amber-600 pt-5">
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
               <div>
-                <p className="eyebrow text-amber-600">Penilaian Warga</p>
-                <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
+                <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-amber-700 uppercase">
+                  Penilaian Warga
+                </p>
+                <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-ink-950">
                   Indeks Kepuasan Warga
                   {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Rekapitulasi rating bintang yang diberikan pelapor setelah tiket selesai ditangani.
+                <p className="mt-1 text-xs text-slate-500">
+                  Rekapitulasi rating bintang dari pelapor setelah laporan selesai ditangani.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 font-mono text-xs font-bold text-amber-900 tabular-nums">
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+              <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold text-ink-950 tabular-nums">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
                 {stats.satisfaction && stats.satisfaction.totalReviews > 0
                   ? `${stats.satisfaction.avgRating.toFixed(1)} / 5.0`
                   : 'Belum ada rating'}
@@ -1083,12 +1064,12 @@ export function StatsPage() {
             </div>
 
             {stats.satisfaction && stats.satisfaction.totalReviews > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-12 sm:items-center">
-                <div className="flex flex-col items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50/60 p-5 text-center sm:col-span-4">
-                  <p className="font-mono text-4xl font-extrabold text-ink-950 tabular-nums">
+              <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-12 sm:items-center">
+                <div className="flex flex-col items-start justify-center border-b border-slate-200 pb-5 sm:col-span-4 sm:items-center sm:border-r sm:border-b-0 sm:pb-0 sm:text-center">
+                  <p className="font-display text-5xl font-extrabold tracking-tight text-ink-950 tabular-nums">
                     {stats.satisfaction.avgRating.toFixed(1)}
                   </p>
-                  <div className="mt-1.5 flex items-center gap-1">
+                  <div className="mt-2 flex items-center gap-1">
                     {Array.from({ length: 5 }).map((_, i) => (
                       <Star
                         key={i}
@@ -1100,25 +1081,25 @@ export function StatsPage() {
                       />
                     ))}
                   </div>
-                  <p className="mt-2 text-xs font-semibold text-slate-600">
+                  <p className="mt-2 text-xs font-medium text-slate-600 tabular-nums">
                     Dari {stats.satisfaction.totalReviews} ulasan warga
                   </p>
                 </div>
 
-                <div className="space-y-2 sm:col-span-8">
+                <div className="space-y-2.5 sm:col-span-8">
                   {stats.satisfaction.distribution.map((row) => (
-                    <div key={row.star} className="flex items-center gap-2.5 text-xs">
-                      <span className="inline-flex w-10 shrink-0 items-center justify-end gap-1 font-mono font-bold text-slate-700">
+                    <div key={row.star} className="flex items-center gap-3 text-xs">
+                      <span className="inline-flex w-10 shrink-0 items-center justify-end gap-1 font-mono font-bold text-ink-950">
                         {row.star}
                         <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
                       </span>
-                      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-2 flex-1 overflow-hidden rounded-[2px] bg-slate-200/80">
                         <div
-                          className="h-full rounded-full bg-amber-400 transition-all duration-500"
+                          className="h-full rounded-[2px] bg-amber-500 transition-all duration-500"
                           style={{ width: `${row.percentage}%` }}
                         />
                       </div>
-                      <span className="w-20 shrink-0 text-right font-mono text-[11px] text-slate-600 tabular-nums">
+                      <span className="w-20 shrink-0 text-right font-mono text-xs text-slate-600 tabular-nums">
                         {row.count} ({row.percentage}%)
                       </span>
                     </div>
@@ -1126,12 +1107,12 @@ export function StatsPage() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center">
-                <Star className="mx-auto h-7 w-7 text-slate-300" />
-                <p className="mt-2 text-xs font-semibold text-slate-600">
+              <div className="border-b border-slate-200 py-10 text-center">
+                <Star className="mx-auto h-6 w-6 text-slate-300" />
+                <p className="mt-2 text-sm font-semibold text-slate-700">
                   Belum ada ulasan kepuasan pada filter ini.
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500">
                   Rating warga akan otomatis terakumulasi setelah pelapor menilai laporan yang sudah
                   selesai.
                 </p>
@@ -1142,34 +1123,34 @@ export function StatsPage() {
 
         {/* Peta Daerah Rawan & Sebaran Kejadian */}
         <Reveal delay={0.08}>
-          <section
-            id="peta-rawan"
-            className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6"
-          >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <section id="peta-rawan" className="border-t-2 border-ink-950 pt-5">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="eyebrow text-emerald-700">Pemetaan Geografis Wilayah</p>
-                <h2 className="font-display mt-1 text-lg font-bold text-ink-950">
+                <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                  Pemetaan Geografis Wilayah
+                </p>
+                <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-ink-950">
                   Peta Daerah Rawan &amp; Sebaran Laporan
                   {selectedKelurahan !== 'Semua' ? ` · Kel. ${selectedKelurahan}` : ''}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-500">
                   Visualisasi titik laporan non-spam (identitas pelapor disamarkan) dan zona rawan
                   se-Kecamatan Mandalajati.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-mono text-xs font-bold text-emerald-900 tabular-nums">
-                  {scopedView.filteredMapReports.length} Titik Aktif
-                </span>
-              </div>
+              <span className="font-mono text-xs font-bold text-ink-950 tabular-nums">
+                {scopedView.filteredMapReports.length} titik aktif
+              </span>
             </div>
-            <DistrictReportMap reports={scopedView.filteredMapReports} />
+            <div className="overflow-hidden rounded-xl border border-slate-300 bg-white">
+              <DistrictReportMap reports={scopedView.filteredMapReports} />
+            </div>
           </section>
         </Reveal>
 
-        <p className="pt-1 text-center text-[11px] text-slate-500">
-          Angka statistik dan peta rawan mengikuti laporan warga serta pembaruan dari petugas.
+        <p className="border-t border-slate-200 pt-5 text-center text-xs text-slate-500">
+          Seluruh angka statistik dan titik peta bersumber langsung dari basis data laporan warga
+          serta pembaruan petugas lapangan.
         </p>
       </div>
     </div>
