@@ -78,6 +78,13 @@ export const MANDALAJATI_DISTRICT_CENTER = {
   radiusKm: 0.1,
 };
 
+// Batas geografis ketat wilayah Kecamatan Mandalajati (4 Kelurahan + margin tepi tipis)
+export const MANDALAJATI_MAP_BOUNDS: [[number, number], [number, number]] = [
+  [-6.912, 107.656], // Barat Daya (SW)
+  [-6.876, 107.696], // Timur Laut (NE)
+];
+export const MANDALAJATI_MAP_MIN_ZOOM = 13;
+
 export interface GeofenceCheckResult {
   inside: boolean;
   nearestKelurahan: Kelurahan;

@@ -7,6 +7,8 @@ import type { Kelurahan } from '../types';
 import {
   MANDALAJATI_DISTRICT_CENTER,
   MANDALAJATI_GEOFENCE_AREAS,
+  MANDALAJATI_MAP_BOUNDS,
+  MANDALAJATI_MAP_MIN_ZOOM,
 } from '../lib/geofence';
 
 const KELURAHAN_CENTERS: Record<Kelurahan, [number, number]> = MANDALAJATI_GEOFENCE_AREAS.reduce(
@@ -105,6 +107,10 @@ export function LocationPickerMap({
     const map = L.map(el, {
       center: initialCenter,
       zoom: 15,
+      minZoom: MANDALAJATI_MAP_MIN_ZOOM,
+      maxZoom: 19,
+      maxBounds: MANDALAJATI_MAP_BOUNDS,
+      maxBoundsViscosity: 1.0,
       zoomControl: true,
     });
 
