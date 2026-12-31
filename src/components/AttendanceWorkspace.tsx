@@ -197,6 +197,11 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
 
   // Face Verification AI (@vladmandic/human) state
   const [faceSettings, setFaceSettings] = useState<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
+  const faceSettingsRef = useRef<FaceVerificationSettings>(DEFAULT_FACE_SETTINGS);
+  faceSettingsRef.current = faceSettings;
+  const effectiveMinRadiusMeters = faceSettings.minAttendanceRadiusMeters ?? 0;
+  const effectiveMaxRadiusMeters =
+    faceSettings.maxAttendanceRadiusMeters ?? OFFICE_GEOFENCE_RADIUS_METERS;
   const [faceEmbeddings, setFaceEmbeddings] = useState<number[][]>([]);
   const [faceSampleCount, setFaceSampleCount] = useState<number>(
     () => user?.faceSampleCount ?? 0
@@ -424,7 +429,10 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
       const analysis = analyzeFakeGpsSamples(snapshot, tampered);
       setFakeGpsAnalysis(analysis);
 
-      const check = checkMandalajatiGeofence(lat, lng, accuracy ?? undefined);
+      const check = checkMandalajatiGeofence(lat, lng, accuracy ?? undefined, {
+        minRadiusMeters: faceSettingsRef.current.minAttendanceRadiusMeters,
+        maxRadiusMeters: faceSettingsRef.current.maxAttendanceRadiusMeters,
+      });
       setGeoCheck(check);
 
       // Langsung hentikan jika Fake GPS terdeteksi atau sudah terkumpul 3 sampel akurat
@@ -1044,7 +1052,12 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
         geoCapturedAtRef.current = Date.now();
         setGeoCoords({ lat: latest.lat, lng: latest.lng, accuracy });
         setGeoSamples(snapshot);
-        setGeoCheck(checkMandalajatiGeofence(latest.lat, latest.lng, accuracy));
+        setGeoCheck(
+          checkMandalajatiGeofence(latest.lat, latest.lng, accuracy, {
+            minRadiusMeters: faceSettingsRef.current.minAttendanceRadiusMeters,
+            maxRadiusMeters: faceSettingsRef.current.maxAttendanceRadiusMeters,
+          })
+        );
         const analysis = analyzeFakeGpsSamples(snapshot, false);
         setFakeGpsAnalysis(analysis);
         if (analysis.suspected) {
@@ -1168,13 +1181,23 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     }
 
     const gps = await readFreshClockOutGps();
-    const check = checkMandalajatiGeofence(gps.lat, gps.lng, gps.accuracy);
+    const check = checkMandalajatiGeofence(gps.lat, gps.lng, gps.accuracy, {
+      minRadiusMeters: faceSettingsRef.current.minAttendanceRadiusMeters,
+      maxRadiusMeters: faceSettingsRef.current.maxAttendanceRadiusMeters,
+    });
     if (check.accuracyTooLow) {
       throw new Error(
         `Sinyal GPS terlalu lemah (±${check.accuracyMeters ?? 0} m, maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka lalu klik Deteksi GPS ulang.`
       );
     }
     if (!check.inside) {
+      if (check.tooClose) {
+        throw new Error(
+          `Lokasi Anda terlalu dekat dengan titik kantor (${formatDistanceIndo(
+            check.distanceMeters
+          )} dari ${check.nearestOfficeName}, batas minimal ${check.minRadiusMeters ?? 0} m).`
+        );
+      }
       throw new Error(
         `Maaf kamu tidak berada di wilayah kantor. Lokasi Anda berjarak ${formatDistanceIndo(
           check.distanceMeters
@@ -1371,17 +1394,27 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
     }
 
     const gps = await readFreshClockOutGps();
-    const check = checkMandalajatiGeofence(gps.lat, gps.lng, gps.accuracy);
+    const check = checkMandalajatiGeofence(gps.lat, gps.lng, gps.accuracy, {
+      minRadiusMeters: faceSettingsRef.current.minAttendanceRadiusMeters,
+      maxRadiusMeters: faceSettingsRef.current.maxAttendanceRadiusMeters,
+    });
     if (check.accuracyTooLow) {
       throw new Error(
         `Sinyal GPS terlalu lemah (±${check.accuracyMeters ?? 0} m, maksimal ${MAX_ALLOWED_GPS_ACCURACY_METERS} m). Pindah ke area terbuka dekat kantor lalu coba lagi.`
       );
     }
     if (!check.inside) {
+      if (check.tooClose) {
+        throw new Error(
+          `Tidak bisa mengakhiri piket karena lokasi Anda terlalu dekat dengan titik kantor (${formatDistanceIndo(
+            check.distanceMeters
+          )} dari ${check.nearestOfficeName}, batas minimal ${check.minRadiusMeters ?? 0} m).`
+        );
+      }
       throw new Error(
         `Tidak bisa mengakhiri piket karena lokasi Anda jauh dari kantor. Jarak Anda ${formatDistanceIndo(
           check.distanceMeters
-        )} dari ${check.nearestOfficeName} (batas maksimal ${OFFICE_GEOFENCE_RADIUS_METERS} m dari Kantor Kecamatan/Kelurahan).`
+        )} dari ${check.nearestOfficeName} (batas maksimal ${check.maxRadiusMeters} m dari Kantor Kecamatan/Kelurahan).`
       );
     }
     return {
@@ -1797,7 +1830,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Lampirkan <strong>foto bukti di lokasi</strong> &amp; pastikan berada sangat dekat
-                (≤ {OFFICE_GEOFENCE_RADIUS_METERS} m) dengan <strong>Kantor Kecamatan Mandalajati</strong>{' '}
+                (≤ {effectiveMaxRadiusMeters} m) dengan <strong>Kantor Kecamatan Mandalajati</strong>{' '}
                 atau <strong>Kantor Kelurahan</strong> (atau gunakan <strong>Mode Dinas Luar</strong>).
               </p>
             </div>
@@ -1897,7 +1930,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
               ) : (
                 <p className="text-[11px] text-slate-600">
                   {geoError ||
-                    `Wajib berada di radius ≤ ${OFFICE_GEOFENCE_RADIUS_METERS} m dari Kantor Kecamatan Mandalajati atau Kantor Kelurahan (Jatihandap, Karangpamulang, Pasir Impun, Sindangjaya).`}
+                    `Wajib berada di radius ≤ ${effectiveMaxRadiusMeters} m dari Kantor Kecamatan Mandalajati atau Kantor Kelurahan (Jatihandap, Karangpamulang, Pasir Impun, Sindangjaya).`}
                 </p>
               )}
 
@@ -2025,7 +2058,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                   </div>
 
                   <p className="text-[10px] text-indigo-700">
-                    Mode WFH khusus P3K tidak memerlukan jarak kantor ≤ {OFFICE_GEOFENCE_RADIUS_METERS} m untuk absen masuk maupun selesai tugas.
+                    Mode WFH khusus P3K tidak memerlukan jarak kantor ≤ {effectiveMaxRadiusMeters} m untuk absen masuk maupun selesai tugas.
                   </p>
                 </div>
               )}
@@ -2516,7 +2549,7 @@ export function AttendanceWorkspace({ onAttendanceChanged }: AttendanceWorkspace
                                   ? `Maaf kamu tidak berada di wilayah kantor (jarak ${formatDistanceIndo(
                                       geoCheck.distanceMeters
                                     )} dari ${geoCheck.nearestOfficeName}).`
-                                  : `Lokasi GPS harus berada di dekat (≤ ${OFFICE_GEOFENCE_RADIUS_METERS} m) Kantor Kecamatan Mandalajati atau Kantor Kelurahan.`}
+                                  : `Lokasi GPS harus berada di dekat (≤ ${effectiveMaxRadiusMeters} m) Kantor Kecamatan Mandalajati atau Kantor Kelurahan.`}
                         </li>
                       )}
                     </ul>

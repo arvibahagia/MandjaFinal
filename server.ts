@@ -2154,14 +2154,17 @@ function countDecimalPlacesServer(value: number): number {
 function checkMandalajatiGeofenceServer(
   lat: number,
   lng: number,
-  accuracyMeters?: number
+  accuracyMeters?: number,
+  bounds?: { minRadiusMeters?: number; maxRadiusMeters?: number }
 ): {
   inside: boolean;
   nearestKelurahan: Kelurahan;
   nearestOfficeName: string;
   distanceMeters: number;
   distanceKm: number;
+  minRadiusMeters: number;
   maxRadiusMeters: number;
+  tooClose: boolean;
   accuracyTooLow: boolean;
 } {
   const validAccuracy =
@@ -2175,18 +2178,33 @@ function checkMandalajatiGeofenceServer(
       ? Math.min(MAX_GPS_ACCURACY_BUFFER_METERS, validAccuracy)
       : 0;
 
+  const effectiveMinRadius =
+    typeof bounds?.minRadiusMeters === 'number' && Number.isFinite(bounds.minRadiusMeters)
+      ? Math.max(0, Math.round(bounds.minRadiusMeters))
+      : 0;
+  const overrideMaxRadius =
+    typeof bounds?.maxRadiusMeters === 'number' && Number.isFinite(bounds.maxRadiusMeters)
+      ? Math.max(10, Math.round(bounds.maxRadiusMeters))
+      : undefined;
+
   let nearestOffice = MANDALAJATI_OFFICE_POINTS[0];
   let minDistMeters = Infinity;
   let insideAnyOffice = false;
+  let tooCloseAnyOffice = false;
 
   for (const office of MANDALAJATI_OFFICE_POINTS) {
+    const officeMaxRadius = overrideMaxRadius ?? office.radiusMeters;
     const distMeters = haversineDistanceMeters(lat, lng, office.lat, office.lng);
     if (distMeters < minDistMeters) {
       minDistMeters = distMeters;
       nearestOffice = office;
     }
-    if (!accuracyTooLow && distMeters <= office.radiusMeters + accuracyBufferMeters) {
-      insideAnyOffice = true;
+    if (!accuracyTooLow && distMeters <= officeMaxRadius + accuracyBufferMeters) {
+      if (effectiveMinRadius > 0 && distMeters < effectiveMinRadius) {
+        tooCloseAnyOffice = true;
+      } else {
+        insideAnyOffice = true;
+      }
     }
   }
 
@@ -2198,7 +2216,9 @@ function checkMandalajatiGeofenceServer(
     nearestOfficeName: nearestOffice.officeName,
     distanceMeters: roundedMeters,
     distanceKm: Math.round((roundedMeters / 1000) * 100) / 100,
-    maxRadiusMeters: nearestOffice.radiusMeters,
+    minRadiusMeters: effectiveMinRadius,
+    maxRadiusMeters: overrideMaxRadius ?? nearestOffice.radiusMeters,
+    tooClose: !insideAnyOffice && tooCloseAnyOffice,
     accuracyTooLow,
   };
 }
@@ -13931,6 +13951,8 @@ async function startServer() {
       preferredEngine,
       arcfaceOnnxUrl,
       minifasnetOnnxUrl,
+      minAttendanceRadiusMeters,
+      maxAttendanceRadiusMeters,
     } = req.body ?? {};
 
     const isValidModelUrl = (val: string) =>
@@ -13948,6 +13970,31 @@ async function startServer() {
     if (!isValidModelUrl(nextArcfaceUrl ?? '') || !isValidModelUrl(nextMinifasnetUrl ?? '')) {
       res.status(400).json({
         error: 'URL model ONNX harus diawali https://, http://, atau / (atau dikosongkan untuk menghapus).',
+      });
+      return;
+    }
+
+    const nextMinRadius =
+      minAttendanceRadiusMeters !== undefined && minAttendanceRadiusMeters !== null
+        ? Math.round(Number(minAttendanceRadiusMeters))
+        : currentSettings.minAttendanceRadiusMeters ?? 0;
+    const nextMaxRadius =
+      maxAttendanceRadiusMeters !== undefined && maxAttendanceRadiusMeters !== null
+        ? Math.round(Number(maxAttendanceRadiusMeters))
+        : currentSettings.maxAttendanceRadiusMeters ?? OFFICE_GEOFENCE_RADIUS_METERS;
+
+    if (
+      !Number.isFinite(nextMinRadius) ||
+      !Number.isFinite(nextMaxRadius) ||
+      nextMinRadius < 0 ||
+      nextMinRadius > 5000 ||
+      nextMaxRadius < 10 ||
+      nextMaxRadius > 10000 ||
+      nextMinRadius >= nextMaxRadius
+    ) {
+      res.status(400).json({
+        error:
+          'Radius absensi tidak valid. Minimal 0–5000 m, maksimal 10–10000 m, dan radius minimal harus lebih kecil dari radius maksimal.',
       });
       return;
     }
@@ -13993,6 +14040,8 @@ async function startServer() {
           : currentSettings.preferredEngine,
       arcfaceOnnxUrl: nextArcfaceUrl,
       minifasnetOnnxUrl: nextMinifasnetUrl,
+      minAttendanceRadiusMeters: nextMinRadius,
+      maxAttendanceRadiusMeters: nextMaxRadius,
       updatedAt: new Date().toISOString(),
       updatedBy: actor.namaLengkap,
     });
@@ -14487,7 +14536,10 @@ async function startServer() {
         return;
       }
 
-      const geo = checkMandalajatiGeofenceServer(parsedLat, parsedLng, parsedAccuracy);
+      const geo = checkMandalajatiGeofenceServer(parsedLat, parsedLng, parsedAccuracy, {
+        minRadiusMeters: faceSettings.minAttendanceRadiusMeters,
+        maxRadiusMeters: faceSettings.maxAttendanceRadiusMeters,
+      });
       detectedKelurahan = geo.nearestKelurahan;
       distanceKm = geo.distanceKm;
 
@@ -14510,6 +14562,19 @@ async function startServer() {
       }
 
       if (!bypassOfficeGeofence && !geo.inside) {
+        if (geo.tooClose) {
+          res.status(403).json({
+            error: `Lokasi Anda terlalu dekat dengan titik kantor (${formatDistanceServer(
+              geo.distanceMeters
+            )} dari ${geo.nearestOfficeName}, batas minimal ${geo.minRadiusMeters} m).`,
+            outsideMandalajati: true,
+            nearestKelurahan: geo.nearestKelurahan,
+            nearestOfficeName: geo.nearestOfficeName,
+            distanceMeters: geo.distanceMeters,
+            distanceKm: geo.distanceKm,
+          });
+          return;
+        }
         res.status(403).json({
           error: `Maaf kamu tidak berada di wilayah kantor. Lokasi Anda berjarak ${formatDistanceServer(
             geo.distanceMeters
@@ -15160,7 +15225,10 @@ async function startServer() {
           return;
         }
 
-        const geo = checkMandalajatiGeofenceServer(parsedLat, parsedLng, parsedAccuracy);
+        const geo = checkMandalajatiGeofenceServer(parsedLat, parsedLng, parsedAccuracy, {
+          minRadiusMeters: faceSettings.minAttendanceRadiusMeters,
+          maxRadiusMeters: faceSettings.maxAttendanceRadiusMeters,
+        });
         if (geo.accuracyTooLow) {
           res.status(403).json({
             error: `Sinyal GPS terlalu lemah (±${Math.round(
@@ -15172,6 +15240,19 @@ async function startServer() {
         }
 
         if (!geo.inside) {
+          if (geo.tooClose) {
+            res.status(403).json({
+              error: `Tidak bisa mengakhiri piket karena lokasi Anda terlalu dekat dengan titik kantor (${formatDistanceServer(
+                geo.distanceMeters
+              )} dari ${geo.nearestOfficeName}, batas minimal ${geo.minRadiusMeters} m).`,
+              outsideMandalajati: true,
+              nearestKelurahan: geo.nearestKelurahan,
+              nearestOfficeName: geo.nearestOfficeName,
+              distanceMeters: geo.distanceMeters,
+              distanceKm: geo.distanceKm,
+            });
+            return;
+          }
           res.status(403).json({
             error: `Tidak bisa mengakhiri piket karena lokasi Anda jauh dari kantor. Jarak Anda ${formatDistanceServer(
               geo.distanceMeters

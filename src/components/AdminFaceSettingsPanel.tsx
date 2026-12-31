@@ -157,6 +157,8 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
           preferredEngine: settings.preferredEngine || 'auto',
           arcfaceOnnxUrl: settings.arcfaceOnnxUrl ?? '',
           minifasnetOnnxUrl: settings.minifasnetOnnxUrl ?? '',
+          minAttendanceRadiusMeters: settings.minAttendanceRadiusMeters ?? 0,
+          maxAttendanceRadiusMeters: settings.maxAttendanceRadiusMeters ?? 100,
         }),
       });
       if (data.settings) {
@@ -648,6 +650,109 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                     )}
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 1b. Radius Lokasi Absensi (Geofence Minimal & Maksimal) */}
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-extrabold text-slate-900">
+                  Radius Lokasi Absensi (Geofence)
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Atur jarak minimal dan maksimal dari Kantor Kecamatan atau Kantor Kelurahan.
+                </p>
+              </div>
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeedback(null);
+                    setSettings((prev) => ({
+                      ...prev,
+                      minAttendanceRadiusMeters: 0,
+                      maxAttendanceRadiusMeters: 100,
+                    }));
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset 0–100 m
+                </button>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="attendance-min-radius"
+                    className="text-xs font-bold text-slate-800"
+                  >
+                    Radius Minimal (meter)
+                  </label>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-800 tabular-nums">
+                    {settings.minAttendanceRadiusMeters ?? 0} m
+                  </span>
+                </div>
+                <input
+                  id="attendance-min-radius"
+                  type="number"
+                  min={0}
+                  max={5000}
+                  step={5}
+                  disabled={!isSuperAdmin}
+                  value={settings.minAttendanceRadiusMeters ?? 0}
+                  onChange={(e) => {
+                    setFeedback(null);
+                    const val = Math.max(0, Math.min(5000, Math.round(Number(e.target.value) || 0)));
+                    setSettings((prev) => ({
+                      ...prev,
+                      minAttendanceRadiusMeters: val,
+                    }));
+                  }}
+                  className="mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs font-semibold text-slate-800 disabled:opacity-50"
+                />
+                <p className="mt-1 text-[10.5px] text-slate-500">
+                  Isi 0 agar absensi tepat di dalam kantor tetap diterima (rentang 0–5000 m).
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="attendance-max-radius"
+                    className="text-xs font-bold text-slate-800"
+                  >
+                    Radius Maksimal (meter)
+                  </label>
+                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-900 tabular-nums">
+                    {settings.maxAttendanceRadiusMeters ?? 100} m
+                  </span>
+                </div>
+                <input
+                  id="attendance-max-radius"
+                  type="number"
+                  min={10}
+                  max={10000}
+                  step={10}
+                  disabled={!isSuperAdmin}
+                  value={settings.maxAttendanceRadiusMeters ?? 100}
+                  onChange={(e) => {
+                    setFeedback(null);
+                    const val = Math.max(10, Math.min(10000, Math.round(Number(e.target.value) || 10)));
+                    setSettings((prev) => ({
+                      ...prev,
+                      maxAttendanceRadiusMeters: val,
+                    }));
+                  }}
+                  className="mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs font-semibold text-slate-800 disabled:opacity-50"
+                />
+                <p className="mt-1 text-[10.5px] text-slate-500">
+                  Batas jarak terjauh dari kantor (default 100 m, rentang 10–10000 m).
+                </p>
               </div>
             </div>
           </div>

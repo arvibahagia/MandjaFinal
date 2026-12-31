@@ -84,7 +84,9 @@ export interface GeofenceCheckResult {
   nearestOfficeName: string;
   distanceMeters: number;
   distanceKm: number;
+  minRadiusMeters?: number;
   maxRadiusMeters: number;
+  tooClose?: boolean;
   accuracyMeters?: number;
   accuracyTooLow?: boolean;
 }
@@ -132,7 +134,8 @@ export function formatDistanceIndo(meters: number): string {
 export function checkMandalajatiGeofence(
   lat: number,
   lng: number,
-  accuracyMeters?: number
+  accuracyMeters?: number,
+  bounds?: { minRadiusMeters?: number; maxRadiusMeters?: number }
 ): GeofenceCheckResult {
   const validAccuracy =
     typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) && accuracyMeters >= 0
@@ -147,18 +150,33 @@ export function checkMandalajatiGeofence(
       ? Math.min(MAX_GPS_ACCURACY_BUFFER_METERS, validAccuracy)
       : 0;
 
+  const effectiveMinRadius =
+    typeof bounds?.minRadiusMeters === 'number' && Number.isFinite(bounds.minRadiusMeters)
+      ? Math.max(0, Math.round(bounds.minRadiusMeters))
+      : 0;
+  const overrideMaxRadius =
+    typeof bounds?.maxRadiusMeters === 'number' && Number.isFinite(bounds.maxRadiusMeters)
+      ? Math.max(10, Math.round(bounds.maxRadiusMeters))
+      : undefined;
+
   let nearestOffice = MANDALAJATI_OFFICE_POINTS[0];
   let minDistMeters = Infinity;
   let insideAnyOffice = false;
+  let tooCloseAnyOffice = false;
 
   for (const office of MANDALAJATI_OFFICE_POINTS) {
+    const officeMaxRadius = overrideMaxRadius ?? office.radiusMeters;
     const distMeters = haversineMeters(lat, lng, office.lat, office.lng);
     if (distMeters < minDistMeters) {
       minDistMeters = distMeters;
       nearestOffice = office;
     }
-    if (!accuracyTooLow && distMeters <= office.radiusMeters + accuracyBufferMeters) {
-      insideAnyOffice = true;
+    if (!accuracyTooLow && distMeters <= officeMaxRadius + accuracyBufferMeters) {
+      if (effectiveMinRadius > 0 && distMeters < effectiveMinRadius) {
+        tooCloseAnyOffice = true;
+      } else {
+        insideAnyOffice = true;
+      }
     }
   }
 
@@ -170,7 +188,9 @@ export function checkMandalajatiGeofence(
     nearestOfficeName: nearestOffice.officeName,
     distanceMeters: roundedMeters,
     distanceKm: Math.round((roundedMeters / 1000) * 100) / 100,
-    maxRadiusMeters: nearestOffice.radiusMeters,
+    minRadiusMeters: effectiveMinRadius,
+    maxRadiusMeters: overrideMaxRadius ?? nearestOffice.radiusMeters,
+    tooClose: !insideAnyOffice && tooCloseAnyOffice,
     accuracyMeters: validAccuracy !== undefined ? Math.round(validAccuracy) : undefined,
     accuracyTooLow,
   };

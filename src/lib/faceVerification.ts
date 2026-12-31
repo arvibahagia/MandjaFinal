@@ -16,6 +16,8 @@ export const DEFAULT_FACE_SETTINGS: FaceVerificationSettings = {
     (import.meta.env.VITE_ARCFACE_ONNX_URL || '').trim() || DEFAULT_ARCFACE_ONNX_URL,
   minifasnetOnnxUrl:
     (import.meta.env.VITE_MINIFASNET_ONNX_URL || '').trim() || DEFAULT_MINIFASNET_ONNX_URL,
+  minAttendanceRadiusMeters: 0,
+  maxAttendanceRadiusMeters: 100,
 };
 
 export const HUMAN_CDN_MODELS_PATH =

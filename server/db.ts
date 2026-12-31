@@ -258,6 +258,8 @@ export interface FaceVerificationSettings {
   preferredEngine?: 'auto' | 'human' | 'onnx';
   arcfaceOnnxUrl?: string;
   minifasnetOnnxUrl?: string;
+  minAttendanceRadiusMeters?: number;
+  maxAttendanceRadiusMeters?: number;
   updatedAt?: string;
   updatedBy?: string;
 }
@@ -266,6 +268,8 @@ export const DEFAULT_ARCFACE_ONNX_URL =
   'https://huggingface.co/aabahagia/Absensi/resolve/main/w600k_r50.onnx';
 export const DEFAULT_MINIFASNET_ONNX_URL =
   'https://huggingface.co/aabahagia/Absensi/resolve/main/minifasnet_v2.onnx';
+export const DEFAULT_MIN_ATTENDANCE_RADIUS_METERS = 0;
+export const DEFAULT_MAX_ATTENDANCE_RADIUS_METERS = 100;
 
 function sanitizeOnnxModelUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
@@ -288,6 +292,8 @@ export const DEFAULT_FACE_VERIFICATION_SETTINGS: FaceVerificationSettings = {
   preferredEngine: 'auto',
   arcfaceOnnxUrl: DEFAULT_ARCFACE_ONNX_URL,
   minifasnetOnnxUrl: DEFAULT_MINIFASNET_ONNX_URL,
+  minAttendanceRadiusMeters: DEFAULT_MIN_ATTENDANCE_RADIUS_METERS,
+  maxAttendanceRadiusMeters: DEFAULT_MAX_ATTENDANCE_RADIUS_METERS,
 };
 
 export function normalizeFaceVerificationSettings(
@@ -340,6 +346,25 @@ export function normalizeFaceVerificationSettings(
       ? sanitizeOnnxModelUrl(input.minifasnetOnnxUrl)
       : envMinifasnet || DEFAULT_MINIFASNET_ONNX_URL;
 
+  const rawMinRadius = Math.round(
+    clamp(
+      input?.minAttendanceRadiusMeters,
+      0,
+      5000,
+      DEFAULT_MIN_ATTENDANCE_RADIUS_METERS
+    )
+  );
+  const rawMaxRadius = Math.round(
+    clamp(
+      input?.maxAttendanceRadiusMeters,
+      10,
+      10000,
+      DEFAULT_MAX_ATTENDANCE_RADIUS_METERS
+    )
+  );
+  const minAttendanceRadiusMeters = Math.min(rawMinRadius, Math.max(0, rawMaxRadius - 10));
+  const maxAttendanceRadiusMeters = Math.max(rawMaxRadius, minAttendanceRadiusMeters + 10);
+
   return {
     minSimilarity: clamp(
       input?.minSimilarity,
@@ -367,6 +392,8 @@ export function normalizeFaceVerificationSettings(
     preferredEngine,
     arcfaceOnnxUrl,
     minifasnetOnnxUrl,
+    minAttendanceRadiusMeters,
+    maxAttendanceRadiusMeters,
     updatedAt: input?.updatedAt ? String(input.updatedAt) : undefined,
     updatedBy: input?.updatedBy ? String(input.updatedBy) : undefined,
   };
