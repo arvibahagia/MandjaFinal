@@ -346,7 +346,7 @@ export function TrackStatusPage() {
             </div>
             <button
               type="submit"
-              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-ink-950 via-emerald-950 to-ink-900 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-white transition-all"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-950 px-6 py-3.5 text-sm font-bold whitespace-nowrap text-white transition-colors hover:bg-ink-800"
             >
               <Search className="h-4 w-4 text-mint-300" />
               Lacak Status
@@ -608,7 +608,7 @@ export function TrackStatusPage() {
                     initial={{ width: 0 }}
                     animate={{ width: `${Math.max(progressPercent, 8)}%` }}
                     transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-mint-400 to-lime-glow"
+                    className="h-full rounded-full bg-emerald-700"
                   />
                 </div>
               </div>
@@ -632,7 +632,7 @@ export function TrackStatusPage() {
                       initial={{ width: 0 }}
                       animate={{ width: `${progressPercent}%` }}
                       transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-700 via-mint-400 to-lime-glow"
+                      className="h-full rounded-full bg-emerald-700"
                     />
                   </div>
 

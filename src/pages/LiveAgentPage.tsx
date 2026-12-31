@@ -764,7 +764,7 @@ export function LiveAgentPage() {
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-auto bg-[radial-gradient(#cbd5e1_0.85px,transparent_0.85px)] bg-[#f4f7f5] [background-size:18px_18px] p-4 sm:p-6">
             {messages.length === 0 && (
               <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-3xl border border-emerald-200/70 bg-white/90 p-6 text-center shadow-[0_20px_60px_-35px_rgba(4,47,36,0.28)] sm:p-8 my-6">
-                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white shadow-lg shadow-emerald-900/20">
+                <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-700 text-white">
                   <MessageSquare className="h-7 w-7" />
                 </span>
                 <p className="font-display mt-4 text-base font-black tracking-tight text-ink-950">
@@ -802,7 +802,7 @@ export function LiveAgentPage() {
                   className={`flex items-end gap-2 ${isWarga ? 'justify-end' : 'justify-start'}`}
                 >
                   {!isWarga && (
-                    <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-800 to-teal-600 text-[9px] font-black text-white shadow-xs">
+                    <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[9px] font-black text-white">
                       CS
                     </div>
                   )}
@@ -853,7 +853,7 @@ width={640} height={400} />
 
             {adminTyping && (
               <div className="flex items-end gap-2 justify-start">
-                <div className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-800 to-teal-600 text-[9px] font-black text-white shadow-xs">
+                <div className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[9px] font-black text-white">
                   CS
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-emerald-200/80 bg-white px-4 py-2.5 text-xs font-medium text-emerald-900 shadow-xs">

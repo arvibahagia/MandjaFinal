@@ -479,7 +479,7 @@ export function SettingsPage() {
         </div>
 
         <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_30px_80px_-55px_rgba(4,35,27,0.4)]">
-          <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] bg-gradient-to-br from-ink-950 via-ink-950 to-ink-800 px-6 py-6 text-white sm:flex-row sm:items-center sm:px-8">
+          <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] bg-ink-950 px-6 py-6 text-white sm:flex-row sm:items-center sm:px-8">
             <div>
               <p className="eyebrow text-mint-300">Pengaturan Akun &amp; Keamanan</p>
               <h1 className="font-display mt-1.5 text-2xl font-extrabold">Profil &amp; Data Diri</h1>

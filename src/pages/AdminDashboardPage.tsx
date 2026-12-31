@@ -4912,7 +4912,7 @@ export function AdminDashboardPage() {
                                       ? `Follow Up #${rep.followUpCount || 1}: ${rep.lastFollowUpNote}`
                                       : `Laporan di-follow up (${rep.followUpCount || 1}x)`
                                   }
-                                  className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2 py-0.5 font-mono text-[10px] font-extrabold text-white shadow-sm"
+                                  className="inline-flex items-center gap-0.5 rounded-full bg-amber-600 px-2 py-0.5 font-mono text-[10px] font-extrabold text-white"
                                 >
                                   <ArrowUp className="h-2.5 w-2.5" />
                                   FOLLOW UP{(rep.followUpCount || 1) > 1 ? ` ×${rep.followUpCount}` : ''}
@@ -5172,7 +5172,7 @@ export function AdminDashboardPage() {
                                       ? `Follow Up #${selectedReport.followUpCount || 1}: ${selectedReport.lastFollowUpNote}`
                                       : `Laporan di-follow up (${selectedReport.followUpCount || 1}x)`
                                   }
-                                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-0.5 font-sans text-[10px] font-extrabold tracking-wide text-white uppercase shadow-sm"
+                                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2.5 py-0.5 font-sans text-[10px] font-extrabold tracking-wide text-white uppercase"
                                 >
                                   <ArrowUp className="h-3 w-3" />
                                   Follow Up{(selectedReport.followUpCount || 1) > 1 ? ` ×${selectedReport.followUpCount}` : ''}
@@ -10976,7 +10976,7 @@ width={640} height={400} />
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-4 text-white">
+              <div className="flex items-start justify-between gap-3 border-b border-amber-700 bg-amber-600 px-5 py-4 text-white">
                 <div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase">
                     <ArrowUp className="h-3 w-3" />
