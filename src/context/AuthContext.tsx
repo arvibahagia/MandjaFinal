@@ -156,7 +156,7 @@ function readInitialMaintenanceState(): { value: MaintenanceConfig; loaded: bool
               ...parsed,
               enabled: Boolean(parsed.enabled),
             },
-            loaded: parsed.enabled === true,
+            loaded: true,
           };
         }
       }
@@ -164,7 +164,7 @@ function readInitialMaintenanceState(): { value: MaintenanceConfig; loaded: bool
       // ignore storage failure
     }
   }
-  return { value: DEFAULT_MAINTENANCE, loaded: false };
+  return { value: DEFAULT_MAINTENANCE, loaded: true };
 }
 
 function persistMaintenanceCache(next: MaintenanceConfig) {
