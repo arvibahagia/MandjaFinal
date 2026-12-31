@@ -656,7 +656,7 @@ export function StatsPage() {
             </div>
 
             {/* Unified KPI Ledger Strip */}
-            <div className="mt-7 grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-300 bg-white/75 lg:grid-cols-4">
+            <div className="mt-7 grid grid-cols-2 divide-x divide-slate-200 border-y-2 border-ink-950 bg-white lg:grid-cols-4">
               {kpis.map((kpi, idx) => (
                 <div
                   key={kpi.label}
@@ -664,9 +664,14 @@ export function StatsPage() {
                     idx >= 2 ? 'border-t border-slate-200 lg:border-t-0' : ''
                   }`}
                 >
-                  <p className="text-[11px] font-semibold text-slate-500">{kpi.label}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-slate-600">{kpi.label}</p>
+                    <span className="font-mono text-[10px] font-bold text-slate-400 tabular-nums">
+                      0{idx + 1}
+                    </span>
+                  </div>
                   <p
-                    className={`font-display mt-1.5 text-3xl font-extrabold tracking-tight tabular-nums ${
+                    className={`font-display mt-2 text-3xl font-extrabold tracking-tight tabular-nums sm:text-[2.2rem] ${
                       idx === 1
                         ? 'text-emerald-700'
                         : idx === 3
@@ -676,7 +681,7 @@ export function StatsPage() {
                   >
                     <CountUp value={kpi.value} />
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 tabular-nums">{kpi.hint}</p>
+                  <p className="mt-1.5 text-[11px] text-slate-500 tabular-nums">{kpi.hint}</p>
                   {typeof kpi.progress === 'number' && (
                     <div className="mt-2.5 h-1.5 overflow-hidden rounded-[2px] bg-slate-200/80">
                       <motion.div
@@ -1142,9 +1147,7 @@ export function StatsPage() {
                 {scopedView.filteredMapReports.length} titik aktif
               </span>
             </div>
-            <div className="overflow-hidden rounded-xl border border-slate-300 bg-white">
-              <DistrictReportMap reports={scopedView.filteredMapReports} />
-            </div>
+            <DistrictReportMap reports={scopedView.filteredMapReports} />
           </section>
         </Reveal>
 
