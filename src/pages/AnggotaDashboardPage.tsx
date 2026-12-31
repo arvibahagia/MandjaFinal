@@ -1269,7 +1269,7 @@ export function AnggotaDashboardPage() {
       setActivities((prev) => [...res.activities, ...prev]);
       setActBatchQueue([]);
       setActMessage(
-        `${res.count} laporan kegiatan beserta seluruh fotonya berhasil dikirim sekaligus.`
+        `${res.count} laporan kegiatan beserta seluruh fotonya berhasil dikirim langsung ke grup koordinasi.`
       );
     } catch (err) {
       setActError((err as Error).message);
@@ -1648,7 +1648,7 @@ export function AnggotaDashboardPage() {
     }
 
     try {
-      const res = await apiFetch<{ activity: ActivityReport }>('/api/activities', {
+      const res = await apiFetch<{ activity: ActivityReport; sentGroups?: string[] }>('/api/activities', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -1658,8 +1658,11 @@ export function AnggotaDashboardPage() {
       setActLokasi('');
       setActJenisLainnya('');
       setActFotoUrls([]);
+      const targetText = res.sentGroups?.some((g) => g.startsWith('group:kelurahan:'))
+        ? 'Grup Kelurahan & Grup Koordinasi Gabungan'
+        : 'Grup Koordinasi Gabungan & Grup Satgas Linmas';
       setActMessage(
-        `Laporan kegiatan lapangan (${actFotoUrls.length} foto) berhasil dikirim dan terpantau oleh Admin.`
+        `Laporan kegiatan lapangan (${actFotoUrls.length} foto) terkirim langsung ke Admin dan ${targetText}.`
       );
     } catch (err) {
       if (isNetworkOfflineError(err)) {
@@ -1721,7 +1724,7 @@ export function AnggotaDashboardPage() {
     }
 
     try {
-      const res = await apiFetch<{ finding: PatrolReport }>('/api/patrol-findings', {
+      const res = await apiFetch<{ finding: PatrolReport; sentGroups?: string[] }>('/api/patrol-findings', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -1730,8 +1733,11 @@ export function AnggotaDashboardPage() {
       setPatrolLokasi('');
       setPatrolDeskripsi('');
       setPatrolFotoUrl('');
+      const targetText = res.sentGroups?.some((g) => g.startsWith('group:kelurahan:'))
+        ? 'Grup Kelurahan & Grup Koordinasi Gabungan'
+        : 'Grup Koordinasi Gabungan & Grup Satgas Linmas';
       setPatrolMessage(
-        'Temuan masalah patroli rutin berhasil dikirim ke Admin Kelurahan & Admin Kecamatan.'
+        `Temuan kejadian berhasil dikirim langsung ke Admin dan ${targetText}.`
       );
     } catch (err) {
       if (isNetworkOfflineError(err)) {
