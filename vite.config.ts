@@ -95,7 +95,11 @@ export default defineConfig(() => {
       modulePreload: {
         resolveDependencies(_filename, deps) {
           return deps.filter(
-            (dep) => !dep.includes('vendor-export') && !dep.includes('vendor-maps')
+            (dep) =>
+              !dep.includes('vendor-maps') &&
+              !dep.includes('jspdf') &&
+              !dep.includes('html2canvas') &&
+              !dep.includes('qrcode')
           );
         },
       },
@@ -116,14 +120,6 @@ export default defineConfig(() => {
             }
             if (id.includes('motion') || id.includes('framer-motion')) {
               return 'vendor-motion';
-            }
-            if (
-              id.includes('jspdf') ||
-              id.includes('html2canvas') ||
-              id.includes('dompurify') ||
-              id.includes('qrcode')
-            ) {
-              return 'vendor-export';
             }
             if (id.includes('lucide-react')) {
               return 'vendor-icons';
