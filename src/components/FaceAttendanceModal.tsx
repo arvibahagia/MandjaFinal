@@ -268,7 +268,12 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
             audio: false,
           }),
           requestFreshChallenge(false),
-          wantOnnx ? initOnnxFaceEngine() : Promise.resolve(null),
+          wantOnnx
+            ? initOnnxFaceEngine({
+                arcfaceUrl: settingsRef.current?.arcfaceOnnxUrl,
+                antispoofUrl: settingsRef.current?.minifasnetOnnxUrl,
+              })
+            : Promise.resolve(null),
         ]);
 
         if (onnxStatus?.available && !cancelled) {

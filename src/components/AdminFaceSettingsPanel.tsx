@@ -5,13 +5,19 @@ import {
   Layers,
   Loader2,
   Lock,
+  RotateCcw,
   Save,
   ScanFace,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import type { FaceVerificationSettings } from '../types';
-import { DEFAULT_FACE_SETTINGS } from '../lib/faceVerification';
+import {
+  DEFAULT_ARCFACE_ONNX_URL,
+  DEFAULT_FACE_SETTINGS,
+  DEFAULT_MINIFASNET_ONNX_URL,
+} from '../lib/faceVerification';
 import { apiFetch } from '../lib/api';
 
 type AttendanceMethodMode = 'both' | 'face_only' | 'manual_only';
@@ -149,6 +155,8 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
           challengeCount: settings.challengeCount === 2 ? 2 : 1,
           strictAntiSpoof: Boolean(settings.strictAntiSpoof),
           preferredEngine: settings.preferredEngine || 'auto',
+          arcfaceOnnxUrl: settings.arcfaceOnnxUrl ?? '',
+          minifasnetOnnxUrl: settings.minifasnetOnnxUrl ?? '',
         }),
       });
       if (data.settings) {
@@ -497,6 +505,149 @@ export const AdminFaceSettingsPanel: React.FC<AdminFaceSettingsPanelProps> = ({
                     <option value="onnx">Prioritas ArcFace / MiniFASNet ONNX</option>
                   </select>
                 </label>
+              </div>
+
+              {/* URL Model ONNX (Editable & Deletable oleh Super Admin) */}
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">
+                      URL Model ONNX (ArcFace &amp; MiniFASNet)
+                    </p>
+                    <p className="text-[10.5px] text-slate-500">
+                      Edit atau hapus URL model tanpa ubah .env. Klik Simpan untuk menerapkan.
+                    </p>
+                  </div>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFeedback(null);
+                        setSettings((prev) => ({
+                          ...prev,
+                          arcfaceOnnxUrl: DEFAULT_ARCFACE_ONNX_URL,
+                          minifasnetOnnxUrl: DEFAULT_MINIFASNET_ONNX_URL,
+                        }));
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reset Default
+                    </button>
+                  )}
+                </div>
+
+                {/* ArcFace URL */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="face-arcface-onnx-url"
+                      className="text-[11px] font-bold text-slate-700"
+                    >
+                      Model ArcFace (w600k_r50.onnx)
+                    </label>
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                        (settings.arcfaceOnnxUrl || '').trim()
+                          ? 'bg-emerald-100 text-emerald-900'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {(settings.arcfaceOnnxUrl || '').trim() ? 'Aktif' : 'Dikosongkan (Fallback)'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="face-arcface-onnx-url"
+                      type="url"
+                      disabled={!isSuperAdmin}
+                      value={settings.arcfaceOnnxUrl ?? ''}
+                      onChange={(e) => {
+                        setFeedback(null);
+                        setSettings((prev) => ({
+                          ...prev,
+                          arcfaceOnnxUrl: e.target.value,
+                        }));
+                      }}
+                      placeholder="https://huggingface.co/.../w600k_r50.onnx"
+                      className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-800 disabled:opacity-50"
+                    />
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        disabled={!(settings.arcfaceOnnxUrl || '').trim()}
+                        aria-label="Hapus URL model ArcFace ONNX"
+                        onClick={() => {
+                          setFeedback(null);
+                          setSettings((prev) => ({
+                            ...prev,
+                            arcfaceOnnxUrl: '',
+                          }));
+                        }}
+                        className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* MiniFASNet URL */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="face-minifasnet-onnx-url"
+                      className="text-[11px] font-bold text-slate-700"
+                    >
+                      Model MiniFASNet (MiniFASNetV2.onnx)
+                    </label>
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                        (settings.minifasnetOnnxUrl || '').trim()
+                          ? 'bg-emerald-100 text-emerald-900'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {(settings.minifasnetOnnxUrl || '').trim() ? 'Aktif' : 'Dikosongkan (Fallback)'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="face-minifasnet-onnx-url"
+                      type="url"
+                      disabled={!isSuperAdmin}
+                      value={settings.minifasnetOnnxUrl ?? ''}
+                      onChange={(e) => {
+                        setFeedback(null);
+                        setSettings((prev) => ({
+                          ...prev,
+                          minifasnetOnnxUrl: e.target.value,
+                        }));
+                      }}
+                      placeholder="https://huggingface.co/.../MiniFASNetV2.onnx"
+                      className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-800 disabled:opacity-50"
+                    />
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        disabled={!(settings.minifasnetOnnxUrl || '').trim()}
+                        aria-label="Hapus URL model MiniFASNet ONNX"
+                        onClick={() => {
+                          setFeedback(null);
+                          setSettings((prev) => ({
+                            ...prev,
+                            minifasnetOnnxUrl: '',
+                          }));
+                        }}
+                        className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
