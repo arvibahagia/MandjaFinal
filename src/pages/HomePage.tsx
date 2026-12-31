@@ -648,12 +648,12 @@ export function HomePage() {
 
               <Suspense
                 fallback={
-                  <div className="flex h-[480px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-500">
+                  <div className="flex h-[280px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-500 sm:h-[340px]">
                     Memuat peta heatmap interaktif...
                   </div>
                 }
               >
-                <DistrictReportMap reports={mapReports} />
+                <DistrictReportMap reports={mapReports} compact />
               </Suspense>
             </div>
           </Reveal>
