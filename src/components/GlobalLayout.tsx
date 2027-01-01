@@ -521,7 +521,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
             <Link
               to="/"
               onClick={closeAllHeaderOverlays}
-              className="shrink-0 rounded-xl transition-transform duration-300 hover:scale-[1.015]"
+              className="min-w-0 shrink rounded-xl transition-transform duration-300 hover:scale-[1.015]"
               aria-label="LAPOR SiMandja - Beranda"
             >
               <HorizontalLogo light />

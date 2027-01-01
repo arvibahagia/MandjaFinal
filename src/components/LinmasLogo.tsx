@@ -29,7 +29,7 @@ export function HorizontalLogo({
   const isLightText = light && !dark;
   return (
     <div
-      className={`inline-flex shrink-0 items-center gap-2.5 sm:gap-3 ${
+      className={`inline-flex max-w-full min-w-0 items-center gap-2 sm:gap-2.5 ${
         dark ? 'rounded-lg bg-white px-3 py-1.5' : ''
       } ${className}`}
     >
@@ -41,25 +41,25 @@ export function HorizontalLogo({
         loading="eager"
         decoding="sync"
         fetchPriority="high"
-        className="h-12 w-12 shrink-0 object-contain sm:h-[52px] sm:w-[52px]"
+        className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11 lg:h-12 lg:w-12"
       />
-      <div className="flex min-w-0 flex-col justify-center leading-none">
+      <div className="flex min-w-0 flex-col justify-center overflow-hidden leading-none">
         <span
-          className={`font-display text-[1.06rem] leading-[1.05] font-extrabold tracking-tight whitespace-nowrap sm:text-[1.16rem] ${
+          className={`font-display truncate text-[0.98rem] leading-[1.05] font-extrabold tracking-tight sm:text-[1.1rem] lg:text-[1.15rem] ${
             isLightText ? 'text-white' : 'text-ink-950'
           }`}
         >
           LAPOR SiMandja
         </span>
         <span
-          className={`mt-[3px] text-[0.52rem] leading-tight font-bold tracking-[0.03em] whitespace-nowrap uppercase sm:text-[0.57rem] ${
+          className={`mt-[2px] truncate text-[0.44rem] leading-tight font-bold tracking-[0.02em] uppercase sm:mt-[3px] sm:text-[0.53rem] sm:tracking-[0.03em] ${
             isLightText ? 'text-emerald-100' : 'text-emerald-800'
           }`}
         >
           Satgas Linmas Kecamatan Mandalajati
         </span>
         <span
-          className={`mt-[2px] text-[0.47rem] leading-tight font-medium tracking-[0.04em] whitespace-nowrap uppercase sm:text-[0.51rem] ${
+          className={`mt-[1px] truncate text-[0.41rem] leading-tight font-medium tracking-[0.02em] uppercase sm:mt-[2px] sm:text-[0.48rem] sm:tracking-[0.035em] ${
             isLightText ? 'text-slate-200/90' : 'text-slate-600'
           }`}
         >
@@ -67,7 +67,7 @@ export function HorizontalLogo({
         </span>
         <span
           aria-hidden="true"
-          className={`mt-[3px] h-px w-full ${
+          className={`mt-[2px] h-px w-full sm:mt-[3px] ${
             isLightText ? 'bg-white/25' : 'bg-slate-300'
           }`}
         />
