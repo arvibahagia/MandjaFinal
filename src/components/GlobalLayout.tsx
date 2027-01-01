@@ -1571,15 +1571,17 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     <ArrowUp className="h-4 w-4 rotate-45" />
                   </Link>
                 )}
-                <a
-                  href={buildWaUrl(siteConfig.whatsappNumber)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-mint-300 hover:bg-white/15"
-                >
-                  <Phone className="h-4 w-4 text-mint-300" />
-                  {siteConfig.whatsappLabel || 'WhatsApp Piket'}
-                </a>
+                {isSectionVisible(siteConfig, 'footer.ctaWhatsapp') && (
+                  <a
+                    href={buildWaUrl(siteConfig.whatsappNumber)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-mint-300 hover:bg-white/15"
+                  >
+                    <Phone className="h-4 w-4 text-mint-300" />
+                    {siteConfig.whatsappLabel || 'WhatsApp Piket'}
+                  </a>
+                )}
               </div>
             </div>
           </div>

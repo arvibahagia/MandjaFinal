@@ -143,6 +143,10 @@ export const PAGE_CONTENT_GROUPS: PageContentGroup[] = [
         key: 'footer.brandDesc',
         label: 'Tampilkan deskripsi Sistem Informasi di footer',
       },
+      {
+        key: 'footer.ctaWhatsapp',
+        label: 'Tampilkan tombol WhatsApp Piket di banner atas footer',
+      },
     ],
   },
   {
