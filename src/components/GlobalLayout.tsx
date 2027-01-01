@@ -9,7 +9,6 @@ import {
   CalendarClock,
   CheckCheck,
   Clock,
-  Facebook,
   Globe,
   Info,
   Instagram,
@@ -26,7 +25,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sun,
-  Twitter,
   User as UserIcon,
   UserPlus,
   Volume2,
@@ -1825,71 +1823,93 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                 <h3 className="text-xs font-bold tracking-wider text-white uppercase">
                   Kanal Resmi
                 </h3>
-                <a
-                  href={buildWaUrl(siteConfig.whatsappNumber)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] px-3 py-2.5 transition-colors hover:border-mint-300 hover:bg-white/15"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-mint-300">
-                    <Phone className="h-4 w-4" />
-                  </span>
-                  <span>
-                    <span className="block text-[11px] text-slate-200">
-                      {siteConfig.whatsappLabel || 'WhatsApp Piket'}
-                    </span>
-                    <span className="block font-mono text-xs font-semibold text-white">
-                      {siteConfig.whatsappDisplay}
-                    </span>
-                  </span>
-                </a>
-                <a
-                  href={`mailto:${siteConfig.officialEmail.replace(/^mailto:/i, '').trim()}`}
-                  className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] px-3 py-2.5 transition-colors hover:border-mint-300 hover:bg-white/15"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-mint-300">
-                    <Mail className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[11px] text-slate-200">Email Resmi</span>
-                    <span className="block truncate text-xs font-semibold text-white">
-                      {siteConfig.officialEmail}
-                    </span>
-                  </span>
-                </a>
+                {isSectionVisible(siteConfig, 'footer.officialCards') && (
+                  <>
+                    <a
+                      href={buildWaUrl(siteConfig.whatsappNumber)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] px-3 py-2.5 transition-colors hover:border-mint-300 hover:bg-white/15"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-mint-300">
+                        <Phone className="h-4 w-4" />
+                      </span>
+                      <span>
+                        <span className="block text-[11px] text-slate-200">
+                          {siteConfig.whatsappLabel || 'WhatsApp Piket'}
+                        </span>
+                        <span className="block font-mono text-xs font-semibold text-white">
+                          {siteConfig.whatsappDisplay}
+                        </span>
+                      </span>
+                    </a>
+                    <a
+                      href={`mailto:${siteConfig.officialEmail.replace(/^mailto:/i, '').trim()}`}
+                      className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] px-3 py-2.5 transition-colors hover:border-mint-300 hover:bg-white/15"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-mint-300">
+                        <Mail className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[11px] text-slate-200">Email Resmi</span>
+                        <span className="block truncate text-xs font-semibold text-white">
+                          {siteConfig.officialEmail}
+                        </span>
+                      </span>
+                    </a>
+                  </>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {siteConfig.socialLinks
                     .filter((s) => s.active && s.url)
                     .map((soc) => {
                       const plat = soc.platform.toLowerCase();
-                      const Icon =
-                        plat === 'instagram'
-                          ? Instagram
-                          : plat === 'facebook'
-                            ? Facebook
-                            : plat === 'twitter' || plat === 'x'
-                              ? Twitter
-                              : Globe;
-                      const isKnownIcon =
-                        plat === 'instagram' ||
-                        plat === 'facebook' ||
-                        plat === 'twitter' ||
-                        plat === 'x';
+                      const isWaSlot = plat === 'facebook' || plat === 'whatsapp';
+                      const isEmailSlot =
+                        plat === 'twitter' || plat === 'x' || plat === 'email' || plat === 'mail';
+                      const isIgSlot = plat === 'instagram';
+                      const isKnownIcon = isIgSlot || isWaSlot || isEmailSlot;
+
+                      const href = isWaSlot
+                        ? 'https://wa.me/62811131025'
+                        : isEmailSlot
+                          ? 'mailto:laporsimandja@gmail.com'
+                          : sanitizePublicHref(soc.url);
+                      const label = isWaSlot
+                        ? 'WhatsApp Piket'
+                        : isEmailSlot
+                          ? 'Email Resmi'
+                          : soc.label;
+                      const openNewTab = !href.startsWith('mailto:') && !href.startsWith('tel:');
+
                       return (
                         <a
                           key={soc.id}
-                          href={sanitizePublicHref(soc.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={soc.label}
-                          aria-label={`${soc.label} Satgas Linmas Kecamatan Mandalajati`}
+                          href={href}
+                          {...(openNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                          title={label}
+                          aria-label={`${label} Satgas Linmas Kecamatan Mandalajati`}
                           className={`inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/10 text-white transition-all hover:border-mint-300 hover:bg-white/20 ${
                             isKnownIcon ? 'w-11 sm:w-9' : 'px-3 text-[11px] font-semibold'
                           }`}
                         >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          {!isKnownIcon && <span>{soc.label}</span>}
+                          {isIgSlot ? (
+                            <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          ) : isWaSlot ? (
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="h-4 w-4 shrink-0 fill-current"
+                              aria-hidden="true"
+                            >
+                              <path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35ZM12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.9-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.89 9.88Zm8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.42Z" />
+                            </svg>
+                          ) : isEmailSlot ? (
+                            <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          )}
+                          {!isKnownIcon && <span>{label}</span>}
                         </a>
                       );
                     })}

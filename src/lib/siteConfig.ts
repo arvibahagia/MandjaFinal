@@ -52,17 +52,17 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       active: true,
     },
     {
-      id: 'soc-fb',
-      platform: 'facebook',
-      label: 'Facebook',
-      url: 'https://facebook.com',
+      id: 'soc-wa',
+      platform: 'whatsapp',
+      label: 'WhatsApp Piket',
+      url: 'https://wa.me/62811131025',
       active: true,
     },
     {
-      id: 'soc-tw',
-      platform: 'twitter',
-      label: 'Twitter',
-      url: 'https://twitter.com',
+      id: 'soc-email',
+      platform: 'email',
+      label: 'Email Resmi',
+      url: 'mailto:laporsimandja@gmail.com',
       active: true,
     },
   ],
@@ -163,6 +163,7 @@ export const DEFAULT_HIDDEN_SECTIONS: Record<string, boolean> = {
   'home.news': true,
   'footer.operationalStatus': true,
   'footer.kelurahanChips': true,
+  'footer.officialCards': true,
 };
 
 export function isSectionVisible(

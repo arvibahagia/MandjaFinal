@@ -135,6 +135,10 @@ export const PAGE_CONTENT_GROUPS: PageContentGroup[] = [
         key: 'footer.kelurahanChips',
         label: 'Tampilkan badge 4 kelurahan di footer',
       },
+      {
+        key: 'footer.officialCards',
+        label: 'Tampilkan kartu WhatsApp Piket & Email Resmi di footer',
+      },
     ],
   },
   {
