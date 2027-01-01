@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
-import { getPublicCategoryMeta } from '../lib/publicInfoCategories';
 import { getPageText, isSectionVisible, usePublicSiteConfig } from '../lib/siteConfig';
 import { PublicPost, Report, ReportStats, TahapLaporan } from '../types';
 import { CountUp, Reveal, SectionHeading, SpotlightCard } from '../components/ui/motion';
@@ -958,213 +957,137 @@ export function HomePage() {
       {/* News */}
       {showNews && (
       <section className="bg-white">
-        <div className="container-shell py-16 sm:py-20">
+        <div className="container-shell py-10 sm:py-12">
           <Reveal>
-            <SectionHeading
-              eyebrow="Berita & Pengumuman Resmi"
-              title={
-                <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                  Berita &amp; Pengumuman Resmi
+                </p>
+                <h2 className="font-display mt-1 text-2xl font-extrabold tracking-tight text-ink-950 sm:text-3xl">
                   Kabar terbaru dari <span className="text-gradient-ink">lapangan.</span>
-                </>
-              }
-              description="Dokumentasi kegiatan, imbauan keamanan, dan informasi layanan dari Satgas Linmas Kecamatan Mandalajati."
-              action={
-                <Link
-                  to={
-                    activePostTag === 'Semua'
-                      ? '/informasi-publik'
-                      : `/informasi-publik?tag=${encodeURIComponent(activePostTag)}`
-                  }
-                  className="group inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs font-semibold whitespace-nowrap text-emerald-900 transition-all hover:border-emerald-300 hover:bg-emerald-100/80"
-                >
-                  Semua Informasi
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                </Link>
-              }
-            />
+                </h2>
+              </div>
+              <Link
+                to={
+                  activePostTag === 'Semua'
+                    ? '/informasi-publik'
+                    : `/informasi-publik?tag=${encodeURIComponent(activePostTag)}`
+                }
+                className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold whitespace-nowrap text-ink-950 transition-colors hover:border-emerald-600 hover:text-emerald-800"
+              >
+                Semua Informasi
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </Link>
+            </div>
           </Reveal>
 
           {availableTags.length > 1 && (
-            <div className="mt-7 -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-              <div
-                role="tablist"
-                aria-label="Filter kategori berita"
-                className="inline-flex min-w-full items-center gap-2 rounded-2xl border border-slate-200/85 bg-slate-50/90 p-1.5 sm:flex sm:flex-wrap"
-              >
-                {availableTags.map((tag) => {
-                  const meta = getPublicCategoryMeta(tag);
-                  const CatIcon = meta.icon;
-                  const isActive = activePostTag === tag;
-                  const count = tagCounts[tag] ?? 0;
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setActivePostTag(tag)}
-                      className={`group inline-flex min-h-[44px] sm:min-h-[42px] shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all ${
-                        isActive
-                          ? 'bg-ink-950 text-white'
-                          : 'bg-white/80 text-slate-600 ring-1 ring-slate-200/80 hover:bg-white hover:text-ink-950 hover:ring-emerald-300'
+            <div
+              role="tablist"
+              aria-label="Filter kategori berita"
+              className="mt-4 flex gap-1.5 overflow-x-auto pb-1"
+            >
+              {availableTags.map((tag) => {
+                const isActive = activePostTag === tag;
+                const count = tagCounts[tag] ?? 0;
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActivePostTag(tag)}
+                    className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'border-ink-950 bg-ink-950 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-500 hover:text-ink-950'
+                    }`}
+                  >
+                    <span>{tag}</span>
+                    <span
+                      className={`font-mono text-[10px] font-bold tabular-nums ${
+                        isActive ? 'text-mint-300' : 'text-slate-500'
                       }`}
                     >
-                      <span
-                        className={`flex h-6 w-6 items-center justify-center rounded-lg transition-colors ${
-                          isActive ? 'bg-mint-400/20 text-mint-300' : `${meta.accentBg} ${meta.accentText}`
-                        }`}
-                      >
-                        <CatIcon className="h-3.5 w-3.5" />
-                      </span>
-                      <span>{tag}</span>
-                      <span
-                        className={`font-mono text-[10px] font-bold tabular-nums ${
-                          isActive ? 'text-mint-300' : 'text-slate-600'
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {allPosts.length === 0 ? (
-            <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <div className="h-80 animate-pulse rounded-3xl bg-slate-100 lg:col-span-7" />
-              <div className="space-y-4 lg:col-span-5">
-                <div className="h-[7.5rem] animate-pulse rounded-3xl bg-slate-100" />
-                <div className="h-[7.5rem] animate-pulse rounded-3xl bg-slate-100" />
-              </div>
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+              {[0, 1, 2].map((n) => (
+                <div key={n} className="h-24 animate-pulse rounded-xl bg-slate-100 sm:h-52" />
+              ))}
             </div>
           ) : visiblePosts.length === 0 ? (
-            <div className="mt-10 rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-              <p className="text-sm font-semibold text-slate-700">
+            <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <p className="text-xs font-semibold text-slate-700">
                 Belum ada informasi pada kategori ini.
               </p>
               <button
                 type="button"
                 onClick={() => setActivePostTag('Semua')}
-                className="mt-3 cursor-pointer rounded-xl bg-ink-950 px-4 py-2 text-xs font-bold text-white"
+                className="mt-2.5 inline-flex min-h-[40px] cursor-pointer items-center rounded-lg bg-ink-950 px-3.5 py-1.5 text-xs font-bold text-white"
               >
                 Tampilkan semua
               </button>
             </div>
           ) : (
-            <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
-              {visiblePosts[0] && (
-                <Reveal className="lg:col-span-7">
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+              {visiblePosts.map((post, i) => (
+                <Reveal key={post.id} delay={i * 0.05} className="h-full">
                   <Link
-                    to={`/informasi-publik/${visiblePosts[0].slug}`}
-                    className="group relative flex h-full min-h-[400px] flex-col justify-end overflow-hidden rounded-3xl border border-ink-900 bg-ink-950 p-6 text-white sm:min-h-[440px] sm:p-8 lg:min-h-[500px] lg:p-10"
+                    to={`/informasi-publik/${post.slug}`}
+                    className="group flex h-full items-center gap-3 overflow-hidden rounded-xl border border-slate-200 bg-white p-2.5 transition-colors hover:border-emerald-600/60 sm:flex-col sm:items-stretch sm:gap-0 sm:p-0"
                   >
-                    {visiblePosts[0].gambarUrl ? (
-                      <img
-                        src={visiblePosts[0].gambarUrl}
-                        alt={visiblePosts[0].judul}
-                        width={800}
-                        height={500}
-                        loading="lazy"
-                        decoding="async"
-                        className="absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 bg-gradient-to-br from-emerald-900 via-ink-900 to-ink-950" />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/65 to-ink-950/5" />
-
-                    <div className="relative z-10 space-y-3 lg:space-y-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-ink-950/85 px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] text-mint-300 uppercase">
-                          <Newspaper className="h-3 w-3" />
-                          Sorotan Utama
-                        </span>
-                        {visiblePosts[0].tags[0] && (
-                          <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-slate-200">
-                            {visiblePosts[0].tags[0]}
-                          </span>
-                        )}
+                    {post.gambarUrl ? (
+                      <div className="h-[72px] w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-36 sm:w-full sm:rounded-none">
+                        <img
+                          src={post.gambarUrl}
+                          alt={post.judul}
+                          width={400}
+                          height={225}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
                       </div>
-                      <h3 className="font-display max-w-2xl text-xl leading-snug font-extrabold text-balance transition-colors group-hover:text-mint-300 sm:text-2xl lg:text-3xl lg:leading-tight">
-                        {visiblePosts[0].judul}
-                      </h3>
-                      <p className="max-w-xl text-sm leading-relaxed text-slate-300 line-clamp-2 lg:text-base lg:line-clamp-3">
-                        {visiblePosts[0].deskripsi}
-                      </p>
-                      <div className="flex items-center justify-between border-t border-white/15 pt-4 text-[11px] lg:text-xs">
-                        <span className="flex items-center gap-2 text-slate-300">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-mint-300">
-                            <UserCheck className="h-3 w-3" />
+                    ) : (
+                      <div className="flex h-[72px] w-24 shrink-0 items-center justify-center rounded-lg bg-emerald-50 font-mono text-xs font-bold text-emerald-800 sm:h-36 sm:w-full sm:rounded-none">
+                        <Newspaper className="h-5 w-5 sm:h-7 sm:w-7" aria-hidden="true" />
+                      </div>
+                    )}
+
+                    <div className="flex min-w-0 flex-1 flex-col justify-between sm:p-4">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
+                          <span className="font-semibold text-emerald-800">
+                            {post.tags[0] || 'Pengumuman'}
                           </span>
-                          {visiblePosts[0].authorName}
-                          <span className="text-slate-500">·</span>
-                          {formatDateIndo(visiblePosts[0].createdAt)}
-                        </span>
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mint-400 text-ink-950 transition-transform duration-300 group-hover:rotate-45 lg:h-11 lg:w-11">
-                          <ArrowUpRight className="h-4 w-4 lg:h-5 lg:w-5" />
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate">{formatDateIndo(post.createdAt)}</span>
+                        </div>
+                        <h3 className="font-display mt-1 line-clamp-2 text-[13px] leading-snug font-bold text-ink-950 transition-colors group-hover:text-emerald-900 sm:text-sm">
+                          {post.judul}
+                        </h3>
+                      </div>
+
+                      <div className="mt-2 hidden items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] sm:flex">
+                        <span className="truncate text-slate-500">{post.authorName}</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-emerald-800">
+                          Baca
+                          <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                         </span>
                       </div>
                     </div>
                   </Link>
                 </Reveal>
-              )}
-
-              {visiblePosts.length > 1 && (
-                <div className="flex flex-col gap-5 lg:col-span-5 lg:gap-6">
-                  {visiblePosts.slice(1).map((post, i) => (
-                    <Reveal key={post.id} delay={0.1 + i * 0.08} className="flex-1">
-                      <Link
-                        to={`/informasi-publik/${post.slug}`}
-                        className="group flex h-full flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-emerald-700/50 sm:p-6"
-                      >
-                        <div className="flex items-start gap-4 lg:gap-5">
-                          {post.gambarUrl ? (
-                            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 lg:h-28 lg:w-36">
-                              <img
-                                src={post.gambarUrl}
-                                alt={post.judul}
-                                width={320}
-                                height={240}
-                                loading="lazy"
-                                decoding="async"
-                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                              />
-                            </div>
-                          ) : (
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white font-mono text-xs font-bold text-emerald-800 lg:h-20 lg:w-20 lg:text-sm">
-                              0{i + 2}
-                            </div>
-                          )}
-                          <div className="min-w-0 space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 lg:text-[11px]">
-                              <span>{formatDateIndo(post.createdAt)}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-semibold text-emerald-800">
-                                {post.tags[0] || 'Pengumuman'}
-                              </span>
-                            </div>
-                            <h3 className="font-display text-base leading-snug font-bold text-ink-950 transition-colors group-hover:text-emerald-900 sm:text-lg">
-                              {post.judul}
-                            </h3>
-                            <p className="line-clamp-2 text-xs leading-relaxed text-slate-600 lg:text-[13px]">
-                              {post.deskripsi}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between border-t border-slate-200/70 pt-3 text-[11px] lg:text-xs">
-                          <span className="truncate text-slate-500">{post.authorName}</span>
-                          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-emerald-800">
-                            Baca
-                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                          </span>
-                        </div>
-                      </Link>
-                    </Reveal>
-                  ))}
-                </div>
-              )}
+              ))}
             </div>
           )}
         </div>
