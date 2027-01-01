@@ -1019,6 +1019,7 @@ export interface UnitShiftSchedule {
   signatoryTitle?: string;
   signatoryName?: string;
   signatoryNip?: string;
+  signatureMode?: 'tte' | 'manual';
   tte?: ScheduleElectronicSignature;
   shiftLegend?: ShiftLegendMap;
   members: ScheduleMemberRow[];

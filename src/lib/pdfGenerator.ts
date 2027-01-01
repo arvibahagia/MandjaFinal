@@ -1830,52 +1830,75 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
     noteLines.forEach((ln, idx) => ctx.fillText(ln, padX, fy + 132 + idx * 17));
   }
 
-  // Right TTE Elektronik card
-  const cardW = 590;
-  const cardH = 140;
-  const cardX = W - padX - cardW;
-  const cardY = fy + 2;
-  ctx.save();
-  fillRoundRect(ctx, cardX, cardY, cardW, cardH, 12);
-  ctx.fillStyle = '#f0fdf4';
-  ctx.fill();
-  ctx.strokeStyle = '#86efac';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.restore();
+  const isManualSig = schedule.signatureMode === 'manual';
+  const sigCenterX = W - padX - 245;
 
-  if (qrImg) {
-    ctx.drawImage(qrImg, cardX + 18, cardY + 20, 100, 100);
+  if (isManualSig) {
+    // Formal wet-ink manual signature layout (matching printed government schedule)
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 18px "Times New Roman", Georgia, serif';
+    ctx.fillText(tteInfo.signerTitle, sigCenterX, fy + 24, 460);
+
+    // Generous blank space for manual wet-ink signature (fy + 24 .. fy + 102)
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 18px "Times New Roman", Georgia, serif';
+    ctx.fillText(tteInfo.signerName.toUpperCase(), sigCenterX, fy + 114, 460);
+
+    if (tteInfo.signerNip) {
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 16px "Times New Roman", Georgia, serif';
+      ctx.fillText(tteInfo.signerNip, sigCenterX, fy + 137, 460);
+    }
+  } else {
+    // Right TTE Elektronik card
+    const cardW = 590;
+    const cardH = 140;
+    const cardX = W - padX - cardW;
+    const cardY = fy + 2;
+    ctx.save();
+    fillRoundRect(ctx, cardX, cardY, cardW, cardH, 12);
+    ctx.fillStyle = '#f0fdf4';
+    ctx.fill();
+    ctx.strokeStyle = '#86efac';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    if (qrImg) {
+      ctx.drawImage(qrImg, cardX + 18, cardY + 20, 100, 100);
+    }
+
+    ctx.textAlign = 'right';
+    const cardRightX = W - padX - 22;
+    ctx.fillStyle = '#065f46';
+    ctx.font = '800 12px "JetBrains Mono", monospace';
+    ctx.fillText('DITANDATANGANI SECARA ELEKTRONIK (TTE)', cardRightX, cardY + 27);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '700 14px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText(tteInfo.signerTitle, cardRightX, cardY + 50, cardW - 148);
+
+    ctx.fillStyle = '#040b09';
+    ctx.font = '800 21px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText(tteInfo.signerName, cardRightX, cardY + 86, cardW - 148);
+
+    if (tteInfo.signerNip) {
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 13px "JetBrains Mono", monospace';
+      ctx.fillText(tteInfo.signerNip, cardRightX, cardY + 108, cardW - 148);
+    }
+
+    ctx.fillStyle = '#047857';
+    ctx.font = '700 12px "JetBrains Mono", monospace';
+    ctx.fillText(
+      `KODE: ${tteInfo.signatureCode} · ${formatDateIndo(tteInfo.signedAt)}`,
+      cardRightX,
+      cardY + 128,
+      cardW - 148
+    );
   }
-
-  ctx.textAlign = 'right';
-  const cardRightX = W - padX - 22;
-  ctx.fillStyle = '#065f46';
-  ctx.font = '800 12px "JetBrains Mono", monospace';
-  ctx.fillText('DITANDATANGANI SECARA ELEKTRONIK (TTE)', cardRightX, cardY + 27);
-
-  ctx.fillStyle = '#334155';
-  ctx.font = '700 14px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(tteInfo.signerTitle, cardRightX, cardY + 50, cardW - 148);
-
-  ctx.fillStyle = '#040b09';
-  ctx.font = '800 21px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(tteInfo.signerName, cardRightX, cardY + 86, cardW - 148);
-
-  if (tteInfo.signerNip) {
-    ctx.fillStyle = '#475569';
-    ctx.font = '600 13px "JetBrains Mono", monospace';
-    ctx.fillText(tteInfo.signerNip, cardRightX, cardY + 108, cardW - 148);
-  }
-
-  ctx.fillStyle = '#047857';
-  ctx.font = '700 12px "JetBrains Mono", monospace';
-  ctx.fillText(
-    `KODE: ${tteInfo.signatureCode} · ${formatDateIndo(tteInfo.signedAt)}`,
-    cardRightX,
-    cardY + 128,
-    cardW - 148
-  );
 
   // Slim official bottom bar
   const barY = H - 30;
@@ -1889,7 +1912,13 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
   ctx.textAlign = 'left';
   ctx.fillStyle = '#64748b';
   ctx.font = '600 12px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(`LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`, padX, barY + 8);
+  ctx.fillText(
+    isManualSig
+      ? 'LAPOR SiMandja · Jadwal Piket Resmi (TTD Manual)'
+      : `LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`,
+    padX,
+    barY + 8
+  );
   ctx.textAlign = 'right';
   ctx.fillText('A4 Landscape · Halaman 1 / 1', W - padX, barY + 8);
 
@@ -2230,48 +2259,81 @@ async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> 
     doc.text(noteLines.slice(0, 2), marginX, footerContentY + 21.5);
   }
 
-  // Right TTE Elektronik signatory card
-  const tteBoxW = 90;
-  const tteBoxH = 24.5;
-  const tteBoxX = pageW - marginX - tteBoxW;
-  const tteBoxY = footerDividerY + 2.2;
-  doc.setFillColor(240, 253, 244);
-  doc.setDrawColor(134, 239, 172);
-  doc.setLineWidth(0.35);
-  doc.roundedRect(tteBoxX, tteBoxY, tteBoxW, tteBoxH, 2, 2, 'FD');
+  const isManualSig = schedule.signatureMode === 'manual';
 
-  if (qrDataUrl) {
-    doc.addImage(qrDataUrl, 'PNG', tteBoxX + 2.8, tteBoxY + 3.2, 18, 18, undefined, 'FAST');
-  }
-  const tteRightX = pageW - marginX - 3;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.8);
-  doc.setTextColor(6, 95, 70);
-  doc.text('DITANDATANGANI SECARA ELEKTRONIK (TTE)', tteRightX, tteBoxY + 5.2, { align: 'right' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.4);
-  doc.setTextColor(51, 65, 85);
-  doc.text(tteInfo.signerTitle, tteRightX, tteBoxY + 9.4, { align: 'right', maxWidth: 64 });
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.2);
-  doc.setTextColor(4, 11, 9);
-  doc.text(tteInfo.signerName, tteRightX, tteBoxY + 14.8, { align: 'right', maxWidth: 64 });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.8);
-  doc.setTextColor(71, 85, 105);
-  if (tteInfo.signerNip) {
-    doc.text(tteInfo.signerNip, tteRightX, tteBoxY + 18.4, { align: 'right', maxWidth: 64 });
-  }
-  doc.setTextColor(4, 120, 87);
-  doc.setFont('helvetica', 'bold');
-  doc.text(
-    `${tteInfo.signatureCode} · ${formatDateIndo(tteInfo.signedAt)}`,
-    tteRightX,
-    tteBoxY + 21.8,
-    { align: 'right', maxWidth: 64 }
-  );
+  if (isManualSig) {
+    // Formal wet-ink manual signature layout (matching printed government schedule)
+    const sigCenterX = pageW - marginX - 44;
+    const sigTopY = footerDividerY + 5.2;
 
-  // Slim official bottom bar (strictly below TTE card -> ZERO overlap)
+    doc.setFont('times', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(tteInfo.signerTitle, sigCenterX, sigTopY, { align: 'center', maxWidth: 82 });
+
+    // Generous blank space for manual wet-ink signature
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(tteInfo.signerName.toUpperCase(), sigCenterX, sigTopY + 17.5, {
+      align: 'center',
+      maxWidth: 82,
+    });
+
+    if (tteInfo.signerNip) {
+      doc.setFont('times', 'bold');
+      doc.setFontSize(8.2);
+      doc.setTextColor(30, 41, 59);
+      doc.text(tteInfo.signerNip, sigCenterX, sigTopY + 21.4, {
+        align: 'center',
+        maxWidth: 82,
+      });
+    }
+  } else {
+    // Right TTE Elektronik signatory card
+    const tteBoxW = 90;
+    const tteBoxH = 24.5;
+    const tteBoxX = pageW - marginX - tteBoxW;
+    const tteBoxY = footerDividerY + 2.2;
+    doc.setFillColor(240, 253, 244);
+    doc.setDrawColor(134, 239, 172);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(tteBoxX, tteBoxY, tteBoxW, tteBoxH, 2, 2, 'FD');
+
+    if (qrDataUrl) {
+      doc.addImage(qrDataUrl, 'PNG', tteBoxX + 2.8, tteBoxY + 3.2, 18, 18, undefined, 'FAST');
+    }
+    const tteRightX = pageW - marginX - 3;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.8);
+    doc.setTextColor(6, 95, 70);
+    doc.text('DITANDATANGANI SECARA ELEKTRONIK (TTE)', tteRightX, tteBoxY + 5.2, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.4);
+    doc.setTextColor(51, 65, 85);
+    doc.text(tteInfo.signerTitle, tteRightX, tteBoxY + 9.4, { align: 'right', maxWidth: 64 });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    doc.setTextColor(4, 11, 9);
+    doc.text(tteInfo.signerName, tteRightX, tteBoxY + 14.8, { align: 'right', maxWidth: 64 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.8);
+    doc.setTextColor(71, 85, 105);
+    if (tteInfo.signerNip) {
+      doc.text(tteInfo.signerNip, tteRightX, tteBoxY + 18.4, { align: 'right', maxWidth: 64 });
+    }
+    doc.setTextColor(4, 120, 87);
+    doc.setFont('helvetica', 'bold');
+    doc.text(
+      `${tteInfo.signatureCode} · ${formatDateIndo(tteInfo.signedAt)}`,
+      tteRightX,
+      tteBoxY + 21.8,
+      { align: 'right', maxWidth: 64 }
+    );
+  }
+
+  // Slim official bottom bar (strictly below signature block -> ZERO overlap)
   const totalPages = doc.getNumberOfPages();
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.2);
@@ -2280,7 +2342,9 @@ async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> 
   doc.setFontSize(6.4);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`,
+    isManualSig
+      ? 'LAPOR SiMandja · Jadwal Piket Resmi (TTD Manual)'
+      : `LAPOR SiMandja · Jadwal Piket Resmi (${tteInfo.signatureCode})`,
     marginX,
     pageH - 4.8
   );

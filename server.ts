@@ -14167,6 +14167,15 @@ async function startServer() {
       shiftLegend = existingSchedule.shiftLegend;
     }
 
+    const signatureMode: 'tte' | 'manual' =
+      body.signatureMode === 'manual'
+        ? 'manual'
+        : body.signatureMode === 'tte'
+          ? 'tte'
+          : existingSchedule?.signatureMode === 'manual'
+            ? 'manual'
+            : 'tte';
+
     const schedule: UnitShiftSchedule = {
       id: scheduleId,
       unitTugas: requestedUnit,
@@ -14179,6 +14188,7 @@ async function startServer() {
       signatoryTitle: signTitle,
       signatoryName: signName,
       signatoryNip: signNip,
+      signatureMode,
       tte,
       ...(shiftLegend ? { shiftLegend } : {}),
       members,

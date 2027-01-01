@@ -896,6 +896,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
           signatoryTitle: effectiveSignerTitle,
           signatoryName: effectiveSignerName,
           signatoryNip: effectiveSignerNip,
+          signatureMode: draft.signatureMode || 'tte',
           ...(draft.shiftLegend ? { shiftLegend: draft.shiftLegend } : {}),
           tte: {
             enabled: scoped.enabled,
@@ -2204,14 +2205,14 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
               className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Jabatan TTD</label>
               <input
                 type="text"
                 value={draft.signatoryTitle || ''}
                 onChange={(e) => setDraft((prev) => ({ ...prev, signatoryTitle: e.target.value }))}
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs"
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-base sm:text-xs"
               />
             </div>
             <div>
@@ -2220,7 +2221,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 type="text"
                 value={draft.signatoryName || ''}
                 onChange={(e) => setDraft((prev) => ({ ...prev, signatoryName: e.target.value }))}
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs"
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-base sm:text-xs"
               />
             </div>
             <div>
@@ -2229,23 +2230,23 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                 type="text"
                 value={draft.signatoryNip || ''}
                 onChange={(e) => setDraft((prev) => ({ ...prev, signatoryNip: e.target.value }))}
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs font-mono"
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-base sm:text-xs font-mono"
               />
             </div>
           </div>
         </div>
 
-        {/* Automatic TTE Elektronik (Tanda Tangan Elektronik) */}
+        {/* Mode Tanda Tangan Jadwal Piket: TTE Elektronik atau TTD Manual (Basah) */}
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <span className="text-xs sm:text-sm font-extrabold text-emerald-950 flex items-center gap-1.5">
                 <BadgeCheck className="w-4 h-4 text-emerald-700" />
-                TTE Elektronik Otomatis (Tanda Tangan Elektronik)
+                Mode Tanda Tangan Jadwal Piket
               </span>
               <p className="text-[11px] text-emerald-900/80 mt-0.5">
-                Setiap jadwal piket yang dibuat atau disimpan otomatis dibubuhi stempel TTE
-                Elektronik &amp; QR verifikasi resmi (termasuk di hasil unduhan Gambar &amp; PDF).
+                Pilih <strong>TTE Elektronik</strong> (QR &amp; kode verifikasi resmi) atau{' '}
+                <strong>TTD Manual</strong> (ruang tanda tangan basah seperti format cetak).
               </p>
             </div>
 
@@ -2269,41 +2270,110 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
                   ),
                 }))
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-50 text-[11px] font-bold text-emerald-900 cursor-pointer shrink-0"
+              className="inline-flex max-w-full items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-50 text-[11px] font-bold text-emerald-900 cursor-pointer sm:shrink-0"
             >
-              <UserPlus className="w-3.5 h-3.5" />
-              Gunakan Nama Akun Saya
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span>Gunakan Nama Akun Saya</span>
             </button>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-3 rounded-xl bg-white border border-emerald-200">
-            {tteQrPreviewUrl && (
-              <img
-                src={tteQrPreviewUrl}
-                alt="Pratinjau QR TTE Elektronik"
-                className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
-width={56} height={56} />
-            )}
-            <div className="space-y-0.5 text-xs">
-              <p className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-900 px-2 py-0.5 text-[10px] font-extrabold border border-emerald-200">
-                <BadgeCheck className="w-3 h-3" />
-                TTE ELEKTRONIK OTOMATIS AKTIF
+          <div
+            role="radiogroup"
+            aria-label="Pilih mode tanda tangan jadwal piket"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={(draft.signatureMode || 'tte') === 'tte'}
+              onClick={() => setDraft((prev) => ({ ...prev, signatureMode: 'tte' }))}
+              className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition-colors ${
+                (draft.signatureMode || 'tte') === 'tte'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                  : 'border-emerald-200 bg-white text-slate-700 hover:bg-emerald-50'
+              }`}
+            >
+              <span className="block">TTE Elektronik</span>
+              <span
+                className={`block text-[10px] font-normal ${
+                  (draft.signatureMode || 'tte') === 'tte' ? 'text-emerald-100' : 'text-slate-500'
+                }`}
+              >
+                QR verifikasi &amp; kode TTE otomatis
+              </span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={draft.signatureMode === 'manual'}
+              onClick={() => setDraft((prev) => ({ ...prev, signatureMode: 'manual' }))}
+              className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition-colors ${
+                draft.signatureMode === 'manual'
+                  ? 'border-ink-950 bg-ink-950 text-white'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span className="block">TTD Manual (Basah)</span>
+              <span
+                className={`block text-[10px] font-normal ${
+                  draft.signatureMode === 'manual' ? 'text-slate-300' : 'text-slate-500'
+                }`}
+              >
+                Ruang kosong tanda tangan, nama &amp; NIP rata tengah
+              </span>
+            </button>
+          </div>
+
+          {draft.signatureMode === 'manual' ? (
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-center font-serif text-slate-900">
+              <p className="text-xs sm:text-sm font-bold">
+                {draft.signatoryTitle || 'Kasi. Ketentraman dan Ketertiban'}
               </p>
-              <p className="font-bold text-slate-900">
-                {draft.signatoryTitle || 'Pejabat Penandatangan'}:{' '}
+              <div className="mx-auto my-6 h-10 w-44 border-b border-dashed border-slate-300" aria-hidden="true" />
+              <p className="text-xs sm:text-sm font-bold uppercase tracking-wide">
                 {draft.signatoryName || user.namaLengkap}
               </p>
               {draft.signatoryNip && (
-                <p className="font-mono text-[10px] text-slate-600">{draft.signatoryNip}</p>
+                <p className="mt-0.5 text-[11px] sm:text-xs font-bold text-slate-800">
+                  {draft.signatoryNip}
+                </p>
               )}
-              <p className="font-mono text-[10px] text-emerald-800">
-                Kode TTE:{' '}
-                {draft.tte?.signatureCode
-                  ? draft.tte.signatureCode
-                  : 'Diterbitkan otomatis saat menyimpan jadwal'}
+              <p className="mt-3 font-sans text-[10px] font-semibold text-slate-500">
+                Pratinjau area tanda tangan basah (garis putus-putus tidak ikut dicetak di PNG/PDF).
               </p>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-3 rounded-xl bg-white border border-emerald-200">
+              {tteQrPreviewUrl && (
+                <img
+                  src={tteQrPreviewUrl}
+                  alt="Pratinjau QR TTE Elektronik"
+                  className="w-14 h-14 rounded-lg border border-emerald-200 bg-white p-0.5 shrink-0"
+                  width={56}
+                  height={56}
+                />
+              )}
+              <div className="space-y-0.5 text-xs">
+                <p className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-900 px-2 py-0.5 text-[10px] font-extrabold border border-emerald-200">
+                  <BadgeCheck className="w-3 h-3" />
+                  TTE ELEKTRONIK OTOMATIS AKTIF
+                </p>
+                <p className="font-bold text-slate-900">
+                  {draft.signatoryTitle || 'Pejabat Penandatangan'}:{' '}
+                  {draft.signatoryName || user.namaLengkap}
+                </p>
+                {draft.signatoryNip && (
+                  <p className="font-mono text-[10px] text-slate-600">{draft.signatoryNip}</p>
+                )}
+                <p className="font-mono text-[10px] text-emerald-800">
+                  Kode TTE:{' '}
+                  {draft.tte?.signatureCode
+                    ? draft.tte.signatureCode
+                    : 'Diterbitkan otomatis saat menyimpan jadwal'}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </form>
     </div>
