@@ -52,7 +52,7 @@ export function HorizontalLogo({
           LAPOR SiMandja
         </span>
         <span
-          className={`mt-[2px] truncate text-[0.49rem] leading-tight font-bold tracking-[0.02em] uppercase sm:mt-[3px] sm:text-[0.53rem] sm:tracking-[0.03em] ${
+          className={`mt-[2px] text-[0.37rem] leading-tight font-bold tracking-normal whitespace-nowrap uppercase sm:mt-[3px] sm:truncate sm:text-[0.53rem] sm:tracking-[0.03em] ${
             isLightText ? 'text-emerald-100' : 'text-emerald-800'
           }`}
         >

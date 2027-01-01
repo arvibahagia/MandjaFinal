@@ -497,7 +497,7 @@ export function DevicePermissionsCard({
           title={`Izin Perangkat (${pendingCount} belum diizinkan)`}
           aria-label={`Izin Perangkat (${pendingCount} belum diizinkan)`}
           aria-expanded={popoverOpen}
-          className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border transition-all ${
+          className={`relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border transition-all ${
             popoverOpen
               ? 'border-amber-400/60 bg-amber-400 text-ink-950'
               : 'border-amber-400/35 bg-amber-400/10 text-amber-300 hover:border-amber-400/55 hover:bg-amber-400/20'
