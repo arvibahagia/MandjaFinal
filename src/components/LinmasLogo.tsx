@@ -1,6 +1,7 @@
 export const OFFICIAL_LOGO_HORIZONTAL = '/assets/logo-simandja.png';
 export const OFFICIAL_LOGO_HORIZONTAL_LIGHT = '/assets/logo-simandja-light.png';
 export const OFFICIAL_LOGO_CREST = '/assets/logo-simandja-crest.png?v=5';
+export const OFFICIAL_LOGO_BANDUNG = '/assets/logo-kota-bandung.png?v=2';
 
 export function LinmasEmblem({ className = 'w-14 h-14' }: { className?: string }) {
   return (

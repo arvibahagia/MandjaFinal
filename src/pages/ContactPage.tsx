@@ -150,7 +150,7 @@ export function ContactPage() {
                 </p>
               </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
               <a
                 href={emergencyTelHref}
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-rose-700 sm:min-h-0"

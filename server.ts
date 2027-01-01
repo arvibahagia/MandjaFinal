@@ -13789,17 +13789,20 @@ async function startServer() {
     }
 
     const existing = Array.isArray(db.attendance) ? db.attendance : [];
-    const toDelete =
-      user.role === 'super_admin'
-        ? existing
-        : existing.filter((a) => (a.unitTugas || a.kelurahan) === user.kelurahan);
+    const toDelete = existing.filter((a) => {
+      const inScope =
+        user.role === 'super_admin' || (a.unitTugas || a.kelurahan) === user.kelurahan;
+      const isCompleted = a.status === 'Selesai' || Boolean(a.waktuKeluar);
+      return inScope && isCompleted;
+    });
 
     if (toDelete.length === 0) {
-      res.status(404).json({ error: 'Tidak ada log absensi yang dapat direset.' });
+      res.status(404).json({ error: 'Tidak ada log absensi yang sudah selesai piket untuk direset.' });
       return;
     }
 
-    const deletedSet = new Set(toDelete.map((a) => a.id));
+    const deletedIds = toDelete.map((a) => a.id);
+    const deletedSet = new Set(deletedIds);
     db.attendance = existing.filter((a) => !deletedSet.has(a.id));
     if (Array.isArray(db.autoClockOutDisabledIds)) {
       db.autoClockOutDisabledIds = db.autoClockOutDisabledIds.filter((id) => !deletedSet.has(id));
@@ -13811,11 +13814,11 @@ async function startServer() {
         : `Kelurahan ${user.kelurahan}`;
 
     recordAuditLog(user, {
-      action: 'Reset Log Absensi',
+      action: 'Reset Log Absensi Selesai',
       category: 'sistem',
       targetId: 'attendance',
       targetLabel: scopeLabel,
-      details: `Mereset ${toDelete.length} log absensi pada ${scopeLabel}.`,
+      details: `Mereset ${toDelete.length} log absensi yang sudah selesai piket pada ${scopeLabel}. Log dengan status Bertugas dipertahankan.`,
     });
     saveDatabase();
 
@@ -13829,7 +13832,7 @@ async function startServer() {
       }
     }
 
-    res.json({ ok: true, deletedCount: toDelete.length });
+    res.json({ ok: true, deletedCount: toDelete.length, deletedIds });
   });
 
   app.patch('/api/attendance/:id/auto-clock-out', requireAuth, (req: AuthedRequest, res) => {
@@ -20671,7 +20674,8 @@ async function startServer() {
       const kept: Report[] = [];
       for (const r of db.reports) {
         const inScope = user.role === 'super_admin' || r.kelurahan === user.kelurahan;
-        if (inScope && matchesMode(r.id, r.tanggalKejadian || r.createdAt)) {
+        const isCompleted = r.tahap === 'Selesai';
+        if (inScope && isCompleted && matchesMode(r.id, r.tanggalKejadian || r.createdAt)) {
           toDelete.push(r);
           deletedIds.push(r.id);
         } else {
@@ -20679,7 +20683,10 @@ async function startServer() {
         }
       }
       if (toDelete.length === 0) {
-        res.status(404).json({ error: 'Tidak ada laporan warga yang cocok untuk dihapus.' });
+        res.status(404).json({
+          error:
+            'Tidak ada laporan warga berstatus Selesai yang cocok untuk dihapus. Laporan baru atau sedang diproses tetap dipertahankan.',
+        });
         return;
       }
       db.reports = kept;

@@ -3075,7 +3075,7 @@ width={48} height={48} />
           </div>
 
           {unitSchedules.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
               <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl w-fit">
                 <button
                   type="button"

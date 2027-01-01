@@ -49,7 +49,7 @@ export function PageHero({
             </p>
             {meta && <div className="pt-1">{meta}</div>}
           </div>
-          {actions && <div className="flex shrink-0 flex-wrap items-center gap-3">{actions}</div>}
+          {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-3 sm:shrink-0">{actions}</div>}
         </motion.div>
       </div>
     </section>

@@ -46,7 +46,7 @@ export function AttendancePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-3 sm:shrink-0">
           {user.role === 'anggota' && (
             <Link
               to="/anggota?tab=izin"

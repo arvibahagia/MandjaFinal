@@ -1018,7 +1018,7 @@ export function ScheduleManagerPanel({ user }: ScheduleManagerPanelProps) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
             <label className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer transition-colors">
               <Upload className="w-3.5 h-3.5 text-emerald-700" />
               {importingSheet ? 'Membaca File...' : 'Import Excel/CSV'}

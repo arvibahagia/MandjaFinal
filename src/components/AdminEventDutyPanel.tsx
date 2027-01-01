@@ -459,7 +459,7 @@ export function AdminEventDutyPanel({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5 sm:shrink-0">
             <button
               type="button"
               onClick={() => void fetchEvents()}

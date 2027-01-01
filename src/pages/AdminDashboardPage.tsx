@@ -6001,7 +6001,7 @@ width={640} height={400} />
                                 : 'Klik Lihat Ulasan untuk membuka daftar ulasan & balasan.'}
                             </p>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
                             <button
                               type="button"
                               onClick={() => setShowReviewsPanel((v) => !v)}
@@ -6139,24 +6139,26 @@ width={640} height={400} />
                     ? 'Super Admin dapat memantau, menyunting, menghapus, dan mencetak rekap laporan kegiatan seluruh anggota Satgas Linmas Kecamatan & Satlinmas 4 Kelurahan.'
                     : `Admin Kelurahan ${user.kelurahan} memantau, menyunting, menghapus, dan mencetak rekap laporan kegiatan khusus anggota Satlinmas Kel. ${user.kelurahan}.`}
                 </span>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
                   <button
                     type="button"
                     onClick={() => setBulkDeleteTarget('activities')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-red-100 bg-red-900/70 hover:bg-red-800 border border-red-700/60 rounded-xl transition-colors cursor-pointer"
+                    className="inline-flex max-w-full items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-red-100 bg-red-900/70 hover:bg-red-800 border border-red-700/60 rounded-xl transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    Hapus Massal
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Hapus Massal</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPrintRecapType('kegiatan')}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded-xl transition-colors cursor-pointer shrink-0"
+                    className="inline-flex max-w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-left text-white bg-emerald-700 hover:bg-emerald-600 rounded-xl transition-colors cursor-pointer"
                   >
-                    <Printer className="w-4 h-4" />
-                    {isSuperAdmin
-                      ? 'Cetak Rekap Kegiatan (Kec. & Kel.)'
-                      : `Cetak Rekap Kel. ${user.kelurahan}`}
+                    <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">
+                      {isSuperAdmin
+                        ? 'Cetak Rekap Kegiatan (Kec. & Kel.)'
+                        : `Cetak Rekap Kel. ${user.kelurahan}`}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -6560,7 +6562,7 @@ width={640} height={400} />
                       : `Rekap kehadiran, skor verifikasi wajah AI, dan bukti selfie anggota Satlinmas Kelurahan ${user.kelurahan || 'Belum Ditetapkan'}.`}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div className="flex max-w-full min-w-0 flex-wrap items-center gap-3 sm:shrink-0">
                   <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono tabular-nums">
                     <span className="text-emerald-800 font-bold">
                       Bertugas: {attendanceRecords.filter((a) => a.status === 'Bertugas').length}
@@ -6576,15 +6578,22 @@ width={640} height={400} />
                   </div>
                   <button
                     type="button"
-                    disabled={attendanceRecords.length === 0}
+                    disabled={
+                      attendanceRecords.filter((a) => a.status === 'Selesai' || Boolean(a.waktuKeluar))
+                        .length === 0
+                    }
                     onClick={async () => {
+                      const completedCount = attendanceRecords.filter(
+                        (a) => a.status === 'Selesai' || Boolean(a.waktuKeluar)
+                      ).length;
+                      const activeCount = attendanceRecords.length - completedCount;
                       const scopeText = isSuperAdmin
                         ? 'seluruh unit (Kecamatan & 4 Kelurahan)'
                         : `Kelurahan ${user.kelurahan || 'Belum Ditetapkan'}`;
                       const ok = await confirmAction({
-                        title: 'Reset Semua Log Absensi?',
-                        message: `Tindakan ini akan menghapus permanen ${attendanceRecords.length} log absensi pada ${scopeText}. Data yang dihapus tidak dapat dipulihkan.`,
-                        confirmLabel: 'Ya, Reset Log Absensi',
+                        title: 'Reset Log Absensi Selesai?',
+                        message: `Tindakan ini akan menghapus permanen ${completedCount} log absensi yang sudah selesai piket pada ${scopeText}. ${activeCount} log dengan status Bertugas tetap dipertahankan. Data yang dihapus tidak dapat dipulihkan.`,
+                        confirmLabel: 'Ya, Reset Absensi Selesai',
                         cancelLabel: 'Batal',
                         variant: 'danger',
                       });
@@ -6592,30 +6601,42 @@ width={640} height={400} />
                       setErrorMsg('');
                       setStatusMsg('');
                       try {
-                        const res = await apiFetch<{ ok: boolean; deletedCount: number }>(
-                          '/api/attendance/reset',
-                          { method: 'POST' }
+                        const res = await apiFetch<{
+                          ok: boolean;
+                          deletedCount: number;
+                          deletedIds?: string[];
+                        }>('/api/attendance/reset', { method: 'POST' });
+                        if (Array.isArray(res.deletedIds) && res.deletedIds.length > 0) {
+                          const delSet = new Set(res.deletedIds);
+                          setAttendanceRecords((prev) => prev.filter((a) => !delSet.has(a.id)));
+                        } else {
+                          setAttendanceRecords((prev) =>
+                            prev.filter((a) => a.status !== 'Selesai' && !a.waktuKeluar)
+                          );
+                        }
+                        setStatusMsg(
+                          `Berhasil mereset ${res.deletedCount} log absensi yang sudah selesai piket.`
                         );
-                        setAttendanceRecords([]);
-                        setStatusMsg(`Berhasil mereset ${res.deletedCount} log absensi.`);
                       } catch (err) {
-                        setErrorMsg((err as Error).message || 'Gagal mereset log absensi.');
+                        setErrorMsg((err as Error).message || 'Gagal mereset log absensi selesai.');
                       }
                     }}
                     className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Reset Log Absensi
+                    Reset Absensi Selesai
                   </button>
                   <button
                     type="button"
                     onClick={() => setPrintRecapType('absensi')}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors cursor-pointer"
+                    className="inline-flex max-w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-left text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors cursor-pointer"
                   >
-                    <Printer className="w-4 h-4" />
-                    {isSuperAdmin
-                      ? 'Cetak Rekap Absensi (Kec. & Kel.)'
-                      : `Cetak Rekap Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
+                    <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">
+                      {isSuperAdmin
+                        ? 'Cetak Rekap Absensi (Kec. & Kel.)'
+                        : `Cetak Rekap Kel. ${user.kelurahan || 'Belum Ditetapkan'}`}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -8262,7 +8283,7 @@ width={40} height={40} />
                             </p>
                           </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0">
                           {(isSuperAdmin || user.role === 'cs') && u.role === 'anggota' && (
                             <>
                               {isSuperAdmin && (
@@ -8933,7 +8954,7 @@ width={640} height={400} />
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0">
                               <button
                                 type="button"
                                 onClick={() => setPreviewKta(card)}
@@ -9782,7 +9803,7 @@ width={640} height={400} />
                   <button
                     type="submit"
                     disabled={alertSending}
-                    className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-center text-xs font-bold whitespace-nowrap text-white shadow-lg shadow-red-600/25 transition-colors hover:bg-red-700 disabled:opacity-60"
+                    className="flex max-w-full flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-center text-xs font-bold text-white shadow-lg shadow-red-600/25 transition-colors hover:bg-red-700 disabled:opacity-60"
                   >
                     <Siren className="h-4 w-4 shrink-0" />
                     <span>
@@ -10304,7 +10325,7 @@ width={640} height={400} />
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5 sm:shrink-0">
                   <Link
                     to="/maintenance"
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition-colors"

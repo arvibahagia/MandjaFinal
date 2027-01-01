@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import QRCode from 'qrcode';
-import { OFFICIAL_LOGO_CREST } from '../components/LinmasLogo';
+import { OFFICIAL_LOGO_BANDUNG } from '../components/LinmasLogo';
 import { formatDateIndo } from './api';
 import {
   daysInMonth,
@@ -129,7 +129,7 @@ export async function downloadReceiptPdf(
   const contentW = pageW - margin * 2;
 
   const [logo, qrDataUrl, evidencePhoto] = await Promise.all([
-    toRasterDataUrl(OFFICIAL_LOGO_CREST, 240, 2500),
+    toRasterDataUrl(OFFICIAL_LOGO_BANDUNG, 240, 2500),
     QRCode.toDataURL(statusUrl, {
       width: 280,
       margin: 1,
@@ -418,7 +418,7 @@ export async function downloadRecapPdf(params: {
   const pageH = doc.internal.pageSize.getHeight(); // 210
   const margin = 12;
 
-  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 220, 2500);
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_BANDUNG, 220, 2500);
 
   // Kop Surat Header
   if (logo) {
@@ -808,7 +808,7 @@ export async function downloadUsersPdf(params: {
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 12;
 
-  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 200, 2000);
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_BANDUNG, 200, 2000);
   if (logo) {
     const lh = 13;
     const lw = (logo.width / Math.max(1, logo.height)) * lh;
@@ -1040,9 +1040,9 @@ export async function renderKtaSideImages(
 
   const [linmasLogoImg, bandungLogoImg, photoImg, qrImg, tteQrImg] = await Promise.all([
     loadImageElement('/assets/logo-linmas.png', 2500).then(
-      (img) => img || loadImageElement(OFFICIAL_LOGO_CREST, 2500)
+      (img) => img || loadImageElement(OFFICIAL_LOGO_BANDUNG, 2500)
     ),
-    loadImageElement('/assets/logo-kota-bandung.png', 2500),
+    loadImageElement(OFFICIAL_LOGO_BANDUNG, 2500),
     loadImageElement(kta.fotoUrl, 2500),
     loadImageElement(qrDataUrl, 2000),
     loadImageElement(tteQrDataUrl, 2000),
@@ -1513,7 +1513,7 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
   const resolvedLegend = resolveShiftLegend(schedule.shiftLegend);
   const tteInfo = buildScheduleTteInfo(schedule);
   const [logoImg, tteQrDataUrl] = await Promise.all([
-    loadImageElement(OFFICIAL_LOGO_CREST, 2500),
+    loadImageElement(OFFICIAL_LOGO_BANDUNG, 2500),
     QRCode.toDataURL(tteInfo.payload, {
       width: 240,
       margin: 1,
@@ -1568,7 +1568,15 @@ export async function renderScheduleImageDataUrl(schedule: UnitShiftSchedule): P
     ctx.strokeStyle = 'rgba(157,243,205,0.35)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.drawImage(logoImg, padX + 9, 31, 70, 70);
+    const lRatio =
+      (logoImg.naturalWidth || logoImg.width || 1) /
+      Math.max(1, logoImg.naturalHeight || logoImg.height || 1);
+    const maxBox = 64;
+    const drawW = lRatio >= 1 ? maxBox : Math.round(maxBox * lRatio);
+    const drawH = lRatio >= 1 ? Math.round(maxBox / lRatio) : maxBox;
+    const drawX = Math.round(padX + 44 - drawW / 2);
+    const drawY = Math.round(66 - drawH / 2);
+    ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
     ctx.restore();
   }
 
@@ -1936,7 +1944,7 @@ async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> 
   const tteInfo = buildScheduleTteInfo(schedule);
 
   const [logo, qrDataUrl] = await Promise.all([
-    toRasterDataUrl(OFFICIAL_LOGO_CREST, 200, 2500),
+    toRasterDataUrl(OFFICIAL_LOGO_BANDUNG, 200, 2500),
     QRCode.toDataURL(tteInfo.payload, {
       width: 220,
       margin: 1,
@@ -1952,7 +1960,20 @@ async function buildSchedulePdfDoc(schedule: UnitShiftSchedule): Promise<jsPDF> 
   doc.rect(0, bannerH, pageW, 1.2, 'F');
 
   if (logo) {
-    doc.addImage(logo.dataUrl, 'PNG', marginX + 1.5, 3.2, 15, 15, undefined, 'FAST');
+    const lRatio = logo.width / Math.max(1, logo.height);
+    const maxS = 15;
+    const lw = lRatio >= 1 ? maxS : maxS * lRatio;
+    const lh = lRatio >= 1 ? maxS / lRatio : maxS;
+    doc.addImage(
+      logo.dataUrl,
+      'PNG',
+      marginX + 1.5 + (maxS - lw) / 2,
+      3.2 + (maxS - lh) / 2,
+      lw,
+      lh,
+      undefined,
+      'FAST'
+    );
   } else {
     drawVectorShield(doc, marginX + 1.5, 3.2, 15);
   }
@@ -2289,7 +2310,7 @@ export async function downloadUserGuidePdf(): Promise<string> {
   const margin = 14;
   const contentW = pageW - margin * 2;
 
-  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 180, 2500);
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_BANDUNG, 180, 2500);
 
   // Header Banner
   doc.setFillColor(4, 11, 9);
@@ -2298,7 +2319,20 @@ export async function downloadUserGuidePdf(): Promise<string> {
   doc.rect(0, 34, pageW, 1.8, 'F');
 
   if (logo) {
-    doc.addImage(logo.dataUrl, 'PNG', margin, 6, 21, 21, undefined, 'FAST');
+    const lRatio = logo.width / Math.max(1, logo.height);
+    const maxS = 21;
+    const lw = lRatio >= 1 ? maxS : maxS * lRatio;
+    const lh = lRatio >= 1 ? maxS / lRatio : maxS;
+    doc.addImage(
+      logo.dataUrl,
+      'PNG',
+      margin + (maxS - lw) / 2,
+      6 + (maxS - lh) / 2,
+      lw,
+      lh,
+      undefined,
+      'FAST'
+    );
   } else {
     drawVectorShield(doc, margin, 6, 21);
   }
@@ -2591,10 +2625,14 @@ export async function downloadExecutiveMonthlyPdf(
   doc.setFillColor(94, 234, 180);
   doc.rect(margin, y + 19.7, contentWidth, 1.3, 'F');
 
-  const logo = await toRasterDataUrl(OFFICIAL_LOGO_CREST, 200, 2500);
+  const logo = await toRasterDataUrl(OFFICIAL_LOGO_BANDUNG, 200, 2500);
   const textX = logo ? margin + 19 : margin + 5;
   if (logo) {
-    doc.addImage(logo.dataUrl, 'PNG', margin + 4, y + 3.5, 12, 12);
+    const lRatio = logo.width / Math.max(1, logo.height);
+    const maxS = 12;
+    const lw = lRatio >= 1 ? maxS : maxS * lRatio;
+    const lh = lRatio >= 1 ? maxS / lRatio : maxS;
+    doc.addImage(logo.dataUrl, 'PNG', margin + 4 + (maxS - lw) / 2, y + 3.5 + (maxS - lh) / 2, lw, lh);
   }
 
   doc.setTextColor(94, 234, 180);

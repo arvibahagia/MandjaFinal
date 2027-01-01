@@ -91,9 +91,14 @@ export function AdminBulkDeleteModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, submitting, onClose]);
 
+  const completedReports = useMemo(
+    () => reports.filter((r) => r.tahap === 'Selesai'),
+    [reports]
+  );
+
   const items = useMemo(() => {
     if (target === 'reports') {
-      return reports.map((r) => ({
+      return completedReports.map((r) => ({
         id: r.id,
         title: r.judul,
         meta: `${r.ticketNumber} / Kel. ${r.kelurahan}`,
@@ -114,7 +119,7 @@ export function AdminBulkDeleteModal({
       meta: `${f.reportedByName} / Kel. ${f.kelurahan}`,
       dateStr: f.createdAt,
     }));
-  }, [target, reports, activities, findings]);
+  }, [target, completedReports, activities, findings]);
 
   const availableYears = useMemo(() => {
     const years = new Set<number>();
@@ -263,7 +268,7 @@ export function AdminBulkDeleteModal({
                 {(['reports', 'activities', 'findings'] as BulkDeleteTarget[]).map((t) => {
                   const count =
                     t === 'reports'
-                      ? reports.length
+                      ? completedReports.length
                       : t === 'activities'
                         ? activities.length
                         : findings.length;
@@ -286,6 +291,12 @@ export function AdminBulkDeleteModal({
                   );
                 })}
               </div>
+              {target === 'reports' && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
+                  Hanya laporan warga berstatus <strong>Selesai</strong> yang dapat dihapus. Laporan
+                  baru maupun yang sedang diproses tetap aman dan tidak ditampilkan di daftar ini.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -347,7 +358,9 @@ export function AdminBulkDeleteModal({
                 <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
                   {filteredItems.length === 0 ? (
                     <p className="p-4 text-center text-slate-500">
-                      Tidak ada laporan yang cocok untuk dipilih.
+                      {target === 'reports'
+                        ? 'Tidak ada laporan warga berstatus Selesai yang dapat dihapus.'
+                        : 'Tidak ada laporan yang cocok untuk dipilih.'}
                     </p>
                   ) : (
                     filteredItems.map((it) => {

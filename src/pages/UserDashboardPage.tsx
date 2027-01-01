@@ -600,7 +600,7 @@ width={44} height={44} />
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5 sm:shrink-0">
                   <Link
                     to="/buat-laporan"
                     className="inline-flex items-center gap-2 rounded-xl bg-mint-400 px-5 py-3 text-xs font-extrabold text-ink-950 transition-colors hover:bg-mint-300"
@@ -1221,7 +1221,7 @@ width={44} height={44} />
                             )}
                           </div>
 
-                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
                             {rep.tahap === 'Tulis Laporan' && (
                               <>
                                 <button

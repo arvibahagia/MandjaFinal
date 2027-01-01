@@ -269,7 +269,7 @@ width={64} height={64} />
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
                   <Link
                     to={`/informasi-publik/${post.slug}`}
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl"

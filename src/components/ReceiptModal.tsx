@@ -11,7 +11,7 @@ import {
 import { formatDateIndo } from '../lib/api';
 import { downloadReceiptPdf } from '../lib/pdfGenerator';
 import { Report } from '../types';
-import { LinmasEmblem, OFFICIAL_LOGO_CREST } from './LinmasLogo';
+import { OFFICIAL_LOGO_BANDUNG } from './LinmasLogo';
 import { ModalPortal } from './ModalPortal';
 
 interface ReceiptModalProps {
@@ -267,7 +267,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
         dynamicHeight += 40;
       }
 
-      const logoImg = await loadImageWithTimeout(OFFICIAL_LOGO_CREST);
+      const logoImg = await loadImageWithTimeout(OFFICIAL_LOGO_BANDUNG);
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -609,7 +609,7 @@ export function ReceiptModal({ report, mode, onClose }: ReceiptModalProps) {
       .map((u) => sanitizeMediaSrc(u))
       .filter((u): u is string => Boolean(u));
     const safeQrSrc = sanitizeMediaSrc(qrSrc);
-    const safeLogoSrc = sanitizeMediaSrc(OFFICIAL_LOGO_CREST);
+    const safeLogoSrc = sanitizeMediaSrc(OFFICIAL_LOGO_BANDUNG);
     const fullSection =
       mode === 'full'
         ? `
@@ -721,8 +721,7 @@ width={640} height={400} />`
     <div class="hero-dark">
       <div style="min-width:0;">
         <div class="kop">
-          <img src="${escapeHtml(window.location.origin + safeLogoSrc)}" alt="Logo Satgas Linmas" style="height:44px;width:auto;object-fit:contain;"
-width={640} height={400} />
+          <img src="${escapeHtml(window.location.origin + safeLogoSrc)}" alt="Logo Pemerintah Kota Bandung" style="height:44px;width:auto;object-fit:contain;flex-shrink:0;" />
           <div>
             <div style="font-size:14px;font-weight:800;color:#fff;">Satgas Linmas Kec. Mandalajati</div>
             <div style="font-size:11px;color:#9df3cd;">Kota Bandung · Portal Resmi LAPOR SiMandja</div>
@@ -848,7 +847,13 @@ width={640} height={400} />
               <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-5">
                 <div className="min-w-0 space-y-2.5 sm:space-y-4">
                   <div className="flex items-center gap-2.5 sm:gap-3">
-                    <LinmasEmblem className="w-9 h-9 sm:w-11 sm:h-11 shrink-0 drop-shadow" />
+                    <img
+                      src={OFFICIAL_LOGO_BANDUNG}
+                      alt="Logo Pemerintah Kota Bandung"
+                      width={44}
+                      height={38}
+                      className="h-9 w-auto shrink-0 object-contain drop-shadow sm:h-11"
+                    />
                     <div className="min-w-0">
                       <h2 className="font-display text-[13px] sm:text-base font-extrabold text-white leading-tight">
                         Satgas Linmas Kec. Mandalajati

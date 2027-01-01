@@ -498,7 +498,7 @@ export function SettingsPage() {
                   : 'Kelola foto profil, data diri, alamat email, serta kata sandi akun Anda.'}
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
               {isAnggota && (
                 <span className="rounded-full border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-bold text-sky-200">
                   {getMemberCategoryLabel(user)}

@@ -12,7 +12,7 @@ import {
   Kelurahan,
   PublicUser,
 } from '../types';
-import { LinmasEmblem, OFFICIAL_LOGO_CREST } from './LinmasLogo';
+import { OFFICIAL_LOGO_BANDUNG } from './LinmasLogo';
 import { ModalPortal } from './ModalPortal';
 
 interface RecapPrintModalProps {
@@ -330,12 +330,11 @@ export function RecapPrintModal({
         ? 'REKAPITULASI LAPORAN KEGIATAN ANGGOTA'
         : 'REKAPITULASI ABSENSI PIKET & NON SHIFT ANGGOTA';
 
-    const logoSrc = sanitizeMediaSrc(OFFICIAL_LOGO_CREST);
+    const logoSrc = sanitizeMediaSrc(OFFICIAL_LOGO_BANDUNG);
     const resolvedLogoSrc =
       logoSrc && logoSrc.startsWith('/') ? `${window.location.origin}${logoSrc}` : logoSrc;
     const logoImgHtml = resolvedLogoSrc
-      ? `<img src="${escapeHtml(resolvedLogoSrc)}" alt="Lambang Satlinmas" style="width:62px;height:62px;object-fit:contain;"
-width={640} height={400} />`
+      ? `<img src="${escapeHtml(resolvedLogoSrc)}" alt="Logo Pemerintah Kota Bandung" style="height:56px;width:auto;object-fit:contain;flex-shrink:0;" />`
       : '';
 
     const summaryCardsHtml =
@@ -764,7 +763,13 @@ width={640} height={400} />`
         <div className="print-container p-5 sm:p-8 overflow-y-auto flex-1 space-y-5 bg-white">
           {/* Kop Surat Resmi */}
           <div className="flex flex-col sm:flex-row items-center gap-4 pb-4 border-b-2 border-slate-900 text-center sm:text-left">
-            <LinmasEmblem className="w-16 h-16 shrink-0" />
+            <img
+              src={OFFICIAL_LOGO_BANDUNG}
+              alt="Logo Pemerintah Kota Bandung"
+              width={64}
+              height={55}
+              className="h-14 w-auto shrink-0 object-contain sm:h-16"
+            />
             <div className="flex-1 text-center">
               <p className="text-[11px] font-bold tracking-widest uppercase text-slate-600">
                 PEMERINTAH KOTA BANDUNG · KECAMATAN MANDALAJATI
