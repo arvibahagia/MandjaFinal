@@ -905,15 +905,7 @@
   }
 }
 
-/* =========================================================================
-   GLOBAL WEBSITE THEME SYSTEM (Superadmin Exclusive Switcher)
-   Controlled via <html data-theme="...">
-   Overrides Tailwind @theme tokens (--color-ink-*, --color-mint-*,
-   --color-lime-glow) AND semantic accent tokens (--color-emerald-*,
-   --color-teal-*) so every text element, button, badge, border, icon,
-   input focus ring, scrollbar, header, hero, dashboard panel, chat bubble,
-   and footer stays consistent across ALL pages & dashboards.
-   ========================================================================= */
+/* Global website theme system controlled via <html data-theme="..."> */
 :root,
 html[data-theme="default"] {
   --theme-strip-bg: #0b3528;
@@ -2488,9 +2480,7 @@ body.chat-fullpage-mode footer {
   }
 }
 
-/* =========================================================================
-   Accessibility & Light/Dark Mode (data-color-mode, data-cvd, data-a11y-*)
-   ========================================================================= */
+/* Accessibility and light/dark mode (data-color-mode, data-cvd, data-a11y-*) */
 
 html[data-a11y-text='large'] {
   font-size: 112.5%;
@@ -3165,11 +3155,7 @@ html[data-color-mode='dark'] [tabindex]:not([tabindex='-1']):focus-visible {
   outline-offset: 2px !important;
 }
 
-/* =========================================================================
-   GLOBAL CIVIC DESIGN LAYER (All Pages & All Dashboards)
-   Grounds public-service containers into high-contrast, architectural UI
-   while preserving all 8 themes, dark/light modes, avatars, modals, and behavior.
-   ========================================================================= */
+/* Global civic design layer across pages and dashboards */
 .rounded-\[28px\],
 .rounded-\[24px\],
 .rounded-\[22px\],

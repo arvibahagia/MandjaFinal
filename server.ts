@@ -13773,6 +13773,65 @@ async function startServer() {
     res.json({ records: enrichedRecords, pattern: POLA_JADWAL_PIKET });
   });
 
+  app.post('/api/attendance/reset', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+      res.status(403).json({
+        error: 'Hanya Super Admin atau Admin Kelurahan yang dapat mereset log absensi.',
+      });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && !user.kelurahan) {
+      res.status(403).json({
+        error: 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+      });
+      return;
+    }
+
+    const existing = Array.isArray(db.attendance) ? db.attendance : [];
+    const toDelete =
+      user.role === 'super_admin'
+        ? existing
+        : existing.filter((a) => (a.unitTugas || a.kelurahan) === user.kelurahan);
+
+    if (toDelete.length === 0) {
+      res.status(404).json({ error: 'Tidak ada log absensi yang dapat direset.' });
+      return;
+    }
+
+    const deletedSet = new Set(toDelete.map((a) => a.id));
+    db.attendance = existing.filter((a) => !deletedSet.has(a.id));
+    if (Array.isArray(db.autoClockOutDisabledIds)) {
+      db.autoClockOutDisabledIds = db.autoClockOutDisabledIds.filter((id) => !deletedSet.has(id));
+    }
+
+    const scopeLabel =
+      user.role === 'super_admin'
+        ? 'seluruh unit (Kecamatan & 4 Kelurahan)'
+        : `Kelurahan ${user.kelurahan}`;
+
+    recordAuditLog(user, {
+      action: 'Reset Log Absensi',
+      category: 'sistem',
+      targetId: 'attendance',
+      targetLabel: scopeLabel,
+      details: `Mereset ${toDelete.length} log absensi pada ${scopeLabel}.`,
+    });
+    saveDatabase();
+
+    // Notify connected admin/member dashboards so attendance views stay synchronized
+    const notifiedUnits = new Set<string>();
+    for (const rec of toDelete) {
+      const unitKey = String(rec.unitTugas || rec.kelurahan || '');
+      if (!notifiedUnits.has(`${unitKey}:${rec.userId}`)) {
+        notifiedUnits.add(`${unitKey}:${rec.userId}`);
+        broadcastAttendanceScoped(rec.unitTugas || rec.kelurahan, rec.userId);
+      }
+    }
+
+    res.json({ ok: true, deletedCount: toDelete.length });
+  });
+
   app.patch('/api/attendance/:id/auto-clock-out', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     const rec = db.attendance.find((a) => a.id === req.params.id);
@@ -13808,6 +13867,128 @@ async function startServer() {
   });
 
   // Shift Schedules API (Kecamatan & 4 Kelurahans; Admin Kelurahan strictly scoped to own kelurahan for mutations)
+  const ensureCurrentMonthSchedulesGenerated = (): number => {
+    const todayWib = getTodayWibIsoDate();
+    const parts = todayWib.split('-');
+    const targetYear = Number(parts[0]);
+    const targetMonth = Number(parts[1]);
+    if (!Number.isInteger(targetYear) || !Number.isInteger(targetMonth) || targetMonth < 1 || targetMonth > 12) {
+      return 0;
+    }
+    if (!Array.isArray(db.schedules)) db.schedules = [];
+    let createdCount = 0;
+
+    for (const unit of UNIT_ABSENSI_LIST) {
+      const targetId = `${unit}::${targetYear}-${String(targetMonth).padStart(2, '0')}`;
+      if (db.schedules.some((s) => s.id === targetId)) continue;
+
+      const unitSchedules = db.schedules
+        .filter(
+          (s) =>
+            s.unitTugas === unit &&
+            Array.isArray(s.members) &&
+            s.members.length > 0 &&
+            (s.year < targetYear || (s.year === targetYear && s.month < targetMonth))
+        )
+        .sort((a, b) => (b.year !== a.year ? b.year - a.year : b.month - a.month));
+
+      let prev = unitSchedules[0];
+      if (!prev) continue;
+
+      // Advance month by month up to the current WIB month (capped at 12 steps for safety)
+      let steps = 0;
+      while (
+        (prev.year < targetYear || (prev.year === targetYear && prev.month < targetMonth)) &&
+        steps < 12
+      ) {
+        steps++;
+        const nextMonth = prev.month === 12 ? 1 : prev.month + 1;
+        const nextYear = prev.month === 12 ? prev.year + 1 : prev.year;
+        const nextId = `${unit}::${nextYear}-${String(nextMonth).padStart(2, '0')}`;
+        const existingNext = db.schedules.find((s) => s.id === nextId);
+        if (existingNext) {
+          prev = existingNext;
+          continue;
+        }
+        const unitTitlePart =
+          unit === 'Satgas Linmas Kecamatan'
+            ? 'SATGAS LINMAS KECAMATAN MANDALAJATI'
+            : `SATLINMAS KELURAHAN ${unit.toUpperCase()}`;
+
+        const generatedMembers = prev.members.map((m, idx) => ({
+          no: m.no || idx + 1,
+          nama: m.nama,
+          pppkPw: Boolean(m.pppkPw),
+          ...(m.assignmentType ? { assignmentType: m.assignmentType } : {}),
+          days: continueMemberShiftDaysServer(
+            Array.isArray(m.days) ? m.days : [],
+            nextYear,
+            nextMonth,
+            prev.year,
+            prev.month
+          ),
+        }));
+
+        const generated: UnitShiftSchedule = {
+          id: nextId,
+          unitTugas: unit,
+          year: nextYear,
+          month: nextMonth,
+          title: `JADWAL PIKET ANGGOTA ${unitTitlePart} BULAN ${formatMonthYearId(nextYear, nextMonth)}`,
+          note: prev.note,
+          signatoryTitle: prev.signatoryTitle,
+          signatoryName: prev.signatoryName,
+          signatoryNip: prev.signatoryNip,
+          ...(prev.shiftLegend ? { shiftLegend: prev.shiftLegend } : {}),
+          tte: buildScheduleAutomaticTte({
+            scheduleId: nextId,
+            unitTugas: unit,
+            year: nextYear,
+            month: nextMonth,
+            memberCount: generatedMembers.length,
+            signerName: prev.signatoryName,
+            signerTitle: prev.signatoryTitle,
+            signerNip: prev.signatoryNip,
+            fallbackSignerName: 'Sistem Otomatis',
+            schema: db,
+          }),
+          members: generatedMembers,
+          sourceType: 'auto',
+          updatedBy: 'Sistem Otomatis',
+          updatedAt: new Date().toISOString(),
+        };
+
+        db.schedules.unshift(generated);
+        dbManager.saveSchedule(db, generated);
+        broadcastScheduleScoped(generated.unitTugas, generated);
+        createdCount++;
+        prev = generated;
+      }
+    }
+
+    if (createdCount > 0) {
+      saveDatabase();
+    }
+    return createdCount;
+  };
+
+  // Run automatically on startup and every 15 minutes so month rollover never requires manual admin action
+  try {
+    ensureCurrentMonthSchedulesGenerated();
+  } catch (err) {
+    console.warn('[Schedule Auto] Gagal memeriksa jadwal bulan berjalan saat startup:', err);
+  }
+  const autoScheduleTimer = setInterval(() => {
+    try {
+      ensureCurrentMonthSchedulesGenerated();
+    } catch (err) {
+      console.warn('[Schedule Auto] Gagal memeriksa pergantian bulan jadwal:', err);
+    }
+  }, 15 * 60 * 1000);
+  if (typeof autoScheduleTimer.unref === 'function') {
+    autoScheduleTimer.unref();
+  }
+
   app.get('/api/schedules', requireAuth, (req: AuthedRequest, res) => {
     const user = req.currentUser!;
     if (!['anggota', 'admin_kelurahan', 'super_admin'].includes(user.role)) {
@@ -13815,6 +13996,11 @@ async function startServer() {
         error: 'Jadwal piket hanya tersedia untuk Anggota Satgas Linmas, Satlinmas Kelurahan, dan Admin.',
       });
       return;
+    }
+    try {
+      ensureCurrentMonthSchedulesGenerated();
+    } catch (err) {
+      console.warn('[Schedule Auto] Gagal auto-generate saat GET /api/schedules:', err);
     }
     const unitQuery = typeof req.query.unitTugas === 'string' ? req.query.unitTugas.trim() : '';
     const yearQuery = Number(req.query.year);
@@ -20401,6 +20587,174 @@ async function startServer() {
     saveDatabase();
     broadcastPatrolScoped('patrol:updated', finding);
     res.json({ finding });
+  });
+
+  app.post('/api/admin/reports/bulk-delete', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.currentUser!;
+    if (user.role !== 'super_admin' && user.role !== 'admin_kelurahan') {
+      res.status(403).json({
+        error: 'Hanya Super Admin atau Admin Kelurahan yang dapat menghapus laporan secara massal.',
+      });
+      return;
+    }
+    if (user.role === 'admin_kelurahan' && !user.kelurahan) {
+      res.status(403).json({
+        error: 'Wilayah kelurahan akun Anda belum ditetapkan. Hubungi Super Admin Kecamatan.',
+      });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const target = String(body.target || '').trim();
+    const mode = String(body.mode || '').trim();
+    const idsSet = new Set<string>(
+      Array.isArray(body.ids)
+        ? body.ids.map((id: unknown) => String(id || '').trim()).filter(Boolean)
+        : []
+    );
+    const yearFilter = body.year !== undefined && body.year !== null && body.year !== ''
+      ? Number(body.year)
+      : null;
+    const monthFilter = body.month !== undefined && body.month !== null && body.month !== ''
+      ? Number(body.month)
+      : null;
+
+    if (!['reports', 'activities', 'findings'].includes(target)) {
+      res.status(400).json({ error: 'Jenis laporan tidak valid (reports, activities, atau findings).' });
+      return;
+    }
+    if (!['selected', 'all', 'period'].includes(mode)) {
+      res.status(400).json({ error: 'Mode hapus tidak valid (selected, all, atau period).' });
+      return;
+    }
+    if (mode === 'selected' && idsSet.size === 0) {
+      res.status(400).json({ error: 'Pilih minimal satu laporan yang akan dihapus.' });
+      return;
+    }
+    if (mode === 'period' && !yearFilter && !monthFilter) {
+      res.status(400).json({ error: 'Pilih tahun atau bulan laporan yang akan dihapus.' });
+      return;
+    }
+
+    const matchesPeriod = (dateStr?: string): boolean => {
+      if (!dateStr) return false;
+      const m = /^(\d{4})-(\d{2})/.exec(String(dateStr).trim());
+      let y: number;
+      let mo: number;
+      if (m) {
+        y = Number(m[1]);
+        mo = Number(m[2]);
+      } else {
+        const d = new Date(dateStr);
+        if (Number.isNaN(d.getTime())) return false;
+        y = d.getFullYear();
+        mo = d.getMonth() + 1;
+      }
+      if (yearFilter !== null && Number.isInteger(yearFilter) && y !== yearFilter) return false;
+      if (monthFilter !== null && Number.isInteger(monthFilter) && mo !== monthFilter) return false;
+      return true;
+    };
+
+    const matchesMode = (id: string, dateStr?: string): boolean => {
+      if (mode === 'all') return true;
+      if (mode === 'selected') return idsSet.has(id);
+      return matchesPeriod(dateStr);
+    };
+
+    const deletedIds: string[] = [];
+    let label = '';
+
+    if (target === 'reports') {
+      label = 'Laporan Warga';
+      const toDelete: Report[] = [];
+      const kept: Report[] = [];
+      for (const r of db.reports) {
+        const inScope = user.role === 'super_admin' || r.kelurahan === user.kelurahan;
+        if (inScope && matchesMode(r.id, r.tanggalKejadian || r.createdAt)) {
+          toDelete.push(r);
+          deletedIds.push(r.id);
+        } else {
+          kept.push(r);
+        }
+      }
+      if (toDelete.length === 0) {
+        res.status(404).json({ error: 'Tidak ada laporan warga yang cocok untuk dihapus.' });
+        return;
+      }
+      db.reports = kept;
+      const deletedSet = new Set(deletedIds);
+      db.notifications = db.notifications.filter((n) => !deletedSet.has(n.reportId));
+      saveDatabase();
+      for (const r of toDelete) {
+        broadcastReportDeletedScoped(r);
+      }
+    } else if (target === 'activities') {
+      label = 'Laporan Kegiatan';
+      const toDelete: ActivityReport[] = [];
+      const kept: ActivityReport[] = [];
+      for (const a of db.activityReports) {
+        const inScope = user.role === 'super_admin' || a.unitTugas === user.kelurahan;
+        if (inScope && matchesMode(a.id, a.tanggal || a.createdAt)) {
+          toDelete.push(a);
+          deletedIds.push(a.id);
+        } else {
+          kept.push(a);
+        }
+      }
+      if (toDelete.length === 0) {
+        res.status(404).json({ error: 'Tidak ada laporan kegiatan yang cocok untuk dihapus.' });
+        return;
+      }
+      db.activityReports = kept;
+      saveDatabase();
+      for (const a of toDelete) {
+        broadcastActivityScoped('activity:deleted', a, { id: a.id });
+      }
+    } else {
+      label = 'Laporan Temuan Kejadian';
+      const source = Array.isArray(db.patrolReports) ? db.patrolReports : [];
+      const toDelete: PatrolReport[] = [];
+      const kept: PatrolReport[] = [];
+      for (const p of source) {
+        const inScope =
+          user.role === 'super_admin' ||
+          p.kelurahan === user.kelurahan ||
+          p.unitTugas === user.kelurahan;
+        if (inScope && matchesMode(p.id, p.createdAt)) {
+          toDelete.push(p);
+          deletedIds.push(p.id);
+        } else {
+          kept.push(p);
+        }
+      }
+      if (toDelete.length === 0) {
+        res.status(404).json({ error: 'Tidak ada laporan temuan kejadian yang cocok untuk dihapus.' });
+        return;
+      }
+      db.patrolReports = kept;
+      saveDatabase();
+      for (const p of toDelete) {
+        broadcastPatrolScoped('patrol:deleted', p, { id: p.id });
+      }
+    }
+
+    const periodInfo =
+      mode === 'period'
+        ? `periode ${monthFilter ? `bulan ${monthFilter}` : 'semua bulan'} ${yearFilter || 'semua tahun'}`
+        : mode === 'all'
+          ? 'semua laporan dalam cakupan'
+          : `${deletedIds.length} laporan terpilih`;
+
+    recordAuditLog(user, {
+      action: `Hapus Massal ${label}`,
+      category: 'laporan',
+      targetId: target,
+      targetLabel: `${label} (${deletedIds.length} item)`,
+      details: `Menghapus ${deletedIds.length} ${label.toLowerCase()} (${periodInfo}).`,
+    });
+    saveDatabase();
+
+    res.json({ ok: true, target, deletedCount: deletedIds.length, deletedIds });
   });
 
   // Live Agent Chat APIs (Strictly Super Admin Kecamatan Only for Admin Management & Replies)

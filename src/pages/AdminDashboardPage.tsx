@@ -83,6 +83,10 @@ import {
 import { DutyStatusBadge, resolveDutyBadgeFromStatus } from '../components/DutyStatusBadge';
 import { ModalPortal } from '../components/ModalPortal';
 import { DeviceLockModal } from '../components/DeviceLockModal';
+import {
+  AdminBulkDeleteModal,
+  type BulkDeleteTarget,
+} from '../components/AdminBulkDeleteModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -308,6 +312,7 @@ export function AdminDashboardPage() {
 
   // Reports State
   const [reports, setReports] = useState<Report[]>([]);
+  const [bulkDeleteTarget, setBulkDeleteTarget] = useState<BulkDeleteTarget | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKelurahan, setFilterKelurahan] = useState<string>('Semua');
   const [filterUrgensi, setFilterUrgensi] = useState<string>('Semua');
@@ -4567,6 +4572,14 @@ export function AdminDashboardPage() {
                         </select>
                       </>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setBulkDeleteTarget('reports')}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Hapus Massal
+                    </button>
                   </div>
                 </div>
 
@@ -6126,16 +6139,26 @@ width={640} height={400} />
                     ? 'Super Admin dapat memantau, menyunting, menghapus, dan mencetak rekap laporan kegiatan seluruh anggota Satgas Linmas Kecamatan & Satlinmas 4 Kelurahan.'
                     : `Admin Kelurahan ${user.kelurahan} memantau, menyunting, menghapus, dan mencetak rekap laporan kegiatan khusus anggota Satlinmas Kel. ${user.kelurahan}.`}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setPrintRecapType('kegiatan')}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded-xl transition-colors cursor-pointer shrink-0"
-                >
-                  <Printer className="w-4 h-4" />
-                  {isSuperAdmin
-                    ? 'Cetak Rekap Kegiatan (Kec. & Kel.)'
-                    : `Cetak Rekap Kel. ${user.kelurahan}`}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setBulkDeleteTarget('activities')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-red-100 bg-red-900/70 hover:bg-red-800 border border-red-700/60 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    Hapus Massal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrintRecapType('kegiatan')}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded-xl transition-colors cursor-pointer shrink-0"
+                  >
+                    <Printer className="w-4 h-4" />
+                    {isSuperAdmin
+                      ? 'Cetak Rekap Kegiatan (Kec. & Kel.)'
+                      : `Cetak Rekap Kel. ${user.kelurahan}`}
+                  </button>
+                </div>
               </div>
 
               <div className="bg-white border border-slate-200/80 rounded-3xl p-4 flex flex-col md:flex-row md:items-center gap-3">
@@ -6551,6 +6574,39 @@ width={640} height={400} />
                       Telat: {attendanceRecords.filter((a) => a.ketepatan === 'Telat').length}
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    disabled={attendanceRecords.length === 0}
+                    onClick={async () => {
+                      const scopeText = isSuperAdmin
+                        ? 'seluruh unit (Kecamatan & 4 Kelurahan)'
+                        : `Kelurahan ${user.kelurahan || 'Belum Ditetapkan'}`;
+                      const ok = await confirmAction({
+                        title: 'Reset Semua Log Absensi?',
+                        message: `Tindakan ini akan menghapus permanen ${attendanceRecords.length} log absensi pada ${scopeText}. Data yang dihapus tidak dapat dipulihkan.`,
+                        confirmLabel: 'Ya, Reset Log Absensi',
+                        cancelLabel: 'Batal',
+                        variant: 'danger',
+                      });
+                      if (!ok) return;
+                      setErrorMsg('');
+                      setStatusMsg('');
+                      try {
+                        const res = await apiFetch<{ ok: boolean; deletedCount: number }>(
+                          '/api/attendance/reset',
+                          { method: 'POST' }
+                        );
+                        setAttendanceRecords([]);
+                        setStatusMsg(`Berhasil mereset ${res.deletedCount} log absensi.`);
+                      } catch (err) {
+                        setErrorMsg((err as Error).message || 'Gagal mereset log absensi.');
+                      }
+                    }}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Reset Log Absensi
+                  </button>
                   <button
                     type="button"
                     onClick={() => setPrintRecapType('absensi')}
@@ -9331,6 +9387,14 @@ width={640} height={400} />
                       className="rounded-xl border border-slate-300 py-1.5 pr-3 pl-8 text-xs focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setBulkDeleteTarget('findings')}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Hapus Temuan
+                  </button>
                   {isSuperAdmin && (
                     <select
                       value={kinerjaUnitFilter}
@@ -10540,6 +10604,26 @@ width={640} height={400} />
           </div>
         </ModalPortal>
       )}
+
+      <AdminBulkDeleteModal
+        open={bulkDeleteTarget !== null}
+        initialTarget={bulkDeleteTarget || 'reports'}
+        reports={reports}
+        activities={activities}
+        findings={patrolFindings}
+        onClose={() => setBulkDeleteTarget(null)}
+        onDeleted={(target, deletedIds, message) => {
+          const idSet = new Set(deletedIds);
+          if (target === 'reports') {
+            setReports((prev) => prev.filter((r) => !idSet.has(r.id)));
+          } else if (target === 'activities') {
+            setActivities((prev) => prev.filter((a) => !idSet.has(a.id)));
+          } else {
+            setPatrolFindings((prev) => prev.filter((p) => !idSet.has(p.id)));
+          }
+          setStatusMsg(message);
+        }}
+      />
 
       {/* Modal Konfirmasi Hapus Laporan Kegiatan */}
       {confirmDeleteActivity && (

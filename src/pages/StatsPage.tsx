@@ -546,7 +546,7 @@ export function StatsPage() {
       </div>
 
       <div className="container-shell space-y-10 py-8 sm:space-y-12 sm:py-12">
-        {/* Ringkasan Kinerja — open civic header + single solid theme ring */}
+        {/* Ringkasan Kinerja: open civic header and solid theme ring */}
         <Reveal>
           <section className="border-t-2 border-ink-950 pt-5">
             <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">

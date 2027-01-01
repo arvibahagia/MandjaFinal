@@ -319,7 +319,7 @@ export function HomePage() {
 
         <div className="relative container-shell pt-10 pb-12 sm:pt-14 sm:pb-14 lg:pt-16 lg:pb-16 xl:pt-20 xl:pb-20">
           <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-10 xl:gap-14">
-            {/* Left Copy — focused single column on mobile, editorial lead on desktop */}
+            {/* Left copy: single column on mobile, editorial lead on desktop */}
             <div className="lg:col-span-7">
               <div className="space-y-6 lg:space-y-7">
                 <h1 className="font-display text-[2.15rem] leading-[1.08] font-extrabold tracking-[-0.035em] text-balance text-white sm:text-5xl lg:text-[3.75rem] lg:leading-[1.03] xl:text-[4.25rem]">
@@ -366,7 +366,7 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Right Desktop Command Panel — top-aligned & height-matched with left copy */}
+            {/* Right desktop command panel: aligned with left copy */}
             <aside
               className="hidden lg:col-span-5 lg:block"
               aria-label="Panel Ringkasan Cepat Layanan"
@@ -551,7 +551,7 @@ export function HomePage() {
         );
       })()}
 
-      {/* Analytics — Civic Editorial Ledger (theme-aware across all 8 themes) */}
+      {/* Analytics: civic editorial ledger across all 8 themes */}
       {isSectionVisible(siteConfig, 'home.analytics') && (
       <section className="relative bg-white">
         <div className="container-shell py-16 sm:py-20">

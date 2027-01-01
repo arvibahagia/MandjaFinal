@@ -384,7 +384,7 @@ export function ThemeHeaderDecorations() {
 }
 
 /**
- * Natal — salju 3-lapis (latar mikro, tengah tajam, depan bokeh emas/salju)
+ * Natal: salju 3-lapis (latar mikro, tengah tajam, depan bokeh emas/salju)
  * 100% GPU-composited menggunakan transform3d tanpa animasi margin-left.
  */
 function NatalAmbient() {
@@ -455,7 +455,7 @@ function NatalAmbient() {
 }
 
 /**
- * Ramadhan — bara lentera emas lembut yang naik perlahan + bintang 4-sudut berkelip tipis.
+ * Ramadhan: bara lentera emas lembut yang naik perlahan + bintang 4-sudut berkelip tipis.
  */
 function RamadhanAmbient() {
   const { motes, stars } = useMemo(() => {
@@ -552,7 +552,7 @@ function RamadhanAmbient() {
 }
 
 /**
- * Idul Fitri — kilau geometris ketupat emas & hijau zamrud melayang perlahan + aura hangat.
+ * Idul Fitri: kilau geometris ketupat emas & hijau zamrud melayang perlahan + aura hangat.
  */
 function IdulFitriAmbient() {
   const { diamonds, glints } = useMemo(() => {
@@ -655,7 +655,7 @@ function IdulFitriAmbient() {
 }
 
 /**
- * Kemerdekaan RI — pita konfeti merah, putih mutiara & aksen emas dengan tumble halus.
+ * Kemerdekaan RI: pita konfeti merah, putih mutiara & aksen emas dengan tumble halus.
  */
 function KemerdekaanAmbient() {
   const ribbons = useMemo<FloatingParticleSpec[]>(() => {
@@ -721,7 +721,7 @@ function KemerdekaanAmbient() {
 }
 
 /**
- * Tahun Baru — kembang api berlapis (cincin + inti kilau) di tepi layar
+ * Tahun Baru: kembang api berlapis (cincin + inti kilau) di tepi layar
  * ditambah jejak meteor sampanye vertikal & percikan emas/perak/biru.
  */
 function TahunBaruAmbient() {
@@ -846,7 +846,7 @@ function TahunBaruAmbient() {
 }
 
 /**
- * Imlek — kelopak bunga mei (plum blossom) merah-emas melayang lembut + bara emas pembawa hoki.
+ * Imlek: kelopak bunga mei (plum blossom) merah-emas melayang lembut + bara emas pembawa hoki.
  */
 function ImlekAmbient() {
   const { petals, embers } = useMemo(() => {

@@ -599,7 +599,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     }}
                     aria-label="Buka Notifikasi"
                     aria-expanded={notifOpen}
-                    className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border transition-all ${
+                    className={`relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border transition-all ${
                       notifOpen
                         ? 'border-mint-400/40 bg-mint-400 text-ink-950'
                         : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/20 hover:bg-white/[0.08]'

@@ -525,7 +525,7 @@ export const FaceAttendanceModal: React.FC<FaceAttendanceModalProps> = ({
                         : embeddingBufferRef.current;
                     const consistency = computeInterFrameConsistency(nextBuf);
                     if (nextBuf.length >= 2 && consistency < 0.65) {
-                      // Face changed mid-scan — reset buffer to block mid-capture swap
+                      // Face changed mid-scan: reset buffer to block mid-capture swap
                       stableGreenCountRef.current = 0;
                       embeddingBufferRef.current = liveArr.length >= 64 ? [liveArr] : [];
                       setOvalState('yellow');

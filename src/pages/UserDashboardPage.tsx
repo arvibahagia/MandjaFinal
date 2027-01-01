@@ -920,7 +920,7 @@ width={44} height={44} />
                       onChange={(e) => setSearchTerm(e.target.value)}
                       aria-label="Cari laporan pengaduan"
                       placeholder="Cari nomor tiket, judul laporan, atau lokasi kejadian..."
-                      className="field rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pl-11 pr-10 text-xs transition-colors focus:bg-white"
+                      className="field rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pl-11 pr-10 text-base transition-colors focus:bg-white sm:text-xs"
                     />
                     {searchTerm && (
                       <button
@@ -938,7 +938,7 @@ width={44} height={44} />
                       aria-label="Filter urgensi"
                       value={urgencyFilter}
                       onChange={(e) => setUrgencyFilter(e.target.value as 'Semua' | Urgensi)}
-                      className="field w-auto cursor-pointer rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pr-8 pl-3 text-xs font-semibold text-slate-700 transition-colors focus:bg-white"
+                      className="field w-auto cursor-pointer rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pr-8 pl-3 text-base font-semibold text-slate-700 transition-colors focus:bg-white sm:text-xs"
                     >
                       <option value="Semua">Semua Urgensi</option>
                       {URGENSI_LIST.map((u) => (
@@ -953,7 +953,7 @@ width={44} height={44} />
                       onChange={(e) =>
                         setSortOrder(e.target.value as 'prioritas' | 'terbaru' | 'terlama')
                       }
-                      className="field w-auto cursor-pointer rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pr-8 pl-3 text-xs font-semibold text-slate-700 transition-colors focus:bg-white"
+                      className="field w-auto cursor-pointer rounded-2xl border-slate-200 bg-slate-50/70 py-2.5 pr-8 pl-3 text-base font-semibold text-slate-700 transition-colors focus:bg-white sm:text-xs"
                     >
                       <option value="prioritas">Prioritas</option>
                       <option value="terbaru">Terbaru</option>
@@ -1254,7 +1254,7 @@ width={44} height={44} />
                                 hasUnreadReply
                                   ? 'Ada balasan baru dari Super Admin'
                                   : needsReview
-                                    ? 'Laporan selesai — silakan beri penilaian'
+                                    ? 'Laporan selesai, silakan beri penilaian'
                                     : 'Lihat ulasan dan balasan'
                               }
                               className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
@@ -1574,7 +1574,7 @@ width={44} height={44} />
                       maxLength={200}
                       value={editForm.judul}
                       onChange={(e) => setEditForm((f) => ({ ...f, judul: e.target.value }))}
-                      className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                      className="field rounded-xl border-slate-300 bg-white py-2.5 text-base sm:text-xs"
                     />
                   </label>
 
@@ -1586,7 +1586,7 @@ width={44} height={44} />
                         onChange={(e) =>
                           setEditForm((f) => ({ ...f, kelurahan: e.target.value as Kelurahan }))
                         }
-                        className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                        className="field rounded-xl border-slate-300 bg-white py-2.5 text-base sm:text-xs"
                       >
                         {KELURAHAN_LIST.map((k) => (
                           <option key={k} value={k}>
@@ -1603,7 +1603,7 @@ width={44} height={44} />
                         onChange={(e) =>
                           setEditForm((f) => ({ ...f, urgensi: e.target.value as Urgensi }))
                         }
-                        className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                        className="field rounded-xl border-slate-300 bg-white py-2.5 text-base sm:text-xs"
                       >
                         {URGENSI_LIST.map((u) => (
                           <option key={u} value={u}>
@@ -1622,7 +1622,7 @@ width={44} height={44} />
                       maxLength={400}
                       value={editForm.lokasi}
                       onChange={(e) => setEditForm((f) => ({ ...f, lokasi: e.target.value }))}
-                      className="field rounded-xl border-slate-300 bg-white py-2.5 text-xs"
+                      className="field rounded-xl border-slate-300 bg-white py-2.5 text-base sm:text-xs"
                     />
                   </label>
 
@@ -1634,7 +1634,7 @@ width={44} height={44} />
                       maxLength={5000}
                       value={editForm.isiLaporan}
                       onChange={(e) => setEditForm((f) => ({ ...f, isiLaporan: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs transition-colors focus:border-emerald-700 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base transition-colors focus:border-emerald-700 focus:outline-none sm:text-xs"
                     />
                   </label>
                 </div>

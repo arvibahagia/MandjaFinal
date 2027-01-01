@@ -52,14 +52,14 @@ export function HorizontalLogo({
           LAPOR SiMandja
         </span>
         <span
-          className={`mt-[2px] truncate text-[0.44rem] leading-tight font-bold tracking-[0.02em] uppercase sm:mt-[3px] sm:text-[0.53rem] sm:tracking-[0.03em] ${
+          className={`mt-[2px] truncate text-[0.49rem] leading-tight font-bold tracking-[0.02em] uppercase sm:mt-[3px] sm:text-[0.53rem] sm:tracking-[0.03em] ${
             isLightText ? 'text-emerald-100' : 'text-emerald-800'
           }`}
         >
           Satgas Linmas Kecamatan Mandalajati
         </span>
         <span
-          className={`mt-[1px] truncate text-[0.41rem] leading-tight font-medium tracking-[0.02em] uppercase sm:mt-[2px] sm:text-[0.48rem] sm:tracking-[0.035em] ${
+          className={`mt-[2px] hidden truncate text-[0.48rem] leading-tight font-medium tracking-[0.035em] uppercase sm:block ${
             isLightText ? 'text-slate-200/90' : 'text-slate-600'
           }`}
         >

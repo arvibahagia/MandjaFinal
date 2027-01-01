@@ -26,7 +26,7 @@ export function MaintenancePage() {
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-ink-900/95 shadow-[0_40px_100px_-48px_rgba(0,0,0,0.95)] sm:max-w-2xl sm:rounded-3xl md:max-w-3xl lg:max-w-5xl xl:max-w-6xl"
       >
-        {/* Top bar — compact on mobile, spacious on tablet/desktop */}
+        {/* Top bar: compact on mobile, spacious on tablet/desktop */}
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-7 sm:py-5 lg:px-9">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
             <LinmasEmblem className="h-9 w-9 shrink-0 sm:h-11 sm:w-11 lg:h-12 lg:w-12" />
@@ -126,7 +126,7 @@ export function MaintenancePage() {
             </div>
           </div>
 
-          {/* Emergency contact column — stacked on mobile/tablet, side panel on desktop */}
+          {/* Emergency contact column: stacked on mobile/tablet, side panel on desktop */}
           <aside className="border-t border-white/[0.08] bg-mint-400/[0.04] p-5 sm:p-7 lg:col-span-5 lg:border-t-0 lg:border-l lg:p-8">
             <div className="space-y-3.5 sm:space-y-4">
               <div className="space-y-1.5">
