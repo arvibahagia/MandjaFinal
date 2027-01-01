@@ -1,6 +1,6 @@
 const FACE_AI_CACHE = 'simandja-face-ai-models-v1';
-const APP_SHELL_CACHE = 'simandja-app-shell-v4';
-const STATIC_ASSET_CACHE = 'simandja-static-assets-v4';
+const APP_SHELL_CACHE = 'simandja-app-shell-v5';
+const STATIC_ASSET_CACHE = 'simandja-static-assets-v5';
 const APP_SHELL_ASSETS = ['/manifest.webmanifest', '/favicon-192x192.png', '/apple-touch-icon.png'];
 
 function isFaceAiModelRequest(url) {
