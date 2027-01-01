@@ -157,11 +157,20 @@ export function getPageText(
   return typeof custom === 'string' && custom.trim() ? custom.trim() : fallback;
 }
 
+export const DEFAULT_HIDDEN_SECTIONS: Record<string, boolean> = {
+  'home.analytics': true,
+  'home.heatmap': true,
+  'footer.operationalStatus': true,
+  'footer.kelurahanChips': true,
+};
+
 export function isSectionVisible(
   config: SiteConfig | undefined | null,
   key: string
 ): boolean {
-  return config?.hiddenSections?.[key] !== true;
+  const explicit = config?.hiddenSections?.[key];
+  if (typeof explicit === 'boolean') return !explicit;
+  return DEFAULT_HIDDEN_SECTIONS[key] !== true;
 }
 
 export const SITE_CONFIG_UPDATED_EVENT = 'simandja:site-config-updated';

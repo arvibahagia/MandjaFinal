@@ -1614,6 +1614,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-mint-300" />
                   <span>{siteConfig.officialAddress}</span>
                 </div>
+                {isSectionVisible(siteConfig, 'footer.kelurahanChips') && (
                 <div className="flex flex-wrap gap-2">
                   {['Jatihandap', 'Pasir Impun', 'Sindangjaya', 'Karangpamulang'].map((kel) => (
                     <span
@@ -1624,6 +1625,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     </span>
                   ))}
                 </div>
+                )}
               </div>
 
               <div className="sm:col-span-1 lg:col-span-4">
@@ -1797,6 +1799,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                   ))}
                 </ul>
 
+                {isSectionVisible(siteConfig, 'footer.operationalStatus') && (
                 <div className="mt-7 rounded-2xl border border-white/20 bg-white/[0.07] p-4">
                   <div className="flex items-center gap-2 text-xs font-semibold text-white">
                     <Radio className="h-3.5 w-3.5 text-mint-300" />
@@ -1815,6 +1818,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     </p>
                   )}
                 </div>
+                )}
               </div>
 
               <div className="space-y-4 sm:col-span-1 lg:col-span-3">

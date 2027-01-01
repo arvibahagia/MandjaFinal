@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RotateCcw, Search } from 'lucide-react';
 import { PAGE_CONTENT_GROUPS } from '../lib/pageContentRegistry';
+import { DEFAULT_HIDDEN_SECTIONS, isSectionVisible } from '../lib/siteConfig';
 import type { SiteConfig } from '../types';
 
 interface Props {
@@ -39,10 +40,18 @@ export function PageTextsEditorPanel({ config, setConfig }: Props) {
   const setHidden = (key: string, hidden: boolean) => {
     setConfig((prev) => {
       const nextHidden = { ...(prev.hiddenSections || {}) };
-      if (hidden) {
-        nextHidden[key] = true;
+      if (DEFAULT_HIDDEN_SECTIONS[key] === true) {
+        if (hidden) {
+          delete nextHidden[key];
+        } else {
+          nextHidden[key] = false;
+        }
       } else {
-        delete nextHidden[key];
+        if (hidden) {
+          nextHidden[key] = true;
+        } else {
+          delete nextHidden[key];
+        }
       }
       return { ...prev, hiddenSections: nextHidden };
     });
@@ -123,7 +132,7 @@ export function PageTextsEditorPanel({ config, setConfig }: Props) {
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {group.toggles.map((tog) => {
-                    const visible = config.hiddenSections?.[tog.key] !== true;
+                    const visible = isSectionVisible(config, tog.key);
                     return (
                       <div
                         key={tog.key}

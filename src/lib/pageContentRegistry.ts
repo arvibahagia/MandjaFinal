@@ -78,7 +78,11 @@ export const PAGE_CONTENT_GROUPS: PageContentGroup[] = [
       },
       {
         key: 'home.analytics',
-        label: 'Tampilkan bagian rekap & statistik aduan',
+        label: 'Tampilkan bagian Analitik Kinerja Wilayah (kartu KPI)',
+      },
+      {
+        key: 'home.heatmap',
+        label: 'Tampilkan Peta Heatmap & Sebaran Kejadian',
       },
       {
         key: 'home.workflow',
@@ -122,6 +126,14 @@ export const PAGE_CONTENT_GROUPS: PageContentGroup[] = [
       {
         key: 'footer.cta',
         label: 'Tampilkan bagian ajakan melapor di atas footer',
+      },
+      {
+        key: 'footer.operationalStatus',
+        label: 'Tampilkan kartu Status Operasional di footer',
+      },
+      {
+        key: 'footer.kelurahanChips',
+        label: 'Tampilkan badge 4 kelurahan di footer',
       },
     ],
   },

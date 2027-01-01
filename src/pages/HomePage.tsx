@@ -1,12 +1,14 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowRight,
   ArrowUpRight,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Clock,
   FileEdit,
   Map as MapIcon,
@@ -24,10 +26,14 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatDateIndo, getDashboardRouteForRole } from '../lib/api';
 import { getPublicCategoryMeta } from '../lib/publicInfoCategories';
 import { getPageText, isSectionVisible, usePublicSiteConfig } from '../lib/siteConfig';
-import { PublicPost, ReportStats, TahapLaporan } from '../types';
+import { PublicPost, Report, ReportStats, TahapLaporan } from '../types';
 import { CountUp, Reveal, SectionHeading, SpotlightCard } from '../components/ui/motion';
 const HomePopupModal = lazy(() =>
   import('../components/HomePopupModal').then((m) => ({ default: m.HomePopupModal }))
+);
+
+const DistrictReportMap = lazy(() =>
+  import('../components/DistrictReportMap').then((m) => ({ default: m.DistrictReportMap }))
 );
 
 interface TransparencyStep {
@@ -136,6 +142,32 @@ export function HomePage() {
   const navigate = useNavigate();
   const [quickTicket, setQuickTicket] = useState('');
   const [stats, setStats] = useState<ReportStats | null>(null);
+  const [mapReports, setMapReports] = useState<Report[]>([]);
+  const [shouldLoadMap, setShouldLoadMap] = useState(false);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const showAnalytics = isSectionVisible(siteConfig, 'home.analytics');
+  const showHeatmap = isSectionVisible(siteConfig, 'home.heatmap');
+
+  useEffect(() => {
+    if (!showHeatmap || shouldLoadMap) return;
+    const el = mapContainerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldLoadMap(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoadMap(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '250px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [showHeatmap, shouldLoadMap]);
   const [allPosts, setAllPosts] = useState<PublicPost[]>([]);
   const [activeKelurahan, setActiveKelurahan] = useState<string | null>(null);
   const [activeStepIdx, setActiveStepIdx] = useState(0);
@@ -144,6 +176,15 @@ export function HomePage() {
   const fetchPublicStats = useCallback((bypassCache = false) => {
     apiFetch<ReportStats>('/api/reports/public-stats', bypassCache ? { cache: 'no-store' } : undefined)
       .then(setStats)
+      .catch(() => null);
+  }, []);
+
+  const fetchPublicMapReports = useCallback((bypassCache = false) => {
+    apiFetch<{ reports?: Report[] }>(
+      '/api/reports/public-map',
+      bypassCache ? { cache: 'no-store' } : undefined
+    )
+      .then((res) => setMapReports(Array.isArray(res?.reports) ? res.reports : []))
       .catch(() => null);
   }, []);
 
@@ -159,15 +200,21 @@ export function HomePage() {
   }, [fetchPublicStats, fetchPublicPosts]);
 
   useEffect(() => {
+    if (!showHeatmap) return;
+    fetchPublicMapReports(false);
+  }, [showHeatmap, fetchPublicMapReports]);
+
+  useEffect(() => {
     return subscribeWsEvent((evt) => {
       if (evt.type === 'report:created' || evt.type === 'report:updated' || evt.type === 'stats:changed') {
         fetchPublicStats(true);
+        if (showHeatmap) fetchPublicMapReports(true);
       }
       if (evt.type === 'posts:updated') {
         fetchPublicPosts(true);
       }
     });
-  }, [subscribeWsEvent, fetchPublicStats, fetchPublicPosts]);
+  }, [subscribeWsEvent, showHeatmap, fetchPublicStats, fetchPublicMapReports, fetchPublicPosts]);
 
   const totalReports = stats?.total || 0;
   const resolutionRate =
@@ -228,6 +275,45 @@ export function HomePage() {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
+
+  // Donut geometry
+
+
+  const kpis = [
+    {
+      label: 'Total Laporan Masuk',
+      value: stats?.total,
+      hint: 'Mencakup 4 kelurahan',
+      icon: ClipboardList,
+      tone: 'slate' as const,
+      meta: 'Semua waktu',
+    },
+    {
+      label: 'Selesai Ditangani',
+      value: stats?.selesai,
+      hint: stats ? `${resolutionRate}% aduan tuntas` : 'Rasio penyelesaian',
+      icon: CheckCircle2,
+      tone: 'emerald' as const,
+      meta: stats ? `${resolutionRate}%` : '—',
+      progress: resolutionRate,
+    },
+    {
+      label: 'Sedang Diproses',
+      value: stats?.diproses,
+      hint: 'Verifikasi & tindak lanjut',
+      icon: Clock,
+      tone: 'amber' as const,
+      meta: 'Aktif',
+    },
+    {
+      label: 'Prioritas Darurat',
+      value: stats?.darurat,
+      hint: 'Piket siaga Mako',
+      icon: AlertTriangle,
+      tone: 'red' as const,
+      meta: 'Siaga',
+    },
+  ];
 
   return (
     <div className="theme-page-bg">
@@ -471,6 +557,187 @@ export function HomePage() {
           </div>
         );
       })()}
+
+      {/* Analytics: civic editorial ledger across all 8 themes */}
+      {(showAnalytics || showHeatmap) && (
+      <section className="relative bg-white">
+        <div className="container-shell py-16 sm:py-20">
+          {showAnalytics && (
+          <>
+          <Reveal>
+            <SectionHeading
+              eyebrow="Analitik Kinerja Wilayah"
+              title={
+                <>
+                  Rekap aduan yang bisa <span className="text-gradient-ink">Anda cek.</span>
+                </>
+              }
+              description="Jumlah laporan masuk, yang sudah selesai, dan sebaran aduan di 4 kelurahan Kecamatan Mandalajati."
+              action={
+                <Link
+                  to="/statistik"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:border-emerald-700 hover:text-emerald-800"
+                >
+                  Lihat Statistik Lengkap
+                  <ArrowUpRight className="h-4 w-4 text-emerald-700" />
+                </Link>
+              }
+            />
+          </Reveal>
+
+          {/* Unified institutional KPI card (opaque surface prevents background motif bleed) */}
+          <div className="relative z-10 mt-7 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            {/* Metadata header bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2 text-[11px] font-semibold tracking-[0.06em] text-slate-700 uppercase">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
+                <span className="truncate">Basis Data Laporan Warga · Kec. Mandalajati</span>
+              </div>
+              <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
+                {stats ? `${totalReports} entri · Real-time` : 'Memuat data...'}
+              </span>
+            </div>
+
+            {/* KPI grid: 2x2 on mobile, 4-column horizontal row on desktop */}
+            <div className="grid grid-cols-2 lg:grid-cols-4">
+              {kpis.map((kpi, index) => {
+                const Icon = kpi.icon;
+                const accentBar =
+                  kpi.tone === 'emerald'
+                    ? 'bg-emerald-600'
+                    : kpi.tone === 'amber'
+                      ? 'bg-amber-500'
+                      : kpi.tone === 'red'
+                        ? 'bg-rose-600'
+                        : 'bg-ink-900';
+                const iconBox =
+                  kpi.tone === 'emerald'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : kpi.tone === 'amber'
+                      ? 'border-amber-200 bg-amber-50 text-amber-700'
+                      : kpi.tone === 'red'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-slate-100 text-ink-900';
+                const metaBadge =
+                  kpi.tone === 'emerald'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : kpi.tone === 'amber'
+                      ? 'border-amber-200 bg-amber-50 text-amber-800'
+                      : kpi.tone === 'red'
+                        ? 'border-rose-200 bg-rose-50 text-rose-800'
+                        : 'border-slate-200 bg-slate-100 text-slate-700';
+
+                return (
+                  <div
+                    key={kpi.label}
+                    className={`relative flex flex-col justify-between p-4 sm:p-5 lg:p-6 ${
+                      index % 2 === 1 ? 'border-l border-slate-200' : ''
+                    } ${index >= 2 ? 'border-t border-slate-200 lg:border-t-0' : ''} ${
+                      index > 0 ? 'lg:border-l lg:border-slate-200' : ''
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-0 top-0 h-[3px] ${accentBar}`}
+                    />
+
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-semibold leading-snug text-slate-600">
+                          {kpi.label}
+                        </p>
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${iconBox}`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      </div>
+                      <p className="font-display mt-3 text-3xl font-extrabold tracking-tight text-ink-950 tabular-nums sm:text-4xl lg:text-[2.6rem]">
+                        {kpi.value === undefined ? '—' : <CountUp value={kpi.value} />}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-slate-100">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-medium leading-snug text-slate-500">
+                          {kpi.hint}
+                        </span>
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${metaBadge}`}
+                        >
+                          {kpi.meta}
+                        </span>
+                      </div>
+                      {typeof kpi.progress === 'number' && (
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-700 ease-out"
+                            style={{ transform: `scaleX(${Math.max(0, Math.min(1, kpi.progress / 100))})` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          </>
+          )}
+
+          {/* Peta Heatmap Geospasial */}
+          {showHeatmap && (
+          <Reveal delay={0.08}>
+            <div
+              id="peta-rawan"
+              className={`${showAnalytics ? 'mt-10 border-t-2 border-ink-950 pt-5' : ''} scroll-mt-24`}
+            >
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    Pemetaan Geospasial Wilayah
+                  </p>
+                  <h3 className="font-display mt-1 text-base font-bold text-ink-950 lg:text-lg">
+                    Peta Heatmap &amp; Sebaran Kejadian
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Visualisasi kepadatan laporan warga (identitas disamarkan) dan kantor resmi
+                    se-Kecamatan Mandalajati.
+                  </p>
+                </div>
+                <Link
+                  to="/statistik"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline"
+                >
+                  Lihat Analisis Lengkap
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div ref={mapContainerRef} className="min-h-[280px] sm:min-h-[340px]">
+                {shouldLoadMap ? (
+                  <Suspense
+                    fallback={
+                      <div className="flex h-[280px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-500 sm:h-[340px]">
+                        Memuat peta heatmap interaktif...
+                      </div>
+                    }
+                  >
+                    <DistrictReportMap reports={mapReports} compact />
+                  </Suspense>
+                ) : (
+                  <div className="flex h-[280px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-500 sm:h-[340px]">
+                    Peta heatmap dimuat saat Anda menggulir ke area ini.
+                  </div>
+                )}
+              </div>
+            </div>
+          </Reveal>
+          )}
+        </div>
+      </section>
+      )}
 
       {/* Process */}
       {isSectionVisible(siteConfig, 'home.workflow') && (

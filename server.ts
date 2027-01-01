@@ -18967,6 +18967,7 @@ async function startServer() {
       for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
         if (!/^[a-z0-9._-]{1,64}$/i.test(k)) continue;
         if (v === true) out[k] = true;
+        else if (v === false) out[k] = false;
       }
       return out;
     };
