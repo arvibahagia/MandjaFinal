@@ -164,6 +164,7 @@ export const DEFAULT_HIDDEN_SECTIONS: Record<string, boolean> = {
   'footer.operationalStatus': true,
   'footer.kelurahanChips': true,
   'footer.officialCards': true,
+  'footer.brandDesc': true,
 };
 
 export function isSectionVisible(

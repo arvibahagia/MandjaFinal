@@ -1519,7 +1519,7 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
         !location.pathname.startsWith('/anggota') &&
         location.pathname !== '/layanan-pengaduan-langsung' &&
         location.pathname !== '/live-agent' && (
-        <footer className="theme-hero-surface no-print relative mt-20 overflow-hidden text-slate-100">
+        <footer className="theme-hero-surface no-print relative overflow-hidden text-slate-100">
           {/* Gold trim accent line along top edge of footer */}
           <div
             aria-hidden="true"
@@ -1604,10 +1604,12 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
                     </p>
                   </div>
                 </div>
-                <p className="max-w-sm text-sm leading-relaxed text-slate-100">
-                  Sistem Informasi Pengaduan Masyarakat untuk ketenteraman, ketertiban umum, deteksi
-                  dini bencana, dan keamanan lingkungan.
-                </p>
+                {isSectionVisible(siteConfig, 'footer.brandDesc') && (
+                  <p className="max-w-sm text-sm leading-relaxed text-slate-100">
+                    Sistem Informasi Pengaduan Masyarakat untuk ketenteraman, ketertiban umum, deteksi
+                    dini bencana, dan keamanan lingkungan.
+                  </p>
+                )}
                 <div className="flex items-start gap-2.5 text-sm text-slate-100">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-mint-300" />
                   <span>{siteConfig.officialAddress}</span>

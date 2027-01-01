@@ -139,6 +139,10 @@ export const PAGE_CONTENT_GROUPS: PageContentGroup[] = [
         key: 'footer.officialCards',
         label: 'Tampilkan kartu WhatsApp Piket & Email Resmi di footer',
       },
+      {
+        key: 'footer.brandDesc',
+        label: 'Tampilkan deskripsi Sistem Informasi di footer',
+      },
     ],
   },
   {

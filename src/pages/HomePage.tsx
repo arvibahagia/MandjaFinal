@@ -752,84 +752,67 @@ export function HomePage() {
       >
         <div className="container-shell py-10 sm:py-12">
           <Reveal>
-            <SectionHeading
-              eyebrow="Alur Akuntabilitas Publik"
-              title={
-                <>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                  Alur Akuntabilitas Publik
+                </p>
+                <h2 className="font-display mt-1.5 text-2xl font-extrabold tracking-tight text-ink-950 sm:text-3xl">
                   Lima tahap yang bisa Anda{' '}
                   <span className="text-gradient-ink">awasi sendiri.</span>
-                </>
-              }
-              description="Setiap laporan tercatat secara digital dari pengajuan hingga tuntas. Pilih tahap untuk melihat pelaksana dan bukti resminya."
-              action={
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveStepIdx((i) => Math.max(0, i - 1))}
-                    disabled={activeStepIdx === 0}
-                    aria-label="Tahap sebelumnya"
-                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-emerald-300 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <span className="min-w-[54px] text-center font-mono text-xs font-bold text-slate-700 tabular-nums">
-                    0{activeStepIdx + 1} / 0{TRANSPARENCY_STEPS.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveStepIdx((i) => Math.min(TRANSPARENCY_STEPS.length - 1, i + 1))
-                    }
-                    disabled={activeStepIdx === TRANSPARENCY_STEPS.length - 1}
-                    aria-label="Tahap berikutnya"
-                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-emerald-300 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-              }
-            />
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveStepIdx((i) => Math.max(0, i - 1))}
+                  disabled={activeStepIdx === 0}
+                  aria-label="Tahap sebelumnya"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-slate-300 bg-white text-ink-950 transition-colors hover:border-emerald-600 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="min-w-[56px] text-center font-mono text-xs font-bold text-slate-700 tabular-nums">
+                  0{activeStepIdx + 1} / 0{TRANSPARENCY_STEPS.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveStepIdx((i) => Math.min(TRANSPARENCY_STEPS.length - 1, i + 1))
+                  }
+                  disabled={activeStepIdx === TRANSPARENCY_STEPS.length - 1}
+                  aria-label="Tahap berikutnya"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-slate-300 bg-white text-ink-950 transition-colors hover:border-emerald-600 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </Reveal>
 
-          {/* Compact architectural stepper + formal institutional dossier */}
-          <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-            {/* Precision progress hairline */}
-            <div className="h-[3px] w-full bg-slate-100" aria-hidden="true">
+          {/* Connected architectural milestone timeline */}
+          <div className="relative mt-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-5 right-[10%] left-[10%] hidden h-[2px] bg-slate-200 md:block"
+            >
               <div
-                className="h-full w-full origin-left bg-gradient-to-r from-emerald-600 to-mint-400 transition-transform duration-500 ease-out"
+                className="h-full w-full origin-left bg-emerald-600 transition-transform duration-500 ease-out"
                 style={{
-                  transform: `scaleX(${(activeStepIdx + 1) / TRANSPARENCY_STEPS.length})`,
+                  transform: `scaleX(${activeStepIdx / (TRANSPARENCY_STEPS.length - 1)})`,
                 }}
               />
             </div>
 
-            {/* Institutional metadata strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/90 px-4 py-2 sm:px-5">
-              <div className="flex min-w-0 items-center gap-2 font-mono text-[10px] font-bold tracking-[0.1em] text-slate-600 uppercase">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
-                <span className="truncate">Standar Prosedur Layanan · Kec. Mandalajati</span>
-              </div>
-              <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 tabular-nums">
-                Tahap 0{activeStepIdx + 1}/0{TRANSPARENCY_STEPS.length} ·{' '}
-                {Math.round(((activeStepIdx + 1) / TRANSPARENCY_STEPS.length) * 100)}%
-              </span>
-            </div>
-
-            {/* Stepper rail: horizontal snap scroll on mobile, connected 5-column grid on desktop */}
             <div
               role="tablist"
               aria-label="Tahap alur penanganan laporan"
-              className="flex snap-x snap-mandatory overflow-x-auto border-b border-slate-200 md:grid md:grid-cols-5 md:overflow-visible"
+              className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 md:grid md:grid-cols-5 md:gap-3 md:overflow-visible md:pb-0"
             >
               {TRANSPARENCY_STEPS.map((step, idx) => {
-                const Icon = step.icon;
                 const isActive = idx === activeStepIdx;
                 const isPassed = idx < activeStepIdx;
-                const stepCount =
-                  stats && Array.isArray(stats.byTahap)
-                    ? stats.byTahap.find((t) => t.tahap === step.title)?.count ?? 0
-                    : null;
-
                 return (
                   <button
                     key={step.num}
@@ -837,207 +820,132 @@ export function HomePage() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveStepIdx(idx)}
-                    className={`group relative flex min-h-[60px] shrink-0 snap-start cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors sm:px-4 md:min-w-0 ${
-                      idx > 0 ? 'border-l border-slate-200' : ''
-                    } ${
-                      isActive
-                        ? 'bg-ink-950 text-white'
-                        : isPassed
-                          ? 'bg-emerald-50/40 text-ink-950 hover:bg-emerald-50/70'
-                          : 'bg-white text-ink-950 hover:bg-slate-50'
-                    }`}
+                    className="group relative flex min-h-[44px] shrink-0 snap-start cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left transition-all md:flex-col md:items-center md:gap-2.5 md:border-transparent md:bg-transparent md:px-2 md:py-0 md:text-center"
                   >
                     <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                      className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-extrabold tabular-nums transition-all md:h-10 md:w-10 ${
                         isActive
-                          ? 'border-mint-400/40 bg-mint-400 text-ink-950'
+                          ? 'border-ink-950 bg-ink-950 text-mint-300 shadow-sm md:ring-4 md:ring-emerald-100'
                           : isPassed
-                            ? 'border-emerald-200 bg-emerald-100 text-emerald-800'
-                            : 'border-slate-200 bg-slate-100 text-slate-600 group-hover:border-emerald-200 group-hover:bg-emerald-50 group-hover:text-emerald-800'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-300 bg-white text-slate-600 group-hover:border-emerald-600 group-hover:text-emerald-800'
                       }`}
                     >
-                      {isPassed ? (
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      )}
+                      {isPassed ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : step.num}
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span
-                          className={`font-mono text-[10px] leading-none font-bold tabular-nums ${
-                            isActive
-                              ? 'text-mint-300'
-                              : isPassed
-                                ? 'text-emerald-700'
-                                : 'text-slate-500'
-                          }`}
-                        >
-                          {step.num}
-                        </span>
-                        {stepCount !== null && (
-                          <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-[9px] leading-none font-bold tabular-nums ${
-                              isActive
-                                ? 'bg-white/10 text-mint-200'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {stepCount}
-                          </span>
-                        )}
-                      </div>
-                      <span className="mt-1 block truncate text-xs font-bold whitespace-nowrap">
-                        {step.title}
-                      </span>
-                    </div>
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[2px] bg-mint-400"
-                      />
-                    )}
+                    <span
+                      className={`block text-xs font-bold whitespace-nowrap transition-colors md:text-[13px] ${
+                        isActive
+                          ? 'text-ink-950'
+                          : isPassed
+                            ? 'text-emerald-800'
+                            : 'text-slate-600 group-hover:text-ink-950'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
                   </button>
                 );
               })}
             </div>
+          </div>
 
-            {/* Active stage dossier panel with subtle architectural grid texture */}
-            <div
-              key={activeStep.num}
-              role="tabpanel"
-              className="relative overflow-hidden bg-ink-950 p-4 text-white sm:p-5 lg:px-6 lg:py-5"
-            >
-              {/* Subtle blueprint dot matrix */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-[0.14]"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(rgba(148, 163, 184, 0.55) 1px, transparent 1px)',
-                  backgroundSize: '18px 18px',
-                }}
-              />
-              {/* Oversized architectural watermark numeral */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-5 -bottom-4 font-display text-[6.5rem] leading-none font-black tracking-tighter text-white/[0.04] select-none sm:text-[7.5rem]"
-              >
-                {activeStep.num}
-              </span>
+          {/* Crisp bright split architectural detail card */}
+          <div
+            key={activeStep.num}
+            role="tabpanel"
+            className="mt-5 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm"
+          >
+            <div className="grid lg:grid-cols-12">
+              {/* Primary stage narrative */}
+              <div className="border-t-4 border-emerald-600 p-5 sm:p-6 lg:col-span-7 lg:border-t-0 lg:border-l-4 lg:p-7">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold tracking-[0.12em] uppercase">
+                  <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-800">
+                    Tahap {activeStep.num}
+                  </span>
+                  <span className="text-slate-500 tabular-nums">
+                    {stats ? `${activeStepCount} laporan pada fase ini` : 'Layanan tercatat'}
+                  </span>
+                </div>
 
-              <div className="relative grid items-center gap-4 lg:grid-cols-12 lg:gap-6">
-                <div className="space-y-3 lg:col-span-7">
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase">
-                    <span className="rounded border border-mint-400/35 bg-mint-400/12 px-2 py-0.5 text-mint-300">
-                      Fase {activeStep.num} / 0{TRANSPARENCY_STEPS.length}
-                    </span>
-                    <span className="text-slate-400 tabular-nums">
-                      {stats ? `${activeStepCount} laporan tercatat` : 'Memuat status fase...'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-mint-400/25 bg-mint-400/12 text-mint-300">
-                      <ActiveStepIcon className="h-4.5 w-4.5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="font-display text-base font-extrabold tracking-tight sm:text-lg">
-                        {activeStep.title}
-                      </h3>
-                      <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-[13px]">
-                        {activeStep.desc}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-0.5">
-                    <Link
-                      to={
-                        activeStep.ctaTo === '/buat-laporan' && user && user.role !== 'pelapor'
-                          ? getDashboardRouteForRole(user.role)
-                          : activeStep.ctaTo
-                      }
-                      className="group inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-mint-400 px-4 py-2 text-xs font-bold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300"
-                    >
-                      {activeStep.ctaTo === '/buat-laporan' && user && user.role !== 'pelapor'
-                        ? 'Buka Dashboard Petugas'
-                        : activeStep.ctaLabel}
-                      <ArrowRight
-                        className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </Link>
+                <div className="mt-3.5 flex items-start gap-3.5">
+                  <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800">
+                    <ActiveStepIcon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-lg font-extrabold tracking-tight text-ink-950 sm:text-xl">
+                      {activeStep.title}
+                    </h3>
+                    <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-slate-600 sm:text-sm">
+                      {activeStep.desc}
+                    </p>
                   </div>
                 </div>
 
-                {/* Structured institutional specification card */}
-                <div className="divide-y divide-white/10 overflow-hidden rounded-xl border border-white/12 bg-white/[0.04] lg:col-span-5">
-                  <div className="flex items-start gap-3 px-4 py-3">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-mint-300">
-                      <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <Link
+                    to={
+                      activeStep.ctaTo === '/buat-laporan' && user && user.role !== 'pelapor'
+                        ? getDashboardRouteForRole(user.role)
+                        : activeStep.ctaTo
+                    }
+                    className="group inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-ink-950 px-5 py-2.5 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-800"
+                  >
+                    {activeStep.ctaTo === '/buat-laporan' && user && user.role !== 'pelapor'
+                      ? 'Buka Dashboard Petugas'
+                      : activeStep.ctaLabel}
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Formal specification ledger */}
+              <div className="flex flex-col justify-between gap-4 border-t border-slate-200/80 bg-slate-50/80 p-5 sm:p-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:p-7">
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3 border-b border-slate-200/80 pb-3.5">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-emerald-700">
+                      <UserCheck className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
-                        Pelaksana Tahap
+                      <p className="font-mono text-[10px] font-bold tracking-[0.12em] text-slate-500 uppercase">
+                        Penanggung Jawab
                       </p>
-                      <p className="mt-0.5 text-xs font-bold text-white sm:text-[13px]">
-                        {activeStep.actor}
-                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-ink-950">{activeStep.actor}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 px-4 py-3">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-mint-300">
-                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-emerald-700">
+                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
-                        Bukti &amp; Output Resmi
+                      <p className="font-mono text-[10px] font-bold tracking-[0.12em] text-slate-500 uppercase">
+                        Bukti Resmi yang Diterima
                       </p>
-                      <p className="mt-0.5 text-xs leading-snug text-slate-300">
+                      <p className="mt-0.5 text-[13px] leading-snug text-slate-700">
                         {activeStep.output}
                       </p>
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-center justify-between gap-2 bg-white/[0.02] px-4 py-2">
-                    <div className="flex items-center gap-1.5" aria-hidden="true">
-                      {TRANSPARENCY_STEPS.map((s, i) => (
-                        <span
-                          key={s.num}
-                          className={`h-1.5 rounded-full transition-all ${
-                            i === activeStepIdx
-                              ? 'w-5 bg-mint-400'
-                              : i < activeStepIdx
-                                ? 'w-1.5 bg-emerald-500/80'
-                                : 'w-1.5 bg-white/20'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setActiveStepIdx((i) => Math.max(0, i - 1))}
-                        disabled={activeStepIdx === 0}
-                        aria-label="Sebelumnya"
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-slate-200 transition-colors hover:border-mint-400/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveStepIdx((i) => Math.min(TRANSPARENCY_STEPS.length - 1, i + 1))
-                        }
-                        disabled={activeStepIdx === TRANSPARENCY_STEPS.length - 1}
-                        aria-label="Berikutnya"
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-slate-200 transition-colors hover:border-mint-400/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                <div>
+                  <div className="flex items-center justify-between font-mono text-[10px] font-bold tracking-[0.08em] text-slate-500 uppercase">
+                    <span>Progres Alur</span>
+                    <span className="text-emerald-800 tabular-nums">
+                      {Math.round(((activeStepIdx + 1) / TRANSPARENCY_STEPS.length) * 100)}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-500 ease-out"
+                      style={{
+                        transform: `scaleX(${(activeStepIdx + 1) / TRANSPARENCY_STEPS.length})`,
+                      }}
+                    />
                   </div>
                 </div>
               </div>
