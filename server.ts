@@ -25796,13 +25796,20 @@ async function startServer() {
       '.xml': 'application/xml; charset=utf-8',
     };
     const distPrefix = distDir.endsWith(path.sep) ? distDir : `${distDir}${path.sep}`;
+    const compressedFileCache = new Map<string, { br: boolean; gz: boolean }>();
+    const MAX_COMPRESSED_CACHE_ENTRIES = 512;
     app.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         next();
         return;
       }
-      const reqPath = req.path === '/' ? '/index.html' : req.path;
+      const reqPath = req.path;
       const ext = path.extname(reqPath).toLowerCase();
+      // Let the RAM-cached HTML catch-all handle '/' and '.html' so live SEO, canonical, maintenance & theme injection always run
+      if (!ext || ext === '.html') {
+        next();
+        return;
+      }
       const mime = STATIC_MIME[ext];
       if (!mime) {
         next();
@@ -25813,13 +25820,24 @@ async function startServer() {
         next();
         return;
       }
+      let avail = compressedFileCache.get(resolved);
+      if (!avail) {
+        avail = {
+          br: fs.existsSync(`${resolved}.br`),
+          gz: fs.existsSync(`${resolved}.gz`),
+        };
+        if (compressedFileCache.size >= MAX_COMPRESSED_CACHE_ENTRIES) {
+          compressedFileCache.clear();
+        }
+        compressedFileCache.set(resolved, avail);
+      }
       const acceptEncoding = String(req.headers['accept-encoding'] || '');
       let compressedPath: string | null = null;
       let encoding: 'br' | 'gzip' | null = null;
-      if (/\bbr\b/i.test(acceptEncoding) && fs.existsSync(`${resolved}.br`)) {
+      if (/\bbr\b/i.test(acceptEncoding) && avail.br) {
         compressedPath = `${resolved}.br`;
         encoding = 'br';
-      } else if (/\bgzip\b/i.test(acceptEncoding) && fs.existsSync(`${resolved}.gz`)) {
+      } else if (/\bgzip\b/i.test(acceptEncoding) && avail.gz) {
         compressedPath = `${resolved}.gz`;
         encoding = 'gzip';
       }
@@ -25830,9 +25848,7 @@ async function startServer() {
       res.setHeader('Content-Type', mime);
       res.setHeader('Content-Encoding', encoding);
       res.setHeader('Vary', 'Accept-Encoding');
-      if (ext === '.html') {
-        res.setHeader('Cache-Control', 'no-cache');
-      } else if (
+      if (
         resolved.includes(`${path.sep}assets${path.sep}`) &&
         /[-.][a-zA-Z0-9_-]{6,}\.(js|css|wasm)$/.test(resolved)
       ) {
@@ -25866,6 +25882,7 @@ async function startServer() {
       res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
     });
     let cachedIndexMtime = 0;
+    let lastIndexStatAt = 0;
     let cachedIndexRaw = '';
     let cachedHtmlKey = '';
     let cachedHtmlRaw: Buffer | null = null;
@@ -25881,11 +25898,15 @@ async function startServer() {
 
       // Inject live maintenance state, theme, and absolute SEO meta URLs into RAM-cached compressed HTML so frame 1 never flashes and TTFB stays minimal
       try {
-        const stat = fs.statSync(indexHtml);
-        if (stat.mtimeMs !== cachedIndexMtime || !cachedIndexRaw) {
-          cachedIndexRaw = fs.readFileSync(indexHtml, 'utf8');
-          cachedIndexMtime = stat.mtimeMs;
-          cachedHtmlKey = '';
+        const nowMs = Date.now();
+        if (!cachedIndexRaw || nowMs - lastIndexStatAt > 2000) {
+          lastIndexStatAt = nowMs;
+          const stat = fs.statSync(indexHtml);
+          if (stat.mtimeMs !== cachedIndexMtime || !cachedIndexRaw) {
+            cachedIndexRaw = fs.readFileSync(indexHtml, 'utf8');
+            cachedIndexMtime = stat.mtimeMs;
+            cachedHtmlKey = '';
+          }
         }
         const seoBase = resolveSeoBaseUrl(req);
         const maintPayload = db.maintenance ?? DEFAULT_MAINTENANCE_CONFIG;

@@ -1,4 +1,4 @@
-export const OFFICIAL_LOGO_HORIZONTAL = '/assets/logo-simandja.png';
+export const OFFICIAL_LOGO_HORIZONTAL = '/assets/logo-simandja.webp';
 export const OFFICIAL_LOGO_HORIZONTAL_LIGHT = '/assets/logo-simandja-light.webp';
 export const OFFICIAL_LOGO_CREST = '/assets/logo-simandja-crest.webp';
 
@@ -35,8 +35,8 @@ export function HorizontalLogo({
       <img
         src={light ? OFFICIAL_LOGO_HORIZONTAL_LIGHT : OFFICIAL_LOGO_HORIZONTAL}
         alt="LAPOR SiMandja - Satgas Linmas Kecamatan Mandalajati"
-        width={light ? 280 : 400}
-        height={light ? 84 : 120}
+        width={280}
+        height={84}
         loading="eager"
         decoding="sync"
         fetchPriority="high"
