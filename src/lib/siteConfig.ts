@@ -160,6 +160,7 @@ export function getPageText(
 export const DEFAULT_HIDDEN_SECTIONS: Record<string, boolean> = {
   'home.analytics': true,
   'home.heatmap': true,
+  'home.news': true,
   'footer.operationalStatus': true,
   'footer.kelurahanChips': true,
 };

@@ -148,6 +148,7 @@ export function HomePage() {
 
   const showAnalytics = isSectionVisible(siteConfig, 'home.analytics');
   const showHeatmap = isSectionVisible(siteConfig, 'home.heatmap');
+  const showNews = isSectionVisible(siteConfig, 'home.news');
 
   useEffect(() => {
     if (!showHeatmap || shouldLoadMap) return;
@@ -196,8 +197,12 @@ export function HomePage() {
 
   useEffect(() => {
     fetchPublicStats(false);
+  }, [fetchPublicStats]);
+
+  useEffect(() => {
+    if (!showNews) return;
     fetchPublicPosts(false);
-  }, [fetchPublicStats, fetchPublicPosts]);
+  }, [showNews, fetchPublicPosts]);
 
   useEffect(() => {
     if (!showHeatmap) return;
@@ -210,11 +215,11 @@ export function HomePage() {
         fetchPublicStats(true);
         if (showHeatmap) fetchPublicMapReports(true);
       }
-      if (evt.type === 'posts:updated') {
+      if (evt.type === 'posts:updated' && showNews) {
         fetchPublicPosts(true);
       }
     });
-  }, [subscribeWsEvent, showHeatmap, fetchPublicStats, fetchPublicMapReports, fetchPublicPosts]);
+  }, [subscribeWsEvent, showHeatmap, showNews, fetchPublicStats, fetchPublicMapReports, fetchPublicPosts]);
 
   const totalReports = stats?.total || 0;
   const resolutionRate =
@@ -745,7 +750,7 @@ export function HomePage() {
         id="alur-akuntabilitas"
         className="relative scroll-mt-20 border-y border-slate-200/70 theme-page-bg"
       >
-        <div className="container-shell py-16 sm:py-20">
+        <div className="container-shell py-10 sm:py-12">
           <Reveal>
             <SectionHeading
               eyebrow="Alur Akuntabilitas Publik"
@@ -755,7 +760,7 @@ export function HomePage() {
                   <span className="text-gradient-ink">awasi sendiri.</span>
                 </>
               }
-              description="Setiap laporan bergerak melalui tahapan yang tercatat. Pilih satu tahap untuk melihat siapa yang bertindak dan bukti apa yang Anda terima."
+              description="Setiap laporan tercatat dari awal hingga selesai. Pilih tahap untuk melihat pelaksana dan bukti yang Anda terima."
               action={
                 <div className="flex items-center gap-2">
                   <button
@@ -767,7 +772,7 @@ export function HomePage() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="px-1 font-mono text-xs font-semibold text-slate-500 tabular-nums">
+                  <span className="px-1 font-mono text-xs font-semibold text-slate-600 tabular-nums">
                     0{activeStepIdx + 1} / 0{TRANSPARENCY_STEPS.length}
                   </span>
                   <button
@@ -786,20 +791,24 @@ export function HomePage() {
             />
           </Reveal>
 
-          <div className="relative mt-10">
-            <div
-              aria-hidden="true"
-              className="absolute top-[22px] right-8 left-8 hidden h-px bg-slate-300/70 lg:block"
-            >
+          {/* Unified compact stepper rail + formal institutional dossier */}
+          <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+            {/* Horizontal progress hairline */}
+            <div className="h-[3px] w-full bg-slate-100" aria-hidden="true">
               <div
-                className="h-full w-full origin-left bg-emerald-700 transition-transform duration-500 ease-out"
+                className="h-full w-full origin-left bg-emerald-600 transition-transform duration-500 ease-out"
                 style={{
-                  transform: `scaleX(${activeStepIdx / (TRANSPARENCY_STEPS.length - 1)})`,
+                  transform: `scaleX(${(activeStepIdx + 1) / TRANSPARENCY_STEPS.length})`,
                 }}
               />
             </div>
 
-            <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:gap-4">
+            {/* Step selector rail: horizontal scroll on mobile, 5 equal columns on desktop */}
+            <div
+              role="tablist"
+              aria-label="Tahap alur penanganan laporan"
+              className="flex overflow-x-auto border-b border-slate-200 md:grid md:grid-cols-5 md:overflow-visible"
+            >
               {TRANSPARENCY_STEPS.map((step, idx) => {
                 const Icon = step.icon;
                 const isActive = idx === activeStepIdx;
@@ -808,143 +817,133 @@ export function HomePage() {
                   <button
                     key={step.num}
                     type="button"
+                    role="tab"
+                    aria-selected={isActive}
                     onClick={() => setActiveStepIdx(idx)}
-                    className={`group relative flex cursor-pointer flex-col justify-between gap-5 rounded-2xl border p-4 text-left transition-all duration-300 sm:p-5 lg:p-6 ${
+                    className={`group relative flex min-h-[52px] shrink-0 cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors sm:px-4 md:min-w-0 ${
+                      idx > 0 ? 'border-l border-slate-200' : ''
+                    } ${
                       isActive
-                        ? 'border-ink-950 bg-ink-950 text-white lg:-translate-y-1'
-                        : 'border-slate-200 bg-white/95 text-ink-950 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-950/5'
+                        ? 'bg-ink-950 text-white'
+                        : 'bg-white text-ink-950 hover:bg-slate-50'
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between">
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                        isActive
+                          ? 'bg-mint-400 text-ink-950'
+                          : isPassed
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-100 text-slate-600 group-hover:bg-emerald-50 group-hover:text-emerald-800'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
                       <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors lg:h-11 lg:w-11 ${
+                        className={`block font-mono text-[10px] leading-none font-bold tabular-nums ${
                           isActive
-                            ? 'bg-mint-400 text-ink-950'
+                            ? 'text-mint-300'
                             : isPassed
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-100 text-slate-600 group-hover:bg-emerald-50 group-hover:text-emerald-800'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4 lg:h-5 lg:w-5" />
-                      </span>
-                      <span
-                        className={`font-mono text-xs font-bold tabular-nums ${
-                          isActive ? 'text-mint-300' : 'text-slate-600'
+                              ? 'text-emerald-700'
+                              : 'text-slate-500'
                         }`}
                       >
                         {step.num}
                       </span>
-                    </div>
-                    <div>
-                      <h3 className="font-display text-sm font-bold sm:text-[15px] lg:text-base">{step.title}</h3>
-                      <p
-                        className={`mt-1 line-clamp-2 text-[11px] leading-relaxed lg:text-xs ${
-                          isActive ? 'text-slate-300' : 'text-slate-600'
-                        }`}
-                      >
-                        {step.desc}
-                      </p>
+                      <span className="mt-0.5 block truncate text-xs font-bold whitespace-nowrap">
+                        {step.title}
+                      </span>
                     </div>
                     {isActive && (
                       <span
-                        className="absolute inset-x-4 -bottom-px h-[2px] rounded-full bg-mint-400"
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-mint-400"
                       />
                     )}
                   </button>
                 );
               })}
             </div>
-          </div>
 
-          <div
-            key={activeStep.num}
-            className="relative mt-5 overflow-hidden rounded-3xl bg-ink-950 p-6 text-white transition-opacity duration-300 sm:p-8 lg:mt-6 lg:p-10"
-          >
-
-              <div className="relative grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
-                <div className="space-y-3 lg:col-span-7">
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.14em] text-mint-300 uppercase">
-                    <span className="rounded-full border border-mint-400/25 bg-mint-400/10 px-2.5 py-1">
+            {/* Active stage dossier panel */}
+            <div
+              key={activeStep.num}
+              role="tabpanel"
+              className="bg-ink-950 p-4 text-white sm:p-5 lg:px-6 lg:py-5"
+            >
+              <div className="grid items-center gap-4 lg:grid-cols-12 lg:gap-6">
+                <div className="space-y-2 lg:col-span-7">
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase">
+                    <span className="rounded border border-mint-400/30 bg-mint-400/10 px-2 py-0.5 text-mint-300">
                       Tahap {activeStep.num}
                     </span>
-                    <span className="text-slate-500">·</span>
-                    <span className="text-slate-400">
-                      {stats ? activeStepCount : '—'} laporan pada fase ini
+                    <span className="text-slate-400 tabular-nums">
+                      {stats ? activeStepCount : '—'} laporan aktif pada fase ini
                     </span>
                   </div>
-                  <h3 className="font-display flex items-center gap-3 text-xl font-extrabold sm:text-2xl">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-mint-400/15 text-mint-300">
-                      <ActiveStepIcon className="h-5 w-5" />
+
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-mint-400/15 text-mint-300">
+                      <ActiveStepIcon className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    {activeStep.title}
-                  </h3>
-                  <p className="max-w-2xl text-sm leading-relaxed text-slate-300">
-                    {activeStep.desc}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                    <div className="min-w-0">
+                      <h3 className="font-display text-base font-extrabold sm:text-lg">
+                        {activeStep.title}
+                      </h3>
+                      <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-[13px]">
+                        {activeStep.desc}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 border-t border-white/10 pt-3.5 sm:grid-cols-2 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
+                      <UserCheck className="h-3 w-3 shrink-0 text-mint-400" aria-hidden="true" />
+                      Pelaksana
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-white sm:text-[13px]">
+                      {activeStep.actor}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
+                      Bukti / Output
+                    </p>
+                    <p className="mt-1 text-xs leading-snug text-slate-300">
+                      {activeStep.output}
+                    </p>
+                  </div>
+                  <div className="sm:col-span-2 pt-0.5">
                     <Link
                       to={
                         activeStep.ctaTo === '/buat-laporan' && user && user.role !== 'pelapor'
                           ? getDashboardRouteForRole(user.role)
                           : activeStep.ctaTo
                       }
-                      className="group inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-mint-400 px-5 py-2.5 text-xs font-bold whitespace-nowrap text-ink-950 transition-all hover:bg-mint-300"
+                      className="group inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-mint-400 px-4 py-2 text-xs font-bold whitespace-nowrap text-ink-950 transition-colors hover:bg-mint-300"
                     >
                       {activeStep.ctaTo === '/buat-laporan' && user && user.role !== 'pelapor'
                         ? 'Buka Dashboard Petugas'
                         : activeStep.ctaLabel}
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight
+                        className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
                     </Link>
-                    <div className="flex items-center gap-1.5 sm:hidden">
-                      <button
-                        type="button"
-                        onClick={() => setActiveStepIdx((i) => Math.max(0, i - 1))}
-                        disabled={activeStepIdx === 0}
-                        aria-label="Tahap sebelumnya"
-                        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/5 text-white disabled:opacity-35"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveStepIdx((i) => Math.min(TRANSPARENCY_STEPS.length - 1, i + 1))
-                        }
-                        disabled={activeStepIdx === TRANSPARENCY_STEPS.length - 1}
-                        aria-label="Tahap berikutnya"
-                        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/5 text-white disabled:opacity-35"
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-                  <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
-                    <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-slate-400 uppercase">
-                      <UserCheck className="h-3.5 w-3.5 text-mint-400" />
-                      Pelaksana tahap
-                    </p>
-                    <p className="mt-1.5 text-sm font-bold text-white">{activeStep.actor}</p>
-                  </div>
-                  <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
-                    <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-slate-400 uppercase">
-                      Yang Anda terima
-                    </p>
-                    <p className="mt-1.5 text-xs leading-snug font-medium text-slate-300">
-                      {activeStep.output}
-                    </p>
                   </div>
                 </div>
               </div>
+            </div>
           </div>
         </div>
       </section>
       )}
 
       {/* News */}
-      {isSectionVisible(siteConfig, 'home.news') && (
+      {showNews && (
       <section className="bg-white">
         <div className="container-shell py-16 sm:py-20">
           <Reveal>
